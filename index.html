@@ -7,7 +7,63 @@ function pond(){let [x,y]=P(2.1,7.5);shadow(x,y,81,39);E(x,y,81,38,'#a6aa78');E(
 function coop(){let [x,y]=P(8.7,7.3);shadow(x,y,45,20);poly([[x-36,y-14],[x+4,y+9],[x+37,y-9],[x+37,y-60],[x-36,y-65]],'#ab7947');poly([[x-36,y-14],[x+4,y+9],[x+4,y-45],[x-36,y-65]],'#d2a164');poly([[x+4,y+9],[x+37,y-9],[x+37,y-60],[x+4,y-45]],'#8f633f');poly([[x-48,y-61],[x-6,y-100],[x+48,y-68],[x+4,y-42]],'#9f593a');poly([[x-6,y-100],[x+48,y-68],[x+38,y-52],[x+4,y-42]],'#784631');E(x-14,y-27,10,16,'#4c3b28');poly([[x-22,y-15],[x-5,y-5],[x-21,y+25],[x-39,y+15]],'#ba9464');for(let i=0;i<4;i++)L(x-23-i*4,y-12+i*8,x-8-i*4,y-4+i*8,'#775b3c',2)}
 function chicken(u,v,i){let [x,y]=P(u+Math.sin(time+i)*.13,v+Math.cos(time*.7+i)*.12);shadow(x,y,11,5);E(x,y-8,11,8,i%2?'#ecdcc0':'#b96c37');E(x+8,y-16,6,6,'#f5e5c9');E(x+8,y-22,3,3,'#c44c35');poly([[x+13,y-17],[x+19,y-15],[x+13,y-13]],'#e4a644');E(x+10,y-17,1.2,1.2,'#342b22');L(x-3,y-3,x-3,y+1,'#ba8342');L(x+3,y-3,x+3,y+1,'#ba8342')}
 function crop(p){let [x,y]=P(p.u+.5,p.v+.5);tile(p.u,p.v,p.wet?'#62432f':'#a47147',.055);for(let i=0;i<3;i++){let a=P(p.u+.18+i*.3,p.v+.12),b=P(p.u+.18+i*.3,p.v+.88);L(...a,...b,p.wet?'#483324':'#815437',2)}if(p.age<0)return;for(let a of [.28,.7])for(let b of [.25,.7]){let [xx,yy]=P(p.u+a,p.v+b);shadow(xx,yy,8,4);let h=5+Math.min(p.age,2)*5;L(xx,yy,xx,yy-h,'#3b773b',2);E(xx-4,yy-h+2,5,3,'#74ae4c');E(xx+4,yy-h,5,3,'#97c85d');if(p.age>=2){poly([[xx-4,yy-1],[xx+4,yy-1],[xx+1,yy+7]],'#ee8c3c');E(xx,yy-1,4,2,'#ffb054')}}if(p.wet)E(x+23,y-5,3,4,'#84d5df')}
-function person(){let [x,y]=P(player.u,player.v);shadow(x,y,16,7);let moving=Math.hypot(player.tu-player.u,player.tv-player.v)>.03,step=moving?Math.sin(time*14)*3:0;L(x-5,y-9,x-7,y+step,'#73533d',6);L(x+5,y-9,x+7,y-step,'#73533d',6);E(x-7,y+step,5,3,'#e2af7e');E(x+7,y-step,5,3,'#e2af7e');E(x,y-18,12,15,'#6f8e53');L(x-9,y-23,x-15,y-11,'#e3b58a',6);L(x+9,y-23,x+15,y-12,'#e3b58a',6);E(x,y-35,12,12,'#e4b58a');E(x,y-42,14,9,'#71492e');for(let i=0;i<5;i++)E(x-9+i*4.5,y-44+Math.sin(i)*2,4,5,'#855b39');E(x-4,y-35,1.4,1.8,'#49362b');E(x+4,y-35,1.4,1.8,'#49362b');L(x-2,y-29,x+3,y-29,'#9b624b',1.3)}
+function person(){
+  const [x,y]=P(player.u,player.v);
+  const moving=Math.hypot(player.tu-player.u,player.tv-player.v)>.03;
+  const step=moving?Math.sin(time*14)*4:0;
+  const bob=moving?Math.abs(Math.sin(time*14))*1.8:Math.sin(time*2)*.5;
+  shadow(x,y,21,9);
+  g.save();g.translate(x,y);
+  // Short trousers, swinging legs and bare feet.
+  L(-6,-13,-9,step-1,'#594333',9);
+  L(6,-13,9,-step-1,'#594333',9);
+  E(-10,step,8,4.5,'#aa7955');E(10,-step,8,4.5,'#aa7955');
+  E(-10,step-1.6,7,3.8,'#e7b98a');E(10,-step-1.6,7,3.8,'#e7b98a');
+  for(const k of [-1,1]){for(let j=0;j<3;j++)E(k*10-3+j*2.7,-k*step-2.5,1.3,1,'#8e6243')}
+  g.translate(0,-bob);
+  // Linen shirt, moss-green waistcoat, belt and satchel.
+  E(0,-22,15,16,'#4e4934');
+  E(0,-23,14,15,grad(0,-23,16,'#fff0c9','#c9aa78'));
+  poly([[-13,-34],[-4,-30],[-3,-10],[-12,-13]],'#527448');
+  poly([[13,-34],[4,-30],[3,-10],[12,-13]],'#365c3b');
+  L(0,-28,0,-12,'#b79b70',1.2);
+  for(let j=0;j<3;j++)E(0,-26+j*5,1.3,1.3,'#765739');
+  L(-11,-13,11,-13,'#6a4930',4);E(0,-13,3,2.4,'#e5bf74');
+  E(12,-15,6,6,'#946440');L(8,-16,16,-16,'#c59b64',1.5);
+  for(const k of [-1,1]){
+    L(k*12,-30,k*18,-19+k*step*.6,'#7f6447',9);
+    L(k*12,-31,k*18,-21+k*step*.6,'#efdbb4',7);
+    E(k*18,-16+k*step*.6,5.3,5.8,'#daa376');
+  }
+  // Oversized chibi head, pointed ears and layered curls.
+  for(const k of [-1,1]){
+    poly([[k*15,-53],[k*25,-57],[k*22,-45],[k*16,-42]],'#9c674b');
+    poly([[k*15,-52],[k*23,-55],[k*20,-46],[k*15,-44]],'#edb88a');
+    E(k*19,-49,2.5,4,'#ce896b');
+  }
+  E(0,-51,20,20,'#795038');
+  E(0,-49,18.3,17.4,grad(0,-49,21,'#ffe0ae','#d19a70'));
+  E(0,-64,20,10,'#62432f');
+  for(let i=0;i<9;i++){
+    const xx=-16+i*4,yy=-62-5*Math.sin(i*Math.PI/8);
+    E(xx,yy,5.8,6.6,'#684630');
+    E(xx-1,yy-1.8,4.7,5.3,grad(xx,yy,6,'#b28455','#775033'));
+    L(xx-2,yy-3,xx+1,yy-4,'#c79b6a',1);
+  }
+  E(-17,-55,4.5,7,'#785136');E(17,-55,4.5,7,'#785136');
+  // Expressive eyes, freckles, cheek blush and a smile.
+  for(const k of [-1,1]){
+    L(k*4,-55,k*10,-56,'#77503a',2);
+    E(k*7,-49,4.2,5.2,'#fff6dc');
+    E(k*7+.5,-48.5,2.7,4.1,'#473629');
+    E(k*7-.4,-50,1.1,1.2,'#ffffff');
+    E(k*12,-43,4.2,2.3,'#e7a08a');
+    for(let j=0;j<3;j++)E(k*(9+j*2),-43+(j%2),.65,.65,'#ad7653');
+  }
+  E(0,-45,2.2,1.8,'#e7ad7a');
+  g.beginPath();g.moveTo(-3,-40);g.quadraticCurveTo(0,-37,4,-40);g.strokeStyle='#965d47';g.lineWidth=1.6;g.stroke();
+  g.restore();
+}
 function render(){g.fillStyle=grad(470,300,580,'#d7e5a4','#77996b');g.fillRect(0,0,W,H);for(let u=0;u<11;u++)for(let v=0;v<11;v++)tile(u,v,['#93b760','#9abd65','#9ab963','#a1bf69'][(u*13+v*7)%4]);for(let q of grass){let [x,y]=P(q.u,q.v);if(q.r<.14){E(x,y,2,1,'#e9d99b');}else if(q.r<.6){L(x,y,x-2,y-4,'#789e52',1);L(x,y,x+2,y-3,'#aecb78',1)}}for(let u=0;u<11;u++){tile(u,6,'#c6ad7d');if(u<4)tile(4,u,'#c6ad7d')}for(let p of plots)crop(p);pond();let items=trees.map(([u,v],i)=>({z:u+v,fn:()=>tree(u,v,i)}));items.push({z:4.8,fn:house},{z:16,fn:coop},{z:player.u+player.v,fn:person});for(let i=0;i<5;i++){let u=7.1+i*.58,v=8.4+(i%2)*.7;items.push({z:u+v,fn:()=>chicken(u,v,i)})}items.sort((a,b)=>a.z-b.z).forEach(o=>o.fn());let [px,py]=P(player.tu,player.tv);if(Math.hypot(player.tu-player.u,player.tv-player.v)>.1){g.strokeStyle='#fff1bc';g.lineWidth=2;g.beginPath();g.ellipse(px,py,12,6,0,0,7);g.stroke()}g.fillStyle='#213c2eaa';g.fillRect(16,16,185,34);g.fillStyle='#fff3cf';g.font='bold 17px Georgia';g.fillText('Dolina Zielonych Wzgórz',24,39);}
 function action(p){if(mode==='plant'){if(p.age>=0)return say('Ta grządka jest już obsiana.');if(!seeds)return say('Brak nasion. Zbierz plony, aby odzyskać nasiona.');p.age=0;seeds--;say('Marchew zasiana. Teraz ją podlej.')}else if(mode==='water'){if(p.age<0)return say('Najpierw zasiej marchew.');if(p.age>=2)return say('Marchew jest gotowa do zbioru!');p.wet=true;say('Podlano. Roślina urośnie następnego dnia.')}else{if(p.age<2)return say('Jeszcze nie czas na zbiory.');p.age=-1;p.wet=false;gold+=8;seeds+=2;say('Zebrano marchew! +8 monet, +2 nasiona.')}stats()}
 c.addEventListener('pointerdown',e=>{let r=c.getBoundingClientRect(),[u,v]=world((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);if(u<0||v<0||u>=11||v>=11)return;let p=plots.find(p=>Math.floor(u)===p.u&&Math.floor(v)===p.v);player.tu=p?p.u+.5:u;player.tv=p?p.v+.5:v;pending=p?{p,mode}:null});document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(k=>k.classList.toggle('active',k===b));say({plant:'Wybierz pustą grządkę.',water:'Wybierz obsianą grządkę.',harvest:'Wybierz dojrzałą marchew.'}[mode])});$('#next').onclick=()=>{day++;for(let p of plots){if(p.wet&&p.age>=0)p.age=Math.min(2,p.age+1);p.wet=false}stats();say('Nowy dzień! Podlane rośliny urosły.');};let prev=0;function frame(t){let dt=Math.min(.05,(t-prev)/1000||0);prev=t;time+=dt;let du=player.tu-player.u,dv=player.tv-player.v,d=Math.hypot(du,dv);if(d>.035){let s=Math.min(d,dt*4);player.u+=du/d*s;player.v+=dv/d*s}else if(pending){let old=mode;mode=pending.mode;action(pending.p);mode=old;pending=null}render();requestAnimationFrame(frame)}stats();requestAnimationFrame(frame);
