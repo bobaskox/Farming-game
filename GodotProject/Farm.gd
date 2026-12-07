@@ -8,6 +8,35 @@ var grass: Array[Vector2] = []
 var day := 1
 var gold := 20
 var seeds := 12
+const MAP_SIZE := 22.0
+const STATIONS := [Vector2(3.8,4.2),Vector2(5.5,6.1),Vector2(2.3,4.25),Vector2(8.1,8.85),Vector2(7.0,9.25),Vector2(9.8,9.25)]
+const STATION_NAMES := ["Orders","Shipping","Home","Coop","Feed","Water"]
+var carrots := 0
+var eggs := 0
+var feed := 8
+var ordered_seeds := 0
+var ordered_feed := 0
+var delivered_seeds := 0
+var delivered_feed := 0
+var shipping_carrots := 0
+var shipping_eggs := 0
+var cash_due := 0
+var nest_eggs := 0
+var fertile_eggs := 0
+var incubating: Array[int] = []
+var chick_ages: Array[int] = []
+var hens := 4
+var fed := 0
+var watered := false
+var trust: Array[int] = [0,0,0,0]
+var petted: Array[bool] = [false,false,false,false]
+var pet_fx := -1
+var pet_until := 0.0
+var feeding_until := 0.0
+var pending_station := -1
+var menu := -1
+var quantity := 1
+var menu_buttons: Array[Dictionary] = []
 var mode := 0
 var pending := -1
 var pending_mode := 0
@@ -81,11 +110,19 @@ func set_joy(pt: Vector2) -> void:
 	joy = ((pt-stick_center())/(37*ui)).limit_length(1.0)
 
 func press(pt: Vector2,id: int) -> void:
+	if menu>=0:
+		for button in menu_buttons:
+			var rect: Rect2=button.rect
+			if rect.has_point(pt):
+				menu_action(int(button.action))
+				return
+		return
 	if work_index >= 0:
 		return
 	if pt.distance_to(stick_center()) < 57*ui and finger == -99:
 		finger=id
 		pending=-1
+		pending_station=-1
 		set_joy(pt)
 		return
 	if pt.distance_to(use_center()) < 43*ui:
@@ -94,7 +131,7 @@ func press(pt: Vector2,id: int) -> void:
 	if pt.y > screen.y-56*ui:
 		var b := clampi(int(pt.x/(screen.x/4)),0,3)
 		if b == 3:
-			next_day()
+			open_menu(6)
 		else:
 			mode=b
 			notice="Selected: "+names[mode]
@@ -102,10 +139,23 @@ func press(pt: Vector2,id: int) -> void:
 	if pt.y < 54*ui or finger != -99:
 		return
 	var uv: Vector2 = scene_3d.screen_to_grid(pt)
-	if uv.x<0 or uv.y<0 or uv.x>=11 or uv.y>=11:
+	if uv.x<0 or uv.y<0 or uv.x>=MAP_SIZE or uv.y>=MAP_SIZE:
 		return
 	target=uv
 	pending=-1
+	pending_station=-1
+	for i in range(STATIONS.size()):
+		var station: Vector2=STATIONS[i]
+		if uv.distance_to(station)<.72:
+			walk_to_station(i,station)
+			return
+	var birds: Array=scene_3d.chickens
+	for i in range(mini(hens,birds.size())):
+		var bird: Node3D=birds[i]
+		var at := Vector2(bird.position.x,bird.position.z)
+		if uv.distance_to(at)<.36:
+			walk_to_station(7+i,at)
+			return
 	for i in range(plots.size()):
 		var grid: Vector2=plots[i]["uv"]
 		if uv.floor()==grid:
@@ -113,7 +163,7 @@ func press(pt: Vector2,id: int) -> void:
 			var approach := (player-center).normalized()
 			if approach.length()<.1:
 				approach=Vector2(1,0)
-			target=(center+approach*.85).clamp(Vector2(.15,.15),Vector2(10.85,10.85))
+			target=(center+approach*.85).clamp(Vector2(.15,.15),Vector2(MAP_SIZE-.15,MAP_SIZE-.15))
 			pending=i
 			pending_mode=mode
 			break
@@ -148,6 +198,11 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var dt := minf(delta,.05)
 	clock += dt
+	if menu>=0:
+		walking=false
+		update_camera(dt)
+		queue_redraw()
+		return
 	if work_index >= 0:
 		walking=false
 		work_elapsed += dt
@@ -168,9 +223,10 @@ func _process(delta: float) -> void:
 	if walking:
 		var direction := Vector2(move.x/39+move.y/24,move.y/24-move.x/39).normalized()
 		player+=direction*4*move.length()*dt
-		player=player.clamp(Vector2(.15,.15),Vector2(10.85,10.85))
+		player=player.clamp(Vector2(.15,.15),Vector2(MAP_SIZE-.15,MAP_SIZE-.15))
 		target=player
 		pending=-1
+		pending_station=-1
 	else:
 		walking=player.distance_to(target)>.035
 		player=player.move_toward(target,4*dt)
@@ -178,6 +234,10 @@ func _process(delta: float) -> void:
 			var index := pending
 			pending=-1
 			start_work(index,pending_mode)
+		elif player.distance_to(target)<.035 and pending_station>=0:
+			var station := pending_station
+			pending_station=-1
+			open_menu(station)
 	var travel := p(player)-p(before)
 	if travel.length()>.05 and work_index<0:
 		facing=travel.normalized()
@@ -236,12 +296,28 @@ func apply_tool(index: int,tool: int) -> void:
 				return
 			bed.age=-1
 			bed.wet=false
-			gold+=8
-			seeds+=2
-			notice="Harvested! +8 gold, +2 seeds."
+			carrots+=3
+			notice="Harvested! +3 carrots in your bag."
 	plots[index]=bed
 
 func use_nearby() -> void:
+	var nearest_station := -1
+	var station_distance := 1.4
+	for i in range(STATIONS.size()):
+		var d := player.distance_to(Vector2(STATIONS[i]))
+		if d<station_distance:
+			station_distance=d
+			nearest_station=i
+	var birds: Array=scene_3d.chickens
+	for i in range(mini(hens,birds.size())):
+		var bird: Node3D=birds[i]
+		var d := player.distance_to(Vector2(bird.position.x,bird.position.z))
+		if d<station_distance and d<.85:
+			station_distance=d
+			nearest_station=7+i
+	if nearest_station>=0:
+		open_menu(nearest_station)
+		return
 	var nearest := -1
 	var distance := 1.45
 	for i in range(plots.size()):
@@ -256,6 +332,30 @@ func use_nearby() -> void:
 	pending=-1
 	start_work(nearest,mode)
 
+func walk_to_station(index: int,at: Vector2) -> void:
+	var approach := (player-at).normalized()
+	if approach.length()<.1:
+		approach=Vector2(1,0)
+	target=(at+approach*.55).clamp(Vector2(.15,.15),Vector2(MAP_SIZE-.15,MAP_SIZE-.15))
+	pending=-1
+	pending_station=index
+
+func open_menu(index: int) -> void:
+	menu=index
+	quantity=1
+	target=player
+	joy=Vector2.ZERO
+	finger=-99
+	walking=false
+	pending=-1
+	pending_station=-1
+	queue_redraw()
+
+func close_menu() -> void:
+	menu=-1
+	menu_buttons.clear()
+	queue_redraw()
+
 func next_day() -> void:
 	if work_index>=0:
 		return
@@ -264,250 +364,177 @@ func next_day() -> void:
 		if bed.wet and bed.age>=0:
 			bed.age=mini(2,bed.age+1)
 		bed.wet=false
-	notice="New day! Watered plants grew."
+	delivered_seeds+=ordered_seeds
+	delivered_feed+=ordered_feed
+	ordered_seeds=0
+	ordered_feed=0
+	cash_due+=shipping_carrots*5+shipping_eggs*4
+	shipping_carrots=0
+	shipping_eggs=0
+	if watered:
+		var produced := mini(fed,hens)
+		nest_eggs+=produced
+		# A rooster lives in the yard. One egg per cared-for day can hatch.
+		if produced>0:
+			fertile_eggs+=1
+	fed=0
+	watered=false
+	for i in range(petted.size()):
+		petted[i]=false
+	for i in range(chick_ages.size()-1,-1,-1):
+		chick_ages[i]+=1
+		if chick_ages[i]>=3:
+			chick_ages.remove_at(i)
+			hens+=1
+			trust.append(0)
+			petted.append(false)
+	for i in range(incubating.size()-1,-1,-1):
+		incubating[i]-=1
+		if incubating[i]<=0:
+			incubating.remove_at(i)
+			chick_ages.append(0)
+	notice="Good morning! Collect deliveries, earnings and eggs."
 
-func oval(at: Vector2,radii: Vector2,color: Color) -> void:
-	var points := PackedVector2Array()
-	for i in range(32):
-		var a := TAU*i/32.0
-		points.append(at+Vector2(cos(a),sin(a))*radii)
-	draw_colored_polygon(points,color)
-
-func tile(uv: Vector2,color: Color,margin: float=0.0) -> void:
-	draw_colored_polygon(PackedVector2Array([p(uv+Vector2(margin,margin)),p(uv+Vector2(1-margin,margin)),p(uv+Vector2(1-margin,1-margin)),p(uv+Vector2(margin,1-margin))]),color)
-
-func tree(at: Vector2,index: int) -> void:
-	oval(at+Vector2(6,4),Vector2(40,15),Color("#597748"))
-	draw_line(at,at+Vector2(-3,-65),Color("#775036"),13,true)
-	draw_line(at+Vector2(-2,-24),at+Vector2(18,-52),Color("#9a7046"),6,true)
-	oval(at+Vector2(-19,-56),Vector2(32,32),Color("#477b41"))
-	oval(at+Vector2(17,-61),Vector2(34,34),Color("#629449"))
-	oval(at+Vector2(-3,-82),Vector2(38,33),Color("#90b95b"))
-	oval(at+Vector2(-15,-94),Vector2(22,16),Color("#b2cb73"))
-	if index%2==0:
-		for i in range(6):
-			var a := i*2.4
-			var fruit := at+Vector2(cos(a)*26,-66+sin(a)*20)
-			draw_circle(fruit,4.5,Color("#c55738"))
-			draw_circle(fruit-Vector2(1,1),1.5,Color("#ffb56d"))
-
-func house(at: Vector2) -> void:
-	oval(at+Vector2(0,25),Vector2(116,40),Color("#597748"))
-	oval(at-Vector2(0,18),Vector2(118,78),Color("#557b41"))
-	oval(at-Vector2(9,24),Vector2(110,72),Color("#99b85e"))
-	oval(at+Vector2(0,3),Vector2(91,51),Color("#896542"))
-	oval(at,Vector2(84,46),Color("#dbb77d"))
-	draw_rect(Rect2(at+Vector2(47,-108),Vector2(23,51)),Color("#988675"))
-	draw_rect(Rect2(at+Vector2(43,-113),Vector2(31,9)),Color("#c9b9a2"))
-	oval(at+Vector2(-14,8),Vector2(35,39),Color("#745033"))
-	oval(at+Vector2(-14,8),Vector2(29,33),Color("#5e864e"))
-	for i in range(-2,3):
-		var x := i*9.0
-		var h := sqrt(29.0*29-x*x)
-		draw_line(at+Vector2(-14+x,8-h),at+Vector2(-14+x,8+h),Color("#426640"),2)
-	draw_circle(at+Vector2(-3,9),4,Color("#f3c76e"))
-	for x in [-59,57]:
-		var w := at+Vector2(x,-2)
-		draw_circle(w,18,Color("#795337"))
-		draw_circle(w,14,Color("#f4cd80"))
-		draw_line(w-Vector2(13,0),w+Vector2(13,0),Color("#987047"),3)
-		draw_line(w-Vector2(0,13),w+Vector2(0,13),Color("#987047"),3)
-	for i in range(10):
-		var f := at+Vector2(-83+i*18,39+sin(i)*3)
-		oval(f,Vector2(10,6),Color("#527640"))
-		draw_circle(f-Vector2(0,5),4,Color("#e79ca6") if i%2==0 else Color("#f4d576"))
-	for i in range(3):
-		oval(at+Vector2(-14,47+i*8),Vector2(23+i*3,5),Color("#c6b28b"))
-
-func pond(at: Vector2) -> void:
-	oval(at,Vector2(80,35),Color("#aab68e"))
-	oval(at,Vector2(72,29),Color("#599c9c"))
-	oval(at-Vector2(9,5),Vector2(52,19),Color("#8fcac0"))
-	for i in range(6):
-		var a := i*2.4
-		oval(at+Vector2(cos(a)*76,sin(a)*30),Vector2(8,5),Color("#c7bfa1"))
-	for i in range(4):
-		var q := at+Vector2(-34+i*22,sin(i*2)*12)
-		oval(q,Vector2(10,5),Color("#6b9b4e"))
-		if i%2==0:
-			draw_circle(q-Vector2(0,3),4,Color("#f1afc5"))
-
-func coop(at: Vector2) -> void:
-	oval(at,Vector2(45,18),Color("#597748"))
-	draw_colored_polygon(PackedVector2Array([at+Vector2(-35,-60),at+Vector2(4,-42),at+Vector2(4,8),at+Vector2(-35,-13)]),Color("#d2a164"))
-	draw_colored_polygon(PackedVector2Array([at+Vector2(4,-42),at+Vector2(35,-60),at+Vector2(35,-9),at+Vector2(4,8)]),Color("#8f633f"))
-	draw_colored_polygon(PackedVector2Array([at+Vector2(-48,-60),at+Vector2(-7,-99),at+Vector2(48,-67),at+Vector2(4,-41)]),Color("#9f593a"))
-	draw_line(at+Vector2(-7,-99),at+Vector2(48,-67),Color("#74432f"),5)
-	oval(at+Vector2(-14,-26),Vector2(10,16),Color("#4c3b28"))
-	draw_line(at+Vector2(-14,-14),at+Vector2(-28,21),Color("#c3a06d"),13)
-
-func chicken(at: Vector2,index: int) -> void:
-	oval(at,Vector2(11,5),Color("#597748"))
-	oval(at-Vector2(0,8),Vector2(11,8),Color("#f0e2c9") if index%2==0 else Color("#b87543"))
-	draw_circle(at+Vector2(8,-16),6,Color("#f6e8ce"))
-	draw_circle(at+Vector2(8,-22),3,Color("#bf5039"))
-	draw_circle(at+Vector2(10,-17),1.2,Color("#49362b"))
-	draw_line(at+Vector2(13,-16),at+Vector2(19,-15),Color("#e5aa49"),3)
-
-func crop(bed: Dictionary) -> void:
-	var uv: Vector2=bed.uv
-	tile(uv,Color("#694934") if bed.wet else Color("#a87349"),.06)
-	for i in range(3):
-		draw_line(p(uv+Vector2(.17+i*.3,.12)),p(uv+Vector2(.17+i*.3,.88)),Color("#805635"),2)
-	if bed.age<0:
-		return
-	for a in [.28,.70]:
-		for b in [.25,.70]:
-			var q := p(uv+Vector2(a,b))
-			var h: float=5+bed.age*5
-			draw_line(q,q-Vector2(0,h),Color("#3b773b"),2)
-			oval(q+Vector2(-4,-h+2),Vector2(5,3),Color("#74ae4c"))
-			oval(q+Vector2(4,-h),Vector2(5,3),Color("#97c85d"))
-			if bed.age==2:
-				draw_colored_polygon(PackedVector2Array([q+Vector2(-4,-1),q+Vector2(4,-1),q+Vector2(1,8)]),Color("#ed913e"))
-
-func person(at: Vector2) -> void:
-	# Facing is screen-space; the rear and side poses have distinct silhouettes.
-	var side := absf(facing.x)>.48
-	var back := facing.y<-.48
-	var sign_x := -1.0 if facing.x<0 else 1.0
-	var stride := sin(walk_phase)*5.5 if walking else 0.0
-	var bounce := absf(stride)*.52 if walking else sin(clock*2)*.7
-	var progress := clampf(work_elapsed/work_duration,0,1) if work_index>=0 else 0.0
-	var bend := sin(progress*PI) if work_index>=0 else 0.0
-	var crouch := bend*(5.0 if work_tool==1 else 12.0)
-	var lean := facing*bend*8
-	oval(at+Vector2(5,3),Vector2(22,9),Color("#597748"))
-	for k in [-1,1]:
-		var step_vec: Vector2 = facing*stride*float(k)
-		var foot: Vector2 = at+Vector2(float(k)*(6.0 if side else 10.0),0)+step_vec
-		foot.y-=maxf(0.0,sin(walk_phase)*k)*3.0 if walking else 0.0
-		draw_line(at+Vector2(k*6,-13),foot,Color("#594333"),9,true)
-		oval(foot,Vector2(8 if side else 7,4.5),Color("#b9845f"))
-		oval(foot-Vector2(0,1),Vector2(7 if side else 6,3.8),Color("#e7b98a"))
-	var q := at+lean+Vector2(0,crouch-bounce)
-	var width := 11.0 if side else 15.0
-	var shift := sign_x*5 if side else 0.0
-	# Far arm, tunic and waistcoat.
-	var far := q+Vector2(-13*sign_x,-20)-facing*stride*.7
-	draw_line(q+Vector2(-10*sign_x,-30),far,Color("#ead6ad"),8,true)
-	oval(far,Vector2(5,5),Color("#daa376"))
-	oval(q-Vector2(0,23),Vector2(width,16),Color("#49613d"))
-	oval(q-Vector2(0,24),Vector2(width-1,15),Color("#eedcb8"))
-	if back:
-		oval(q-Vector2(0,23),Vector2(width-1,14),Color("#527448"))
-		draw_line(q-Vector2(0,34),q-Vector2(0,12),Color("#3c5735"),2)
-	else:
-		for k in [-1,1]:
-			oval(q+Vector2(k*width*.55,-23),Vector2(width*.4,13),Color("#527448" if k<0 else "#3d623d"))
-		draw_line(q-Vector2(0,32),q-Vector2(0,15),Color("#ad976e"),1)
-		for i in range(3):
-			draw_circle(q+Vector2(0,-29+i*5),1.2,Color("#886343"))
-	draw_line(q+Vector2(-width*.8,-13),q+Vector2(width*.8,-13),Color("#6a4930"),4)
-	if not back:
-		draw_circle(q+Vector2(shift*.3,-13),3,Color("#e5bf74"))
-	else:
-		oval(q+Vector2(7,-20),Vector2(7,8),Color("#92623e"))
-	# Near arm follows the stride or performs the selected tool animation.
-	var hand := q+Vector2(16*sign_x,-17)+facing*stride*.9
-	if work_index>=0:
-		var reach := (work_position-at).limit_length(23.0)
-		if reach.length()<3:
-			reach=facing*16
-		hand=q+Vector2(0,-22)+reach*(.45+.55*bend)
-		if work_tool==2:
-			hand.y-=sin(progress*PI)*17
-	draw_line(q+Vector2(10*sign_x,-30),hand,Color("#e7d0a6"),9,true)
-	oval(hand,Vector2(5,5.5),Color("#daa376"))
-	# Oversized head: profile, front and rear variants.
-	var head := q+Vector2(shift,-50)
-	var hw := 17.0 if side else 20.0
-	for k in [-1,1]:
-		if side and k==sign_x:
-			continue
-		draw_colored_polygon(PackedVector2Array([head+Vector2(k*(hw-4),-5),head+Vector2(k*(hw+6),-10),head+Vector2(k*(hw+2),5),head+Vector2(k*(hw-4),8)]),Color("#e7b18a"))
-	oval(head,Vector2(hw,20),Color("#805438"))
-	if not back:
-		oval(head+Vector2(shift*.45,2),Vector2(hw-2,17),Color("#edbe91"))
-		if side:
-			oval(head+Vector2(sign_x*(hw-1),3),Vector2(5,4),Color("#e5ac7e"))
-	else:
-		oval(head+Vector2(0,2),Vector2(hw-1,19),Color("#805438"))
-		for i in range(7):
-			var curl := head+Vector2(-12+(i%4)*8,4+(i/4)*9)
-			oval(curl,Vector2(5,6),Color("#956a43"))
-	for i in range(9):
-		var curl := head+Vector2(-hw*.8+i*hw*.2,-12-5*sin(i*PI/8))
-		oval(curl,Vector2(6,7),Color("#785136"))
-		oval(curl-Vector2(1,2),Vector2(4,5),Color("#ad8054"))
-	if not back:
-		var blink := fmod(clock,4.8)>4.65
-		for k in [-1,1]:
-			if side and k!=sign_x:
-				continue
-			var eye := head+Vector2(k*7+shift*.5,1)
-			if blink:
-				draw_line(eye-Vector2(3,0),eye+Vector2(3,0),Color("#57402e"),2)
+func menu_action(action: int) -> void:
+	match action:
+		-1: close_menu()
+		-2: quantity=maxi(1,quantity-1)
+		-3: quantity=mini(99,quantity+1)
+		10,11:
+			var count := mini(quantity,gold/2)
+			if count<=0:
+				notice="Not enough gold."
 			else:
-				oval(eye,Vector2(4,5),Color("#fff6dc"))
-				oval(eye+Vector2(facing.x*1.1,.5),Vector2(2.7,4),Color("#473629"))
-				draw_circle(eye-Vector2(.4,1),1.1,Color.WHITE)
-			oval(head+Vector2(k*12,7),Vector2(4,2.4),Color("#e7a08a"))
-		draw_arc(head+Vector2(shift*.7,8),4,.35,PI-.35,12,Color("#965d47"),1.5,true)
-	if work_index>=0:
-		draw_tool(hand,progress)
+				gold-=count*2
+				if action==10:
+					ordered_seeds+=count
+				else:
+					ordered_feed+=count
+				notice="Ordered %d. Delivery tomorrow." % count
+		12:
+			seeds+=delivered_seeds
+			feed+=delivered_feed
+			delivered_seeds=0
+			delivered_feed=0
+			notice="Deliveries collected."
+		20:
+			var count := mini(carrots,quantity)
+			carrots-=count
+			shipping_carrots+=count
+			notice="Packed %d carrots." % count
+		21:
+			var count := mini(eggs,quantity)
+			eggs-=count
+			shipping_eggs+=count
+			notice="Packed %d eggs." % count
+		22:
+			gold+=cash_due
+			cash_due=0
+			notice="Sales earnings collected."
+		30:
+			close_menu()
+			next_day()
+		40:
+			eggs+=nest_eggs
+			nest_eggs=0
+			fertile_eggs=0
+			notice="Eggs collected."
+		41:
+			if fertile_eggs>0 and nest_eggs>0 and hens+incubating.size()+chick_ages.size()<8:
+				fertile_eggs-=1
+				nest_eggs-=1
+				incubating.append(3)
+				notice="Egg incubating for 3 days."
+			else:
+				notice="No fertile egg or coop is full."
+		50:
+			var count := mini(feed,maxi(0,hens-fed))
+			feed-=count
+			fed+=count
+			if count>0:
+				feeding_until=clock+5
+			notice="Fed %d hens. %d/%d today." % [count,fed,hens]
+		60:
+			watered=true
+			notice="Fresh water for the flock."
+		70:
+			var i := menu-7
+			if i>=0 and i<hens and not petted[i]:
+				petted[i]=true
+				trust[i]=mini(10,trust[i]+1)
+				pet_fx=i
+				pet_until=clock+2
+				notice="Hen feels loved!"
+				close_menu()
+			else:
+				notice="Already petted today."
+	queue_redraw()
 
-func draw_tool(hand: Vector2,progress: float) -> void:
-	var side := -1.0 if work_position.x<hand.x else 1.0
-	if work_tool==0:
-		oval(hand+Vector2(-side*4,5),Vector2(6,8),Color("#a77c49"))
-		draw_line(hand+Vector2(-7,1),hand+Vector2(2,1),Color("#e5c080"),2)
-	elif work_tool==1:
-		var can := hand+Vector2(side*6,7)
-		oval(can,Vector2(12,9),Color("#456f80"))
-		oval(can-Vector2(2,2),Vector2(10,7),Color("#81aab0"))
-		draw_arc(can-Vector2(side*9,2),7,0,TAU,16,Color("#628f99"),3,true)
-		draw_line(can+Vector2(side*7,1),can+Vector2(side*20,7),Color("#6b969e"),5,true)
-		oval(can+Vector2(side*21,8),Vector2(4,3),Color("#bed0c4"))
-	elif work_tool==2:
-		# A carrot rises from the ground into the farmer's hand.
-		if progress>.42:
-			var carrot := hand+Vector2(0,-3)
-			draw_colored_polygon(PackedVector2Array([carrot+Vector2(-5,-6),carrot+Vector2(5,-6),carrot+Vector2(1,12)]),Color("#ed913e"))
-			for k in [-1,1]:
-				draw_line(carrot-Vector2(0,5),carrot+Vector2(k*5,-16),Color("#72a94f"),3,true)
+func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> void:
+	draw_rect(rect,Color("#d5aa66") if enabled else Color("#526454"))
+	var color := Color("#392c1c") if enabled else Color("#b2b9a2")
+	draw_string(font,rect.position+Vector2(9*ui,rect.size.y*.65),label,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-12*ui,int(14*ui),color)
+	if enabled:
+		menu_buttons.append({"rect":rect,"action":action})
 
-func work_effects() -> void:
-	if work_index<0:
-		return
-	var progress := clampf(work_elapsed/work_duration,0,1)
-	if progress<.25:
-		return
-	var center := work_position
-	if work_tool==0:
-		for i in range(7):
-			var t := clampf((progress-.25)*1.6-i*.04,0,1)
-			var start := p(player)+Vector2(0,-27)
-			var end := center+Vector2(cos(i*2.4)*12,sin(i*2.4)*8)
-			var point := start.lerp(end,t)+Vector2(0,-sin(t*PI)*19)
-			if t>0 and t<1:
-				draw_circle(point,2.1,Color("#e4c078"))
-	elif work_tool==1:
-		for i in range(14):
-			var t := fmod(progress*2.7+i*.071,1.0)
-			var start := p(player)+Vector2(facing.x*20,-18)
-			var end := center+Vector2(cos(i*2.4)*15,sin(i*2.4)*10)
-			var point := start.lerp(end,t)+Vector2(0,-sin(t*PI)*14)
-			draw_line(point,point+Vector2(1,4),Color("#a5e3f5"),2,true)
-		if progress>.55:
-			draw_arc(center,5+(progress-.55)*26,0,TAU,24,Color(0.65,0.87,0.91,1-progress),2,true)
-	else:
-		for i in range(8):
-			var t := clampf((progress-.35)*1.6,0,1)
-			var point := center+Vector2(cos(i*TAU/8)*t*28,sin(i*TAU/8)*t*15-16*sin(t*PI))
-			draw_circle(point,2.5*(1-t),Color("#e6bc76"))
-		if progress>.62:
-			draw_string(font,center+Vector2(-22,-34-(progress-.62)*38),"+8 gold",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#fff0a0"))
+func draw_menu() -> void:
+	menu_buttons.clear()
+	draw_rect(Rect2(Vector2.ZERO,screen),Color(0,0,0,.60))
+	var w := minf(screen.x-24*ui,440*ui)
+	var h := minf(screen.y-30*ui,390*ui)
+	var origin := (screen-Vector2(w,h))*.5
+	draw_rect(Rect2(origin,Vector2(w,h)),Color("#263f31"))
+	draw_rect(Rect2(origin,Vector2(w,h)),Color("#c6ae76"),false,2)
+	var title := "Backpack"
+	if menu<6:
+		title=STATION_NAMES[menu]
+	elif menu>=7:
+		title="Hen %d" % (menu-6)
+	label_at(title,origin+Vector2(13,25)*ui,20)
+	menu_button(Rect2(origin+Vector2(w-45*ui,7*ui),Vector2(37,34)*ui),"X",-1)
+	var details: Array[String]=[]
+	var rows: Array[Dictionary]=[]
+	var qty_needed := menu==0 or menu==1
+	match menu:
+		0:
+			details=["Gold: %d | Orders arrive tomorrow" % gold,"Pending: %d seeds, %d feed" % [ordered_seeds,ordered_feed],"Ready: %d seeds, %d feed" % [delivered_seeds,delivered_feed]]
+			rows=[{"text":"Order seeds - 2 gold each","id":10,"ok":gold>=2},{"text":"Order feed - 2 gold each","id":11,"ok":gold>=2},{"text":"Collect delivery","id":12,"ok":delivered_seeds+delivered_feed>0}]
+		1:
+			details=["Carrots: %d | Eggs: %d" % [carrots,eggs],"Packed: %d carrots, %d eggs" % [shipping_carrots,shipping_eggs],"Ready to collect: %d gold" % cash_due]
+			rows=[{"text":"Ship carrots - 5 gold each","id":20,"ok":carrots>0},{"text":"Ship eggs - 4 gold each","id":21,"ok":eggs>0},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
+		2:
+			details=["Day %d" % day,"Sleep to grow watered crops.","Orders, sales and eggs update at dawn."]
+			rows=[{"text":"Sleep until tomorrow","id":30,"ok":true}]
+		3:
+			details=["Hens: %d | Rooster: 1" % hens,"Eggs: %d | Fertile: %d" % [nest_eggs,fertile_eggs],"Incubating: %d | Chicks: %d" % [incubating.size(),chick_ages.size()]]
+			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":fertile_eggs>0 and hens+incubating.size()+chick_ages.size()<8},{"text":"Collect all remaining eggs","id":40,"ok":nest_eggs>0}]
+		4:
+			details=["Feed in bag: %d" % feed,"Fed today: %d/%d" % [fed,hens],"Fed hens need water to lay eggs."]
+			rows=[{"text":"Feed hungry hens","id":50,"ok":feed>0 and fed<hens}]
+		5:
+			details=["Water: "+("Fresh" if watered else "Empty"),"Refill once every morning."]
+			rows=[{"text":"Fill water trough","id":60,"ok":not watered}]
+		6:
+			details=["Gold: %d" % gold,"Seeds: %d    Carrots: %d" % [seeds,carrots],"Feed: %d    Eggs: %d" % [feed,eggs],"Visit the mailbox to order supplies.","Visit the shipping crate to sell.","Sleep at the house to advance the day."]
+		_:
+			var i := menu-7
+			if i>=0 and i<hens:
+				details=["Trust: %d/10" % trust[i],"Pet your hen once a day."]
+				rows=[{"text":"Pet hen","id":70,"ok":not petted[i]}]
+	var y := origin.y+51*ui
+	for detail in details:
+		draw_string(font,Vector2(origin.x+12*ui,y),detail,HORIZONTAL_ALIGNMENT_LEFT,w-24*ui,int(13*ui),Color("#fff2cf"))
+		y+=21*ui
+	if qty_needed:
+		menu_button(Rect2(Vector2(origin.x+12*ui,y),Vector2(42,33)*ui),"-",-2)
+		label_at("Qty: %d" % quantity,Vector2(origin.x+66*ui,y+22*ui),14)
+		menu_button(Rect2(Vector2(origin.x+w-54*ui,y),Vector2(42,33)*ui),"+",-3)
+		y+=40*ui
+	var row_height := minf(38*ui,(origin.y+h-y-34*ui)/maxi(1,rows.size()))
+	for row in rows:
+		menu_button(Rect2(Vector2(origin.x+12*ui,y),Vector2(w-24*ui,maxf(22*ui,row_height-4*ui))),row.text,row.id,row.ok)
+		y+=row_height
+	draw_string(font,origin+Vector2(12*ui,h-12*ui),notice,HORIZONTAL_ALIGNMENT_LEFT,w-24*ui,int(10*ui),Color("#e5c992"))
 
 func label_at(text: String,at: Vector2,size: float=14.0,color: Color=Color("#fff2cf")) -> void:
 	draw_string(font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,int(size*ui),color)
@@ -519,7 +546,7 @@ func _draw() -> void:
 	if work_index>=0 and work_tool==2 and work_applied:
 		var uv: Vector2=plots[work_index].uv+Vector2(.5,.5)
 		var point: Vector2=scene_3d.grid_to_screen(uv)
-		label_at("+8 gold",point-Vector2(22,44+(work_elapsed/work_duration)*22),14,Color("#fff0a0"))
+		label_at("+3 carrots",point-Vector2(22,44+(work_elapsed/work_duration)*22),14,Color("#fff0a0"))
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0,0,screen.x,54*ui),Color("#243e2f"))
 	label_at("GREENHILL FARM",Vector2(10,18)*ui,14)
@@ -534,4 +561,21 @@ func _draw() -> void:
 		var width := screen.x/4
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
 		draw_rect(rect,Color("#d5aa66") if i==mode else Color("#304e3a"))
-		label_at(names[i] if i<3 else "Next day",rect.position+Vector2(7*ui,30*ui),13,Color("#382a1a") if i==mode else Color("#fff2cf"))
+		label_at(names[i] if i<3 else "Bag",rect.position+Vector2(7*ui,30*ui),13,Color("#382a1a") if i==mode else Color("#fff2cf"))
+
+	if is_instance_valid(scene_3d):
+		for i in range(STATIONS.size()):
+			var at: Vector2=scene_3d.grid_to_screen(STATIONS[i])
+			if at.x>0 and at.x<screen.x and at.y>75*ui and at.y<screen.y-150*ui:
+				var pos := at-Vector2(22,25)*ui
+				draw_rect(Rect2(pos-Vector2(3,13)*ui,Vector2(68,18)*ui),Color(0.13,.24,.17,.85))
+				label_at(STATION_NAMES[i],pos,10)
+		if pet_fx>=0 and clock<pet_until and pet_fx<scene_3d.chickens.size():
+			var bird: Node3D=scene_3d.chickens[pet_fx]
+			var at: Vector2=scene_3d.grid_to_screen(Vector2(bird.position.x,bird.position.z))
+			var center := at-Vector2(0,40+(2-(pet_until-clock))*14)*ui
+			draw_circle(center+Vector2(-4,-2)*ui,5*ui,Color("#e8788c"))
+			draw_circle(center+Vector2(4,-2)*ui,5*ui,Color("#e8788c"))
+			draw_colored_polygon(PackedVector2Array([center+Vector2(-8,0)*ui,center+Vector2(8,0)*ui,center+Vector2(0,10)*ui]),Color("#e8788c"))
+	if menu>=0:
+		draw_menu()
