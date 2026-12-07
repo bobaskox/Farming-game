@@ -29,7 +29,7 @@ var offset := Vector2.ZERO
 var screen := Vector2(960,650)
 var ui := 1.0
 var font: Font
-const World3D = preload("res://FarmWorld3D.gd")
+const FarmWorldScript = preload("res://FarmWorld3D.gd")
 var scene_3d: Node3D
 var names := ["Sow","Water","Harvest"]
 
@@ -42,7 +42,7 @@ func _ready() -> void:
 	for u in range(5,9):
 		for v in range(3,6):
 			plots.append({"uv":Vector2(u,v),"age":-1,"wet":false})
-	scene_3d=World3D.new()
+	scene_3d=FarmWorldScript.new()
 	add_child(scene_3d)
 	scene_3d.setup(self)
 	update_camera()
