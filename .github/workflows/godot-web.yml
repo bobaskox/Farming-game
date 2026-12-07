@@ -307,6 +307,54 @@ jobs:
               crop_farm.scene_3d.update_scene(.05)
               check(crop_farm.day_phase()=="Daylight" and is_equal_approx(crop_farm.scene_3d.daylight.light_energy,day_energy), "Morning restores daylight")
               crop_farm.queue_free()
+              await process_frame
+              var pig_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(pig_farm)
+              check(pig_farm.pig_data.size()==1 and pig_farm.scene_3d.pigs.size()==1, "Starter piglet and model")
+              check(pig_farm.flock_size()==7 and pig_farm.reserved_places()==7, "Pig pen independent from coop")
+              pig_farm.gold=100
+              pig_farm.order_pig()
+              pig_farm.order_pig()
+              pig_farm.order_pig()
+              pig_farm.order_pig()
+              check(pig_farm.ordered_pigs==3 and pig_farm.gold==10, "Reserve pig capacity and charge exactly once")
+              pig_farm.next_day()
+              pig_farm.scene_3d.update_scene(.05)
+              check(pig_farm.pig_data.size()==4 and pig_farm.ordered_pigs==0 and pig_farm.scene_3d.pigs.size()==4, "Piglets delivered next day")
+              pig_farm.player=pig_farm.PIG_PEN_POSITION+Vector2(0,.7)
+              pig_farm.use_nearby()
+              check(pig_farm.menu==pig_farm.PIG_PEN_MENU, "Pig pen reachable")
+              pig_farm.feed=9
+              pig_farm.menu_action(99)
+              check(pig_farm.pig_feed_reserve==8 and pig_farm.feed==1 and pig_farm.stored_feed==0, "Separate pig feed reserve")
+              pig_farm.menu_action(99)
+              check(pig_farm.feed==1 and pig_farm.pig_feed_reserve==8, "No overfill")
+              pig_farm.menu_action(100)
+              pig_farm.open_menu(pig_farm.PIG_MENU_BASE)
+              pig_farm.menu_action(70)
+              check(pig_farm.pig_data[0].trust==1, "Pet piglet")
+              pig_farm.next_day()
+              check(pig_farm.pig_data[0].growth==1 and pig_farm.pig_data[0].trust==1 and pig_farm.feed==1, "Sleep settles pig care without waiting")
+              pig_farm.feed=8
+              pig_farm.refill_pigs()
+              pig_farm.next_day()
+              check(pig_farm.pig_data[0].growth==1 and pig_farm.pig_data[0].trust==0, "Missing water stalls growth and reduces trust")
+              for i in range(5):
+                  pig_farm.feed=8
+                  pig_farm.refill_pigs()
+                  pig_farm.menu_action(100)
+                  pig_farm.next_day()
+              check(pig_farm.pig_data[0].growth==6 and pig_farm.pig_sale_price(0)==75, "Adult after six cared days")
+              pig_farm.open_menu(pig_farm.SELL_PIGS_MENU)
+              pig_farm.menu_action(110)
+              check(pig_farm.pig_data.size()==3 and pig_farm.gold==85 and pig_farm.scene_3d.pigs.size()==3, "Individual adult sale")
+              pig_farm.open_menu(pig_farm.PIG_MENU_BASE)
+              await process_frame
+              pig_farm.open_menu(pig_farm.PIG_PEN_MENU)
+              await process_frame
+              pig_farm.open_menu(pig_farm.SELL_PIGS_MENU)
+              await process_frame
+              pig_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
