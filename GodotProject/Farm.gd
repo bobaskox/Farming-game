@@ -196,7 +196,9 @@ func _ready() -> void:
 	ania.male=false
 	ania.custom_name=true
 	ania.protected=true
+	ania.special_ania=true
 	pig_data.append(ania)
+	pig_data.append(new_pig())
 	setup_rename_dialog()
 	setup_crow_audio()
 	setup_flock_audio()
@@ -591,6 +593,7 @@ func new_pig() -> Dictionary:
 	record.growth=0
 	record.fed=false
 	record.protected=false
+	record.special_ania=false
 	return record
 
 func pig_sale_price(index: int) -> int:
