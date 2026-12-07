@@ -9,7 +9,7 @@ var day := 1
 var gold := 20
 var seeds := 12
 const MAP_SIZE := 22.0
-const STATIONS := [Vector2(3.8,4.2),Vector2(5.5,6.1),Vector2(2.3,4.25),Vector2(8.1,8.85),Vector2(7.0,9.25),Vector2(9.8,9.25)]
+const STATIONS := [Vector2(3.8,4.2),Vector2(5.5,7.6),Vector2(2.3,4.25),Vector2(8.1,8.85),Vector2(7.0,9.25),Vector2(9.8,9.25)]
 const STATION_NAMES := ["Orders","Shipping","Home","Coop","Feed","Water"]
 var carrots := 0
 var eggs := 0
@@ -53,7 +53,7 @@ var work_duration := 1.0
 var work_applied := false
 var work_position := Vector2.ZERO
 var clock := 0.0
-var notice := "Drag on the left to move. USE to interact."
+var notice := "Drag in lower third to move. USE to interact."
 var view_scale := 1.0
 var offset := Vector2.ZERO
 var screen := Vector2(960,650)
@@ -157,8 +157,8 @@ func press(pt: Vector2,id: int) -> void:
 			mode=b
 			notice="Selected: "+names[mode]
 		return
-	# Floating stick owns the first touch on the left playable area.
-	if pt.x<screen.x*.5 and pt.y>=54*ui and finger==-99:
+	# Floating stick starts anywhere across the bottom third, outside HUD buttons.
+	if pt.y>=screen.y*2.0/3.0 and pt.y<=screen.y-56*ui and finger==-99:
 		finger=id
 		joy_origin=pt
 		joy=Vector2.ZERO
@@ -296,36 +296,37 @@ func apply_tool(index: int,tool: int) -> void:
 	plots[index]=bed
 
 func use_nearby() -> void:
+	# All nearby objects compete by distance, not by category priority.
 	var nearest_station := -1
-	var station_distance := 1.4
-	for i in range(STATIONS.size()):
-		var d := player.distance_to(Vector2(STATIONS[i]))
-		if d<station_distance:
-			station_distance=d
-			nearest_station=i
-	var birds: Array=scene_3d.chickens
-	for i in range(mini(hens,birds.size())):
-		var bird: Node3D=birds[i]
-		var d := player.distance_to(Vector2(bird.position.x,bird.position.z))
-		if d<station_distance and d<.85:
-			station_distance=d
-			nearest_station=7+i
-	if nearest_station>=0:
-		open_menu(nearest_station)
-		return
-	var nearest := -1
+	var nearest_plot := -1
 	var distance := 1.45
 	for i in range(plots.size()):
 		var uv: Vector2=plots[i].uv
 		var d := player.distance_to(uv+Vector2(.5,.5))
-		if d<=distance:
+		if d<distance:
 			distance=d
-			nearest=i
-	if nearest<0:
-		notice="Move closer to a plot."
-		return
-	pending=-1
-	start_work(nearest,mode)
+			nearest_plot=i
+	for i in range(STATIONS.size()):
+		var d := player.distance_to(Vector2(STATIONS[i]))
+		if d<distance and d<1.10:
+			distance=d
+			nearest_station=i
+			nearest_plot=-1
+	var birds: Array=scene_3d.chickens
+	for i in range(mini(hens,birds.size())):
+		var bird: Node3D=birds[i]
+		var d := player.distance_to(Vector2(bird.position.x,bird.position.z))
+		if d<distance and d<.85:
+			distance=d
+			nearest_station=7+i
+			nearest_plot=-1
+	if nearest_station>=0:
+		open_menu(nearest_station)
+	elif nearest_plot>=0:
+		pending=-1
+		start_work(nearest_plot,mode)
+	else:
+		notice="Move closer to a plot or object."
 
 func open_menu(index: int) -> void:
 	menu=index
