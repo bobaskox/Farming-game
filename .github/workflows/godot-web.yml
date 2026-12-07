@@ -271,6 +271,7 @@ jobs:
               check(crop_farm.wheat==4 and crop_farm.plots[0].age==-1, "Harvest four wheat")
               crop_farm.apply_tool(0,2)
               check(crop_farm.wheat==4, "No repeated harvest")
+              crop_farm.close_menu()
               crop_farm.player=crop_farm.MILL_POSITION+Vector2(0,.7)
               crop_farm.use_nearby()
               check(crop_farm.menu==crop_farm.MILL_MENU, "Mill reachable")
@@ -337,6 +338,7 @@ jobs:
               check(pig_farm.pig_data.size()==4 and pig_farm.ordered_pigs==0 and pig_farm.scene_3d.pigs.size()==4, "Piglets delivered next day")
               for i in range(1,4):
                   check(not pig_farm.pig_data[i].special_ania and not pig_farm.scene_3d.pigs[i].head.has_node("AniaRibbon"), "Ordinary and purchased pigs never have bows")
+              pig_farm.close_menu()
               pig_farm.player=pig_farm.PIG_PEN_POSITION+Vector2(0,.7)
               pig_farm.use_nearby()
               check(pig_farm.menu==pig_farm.PIG_PEN_MENU, "Pig pen reachable")
@@ -492,6 +494,55 @@ jobs:
                   breeding_farm.open_menu(m)
                   await process_frame
               breeding_farm.queue_free()
+              await process_frame
+              var field_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(field_farm)
+              field_farm.player=Vector2(7.5,7.15)
+              field_farm.mode=0
+              var reachable: int=field_farm.nearest_work_plot()
+              check(reachable>=0 and field_farm.player.distance_to(Vector2(field_farm.plots[reachable].uv)+Vector2(.5,.5))>1.45, "Sow from outside previous reach")
+              var start_seeds: int=field_farm.seeds
+              var use_pt: Vector2=field_farm.use_center()
+              field_farm.press(use_pt,7)
+              for i in range(90):
+                  field_farm._process(.05)
+              check(field_farm.seeds==start_seeds-3 and field_farm.nearest_work_plot()==-1 and field_farm.work_index==-1, "Holding USE plants only three nearby beds, no movement")
+              check(field_farm.player==Vector2(7.5,7.15), "No need to stand on plot")
+              field_farm.release(7)
+              field_farm.mode=1
+              var first_water: int=field_farm.nearest_work_plot()
+              field_farm.press(use_pt,8)
+              field_farm.release(8)
+              for i in range(40):
+                  field_farm._process(.05)
+              check(field_farm.plots[first_water].wet and field_farm.work_index==-1, "Releasing USE completes exactly current work")
+              var next_water: int=field_farm.nearest_work_plot()
+              check(next_water>=0 and next_water!=first_water, "Water target skips previously watered beds")
+              field_farm.press(use_pt,9)
+              for i in range(70):
+                  field_farm._process(.05)
+              field_farm.release(9)
+              var wet_count := 0
+              for bed in field_farm.plots:
+                  if bed.wet: wet_count+=1
+              check(wet_count==3 and field_farm.nearest_work_plot()==-1, "Hold USE waters each growing bed once")
+              field_farm.mode=2
+              check(field_farm.nearest_work_plot()==-1, "Immature crops not selected for harvest")
+              for bed in field_farm.plots:
+                  if bed.age>=0: bed.age=2
+              field_farm.press(use_pt,10)
+              for i in range(85):
+                  field_farm._process(.05)
+              field_farm.release(10)
+              check(field_farm.carrots==9 and field_farm.work_index==-1, "Repeat harvesting only eligible nearby crops")
+              field_farm.player=Vector2(25,25)
+              field_farm.mode=0
+              check(field_farm.nearest_work_plot()==-1, "No remote work")
+              field_farm.player=field_farm.STATIONS[0]
+              field_farm.press(use_pt,11)
+              check(field_farm.menu==0 and field_farm.use_finger==field_farm.NO_USE_FINGER, "Stations still open without repeat")
+              field_farm.release(11)
+              field_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
