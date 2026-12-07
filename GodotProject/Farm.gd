@@ -44,7 +44,10 @@ var trust: Array[int] = [0,0,0,0]
 var petted: Array[bool] = [false,false,false,false]
 var pet_fx := -1
 var pet_until := 0.0
-var feeding_until := 0.0
+var feeding_requested := false
+var drunk_hens := 0
+var drunk_chicks := 0
+var drunk_roosters := 0
 var pending_station := -1
 var menu := -1
 var quantity := 1
@@ -375,8 +378,71 @@ func reserved_places() -> int:
 func total_fed() -> int:
 	return fed+fed_chicks+fed_roosters
 
+func total_drunk() -> int:
+	return drunk_hens+drunk_chicks+drunk_roosters
+
+func care_busy() -> bool:
+	return feeding_requested or (watered and total_drunk()<flock_size()) or (is_instance_valid(scene_3d) and scene_3d.care_kind>=0)
+
+# kind: 0 hen, 1 chick, 2 rooster; task: 0 eat, 1 drink.
+func next_care_visit() -> Vector3i:
+	if feeding_requested:
+		if feed>0:
+			if fed<hens:
+				return Vector3i(0,fed,0)
+			if fed_chicks<chick_ages.size():
+				return Vector3i(1,fed_chicks,0)
+			if fed_roosters<rooster_count:
+				return Vector3i(2,fed_roosters,0)
+		feeding_requested=false
+	if watered:
+		if drunk_hens<hens:
+			return Vector3i(0,drunk_hens,1)
+		if drunk_chicks<chick_ages.size():
+			return Vector3i(1,drunk_chicks,1)
+		if drunk_roosters<rooster_count:
+			return Vector3i(2,drunk_roosters,1)
+	return Vector3i(-1,-1,-1)
+
+func finish_care_visit(kind: int,index: int,task: int) -> void:
+	if task==0:
+		if feed<=0:
+			feeding_requested=false
+			return
+		match kind:
+			0:
+				if index!=fed or index>=hens: return
+				fed+=1
+			1:
+				if index!=fed_chicks or index>=chick_ages.size(): return
+				fed_chicks+=1
+			2:
+				if index!=fed_roosters or index>=rooster_count: return
+				fed_roosters+=1
+		feed-=1
+		if feed<=0 or total_fed()>=flock_size():
+			feeding_requested=false
+		notice="Fed %d/%d birds today." % [total_fed(),flock_size()]
+	else:
+		if not watered:
+			return
+		match kind:
+			0:
+				if index!=drunk_hens or index>=hens: return
+				drunk_hens+=1
+			1:
+				if index!=drunk_chicks or index>=chick_ages.size(): return
+				drunk_chicks+=1
+			2:
+				if index!=drunk_roosters or index>=rooster_count: return
+				drunk_roosters+=1
+		notice="Watered %d/%d birds today." % [total_drunk(),flock_size()]
+
 func next_day() -> void:
 	if work_index>=0:
+		return
+	if care_busy():
+		notice="Wait for birds to finish eating and drinking."
 		return
 	day+=1
 	for bed in plots:
@@ -391,20 +457,21 @@ func next_day() -> void:
 	shipping_carrots=0
 	shipping_eggs=0
 	if watered:
-		var produced := mini(fed,hens)
+		var produced := mini(fed,drunk_hens)
 		nest_eggs+=produced
 		# A rooster is needed only for fertile eggs, not for egg production.
 		if rooster_count>0 and produced>0:
 			fertile_eggs+=1
-	var stalled := chick_ages.size()>0 and (not watered or fed_chicks<chick_ages.size())
+	var stalled := chick_ages.size()>0 and mini(fed_chicks,drunk_chicks)<chick_ages.size()
 	for i in range(chick_ages.size()-1,-1,-1):
-		if not watered or i>=fed_chicks:
+		if i>=fed_chicks or i>=drunk_chicks:
 			continue
 		chick_ages[i]+=1
 		if chick_ages[i]>=6:
 			var male: bool=chick_male[i]
 			chick_ages.remove_at(i)
 			chick_male.remove_at(i)
+			scene_3d.remove_chick(i)
 			if male:
 				rooster_count+=1
 			else:
@@ -414,6 +481,10 @@ func next_day() -> void:
 	fed=0
 	fed_chicks=0
 	fed_roosters=0
+	drunk_hens=0
+	drunk_chicks=0
+	drunk_roosters=0
+	feeding_requested=false
 	watered=false
 	for i in range(petted.size()):
 		petted[i]=false
@@ -474,8 +545,11 @@ func menu_action(action: int) -> void:
 			cash_due=0
 			notice="Sales earnings collected."
 		30:
-			close_menu()
-			next_day()
+			if not care_busy():
+				close_menu()
+				next_day()
+			else:
+				notice="Wait for birds to finish eating and drinking."
 		40:
 			eggs+=nest_eggs
 			nest_eggs=0
@@ -491,9 +565,10 @@ func menu_action(action: int) -> void:
 			else:
 				notice="No fertile egg or coop is full."
 		42:
-			if rooster_count>0:
+			if rooster_count>0 and not care_busy():
 				rooster_count-=1
 				fed_roosters=mini(fed_roosters,rooster_count)
+				drunk_roosters=mini(drunk_roosters,rooster_count)
 				gold+=12
 				notice="Rooster sold. Hens still lay eggs."
 		43:
@@ -502,22 +577,15 @@ func menu_action(action: int) -> void:
 				rooster_ordered=true
 				notice="Rooster ordered. Arrives tomorrow."
 		50:
-			var before_feed := feed
-			var count := mini(feed,maxi(0,hens-fed))
-			feed-=count
-			fed+=count
-			count=mini(feed,maxi(0,chick_ages.size()-fed_chicks))
-			feed-=count
-			fed_chicks+=count
-			count=mini(feed,maxi(0,rooster_count-fed_roosters))
-			feed-=count
-			fed_roosters+=count
-			if feed<before_feed:
-				feeding_until=clock+5
-			notice="Fed %d/%d birds today." % [total_fed(),flock_size()]
+			if feed>0 and total_fed()<flock_size() and not feeding_requested:
+				feeding_requested=true
+				notice="Hungry birds are coming to eat."
+				close_menu()
 		60:
-			watered=true
-			notice="Fresh water for the flock."
+			if not watered:
+				watered=true
+				notice="Fresh water. Birds are coming to drink."
+				close_menu()
 		70:
 			var i := menu-7
 			if i>=0 and i<hens and not petted[i]:
@@ -531,10 +599,12 @@ func menu_action(action: int) -> void:
 				notice="Already petted today."
 		71:
 			var i := menu-7
-			if i>=0 and i<hens:
+			if i>=0 and i<hens and not care_busy():
 				# Fed hens occupy the first fed slots; preserve feeding state.
 				if i<fed:
 					fed-=1
+				if i<drunk_hens:
+					drunk_hens-=1
 				hens-=1
 				trust.remove_at(i)
 				petted.remove_at(i)
@@ -545,9 +615,11 @@ func menu_action(action: int) -> void:
 				close_menu()
 		72:
 			var i := menu-CHICK_MENU_BASE
-			if i>=0 and i<chick_ages.size():
+			if i>=0 and i<chick_ages.size() and not care_busy():
 				if i<fed_chicks:
 					fed_chicks-=1
+				if i<drunk_chicks:
+					drunk_chicks-=1
 				chick_ages.remove_at(i)
 				chick_male.remove_at(i)
 				scene_3d.remove_chick(i)
@@ -612,8 +684,8 @@ func menu_detail_icon(index: int) -> String:
 		2: return ["sun","moon","clock"][index]
 		3: return ["hen","egg","chick","sun"][index]
 		4: return ["grain","hen","water"][index]
-		5: return ["water","sun"][index]
-		_: return ["heart","hen"][mini(index,1)]
+		5: return ["water","hen","sun"][index]
+		_: return ["heart","grain","water"][mini(index,2)]
 
 func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> void:
 	draw_rect(rect,Color("#d5aa66") if enabled else Color("#526454"))
@@ -694,15 +766,15 @@ func draw_menu() -> void:
 			rows=[{"text":"Ship carrots - 5 gold each","id":20,"ok":carrots>0},{"text":"Ship eggs - 4 gold each","id":21,"ok":eggs>0},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
 		2:
 			details=["Day %d" % day,"Sleep to grow watered crops.","Orders, sales and eggs update at dawn."]
-			rows=[{"text":"Sleep until tomorrow","id":30,"ok":true}]
+			rows=[{"text":"Birds finishing care..." if care_busy() else "Sleep until tomorrow","id":30,"ok":not care_busy()}]
 		3:
 			details=["Hens: %d | Roosters: %d" % [hens,rooster_count],"Eggs: %d | Fertile: %d" % [nest_eggs,fertile_eggs],"Incubating: %d | Chicks: %d" % [incubating.size(),chick_ages.size()],"Coop: %d/%d | %s" % [reserved_places(),FLOCK_CAPACITY,"Delivery tomorrow" if rooster_ordered else "Eggs need no rooster"]]
-			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":fertile_eggs>0 and reserved_places()<FLOCK_CAPACITY},{"text":"Collect all remaining eggs","id":40,"ok":nest_eggs>0},{"text":"Sell rooster (+12 gold)","id":42,"ok":rooster_count>0},{"text":"Rooster ordered" if rooster_ordered else "Order rooster (20 gold)","id":43,"ok":not rooster_ordered and gold>=20 and reserved_places()<FLOCK_CAPACITY}]
+			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":fertile_eggs>0 and reserved_places()<FLOCK_CAPACITY},{"text":"Collect all remaining eggs","id":40,"ok":nest_eggs>0},{"text":"Sell rooster (+12 gold)","id":42,"ok":rooster_count>0 and not care_busy()},{"text":"Rooster ordered" if rooster_ordered else "Order rooster (20 gold)","id":43,"ok":not rooster_ordered and gold>=20 and reserved_places()<FLOCK_CAPACITY}]
 		4:
-			details=["Feed in bag: %d" % feed,"Fed today: %d/%d" % [total_fed(),flock_size()],"Chicks need daily feed and water."]
-			rows=[{"text":"Feed hungry birds","id":50,"ok":feed>0 and total_fed()<flock_size()}]
+			details=["Feed in bag: %d" % feed,"Fed today: %d/%d" % [total_fed(),flock_size()],"Birds take turns eating." if feeding_requested else "One portion per bird per day."]
+			rows=[{"text":"Feeding in progress..." if feeding_requested else "Feed hungry birds","id":50,"ok":feed>0 and total_fed()<flock_size() and not feeding_requested}]
 		5:
-			details=["Water: "+("Fresh" if watered else "Empty"),"Refill once every morning."]
+			details=["Water: "+("Fresh" if watered else "Empty"),"Drank today: %d/%d" % [total_drunk(),flock_size()],"Refill once every morning."]
 			rows=[{"text":"Fill water trough","id":60,"ok":not watered}]
 		6:
 			details=["Gold: %d" % gold,"Seeds: %d    Carrots: %d" % [seeds,carrots],"Feed: %d    Eggs: %d" % [feed,eggs],"Visit the mailbox to order supplies.","Visit the shipping crate to sell.","Sleep at the house to advance the day."]
@@ -710,13 +782,13 @@ func draw_menu() -> void:
 			if menu>=CHICK_MENU_BASE:
 				var i := menu-CHICK_MENU_BASE
 				if i>=0 and i<chick_ages.size():
-					details=["Sex: %s" % ("Male - future rooster" if chick_male[i] else "Female - future hen"),"Age: %d days of growth" % chick_ages[i],"Fed today: %s" % ("Yes" if i<fed_chicks else "No"),"Fresh water: %s" % ("Yes" if watered else "No"),"Days of care to adulthood: %d" % (6-chick_ages[i])]
-					rows=[{"text":"Sell chick (+%d gold)" % CHICK_SELL_PRICE,"id":72,"ok":true}]
+					details=["Sex: %s" % ("Male - future rooster" if chick_male[i] else "Female - future hen"),"Age: %d days of growth" % chick_ages[i],"Fed today: %s" % ("Yes" if i<fed_chicks else "No"),"Drank today: %s" % ("Yes" if i<drunk_chicks else "No"),"Days of care to adulthood: %d" % (6-chick_ages[i])]
+					rows=[{"text":"Sell chick (+%d gold)" % CHICK_SELL_PRICE,"id":72,"ok":not care_busy()}]
 			else:
 				var i := menu-7
 				if i>=0 and i<hens:
-					details=["Trust: %d/10" % trust[i],"Pet your hen once a day."]
-					rows=[{"text":"Pet hen","id":70,"ok":not petted[i]},{"text":"Sell hen (+16 gold)","id":71,"ok":true}]
+					details=["Trust: %d/10" % trust[i],"Fed today: %s" % ("Yes" if i<fed else "No"),"Drank today: %s" % ("Yes" if i<drunk_hens else "No")]
+					rows=[{"text":"Pet hen","id":70,"ok":not petted[i]},{"text":"Sell hen (+16 gold)","id":71,"ok":not care_busy()}]
 	var y := origin.y+51*ui
 	for i in range(details.size()):
 		icon_at(menu_detail_icon(i),Vector2(origin.x+22*ui,y-5*ui),19*ui)
