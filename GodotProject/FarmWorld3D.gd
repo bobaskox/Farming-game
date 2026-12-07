@@ -454,6 +454,13 @@ func remove_hen(index: int) -> void:
 		hen.hide()
 		hen.queue_free()
 
+func remove_chick(index: int) -> void:
+	if index>=0 and index<chicks.size():
+		var chick: Node3D=chicks[index]
+		chicks.remove_at(index)
+		chick.hide()
+		chick.queue_free()
+
 func build_chick() -> Node3D:
 	var chick := group(self)
 	ball(chick,Vector3(0,.12,0),Vector3(.22,.23,.26),"#f4ca64")
