@@ -599,7 +599,7 @@ func build_pig_pen() -> void:
 	# Additional open shelters extend down the western edge as the yard expands.
 	build_pig_shelter(pen,Vector3(0,0,-depth+.95),3.0 if level==1 else 4.8,1.55)
 	for i in range(level-1):
-		build_pig_shelter(pen,Vector3(-2.05,0,-depth+3.0+float(i)*2.1),1.75,1.85)
+		build_pig_shelter(pen,Vector3(-2.05,0,14.1+float(i)*2.1-pig_pen_center.z),1.85,1.90)
 	# A visible path follows the relocated entrance.
 	for i in range(1,level):
 		box(pen,Vector3(0,.039,depth-.5-float(i)*.45),Vector3(1.0,.02,.46),"#ceb78a")
@@ -777,7 +777,9 @@ func update_pigs(delta: float) -> void:
 		if float(farm.day_elapsed)>=float(farm.EVENING_AT):
 			var bed := pig_pen_center+Vector3(-1.7+float(i%4)*1.1,0,-pig_pen_depth+1.05)
 			if i>=4:
-				bed=pig_pen_center+Vector3(-2.0+float(i%2)*.75,0,-pig_pen_depth+3.0+float((i-4)/2)*.83)
+				var shelter_index := mini(int(farm.pig_pen_level)-2,int((i-4)/6))
+				var slot := (i-4)%6
+				bed=Vector3(pig_pen_center.x-2.05+(.42 if slot%2==0 else -.42),0,14.1+float(maxi(0,shelter_index))*2.1+float(slot/2)*.55-.55)
 				bed.z=clampf(bed.z,pig_pen_center.z-pig_pen_depth+.65,pig_pen_center.z+pig_pen_depth-.65)
 			if pig_walk(model,bed,.95,delta):
 				body.position.y=.19
@@ -812,6 +814,12 @@ func update_pigs(delta: float) -> void:
 				body.position.y=.31+absf(sin(now*10))*.07
 			"social":
 				var other := (i+1)%pigs.size()
+				# A sow sometimes walks over to one of her own young and nuzzles it.
+				if not bool(record.male) and growth>=int(farm.PIG_GROWTH):
+					for j in range(pigs.size()):
+						if int(farm.pig_data[j].mother_id)==int(record.id) and int(farm.pig_data[j].growth)<int(farm.PIG_GROWTH):
+							other=j
+							break
 				if other!=i:
 					var companion: Node3D=pigs[other].root
 					var near := companion.position+Vector3(.85,0,0)
@@ -819,7 +827,7 @@ func update_pigs(delta: float) -> void:
 					near.z=clampf(near.z,pig_pen_center.z-pig_pen_depth+.7,pig_pen_center.z+pig_pen_depth-.7)
 					if pig_walk(model,near,.70,delta):
 						body.position.y=.20
-						head.rotation.x=.12
+						head.rotation.x=.24+.12*sin(now*5)
 			"walk":
 				var target: Vector3=model.target
 				pig_walk(model,target,.85,delta)
