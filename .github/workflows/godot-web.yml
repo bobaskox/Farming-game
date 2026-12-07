@@ -160,6 +160,42 @@ jobs:
               await process_frame
               farm.open_menu(6)
               await process_frame
+              check(farm.coop_capacity()==8 and farm.incubation_capacity()==1 and farm.feeder_capacity()==8, "Initial infrastructure")
+              farm.gold=0
+              farm.upgrade_feeder()
+              farm.upgrade_coop()
+              check(farm.coop_level==1 and farm.feeder_level==1, "Cannot upgrade without gold")
+              farm.gold=3000
+              farm.upgrade_coop()
+              check(farm.coop_capacity()==16 and farm.incubation_capacity()==3 and farm.gold==2800, "Coop level II")
+              check(farm.scene_3d.coop_obstacles.size()==3 and farm.scene_3d.eggs_display.size()==18, "Expanded building collisions and nests")
+              farm.upgrade_coop()
+              check(farm.coop_capacity()==24 and farm.incubation_capacity()==6 and farm.gold==2300, "Coop level III")
+              farm.upgrade_coop()
+              check(farm.coop_capacity()==36 and farm.incubation_capacity()==10 and farm.gold==1300, "Coop level IV")
+              farm.upgrade_coop()
+              check(farm.gold==1300 and farm.coop_level==4, "Maximum coop level")
+              farm.upgrade_feeder()
+              check(farm.feeder_capacity()==24 and farm.gold==1200, "Feeder level II")
+              farm.feed=30
+              farm.menu_action(50)
+              check(farm.stored_feed==24 and farm.feed==6 and farm.refill_amount()==0, "Fill reservoir without overflow")
+              for expected in [16,8,0]:
+                  farm.menu_action(60)
+                  farm.next_day()
+                  check(farm.stored_feed==expected and farm.feed==6, "Automatic daily reserve use")
+                  check(farm.feeding_requested==(expected>0), "Automatic next-day feeding queue")
+              farm.upgrade_feeder()
+              check(farm.feeder_capacity()==56 and farm.gold==950, "Feeder level III")
+              farm.feed=60
+              farm.menu_action(50)
+              check(farm.stored_feed==56 and farm.feed==4, "Maximum hopper refill")
+              farm.next_day()
+              check(farm.stored_feed==48 and farm.feed==4, "Large hopper persists across dawn")
+              farm.open_menu(3)
+              await process_frame
+              farm.open_menu(4)
+              await process_frame
               farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
