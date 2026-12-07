@@ -97,9 +97,11 @@ var pig_feed_mesh: Node3D
 var pig_water_mesh: Node3D
 var pig_visitor := -1
 var pig_eat_elapsed := 0.0
-const PIG_FEED_AT := Vector3(3.35,0,12.65)
-const PIG_WATER_AT := Vector3(5.4,0,12.65)
-const PIG_MUD_AT := Vector3(5.25,0,13.55)
+# All pig pen geometry, collisions and animation targets share one origin.
+const PIG_PEN_ORIGIN := Vector3(2.3,0,11.8)
+const PIG_FEED_AT := PIG_PEN_ORIGIN+Vector3(-.95,0,.15)
+const PIG_WATER_AT := PIG_PEN_ORIGIN+Vector3(1.10,0,.15)
+const PIG_MUD_AT := PIG_PEN_ORIGIN+Vector3(.95,0,1.05)
 var coop_root: Node3D
 var nest_root: Node3D
 var feeder_root: Node3D
@@ -513,7 +515,7 @@ func build_grain_mill() -> void:
 	cylinder(mill,Vector3(.63,.16,.16),Vector3(.29,.018,.29),"#6b4f34")
 
 func build_pig_pen() -> void:
-	var pen := group(self,Vector3(4.3,0,12.5))
+	var pen := group(self,PIG_PEN_ORIGIN)
 	box(pen,Vector3(0,.013,0),Vector3(3.8,.04,3.8),"#b9a17c")
 	# Low fences leave a clear entrance on the south side.
 	for side in [-1,1]:
@@ -522,30 +524,30 @@ func build_pig_pen() -> void:
 			box(pen,Vector3(x,.30,-1.9+float(i)*.63),Vector3(.12,.60,.12),"#815b3b")
 		for y in [.19,.43]:
 			box(pen,Vector3(x,y,0),Vector3(.095,.12,3.8),"#b48a58")
-		obstacle_box(Vector2(4.3+x,12.5),Vector2(.065,1.9))
+		obstacle_box(Vector2(PIG_PEN_ORIGIN.x+x,PIG_PEN_ORIGIN.z),Vector2(.065,1.9))
 		for y in [.19,.43]:
 			box(pen,Vector3(float(side)*1.35,y,1.9),Vector3(1.1,.12,.095),"#b48a58")
 		for p in [.8,1.9]:
 			box(pen,Vector3(float(side)*p,.30,1.9),Vector3(.12,.60,.12),"#815b3b")
-		obstacle_box(Vector2(4.3+float(side)*1.35,14.4),Vector2(.55,.065))
+		obstacle_box(Vector2(PIG_PEN_ORIGIN.x+float(side)*1.35,PIG_PEN_ORIGIN.z+1.9),Vector2(.55,.065))
 	for i in range(7):
 		box(pen,Vector3(-1.9+float(i)*.63,.30,-1.9),Vector3(.12,.60,.12),"#815b3b")
 	for y in [.19,.43]:
 		box(pen,Vector3(0,y,-1.9),Vector3(3.8,.12,.095),"#b48a58")
-	obstacle_box(Vector2(4.3,10.6),Vector2(1.9,.065))
+	obstacle_box(Vector2(PIG_PEN_ORIGIN.x,PIG_PEN_ORIGIN.z-1.9),Vector2(1.9,.065))
 	# Open-front wooden shelter with straw bedding.
 	var shelter := group(pen,Vector3(0,0,-1.10))
 	box(shelter,Vector3(0,.06,0),Vector3(2.4,.12,1.25),"#c9ac68")
-	box(shelter,Vector3(0,.65,-.59),Vector3(2.4,1.3,.12),"#af8050")
+	box(shelter,Vector3(0,.89,-.59),Vector3(2.4,1.78,.12),"#af8050")
 	for side in [-1,1]:
-		box(shelter,Vector3(float(side)*1.15,.65,0),Vector3(.12,1.3,1.25),"#af8050")
-		box(shelter,Vector3(float(side)*1.15,.65,.56),Vector3(.15,1.3,.15),"#785135")
-	var roof := box(shelter,Vector3(0,1.40,0),Vector3(2.70,.17,1.54),"#9c6443")
+		box(shelter,Vector3(float(side)*1.15,.89,0),Vector3(.12,1.78,1.25),"#af8050")
+		box(shelter,Vector3(float(side)*1.15,.89,.56),Vector3(.15,1.78,.15),"#785135")
+	var roof := box(shelter,Vector3(0,1.88,0),Vector3(2.70,.17,1.54),"#9c6443")
 	roof.rotation_degrees.x=-9
 	for i in range(8):
 		var straw := box(shelter,Vector3(-.95+float(i)*.27,.13,.06),Vector3(.18,.04,.90),"#dabb76")
 		straw.rotation.y=sin(float(i))* .3
-	obstacle_box(Vector2(4.3,11.4),Vector2(1.20,.62))
+	obstacle_box(Vector2(PIG_PEN_ORIGIN.x,PIG_PEN_ORIGIN.z-1.10),Vector2(1.20,.62))
 	# Feed and drinking troughs, distinct from the chicken stations.
 	var feeder := group(self,PIG_FEED_AT)
 	var water := group(self,PIG_WATER_AT)
@@ -558,7 +560,7 @@ func build_pig_pen() -> void:
 	ball(self,PIG_MUD_AT+Vector3(.12,.060,.08),Vector3(.68,.021,.53),"#906b4d")
 
 func build_pig(index: int) -> Dictionary:
-	var root := group(self,Vector3(3.45+float(index%2)*1.35,0,13.1+floorf(float(index)/2.0)*.55))
+	var root := group(self,PIG_PEN_ORIGIN+Vector3(-.85+float(index%2)*1.35,0,.60+floorf(float(index)/2.0)*.55))
 	var body := group(root,Vector3(0,.31,0))
 	ball(body,Vector3(0,.04,-.04),Vector3(.58,.58,.86),"#e7aaa5")
 	ball(body,Vector3(0,.12,-.20),Vector3(.52,.46,.54),"#efbbb3")
@@ -625,7 +627,7 @@ func update_pigs(delta: float) -> void:
 		var body: Node3D=model.body
 		var head: Node3D=model.head
 		var growth: int=farm.pig_data[i].growth
-		root.scale=Vector3.ONE*lerpf(.58,1.0,float(growth)/float(farm.PIG_GROWTH))
+		root.scale=Vector3.ONE*lerpf(1.0,1.6,float(growth)/float(farm.PIG_GROWTH))
 		body.position.y=.31
 		body.rotation=Vector3.ZERO
 		head.rotation=Vector3.ZERO
@@ -633,7 +635,7 @@ func update_pigs(delta: float) -> void:
 		for foot in model.feet: foot.rotation.x=0
 		model.tail.rotation.z=sin(float(farm.clock)*5.0+float(i))*.18
 		if i==pig_visitor:
-			var approach := PIG_FEED_AT+Vector3(0,0,.49)
+			var approach := PIG_FEED_AT+Vector3(0,0,.57+.15*float(growth)/float(farm.PIG_GROWTH))
 			if pig_walk(model,approach,1.15,delta):
 				root.rotation.y=PI
 				head.rotation.x=.25+.45*absf(sin(float(farm.clock)*9.0))
@@ -643,7 +645,7 @@ func update_pigs(delta: float) -> void:
 					clear_pig_feed_visit()
 			continue
 		if float(farm.day_elapsed)>=float(farm.EVENING_AT):
-			var bed := Vector3(3.55+float(i%2)*1.45,0,11.45+floorf(float(i)/2.0)*.42)
+			var bed := PIG_PEN_ORIGIN+Vector3(-.75+float(i%2)*1.45,0,-1.05+floorf(float(i)/2.0)*.42)
 			if pig_walk(model,bed,.95,delta):
 				body.position.y=.19
 				head.rotation.x=.15
@@ -654,7 +656,7 @@ func update_pigs(delta: float) -> void:
 			var choice := behavior_rng.randf()
 			model.state="walk" if choice<.43 else ("root" if choice<.64 else ("rest" if choice<.84 else "mud"))
 			model.until=now+behavior_rng.randf_range(3.0,7.0)
-			model.target=Vector3(behavior_rng.randf_range(2.95,5.65),0,behavior_rng.randf_range(12.2,13.85))
+			model.target=PIG_PEN_ORIGIN+Vector3(behavior_rng.randf_range(-1.15,1.15),0,behavior_rng.randf_range(.15,1.15))
 		match str(model.state):
 			"walk":
 				var target: Vector3=model.target
