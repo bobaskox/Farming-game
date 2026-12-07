@@ -36,7 +36,7 @@ var harvest_feedback := ""
 var mill_until := 0.0
 const MAP_SIZE := 22.0
 const STATIONS := [Vector2(3.8,4.2),Vector2(5.5,7.6),Vector2(2.3,4.25),Vector2(8.1,8.85),Vector2(7.0,9.25),Vector2(9.8,9.25)]
-const STATION_NAMES := ["Orders","Shipping","Home","Coop","Feed","Water"]
+const STATION_NAMES := ["Orders","Shipping","Home","Chicken Coop","Feed","Water"]
 var carrots := 0
 var eggs := 0
 var feed := 8
@@ -131,6 +131,11 @@ var ui := 1.0
 var font: Font
 var icon_textures: Dictionary = {}
 const ICON_ART := {
+	"carrot_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3L22 3L20 9Q26 12 28 24Q28 29 23 30H9Q4 29 4 24Q6 13 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2.3\" stroke-linecap=\"round\"/><path d=\"M8 23Q8 27 11 28\" fill=\"none\" stroke=\"#f0d7a5\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"12\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\" stroke=\"#a27a4c\" stroke-width=\".8\"/><path d=\"M16 16Q21 15 21 19L12 24Q10 25 11 22L14 17Z\" fill=\"#e88a39\" stroke=\"#a85424\" stroke-width=\".7\"/><path d=\"M17 16L17 13M18 16L21 13M16 16L14 13\" stroke=\"#4f8547\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>",
+	"wheat_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3L22 3L20 9Q26 12 28 24Q28 29 23 30H9Q4 29 4 24Q6 13 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2.3\" stroke-linecap=\"round\"/><path d=\"M8 23Q8 27 11 28\" fill=\"none\" stroke=\"#f0d7a5\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"12\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\" stroke=\"#a27a4c\" stroke-width=\".8\"/><path d=\"M16 24V14\" stroke=\"#997039\" stroke-width=\"1.1\"/><g fill=\"#e1ae47\" stroke=\"#a27a35\" stroke-width=\".5\"><ellipse cx=\"16\" cy=\"15\" rx=\"1.4\" ry=\"2.4\"/><ellipse cx=\"13.8\" cy=\"18\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(-38 13.8 18)\"/><ellipse cx=\"18.2\" cy=\"18\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(38 18.2 18)\"/><ellipse cx=\"13.8\" cy=\"21\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(-38 13.8 21)\"/><ellipse cx=\"18.2\" cy=\"21\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(38 18.2 21)\"/></g></svg>",
+	"feed_sack": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3L22 3L20 9Q26 12 28 24Q28 29 23 30H9Q4 29 4 24Q6 13 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2.3\" stroke-linecap=\"round\"/><path d=\"M8 23Q8 27 11 28\" fill=\"none\" stroke=\"#f0d7a5\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"12\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\" stroke=\"#a27a4c\" stroke-width=\".8\"/><g fill=\"#c99a50\" stroke=\"#926b38\" stroke-width=\".5\"><ellipse cx=\"13\" cy=\"17\" rx=\"2.4\" ry=\"1.5\" transform=\"rotate(-35 13 17)\"/><ellipse cx=\"19\" cy=\"18\" rx=\"2.4\" ry=\"1.5\" transform=\"rotate(35 19 18)\"/><ellipse cx=\"15\" cy=\"22\" rx=\"2.4\" ry=\"1.5\"/><ellipse cx=\"20\" cy=\"23\" rx=\"1.5\" ry=\"1\"/></g></svg>",
+	"quern": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><ellipse cx=\"16\" cy=\"25\" rx=\"12\" ry=\"3\" fill=\"#5c5b51\"/><path d=\"M4 17V24Q16 30 28 24V17\" fill=\"#858379\" stroke=\"#51564f\" stroke-width=\"1.2\"/><ellipse cx=\"16\" cy=\"17\" rx=\"12\" ry=\"6\" fill=\"#b9b5a7\" stroke=\"#51564f\" stroke-width=\"1.2\"/><ellipse cx=\"16\" cy=\"17\" rx=\"2.5\" ry=\"1.6\" fill=\"#55584f\"/><path d=\"M23 16V6\" stroke=\"#725039\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>",
+	"sunset": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M5 22H27M9 26H23\" stroke=\"#e9b86c\" stroke-width=\"2\" stroke-linecap=\"round\"/><path d=\"M9 20A7 7 0 0 1 23 20\" fill=\"#ecad57\" stroke=\"#e9b86c\" stroke-width=\"1.3\"/><path d=\"M16 5V8M5 12L8 14M27 12L24 14\" stroke=\"#e9b86c\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>",
 	"wheat": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 29V4\" stroke=\"#9c793f\" stroke-width=\"2\" stroke-linecap=\"round\"/><g fill=\"#e7b958\" stroke=\"#a67b36\" stroke-width=\".8\"><ellipse cx=\"16\" cy=\"5\" rx=\"2.5\" ry=\"4\"/><ellipse cx=\"12\" cy=\"11\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(-36 12 11)\"/><ellipse cx=\"20\" cy=\"11\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(36 20 11)\"/><ellipse cx=\"12\" cy=\"18\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(-36 12 18)\"/><ellipse cx=\"20\" cy=\"18\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(36 20 18)\"/></g></svg>",
 	"coin": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#e9b65b\" stroke=\"#60452f\" stroke-width=\"1.5\"/><circle cx=\"16\" cy=\"16\" r=\"8\" fill=\"#f8d67c\" stroke=\"#bd8641\" stroke-width=\"1.5\"/><path d=\"M16 9v14M12 14l4-4 4 4M12 19h8\" fill=\"none\" stroke=\"#a46c34\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
 	"seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M8 20Q2 14 9 10Q16 10 16 17Q21 10 27 13Q30 20 20 23Z\" fill=\"#d3a66d\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 28V13L21 5\" fill=\"none\" stroke=\"#416a40\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 14Q8 14 7 5Q15 4 18 11Z\" fill=\"#75a44f\" stroke=\"#416a40\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M19 11Q19 3 28 3Q27 11 19 11Z\" fill=\"#a7c875\" stroke=\"#416a40\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
@@ -154,7 +159,7 @@ const ICON_ART := {
 	"clock": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#f8e6bf\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M16 7V16L22 20\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
 }
 const MENU_ICONS := ["mail","crate","bed","hen","grain","water","bag"]
-const ACTION_ICONS := {10:"seed",11:"grain",12:"parcel",13:"wheat",20:"carrot",23:"wheat",95:"grain",96:"seed",97:"wheat",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
+const ACTION_ICONS := {10:"carrot_seed",11:"feed_sack",12:"parcel",13:"wheat_seed",20:"carrot",23:"wheat",95:"quern",96:"carrot_seed",97:"wheat_seed",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
 var scene_3d: Node3D
 var names := ["Sow","Water","Harvest"]
@@ -1114,7 +1119,7 @@ func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> vo
 		menu_buttons.append({"rect":rect,"action":action})
 
 func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
-	var keys := ["coin","seed","carrot","grain","wheat","wheat","egg","egg","egg","egg"]
+	var keys := ["coin","carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg","egg","egg"]
 	var labels := ["Gold","Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs"]
 	var values := [gold,seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3]]
 	var cell_w := (w-34*ui)*.5
@@ -1144,10 +1149,10 @@ func draw_menu() -> void:
 	if menu<6:
 		title=STATION_NAMES[menu]
 	elif menu>=SELL_MENU:
-		title={SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order birds",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Grain mill",SOW_MENU:"Choose seeds"}.get(menu,"Birds")
+		title={SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order birds",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Hand Quern",SOW_MENU:"Choose seeds"}.get(menu,"Birds")
 	elif bird_kind()>=0:
 		title=str(bird_record(bird_kind(),bird_index()).get("name","Bird"))
-	var title_icon: String=MENU_ICONS[menu] if menu<7 else ("chick" if bird_kind()==1 else ("egg" if menu==SHIP_EGGS_MENU else ("wheat" if menu==MILL_MENU or menu==SOW_MENU else "hen")))
+	var title_icon: String=MENU_ICONS[menu] if menu<7 else ("chick" if bird_kind()==1 else ("egg" if menu==SHIP_EGGS_MENU else ("quern" if menu==MILL_MENU else ("carrot_seed" if menu==SOW_MENU else "hen"))))
 	icon_at(title_icon,origin+Vector2(25,23)*ui,34*ui)
 	draw_string(font,origin+Vector2(49,30)*ui,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*ui,int(20*ui),Color("#fff2cf"))
 	menu_button(Rect2(origin+Vector2(w-45*ui,7*ui),Vector2(37,34)*ui),"X",-1)
@@ -1254,9 +1259,24 @@ func draw_menu() -> void:
 func label_at(text: String,at: Vector2,size: float=14.0,color: Color=Color("#fff2cf")) -> void:
 	draw_string(font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,int(size*ui),color)
 
+func draw_station_tag(label: String,at: Vector2,icon_key: String="") -> void:
+	var size := int(10*ui)
+	var extra := 17*ui if not icon_key.is_empty() else 0.0
+	var width := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x+14*ui+extra
+	var rect := Rect2(Vector2(clampf(at.x-width*.5,4*ui,screen.x-width-4*ui),at.y-39*ui),Vector2(width,21*ui))
+	draw_rect(rect,Color(0.10,.19,.15,.93))
+	draw_rect(rect,Color("#bda77a"),false,1)
+	if not icon_key.is_empty():
+		icon_at(icon_key,rect.position+Vector2(12,10)*ui,16*ui)
+	draw_string(font,rect.position+Vector2(7*ui+extra,14*ui),label,HORIZONTAL_ALIGNMENT_LEFT,-1,size,Color("#fff2cf"))
+
 func _draw() -> void:
 	if font==null:
 		return
+	# Tint the world only; controls and text retain their daytime contrast.
+	var dusk := clampf((day_elapsed-EVENING_AT)/30.0,0.0,1.0)
+	if dusk>0.0:
+		draw_rect(Rect2(Vector2.ZERO,screen),Color(.08,.14,.30,.24*dusk))
 	# Native 3D world is rendered by Camera3D. Canvas only draws the HUD.
 	if work_index>=0 and work_tool==2 and work_applied:
 		var uv: Vector2=plots[work_index].uv+Vector2(.5,.5)
@@ -1265,11 +1285,25 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0,0,screen.x,54*ui),Color("#243e2f"))
 	label_at("GREENHILL FARM",Vector2(10,18)*ui,14)
-	draw_string(font,Vector2(screen.x-92*ui,18*ui),day_phase(),HORIZONTAL_ALIGNMENT_RIGHT,80*ui,int(11*ui),Color("#e5c992"))
+	var phase := day_phase()
+	var phase_icon := "moon" if phase=="Night" else ("sunset" if phase=="Evening" else "sun")
+	var phase_color := Color("#b5c9f3") if phase=="Night" else Color("#f0c77e")
+	var phase_rect := Rect2(Vector2(screen.x-111*ui,3*ui),Vector2(103,22)*ui)
+	draw_rect(phase_rect,Color("#293b56") if phase=="Night" else Color("#47533b"))
+	icon_at(phase_icon,phase_rect.position+Vector2(12,11)*ui,19*ui)
+	draw_string(font,phase_rect.position+Vector2(25,15)*ui,phase,HORIZONTAL_ALIGNMENT_LEFT,73*ui,int(12*ui),phase_color)
+	if menu<0 and ((day_elapsed>=EVENING_AT and day_elapsed<EVENING_AT+5.0) or (day_elapsed>=NIGHT_AT and day_elapsed<NIGHT_AT+5.0)):
+		var banner := "Evening - birds return to the coop" if phase=="Evening" else "Night - the flock is resting"
+		var banner_w := minf(screen.x-20*ui,320*ui)
+		var banner_rect := Rect2(Vector2((screen.x-banner_w)*.5,65*ui),Vector2(banner_w,34*ui))
+		draw_rect(banner_rect,Color("#27384e"))
+		draw_rect(banner_rect,phase_color,false,1)
+		icon_at(phase_icon,banner_rect.position+Vector2(17,17)*ui,23*ui)
+		draw_string(font,banner_rect.position+Vector2(34,22)*ui,banner,HORIZONTAL_ALIGNMENT_LEFT,banner_w-40*ui,int(12*ui),Color("#fff2cf"))
 	var hud_x := 10*ui
-	var hud_keys := ["sun","coin","seed"]
+	var hud_keys := ["sun","coin","carrot_seed"]
 	var hud_values := ["Day %d" % day,str(gold),str(crop_seed_count(selected_crop))]
-	if selected_crop=="wheat": hud_keys[2]="wheat"
+	if selected_crop=="wheat": hud_keys[2]="wheat_seed"
 	for i in range(3):
 		icon_at(hud_keys[i],Vector2(hud_x+8*ui,31*ui),16*ui)
 		label_at(hud_values[i],Vector2(hud_x+20*ui,36*ui),13)
@@ -1286,7 +1320,7 @@ func _draw() -> void:
 		var width := screen.x/4
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
 		draw_rect(rect,Color("#d5aa66") if i==mode else Color("#304e3a"))
-		var tool_keys := ["wheat" if selected_crop=="wheat" else "seed","can","carrot","bag"]
+		var tool_keys := ["wheat_seed" if selected_crop=="wheat" else "carrot_seed","can","carrot","bag"]
 		icon_at(tool_keys[i],rect.get_center()-Vector2(0,8*ui),27*ui)
 		var label: String=("Sow wheat" if selected_crop=="wheat" else "Sow carrot") if i==0 else (names[i] if i<3 else "Bag")
 		draw_string(font,Vector2(rect.position.x,rect.position.y+44*ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*ui),Color("#382a1a") if i==mode else Color("#fff2cf"))
@@ -1295,14 +1329,10 @@ func _draw() -> void:
 		for i in range(STATIONS.size()):
 			var at: Vector2=scene_3d.grid_to_screen(STATIONS[i])
 			if at.x>0 and at.x<screen.x and at.y>75*ui and at.y<screen.y-150*ui:
-				var pos := at-Vector2(22,25)*ui
-				draw_rect(Rect2(pos-Vector2(3,13)*ui,Vector2(68,18)*ui),Color(0.13,.24,.17,.85))
-				label_at(STATION_NAMES[i],pos,10)
+				draw_station_tag(STATION_NAMES[i],at)
 		var mill_at: Vector2=scene_3d.grid_to_screen(MILL_POSITION)
 		if mill_at.x>0 and mill_at.x<screen.x and mill_at.y>75*ui and mill_at.y<screen.y-150*ui:
-			var pos := mill_at-Vector2(22,25)*ui
-			draw_rect(Rect2(pos-Vector2(3,13)*ui,Vector2(68,18)*ui),Color(0.13,.24,.17,.85))
-			label_at("Mill",pos,10)
+			draw_station_tag("Hand Quern",mill_at,"quern")
 		var pet_bird: Node3D=null
 		if pet_fx>=0 and clock<pet_until:
 			if pet_kind==0 and pet_fx<scene_3d.chickens.size(): pet_bird=scene_3d.chickens[pet_fx]
