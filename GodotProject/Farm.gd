@@ -372,8 +372,8 @@ func person(at: Vector2) -> void:
 	var lean := facing*bend*8
 	oval(at+Vector2(5,3),Vector2(22,9),Color("#597748"))
 	for k in [-1,1]:
-		var step_vec := facing*stride*k
-		var foot := at+Vector2(k*(6 if side else 10),0)+step_vec
+		var step_vec: Vector2 = facing*stride*float(k)
+		var foot: Vector2 = at+Vector2(float(k)*(6.0 if side else 10.0),0)+step_vec
 		foot.y-=maxf(0.0,sin(walk_phase)*k)*3.0 if walking else 0.0
 		draw_line(at+Vector2(k*6,-13),foot,Color("#594333"),9,true)
 		oval(foot,Vector2(8 if side else 7,4.5),Color("#b9845f"))
