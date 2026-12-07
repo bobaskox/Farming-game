@@ -156,6 +156,9 @@ var finger := -99
 var walking := false
 var facing := Vector2.DOWN
 var walk_phase := 0.0
+const PLOT_USE_RANGE := 2.0
+const NO_USE_FINGER := -99
+var use_finger := NO_USE_FINGER
 var work_index := -1
 var work_tool := -1
 var work_elapsed := 0.0
@@ -295,10 +298,14 @@ func press(pt: Vector2,id: int) -> void:
 	if camera_button_rect().has_point(pt):
 		cycle_camera()
 		return
-	if work_index >= 0:
-		return
 	if pt.distance_to(use_center()) < 43*ui:
-		use_nearby()
+		if work_index<0:
+			var chosen := resolve_use_target()
+			if chosen.y>=0 and mode<3:
+				use_finger=id
+			use_nearby()
+		return
+	if work_index >= 0:
 		return
 	if pt.y > screen.y-56*ui:
 		var b := clampi(int(pt.x/(screen.x/5)),0,4)
@@ -312,6 +319,7 @@ func press(pt: Vector2,id: int) -> void:
 		return
 	# Floating stick starts anywhere across the bottom third, outside HUD buttons.
 	if pt.y>=screen.y*2.0/3.0 and pt.y<=screen.y-56*ui and finger==-99:
+		use_finger=NO_USE_FINGER
 		finger=id
 		joy_origin=pt
 		joy=Vector2.ZERO
@@ -321,12 +329,14 @@ func press(pt: Vector2,id: int) -> void:
 	# All other world taps are intentionally ignored.
 
 func release(id: int) -> void:
+	if use_finger==id: use_finger=NO_USE_FINGER
 	if finger == id:
 		finger=-99
 		joy=Vector2.ZERO
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		use_finger=NO_USE_FINGER
 		finger=-99
 		joy=Vector2.ZERO
 
@@ -369,6 +379,15 @@ func _process(delta: float) -> void:
 		if work_elapsed >= work_duration:
 			work_index=-1
 			work_tool=-1
+			# Holding USE repeats only valid nearby crop work; never opens a menu.
+			if use_finger!=NO_USE_FINGER and mode<3 and joy.length()<.12 and not Input.is_action_pressed("ui_left") and not Input.is_action_pressed("ui_right") and not Input.is_action_pressed("ui_up") and not Input.is_action_pressed("ui_down") and not Input.is_physical_key_pressed(KEY_W) and not Input.is_physical_key_pressed(KEY_A) and not Input.is_physical_key_pressed(KEY_S) and not Input.is_physical_key_pressed(KEY_D):
+				var next_plot := nearest_work_plot()
+				if next_plot>=0:
+					start_work(next_plot,mode)
+				else:
+					use_finger=NO_USE_FINGER
+			else:
+				use_finger=NO_USE_FINGER
 		update_camera(dt)
 		queue_redraw()
 		return
@@ -492,17 +511,37 @@ func mill_feed(amount: int) -> void:
 	mill_until=clock+1.4
 	notice="Ground %d wheat into %d feed." % [count,count*FEED_PER_WHEAT]
 
-func use_nearby() -> void:
-	# All nearby objects compete by distance, not by category priority.
-	var nearest_station := -1
-	var nearest_plot := -1
-	var distance := 1.45
+func plot_can_use(index: int,tool: int) -> bool:
+	if index<0 or index>=plots.size(): return false
+	var bed: Dictionary=plots[index]
+	var age: int=bed.age
+	var maturity := crop_days(str(bed.crop))
+	match tool:
+		0: return age<0 and crop_seed_count(selected_crop)>0
+		1: return age>=0 and age<maturity and not bool(bed.wet)
+		2: return age>=maturity
+		3: return manure>0 and age>=0 and age<maturity and not bool(bed.get("fertilized",false))
+	return false
+
+func nearest_work_plot() -> int:
+	var chosen := -1
+	var distance := PLOT_USE_RANGE+.0001
 	for i in range(plots.size()):
-		var uv: Vector2=plots[i].uv
-		var d := player.distance_to(uv+Vector2(.5,.5))
+		if not plot_can_use(i,mode): continue
+		var center: Vector2=plots[i].uv+Vector2(.5,.5)
+		var d := player.distance_to(center)
 		if d<distance:
 			distance=d
-			nearest_plot=i
+			chosen=i
+	return chosen
+
+func resolve_use_target() -> Vector2i:
+	# Use the nearest eligible crop, while keeping existing object interaction radii.
+	var nearest_station := -1
+	var nearest_plot := nearest_work_plot()
+	var distance := PLOT_USE_RANGE+.0001
+	if nearest_plot>=0:
+		distance=player.distance_to(Vector2(plots[nearest_plot].uv)+Vector2(.5,.5))
 	for i in range(STATIONS.size()):
 		var d := player.distance_to(Vector2(STATIONS[i]))
 		if d<distance and d<1.10:
@@ -552,15 +591,22 @@ func use_nearby() -> void:
 			distance=d
 			nearest_station=PIG_MENU_BASE+i
 			nearest_plot=-1
-	if nearest_station>=0:
-		open_menu(nearest_station)
-	elif nearest_plot>=0:
+	return Vector2i(nearest_station,nearest_plot)
+
+func use_nearby() -> void:
+	if menu>=0 or work_index>=0: return
+	var chosen := resolve_use_target()
+	if chosen.x>=0:
+		open_menu(chosen.x)
+	elif chosen.y>=0:
 		pending=-1
-		start_work(nearest_plot,mode)
+		start_work(chosen.y,mode)
 	else:
-		notice="Move closer to a plot or object."
+		use_finger=NO_USE_FINGER
+		notice="No suitable plot or object nearby."
 
 func open_menu(index: int) -> void:
+	use_finger=NO_USE_FINGER
 	menu=index
 	sale_page=0
 	quantity=1
@@ -1000,6 +1046,7 @@ func day_phase() -> String:
 func next_day() -> void:
 	if work_index>=0:
 		return
+	use_finger=NO_USE_FINGER
 	settle_pending_care()
 	update_pigs_at_dawn()
 	if feeder_level==1:
@@ -1685,6 +1732,15 @@ func draw_station_tag(label: String,at: Vector2,icon_key: String="") -> void:
 		icon_at(icon_key,rect.position+Vector2(12,10)*ui,16*ui)
 	draw_string(font,rect.position+Vector2(7*ui+extra,14*ui),label,HORIZONTAL_ALIGNMENT_LEFT,-1,size,Color("#fff2cf"))
 
+func draw_plot_target(index: int) -> void:
+	if index<0 or index>=plots.size() or not is_instance_valid(scene_3d): return
+	var uv: Vector2=plots[index].uv
+	var corners := PackedVector2Array()
+	for shift in [Vector2(.04,.04),Vector2(.96,.04),Vector2(.96,.96),Vector2(.04,.96),Vector2(.04,.04)]:
+		corners.append(scene_3d.grid_to_screen(uv+shift))
+	draw_polyline(corners,Color("#263f31"),4*ui,true)
+	draw_polyline(corners,Color("#fff0a0"),2*ui,true)
+
 func _draw() -> void:
 	if font==null:
 		return
@@ -1693,6 +1749,9 @@ func _draw() -> void:
 	if dusk>0.0:
 		draw_rect(Rect2(Vector2.ZERO,screen),Color(.08,.14,.30,.24*dusk))
 	# Native 3D world is rendered by Camera3D. Canvas only draws the HUD.
+	if menu<0 and is_instance_valid(scene_3d):
+		var highlighted: int=work_index if work_index>=0 else resolve_use_target().y
+		draw_plot_target(highlighted)
 	if work_index>=0 and work_tool==2 and work_applied:
 		var uv: Vector2=plots[work_index].uv+Vector2(.5,.5)
 		var point: Vector2=scene_3d.grid_to_screen(uv)
