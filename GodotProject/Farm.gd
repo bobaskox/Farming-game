@@ -10,6 +10,8 @@ var day := 1
 const EVENING_AT := 150.0
 const NIGHT_AT := 180.0
 var day_elapsed := 0.0
+const CAMERA_NAMES := ["Classic","Closer","Top"]
+var camera_mode := 0
 var fertile_laid_today := false
 var flock_audio: AudioStreamPlayer
 var cluck_sound: AudioStreamWAV
@@ -239,6 +241,14 @@ func update_camera(delta: float=0.0) -> void:
 	if is_instance_valid(scene_3d):
 		scene_3d.update_scene(delta)
 
+func camera_button_rect() -> Rect2:
+	return Rect2(Vector2(screen.x-116*ui,58*ui),Vector2(108,34)*ui)
+
+func cycle_camera() -> void:
+	camera_mode=(camera_mode+1)%CAMERA_NAMES.size()
+	notice="View: %s" % CAMERA_NAMES[camera_mode]
+	queue_redraw()
+
 func stick_center() -> Vector2:
 	return joy_origin
 
@@ -255,6 +265,9 @@ func press(pt: Vector2,id: int) -> void:
 			if rect.has_point(pt):
 				menu_action(int(button.action))
 				return
+		return
+	if camera_button_rect().has_point(pt):
+		cycle_camera()
 		return
 	if work_index >= 0:
 		return
@@ -339,7 +352,7 @@ func _process(delta: float) -> void:
 	var move := (joy+keyboard).limit_length(1.0)
 	walking=move.length()>.12
 	if walking:
-		var direction := Vector2(move.x/39+move.y/24,move.y/24-move.x/39).normalized()
+		var direction: Vector2=scene_3d.screen_move_direction(move)
 		player=scene_3d.move_on_ground(player,direction*4*move.length()*dt)
 		target=player
 		pending=-1
@@ -1457,7 +1470,7 @@ func _draw() -> void:
 	if menu<0 and ((day_elapsed>=EVENING_AT and day_elapsed<EVENING_AT+5.0) or (day_elapsed>=NIGHT_AT and day_elapsed<NIGHT_AT+5.0)):
 		var banner := "Evening - birds return to the coop" if phase=="Evening" else "Night - the flock is resting"
 		var banner_w := minf(screen.x-20*ui,320*ui)
-		var banner_rect := Rect2(Vector2((screen.x-banner_w)*.5,65*ui),Vector2(banner_w,34*ui))
+		var banner_rect := Rect2(Vector2((screen.x-banner_w)*.5,99*ui),Vector2(banner_w,34*ui))
 		draw_rect(banner_rect,Color("#27384e"))
 		draw_rect(banner_rect,phase_color,false,1)
 		icon_at(phase_icon,banner_rect.position+Vector2(17,17)*ui,23*ui)
@@ -1510,5 +1523,14 @@ func _draw() -> void:
 			draw_circle(center+Vector2(-4,-2)*ui,5*ui,Color("#e8788c"))
 			draw_circle(center+Vector2(4,-2)*ui,5*ui,Color("#e8788c"))
 			draw_colored_polygon(PackedVector2Array([center+Vector2(-8,0)*ui,center+Vector2(8,0)*ui,center+Vector2(0,10)*ui]),Color("#e8788c"))
+	var view_rect := camera_button_rect()
+	draw_rect(view_rect,Color("#263f31"))
+	draw_rect(view_rect,Color("#c6ae76"),false,1)
+	var camera_center := view_rect.position+Vector2(17,17)*ui
+	draw_rect(Rect2(camera_center-Vector2(9,6)*ui,Vector2(18,12)*ui),Color("#e5c992"),false,2)
+	draw_circle(camera_center,3.8*ui,Color("#e5c992"),false,1.5)
+	draw_rect(Rect2(camera_center+Vector2(-5,-9)*ui,Vector2(7,3)*ui),Color("#e5c992"))
+	draw_string(font,view_rect.position+Vector2(32,13)*ui,"VIEW",HORIZONTAL_ALIGNMENT_LEFT,70*ui,int(9*ui),Color("#d1cfb1"))
+	draw_string(font,view_rect.position+Vector2(32,27)*ui,CAMERA_NAMES[camera_mode],HORIZONTAL_ALIGNMENT_LEFT,70*ui,int(13*ui),Color("#fff2cf"))
 	if menu>=0:
 		draw_menu()
