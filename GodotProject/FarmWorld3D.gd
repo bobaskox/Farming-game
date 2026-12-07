@@ -51,7 +51,7 @@ func obstacle_clearance(pt: Vector2,obstacle: Dictionary) -> float:
 
 func can_step(from: Vector2,to: Vector2) -> bool:
 	for obstacle in obstacles:
-		if obstacle.delivery and int(farm.delivered_seeds)+int(farm.delivered_feed)==0:
+		if obstacle.delivery and int(farm.delivered_seeds)+int(farm.delivered_feed)+int(farm.delivered_wheat_seeds)==0:
 			continue
 		var clearance := obstacle_clearance(to,obstacle)
 		if clearance<0.0:
@@ -90,6 +90,8 @@ var care_elapsed := 0.0
 var eggs_display: Array[Node3D] = []
 var water_surface: Node3D
 var grain_display: Node3D
+var mill_wheel: Node3D
+var mill_handle: Node3D
 var coop_root: Node3D
 var nest_root: Node3D
 var feeder_root: Node3D
@@ -196,6 +198,7 @@ func setup(owner_node: Node) -> void:
 	build_pond()
 	build_coop()
 	build_economy_stations()
+	build_grain_mill()
 	ball(self,Vector3(7.5,.015,10.45),Vector3(.94,.025,.69),"#c8af83")
 	# No tall vegetation in or in front of the chicken yard.
 	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2),Vector2(.35,5.1)]:
@@ -477,6 +480,28 @@ func build_economy_stations() -> void:
 	grain_display.hide()
 	water_surface.hide()
 
+func build_grain_mill() -> void:
+	var mill := group(self,Vector3(4.0,0,8.85))
+	obstacle_box(Vector2(4.0,8.85),Vector2(.44,.32))
+	for x in [-.32,.32]:
+		for z in [-.23,.23]:
+			box(mill,Vector3(x,.26,z),Vector3(.12,.52,.12),"#795136")
+	box(mill,Vector3(0,.52,0),Vector3(.86,.12,.64),"#b48b59")
+	box(mill,Vector3(0,.25,0),Vector3(.72,.08,.54),"#977044")
+	cylinder(mill,Vector3(0,.64,0),Vector3(.57,.13,.57),"#77786e")
+	mill_wheel=group(mill,Vector3(0,.75,0))
+	cylinder(mill_wheel,Vector3.ZERO,Vector3(.53,.12,.53),"#b0a99a")
+	cylinder(mill_wheel,Vector3(0,.065,0),Vector3(.16,.035,.16),"#67675d")
+	for i in range(8):
+		var angle := float(i)*TAU/8
+		var groove := box(mill_wheel,Vector3(sin(angle)*.18,.065,cos(angle)*.18),Vector3(.025,.01,.14),"#8b8477")
+		groove.rotation.y=angle
+	mill_handle=group(mill_wheel,Vector3(.19,.10,0))
+	cylinder(mill_handle,Vector3(0,.06,0),Vector3(.065,.19,.065),"#805637")
+	ball(mill,Vector3(-.25,.13,.40),Vector3(.29,.26,.23),"#c9ad77")
+	cylinder(mill,Vector3(.26,.65,.16),Vector3(.19,.12,.19),"#b6844d")
+	ball(mill,Vector3(.26,.72,.16),Vector3(.16,.045,.16),"#e4be71")
+
 func build_chicken(i: int) -> void:
 	var ch := group(self,Vector3(7.25+float(i%4)*.68,0,9.65+floorf(float(i)/4.0)*.62))
 	var body := group(ch)
@@ -602,7 +627,8 @@ func sync_bed(i: int) -> void:
 	var data: Dictionary=farm.plots[i]
 	var age: int=data.age
 	var wet: bool=data.wet
-	var key := str(age)+":"+str(wet)
+	var crop: String=str(data.get("crop","carrot"))
+	var key := str(age)+":"+str(wet)+":"+crop
 	if key==bed_state[i]:
 		return
 	bed_state[i]=key
@@ -612,6 +638,24 @@ func sync_bed(i: int) -> void:
 		root.remove_child(child)
 		child.queue_free()
 	if age<0:
+		return
+	if crop=="wheat":
+		for x in [-.30,0.0,.30]:
+			for z in [-.30,0.0,.30]:
+				var at := Vector3(x,0,z)
+				var h := .12+float(age)*.115
+				var stalk_color := "#c49b4c" if age>=3 else "#6c9b43"
+				rod(root,at,at+Vector3(0,h,0),.014,stalk_color)
+				for k in range(2):
+					var side := 1.0 if k==0 else -1.0
+					var leaf := ball(root,at+Vector3(side*.035,h*.43+float(k)*.04,0),Vector3(.045,h*.43,.027),stalk_color)
+					leaf.rotation_degrees.z=-side*45
+				if age>=2:
+					var head_color := "#e6b951" if age>=3 else "#a5ba55"
+					for k in range(3):
+						for side in [-1,1]:
+							var kernel := ball(root,at+Vector3(float(side)*.023,h-.045+float(k)*.038,0),Vector3(.044,.075,.045),head_color)
+							kernel.rotation_degrees.z=-float(side)*28
 		return
 	for x in [-.24,.24]:
 		for z in [-.24,.24]:
@@ -1059,8 +1103,10 @@ func update_scene(delta: float) -> void:
 		var height := .68 if int(farm.feeder_level)==2 else 1.02
 		reserve_grain.scale.y=height*.56*fill
 		reserve_grain.position.y=height*.22+height*.28*fill
-	delivery_display.visible=int(farm.delivered_seeds)+int(farm.delivered_feed)>0
-	shipment_display.visible=int(farm.shipping_carrots)+int(farm.shipping_eggs)>0
+	delivery_display.visible=int(farm.delivered_seeds)+int(farm.delivered_feed)+int(farm.delivered_wheat_seeds)>0
+	shipment_display.visible=int(farm.shipping_carrots)+int(farm.shipping_eggs)+int(farm.shipping_wheat)>0
+	if is_instance_valid(mill_wheel) and float(farm.clock)<float(farm.mill_until):
+		mill_wheel.rotate_y(delta*5.0)
 	for i in range(tree_crowns.size()):
 		tree_crowns[i].rotation.z=sin(float(farm.clock)*.9+i)*.012
 	for i in range(beds.size()):
