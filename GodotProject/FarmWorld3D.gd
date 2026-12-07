@@ -605,6 +605,20 @@ func build_pig(index: int) -> Dictionary:
 		ball(head,Vector3(k*.16,.10,.138),Vector3(.043,.047,.03),"#50372e")
 		var ear := cone(head,Vector3(k*.14,.25,-.035),Vector3(.14,.28,.13),"#db969b")
 		ear.rotation_degrees.z=-k*28
+	# The bow belongs to this animal's identity, never to its name or list index.
+	if bool(farm.pig_data[index].get("special_ania",false)):
+		var ribbon := group(head,Vector3(.155,.265,.085))
+		ribbon.name="AniaRibbon"
+		ribbon.rotation_degrees=Vector3(-18,0,-12)
+		for side in [-1,1]:
+			var k := float(side)
+			var loop := ball(ribbon,Vector3(k*.115,0,0),Vector3(.24,.145,.09),"#f23e9c")
+			loop.rotation_degrees.z=k*18
+			var fold := ball(ribbon,Vector3(k*.068,-.006,.038),Vector3(.10,.075,.026),"#ce237c")
+			fold.rotation_degrees.z=k*18
+			var end := box(ribbon,Vector3(k*.052,-.105,0),Vector3(.065,.17,.045),"#ec479d")
+			end.rotation_degrees.z=k*26
+		ball(ribbon,Vector3(0,0,.037),Vector3(.105,.105,.10),"#ff7dc4")
 	var feet: Array[Node3D]=[]
 	for x in [-.17,.17]:
 		for z in [-.24,.23]:
