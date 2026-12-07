@@ -1,0 +1,473 @@
+extends Node3D
+# Low-poly storybook assets built from reusable Godot meshes and materials.
+var materials: Dictionary = {}
+var farmer: Node3D
+var torso: Node3D
+var legs: Array[Node3D] = []
+var arms: Array[Node3D] = []
+var chickens: Array[Node3D] = []
+var beds: Array[Node3D] = []
+var plants: Array[Node3D] = []
+var soil_materials: Array[StandardMaterial3D] = []
+var bed_state: Array[String] = []
+var tree_crowns: Array[Node3D] = []
+var tools: Array[Node3D] = []
+var droplets: Array[Node3D] = []
+var seeds_fx: Array[Node3D] = []
+var camera: Camera3D
+var pond_surface: MeshInstance3D
+var farm: Node
+var heading := 0.0
+var rng := RandomNumberGenerator.new()
+var sphere_mesh: SphereMesh
+var box_mesh: BoxMesh
+var cylinder_mesh: CylinderMesh
+var cone_mesh: CylinderMesh
+var camera_initialized := false
+
+func material(hex: String) -> StandardMaterial3D:
+	if materials.has(hex):
+		return materials[hex]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color=Color(hex)
+	mat.roughness=.88
+	materials[hex]=mat
+	return mat
+
+func group(parent: Node3D, at: Vector3=Vector3.ZERO) -> Node3D:
+	var node := Node3D.new()
+	parent.add_child(node)
+	node.position=at
+	return node
+
+func mesh(parent: Node3D, shape: Mesh, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh=shape
+	node.material_override=material(color)
+	parent.add_child(node)
+	node.position=at
+	node.scale=size
+	return node
+
+func ball(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
+	return mesh(parent,sphere_mesh,at,size,color)
+
+func box(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
+	return mesh(parent,box_mesh,at,size,color)
+
+func cylinder(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
+	return mesh(parent,cylinder_mesh,at,size,color)
+
+func cone(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
+	return mesh(parent,cone_mesh,at,size,color)
+
+func rod(parent: Node3D, a: Vector3,b: Vector3,r: float,color: String) -> MeshInstance3D:
+	var direction := b-a
+	var node := cylinder(parent,(a+b)*.5,Vector3(r*2,direction.length(),r*2),color)
+	if direction.length()>.001:
+		node.quaternion=Quaternion(Vector3.UP,direction.normalized())
+	return node
+
+func setup(owner_node: Node) -> void:
+	farm=owner_node
+	rng.seed=123
+	sphere_mesh=SphereMesh.new()
+	sphere_mesh.radius=.5
+	sphere_mesh.height=1
+	sphere_mesh.radial_segments=12
+	sphere_mesh.rings=7
+	box_mesh=BoxMesh.new()
+	box_mesh.size=Vector3.ONE
+	cylinder_mesh=CylinderMesh.new()
+	cylinder_mesh.top_radius=.5
+	cylinder_mesh.bottom_radius=.5
+	cylinder_mesh.height=1
+	cylinder_mesh.radial_segments=12
+	cylinder_mesh.rings=1
+	cone_mesh=CylinderMesh.new()
+	cone_mesh.top_radius=.04
+	cone_mesh.bottom_radius=.5
+	cone_mesh.height=1
+	cone_mesh.radial_segments=10
+	cone_mesh.rings=1
+	var env := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode=Environment.BG_COLOR
+	environment.background_color=Color("#b7d5c2")
+	environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color=Color("#fff0d6")
+	environment.ambient_light_energy=.75
+	env.environment=environment
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	add_child(sun)
+	sun.rotation_degrees=Vector3(-56,-36,0)
+	sun.light_color=Color("#fff0ce")
+	sun.light_energy=1.05
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=36
+	sun.shadow_bias=.1
+	camera=Camera3D.new()
+	add_child(camera)
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.size=12.8
+	camera.current=true
+	camera.near=.1
+	camera.far=80
+	build_ground()
+	build_house()
+	build_pond()
+	build_coop()
+	# No tall vegetation in or in front of the chicken yard.
+	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2),Vector2(.35,5.1)]:
+		build_tree(Vector3(uv.x,0,uv.y))
+	for i in range(4):
+		build_chicken(i)
+	for bed in farm.plots:
+		build_bed(Vector2(bed.uv))
+	build_farmer()
+	update_scene(0.0)
+
+func build_ground() -> void:
+	box(self,Vector3(5.5,-.32,5.5),Vector3(29,.55,29),"#789f59")
+	box(self,Vector3(5.5,-.12,5.5),Vector3(11,.22,11),"#91b963")
+	# Warm winding paths, small edge stones and flower clusters.
+	for i in range(11):
+		box(self,Vector3(i+.5,.012,6.5),Vector3(1,.035,.86),"#cdb78c")
+	for i in range(6):
+		box(self,Vector3(4.5,.014,i+.5),Vector3(.80,.038,1),"#cdb78c")
+	for i in range(90):
+		var x := rng.randf_range(.15,10.8)
+		var z := rng.randf_range(.15,10.8)
+		if (x>4.65 and x<9.3 and z>2.65 and z<6.9) or (x>6 and z>7) or absf(z-6.5)<.65 or absf(x-4.5)<.6:
+			continue
+		if Vector2(x,z).distance_to(Vector2(2.4,2.4))<2.1 or Vector2(x,z).distance_to(Vector2(2.2,7.3))<1.6:
+			continue
+		var at := Vector3(x,.065,z)
+		if i%4==0:
+			rod(self,at,at+Vector3(.03,.16,0),.018,"#4f813d")
+			ball(self,at+Vector3(.03,.19,0),Vector3(.15,.09,.15),"#f3d37e" if i%2==0 else "#e5a1b0")
+		else:
+			ball(self,at,Vector3(.18,.09,.11),"#759e4f")
+	# Distant, low hills are behind the farm, never above the chickens.
+	for i in range(8):
+		var x := -3.0+i*2.7
+		ball(self,Vector3(x,-.45,-3.3),Vector3(4.2,2.6,4.0),"#86ae69")
+	for i in range(7):
+		var z := -2.0+i*2.6
+		ball(self,Vector3(-3.3,-.55,z),Vector3(4,2.3,4),"#8eb473")
+
+func build_house() -> void:
+	var home := group(self,Vector3(2.3,0,2.2))
+	ball(home,Vector3(0,.62,0),Vector3(3.9,2.5,3.4),"#719648")
+	ball(home,Vector3(0,.80,-.08),Vector3(3.7,2.25,3.35),"#a3c16b")
+	# The front wall and round timber door face the camera.
+	ball(home,Vector3(0,.75,1.16),Vector3(3.0,1.65,.86),"#b38758")
+	ball(home,Vector3(0,.75,1.43),Vector3(2.81,1.49,.48),"#e3bf89")
+	var door := cylinder(home,Vector3(0,.58,1.70),Vector3(1.05,.14,1.05),"#69492e")
+	door.rotation_degrees.x=90
+	var green := cylinder(home,Vector3(0,.58,1.79),Vector3(.88,.09,.88),"#557d4b")
+	green.rotation_degrees.x=90
+	for i in range(-2,3):
+		var x := i*.15
+		var h := sqrt(.40*.40-x*x)
+		rod(home,Vector3(x,.58-h,1.85),Vector3(x,.58+h,1.85),.012,"#41623e")
+	ball(home,Vector3(.23,.58,1.89),Vector3(.11,.11,.08),"#ebc16b")
+	for side in [-1,1]:
+		var x := float(side)*.92
+		var rim := cylinder(home,Vector3(x,.85,1.62),Vector3(.59,.13,.59),"#795136")
+		rim.rotation_degrees.x=90
+		var window := cylinder(home,Vector3(x,.85,1.70),Vector3(.46,.08,.46),"#ffd58c")
+		window.rotation_degrees.x=90
+		box(home,Vector3(x,.85,1.76),Vector3(.43,.035,.035),"#98663f")
+		box(home,Vector3(x,.85,1.76),Vector3(.035,.43,.035),"#98663f")
+		box(home,Vector3(x,.48,1.65),Vector3(.65,.19,.30),"#a27447")
+		for i in range(4):
+			ball(home,Vector3(x-.22+i*.14,.63,1.67),Vector3(.18,.16,.17),"#739b4f")
+			ball(home,Vector3(x-.22+i*.14,.72,1.67),Vector3(.10,.09,.10),"#e79aa4" if i%2==0 else "#f2cd72")
+	box(home,Vector3(.83,1.71,-.25),Vector3(.36,.90,.38),"#a79680")
+	for i in range(3):
+		box(home,Vector3(.83,1.4+i*.23,-.25),Vector3(.38,.025,.40),"#837563")
+	box(home,Vector3(.83,2.18,-.25),Vector3(.49,.15,.49),"#d0bea5")
+	for i in range(3):
+		ball(home,Vector3(0,.055,1.98+i*.29),Vector3(.95+i*.08,.16,.28),"#c9b797")
+	for i in range(6):
+		var x := -1.35+i*.21
+		var log := cylinder(home,Vector3(x,.12,.95),Vector3(.17,.55,.17),"#986944")
+		log.rotation_degrees.x=90
+
+func build_pond() -> void:
+	var pond := group(self,Vector3(2.1,0,8.0))
+	ball(pond,Vector3(0,.035,0),Vector3(2.65,.18,2.05),"#a9b191")
+	pond_surface=ball(pond,Vector3(0,.10,0),Vector3(2.45,.12,1.86),"#69b2b5")
+	var water := material("#69b2b5")
+	water.roughness=.34
+	water.metallic=.06
+	for i in range(12):
+		var a := i*TAU/12
+		ball(pond,Vector3(cos(a)*1.25,.12,sin(a)*.95),Vector3(.32,.23,.27),"#c8bea5")
+	for i in range(4):
+		var x := -.65+i*.38
+		var z := sin(i*2.4)*.42
+		ball(pond,Vector3(x,.18,z),Vector3(.34,.035,.27),"#78a94e")
+		if i%2==0:
+			ball(pond,Vector3(x,.24,z),Vector3(.15,.13,.15),"#edb0c9")
+	for i in range(6):
+		var at := Vector3(-1.05+i*.13,.09,-.68)
+		rod(pond,at,at+Vector3(.05,.4,0),.025,"#668b45")
+
+func build_tree(at: Vector3) -> void:
+	var root := group(self,at)
+	cylinder(root,Vector3(0,.67,0),Vector3(.29,1.34,.29),"#805637")
+	rod(root,Vector3(0,.65,0),Vector3(.45,1.42,.12),.10,"#916943")
+	rod(root,Vector3(0,.75,0),Vector3(-.43,1.42,-.15),.085,"#916943")
+	var crown := group(root,Vector3(0,1.35,0))
+	ball(crown,Vector3(-.37,.10,0),Vector3(1.35,1.30,1.35),"#598a43")
+	ball(crown,Vector3(.38,.14,.12),Vector3(1.35,1.34,1.27),"#72a14c")
+	ball(crown,Vector3(0,.57,-.15),Vector3(1.40,1.35,1.35),"#9bbf65")
+	for i in range(5):
+		var a := i*2.4
+		ball(crown,Vector3(cos(a)*.62,.24+sin(i)*.15,sin(a)*.54),Vector3(.15,.15,.15),"#cf5e40")
+	tree_crowns.append(crown)
+
+func build_coop() -> void:
+	var coop := group(self,Vector3(8.1,0,7.55))
+	for x in [-.46,.46]:
+		for z in [-.32,.32]:
+			box(coop,Vector3(x,.22,z),Vector3(.11,.44,.11),"#765036")
+	box(coop,Vector3(0,.77,0),Vector3(1.25,.86,1.05),"#c79a65")
+	for i in range(5):
+		box(coop,Vector3(0,.42+i*.16,.54),Vector3(1.24,.025,.035),"#9b7048")
+	for side in [-1,1]:
+		var roof := box(coop,Vector3(float(side)*.35,1.37,0),Vector3(.91,.13,1.29),"#a45d40" if side<0 else "#854830")
+		roof.rotation_degrees.z=-float(side)*29
+	box(coop,Vector3(0,1.59,0),Vector3(.12,.12,1.32),"#78432e")
+	ball(coop,Vector3(0,.65,.55),Vector3(.48,.60,.05),"#503b2a")
+	var ramp := box(coop,Vector3(0,.22,.96),Vector3(.47,.08,.89),"#bd965f")
+	ramp.rotation_degrees.x=26
+	for i in range(4):
+		box(coop,Vector3(0,.08+i*.09,1.33-i*.18),Vector3(.46,.045,.045),"#8b643d")
+	# Low open-sided yard fence, with the front deliberately unobstructed.
+	for i in range(5):
+		var x := -1.35+i*.65
+		box(coop,Vector3(x,.27,-.8),Vector3(.09,.54,.09),"#997348")
+	box(coop,Vector3(0,.23,-.8),Vector3(2.8,.085,.08),"#b58a54")
+	box(coop,Vector3(0,.42,-.8),Vector3(2.8,.085,.08),"#b58a54")
+	for i in range(3):
+		box(coop,Vector3(-1.4,.22,.1+i*.7),Vector3(.09,.44,.09),"#997348")
+	box(coop,Vector3(-1.4,.22,.75),Vector3(.08,.08,1.7),"#b58a54")
+	# Feed bowl and straw in open chicken area.
+	cylinder(coop,Vector3(-.85,.06,1.52),Vector3(.45,.12,.45),"#ad7446")
+	cylinder(coop,Vector3(-.85,.13,1.52),Vector3(.34,.035,.34),"#d8bd77")
+
+func build_chicken(i: int) -> void:
+	var ch := group(self)
+	ball(ch,Vector3(0,.23,0),Vector3(.39,.39,.47),"#f0e2cc" if i%2==0 else "#bd7e49")
+	ball(ch,Vector3(0,.43,.16),Vector3(.25,.25,.25),"#f6ead1" if i%2==0 else "#d29760")
+	for k in range(3):
+		ball(ch,Vector3(0,.57,.13+k*.055),Vector3(.07,.10,.07),"#c54b39")
+	var beak := cone(ch,Vector3(0,.42,.31),Vector3(.11,.15,.11),"#edb448")
+	beak.rotation_degrees.x=90
+	for side in [-1,1]:
+		ball(ch,Vector3(float(side)*.108,.46,.22),Vector3(.045,.045,.045),"#49362b")
+		ball(ch,Vector3(float(side)*.17,.23,-.02),Vector3(.11,.24,.31),"#e8d2b2" if i%2==0 else "#a9663c")
+		rod(ch,Vector3(float(side)*.08,.14,0),Vector3(float(side)*.08,.025,.03),.023,"#cf943e")
+	ball(ch,Vector3(0,.32,-.23),Vector3(.20,.25,.18),"#f3e5cd")
+	chickens.append(ch)
+
+func build_bed(uv: Vector2) -> void:
+	var bed := group(self,Vector3(uv.x+.5,.025,uv.y+.5))
+	var soil := box(bed,Vector3(0,.055,0),Vector3(.94,.14,.94),"#a37349")
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color=Color("#a37349")
+	mat.roughness=1
+	soil.material_override=mat
+	soil_materials.append(mat)
+	for k in range(3):
+		box(bed,Vector3(-.29+k*.29,.14,0),Vector3(.09,.025,.84),"#8b5e3a")
+	beds.append(bed)
+	plants.append(group(bed,Vector3(0,.14,0)))
+	bed_state.append("")
+
+func sync_bed(i: int) -> void:
+	var data: Dictionary=farm.plots[i]
+	var age: int=data.age
+	var wet: bool=data.wet
+	var key := str(age)+":"+str(wet)
+	if key==bed_state[i]:
+		return
+	bed_state[i]=key
+	soil_materials[i].albedo_color=Color("#684b38") if wet else Color("#a37349")
+	var root: Node3D=plants[i]
+	for child in root.get_children():
+		root.remove_child(child)
+		child.queue_free()
+	if age<0:
+		return
+	for x in [-.24,.24]:
+		for z in [-.24,.24]:
+			var at := Vector3(x,0,z)
+			var h := .10+age*.07
+			rod(root,at,at+Vector3(0,h,0),.025,"#467c42")
+			for k in range(3):
+				var a := k*TAU/3
+				var leaf := ball(root,at+Vector3(cos(a)*h*.38,h,sin(a)*h*.38),Vector3(.08,h*.95,.08),"#88b94f" if k%2==0 else "#5e9d45")
+				leaf.rotation_degrees=Vector3(sin(a)*35,0,-cos(a)*35)
+			if age==2:
+				cone(root,at+Vector3(0,.025,0),Vector3(.13,.21,.13),"#e98a3b").rotation_degrees.z=180
+
+func build_farmer() -> void:
+	farmer=group(self)
+	torso=group(farmer)
+	ball(torso,Vector3(0,.46,0),Vector3(.49,.48,.35),"#ead9b5")
+	ball(torso,Vector3(0,.45,-.04),Vector3(.47,.43,.34),"#54764a")
+	for side in [-1,1]:
+		ball(torso,Vector3(float(side)*.13,.46,.11),Vector3(.20,.41,.13),"#527748" if side<0 else "#42643d")
+	box(torso,Vector3(0,.32,.11),Vector3(.42,.075,.09),"#785133")
+	box(torso,Vector3(0,.32,.17),Vector3(.09,.075,.035),"#e6bb6c")
+	for i in range(3):
+		ball(torso,Vector3(0,.39+i*.065,.19),Vector3(.04,.04,.03),"#b08a55")
+	ball(torso,Vector3(.25,.34,-.03),Vector3(.18,.21,.20),"#aa7646")
+	var head := group(torso,Vector3(0,.91,0))
+	ball(head,Vector3.ZERO,Vector3(.64,.62,.58),"#edbc91")
+	ball(head,Vector3(0,.13,-.11),Vector3(.65,.48,.54),"#785136")
+	for i in range(9):
+		var a := i*TAU/9
+		ball(head,Vector3(cos(a)*.23,.22+sin(a*2)*.035,sin(a)*.20),Vector3(.19,.19,.19),"#9c7048" if i%3==0 else "#805438")
+	for side in [-1,1]:
+		var k := float(side)
+		var ear := ball(head,Vector3(k*.34,-.015,0),Vector3(.19,.12,.15),"#e4ad85")
+		ear.rotation_degrees.z=k*22
+		ball(head,Vector3(k*.116,-.005,.268),Vector3(.118,.15,.045),"#fff5dc")
+		ball(head,Vector3(k*.116,-.005,.291),Vector3(.078,.106,.028),"#4c382a")
+		ball(head,Vector3(k*.116-.017,.028,.306),Vector3(.026,.034,.014),"#ffffff")
+		ball(head,Vector3(k*.19,-.095,.252),Vector3(.11,.065,.028),"#e5a08c")
+	ball(head,Vector3(0,-.075,.288),Vector3(.082,.066,.075),"#e3a97a")
+	ball(head,Vector3(0,-.15,.266),Vector3(.10,.028,.024),"#a2674c")
+	for side in [-1,1]:
+		var k := float(side)
+		var leg := group(farmer,Vector3(k*.12,.31,0))
+		ball(leg,Vector3(0,-.11,0),Vector3(.17,.29,.19),"#75583d")
+		ball(leg,Vector3(0,-.25,.075),Vector3(.22,.12,.34),"#e3b18a")
+		legs.append(leg)
+		var arm := group(torso,Vector3(k*.25,.55,0))
+		ball(arm,Vector3(0,-.095,0),Vector3(.15,.25,.16),"#ead7ad")
+		ball(arm,Vector3(0,-.22,.025),Vector3(.13,.14,.13),"#e3ae83")
+		arms.append(arm)
+	# Hand-held tools, hidden unless performing their matching action.
+	var hand: Node3D=arms[1]
+	var bag := group(hand,Vector3(0,-.24,.10))
+	ball(bag,Vector3.ZERO,Vector3(.17,.22,.16),"#a87a49")
+	box(bag,Vector3(0,.065,0),Vector3(.15,.035,.14),"#e0bc83")
+	tools.append(bag)
+	var can := group(hand,Vector3(0,-.25,.16))
+	ball(can,Vector3.ZERO,Vector3(.26,.24,.25),"#719da8")
+	rod(can,Vector3(0,.025,.08),Vector3(0,.12,.30),.045,"#628a96")
+	ball(can,Vector3(0,.12,.31),Vector3(.11,.08,.09),"#c5d5cf")
+	rod(can,Vector3(0,.09,-.07),Vector3(0,.16,-.16),.022,"#547d89")
+	rod(can,Vector3(0,.16,-.16),Vector3(0,-.06,-.16),.022,"#547d89")
+	tools.append(can)
+	var carrot := group(hand,Vector3(0,-.24,.12))
+	cone(carrot,Vector3(0,-.08,0),Vector3(.13,.26,.13),"#ed913e").rotation_degrees.z=180
+	for i in range(3):
+		rod(carrot,Vector3(0,.03,0),Vector3((i-1)*.07,.15,0),.018,"#6fa449")
+	tools.append(carrot)
+	for tool in tools:
+		tool.hide()
+	for i in range(12):
+		var drop := ball(self,Vector3.ZERO,Vector3(.055,.105,.055),"#a8e1f4")
+		drop.hide()
+		droplets.append(drop)
+	for i in range(7):
+		var seed_node := ball(self,Vector3.ZERO,Vector3(.055,.05,.055),"#e4c078")
+		seed_node.hide()
+		seeds_fx.append(seed_node)
+
+func update_scene(delta: float) -> void:
+	if not is_instance_valid(farmer):
+		return
+	var uv: Vector2=farm.player
+	farmer.position=Vector3(uv.x,0,uv.y)
+	var face: Vector2=farm.facing
+	var direction := Vector2(face.x/39+face.y/24,face.y/24-face.x/39).normalized()
+	if direction.length()>.01:
+		var goal := atan2(direction.x,direction.y)
+		heading=lerp_angle(heading,goal,1-exp(-16*maxf(delta,.016)))
+		farmer.rotation.y=heading
+	var walking: bool=farm.walking
+	var phase: float=farm.walk_phase
+	var stride := sin(phase)*.64 if walking else 0.0
+	var work: int=farm.work_tool
+	var active: bool=farm.work_index>=0
+	var progress := clampf(float(farm.work_elapsed)/float(farm.work_duration),0,1) if active else 0.0
+	var bend := sin(progress*PI) if active else 0.0
+	torso.position.y=absf(stride)*.08 if walking else sin(float(farm.clock)*2)*.009
+	torso.rotation.x=0
+	if active:
+		torso.rotation.x=bend*(.30 if work==1 else .65)
+		torso.position.y=-bend*.09
+	for i in range(2):
+		var sign_dir := 1.0 if i==0 else -1.0
+		legs[i].rotation.x=stride*sign_dir
+		arms[i].rotation.x=-stride*sign_dir*.85
+		arms[i].rotation.z=sign_dir*.12
+	if active:
+		arms[1].rotation.x=-bend*(1.15 if work==1 else 1.45)
+		arms[0].rotation.x=-bend*.36
+		if work==2:
+			arms[1].rotation.x=-sin(progress*PI)*1.6
+	for i in range(tools.size()):
+		tools[i].visible=active and work==i and (i!=2 or progress>.42)
+	var bed_at := farmer.position
+	if active:
+		var bed_uv: Vector2=farm.plots[farm.work_index].uv
+		bed_at=Vector3(bed_uv.x+.5,.19,bed_uv.y+.5)
+	for i in range(droplets.size()):
+		var drop: Node3D=droplets[i]
+		drop.visible=active and work==1 and progress>.22
+		if drop.visible:
+			var t := fmod(progress*2.7+i*.071,1.0)
+			var dest := bed_at+Vector3(cos(i*2.4)*.27,0,sin(i*2.4)*.27)
+			drop.position=(farmer.position+Vector3(direction.x*.30,.65,direction.y*.30)).lerp(dest,t)+Vector3(0,sin(t*PI)*.20,0)
+	for i in range(seeds_fx.size()):
+		var seed_node: Node3D=seeds_fx[i]
+		var t := clampf((progress-.25)*1.6-i*.04,0,1)
+		seed_node.visible=active and work==0 and t>0 and t<1
+		if seed_node.visible:
+			var dest := bed_at+Vector3(cos(i*2.4)*.23,0,sin(i*2.4)*.23)
+			seed_node.position=(farmer.position+Vector3(0,.55,0)).lerp(dest,t)+Vector3(0,sin(t*PI)*.30,0)
+	for i in range(chickens.size()):
+		var t: float=farm.clock*.9+i*1.6
+		var ch: Node3D=chickens[i]
+		ch.position=Vector3(7.05+i*.71+sin(t)*.18,absf(sin(t*4))*.025,9.15+cos(t)*.29)
+		ch.rotation.y=atan2(cos(t)*.18,-sin(t)*.29)
+	for i in range(tree_crowns.size()):
+		tree_crowns[i].rotation.z=sin(float(farm.clock)*.9+i)*.012
+	for i in range(beds.size()):
+		sync_bed(i)
+	var viewport_size := get_viewport().get_visible_rect().size
+	var aspect := viewport_size.x/maxf(viewport_size.y,1.0)
+	camera.size=13.0 if aspect<1.0 else 12.6
+	if aspect<.68:
+		camera.size=12.0
+	var focus := Vector3(uv.x,.4,uv.y)
+	if aspect>=1.15:
+		focus=Vector3(5.5,.35,5.5).lerp(focus,.25)
+	var goal_position := focus+Vector3(13,15,13)
+	if not camera_initialized:
+		camera.position=goal_position
+		camera_initialized=true
+	else:
+		camera.position=camera.position.lerp(goal_position,1-exp(-7*maxf(delta,.016)))
+	camera.look_at(camera.position-Vector3(13,15,13),Vector3.UP)
+
+func screen_to_grid(pt: Vector2) -> Vector2:
+	var origin := camera.project_ray_origin(pt)
+	var ray := camera.project_ray_normal(pt)
+	if absf(ray.y)<.00001:
+		return Vector2(-1,-1)
+	var hit := origin+ray*((.10-origin.y)/ray.y)
+	return Vector2(hit.x,hit.z)
+
+func grid_to_screen(uv: Vector2) -> Vector2:
+	return camera.unproject_position(Vector3(uv.x,.15,uv.y))
