@@ -76,6 +76,11 @@ func move_on_ground(from: Vector2,motion: Vector2) -> Vector2:
 	return pos
 
 var rooster: Node3D
+var rooster_head: Node3D
+var rooster_beak: Node3D
+var rooster_wings: Array[Node3D] = []
+var rooster_legs: Array[Node3D] = []
+var rooster_body: Node3D
 var chicks: Array[Node3D] = []
 var eggs_display: Array[Node3D] = []
 var water_surface: Node3D
@@ -182,10 +187,7 @@ func setup(owner_node: Node) -> void:
 		build_tree(Vector3(uv.x,0,uv.y))
 	for i in range(4):
 		build_chicken(i)
-	build_chicken(4)
-	rooster=chickens.pop_back()
-	ball(rooster,Vector3(0,.66,.13),Vector3(.09,.17,.12),"#b84434")
-	ball(rooster,Vector3(0,.43,-.29),Vector3(.19,.42,.24),"#3d614e")
+	build_rooster()
 	for bed in farm.plots:
 		build_bed(Vector2(bed.uv))
 	build_farmer()
@@ -399,15 +401,66 @@ func build_chicken(i: int) -> void:
 	ball(ch,Vector3(0,.23,0),Vector3(.39,.39,.47),"#f0e2cc" if i%2==0 else "#bd7e49")
 	ball(ch,Vector3(0,.43,.16),Vector3(.25,.25,.25),"#f6ead1" if i%2==0 else "#d29760")
 	for k in range(3):
-		ball(ch,Vector3(0,.57,.13+k*.055),Vector3(.07,.10,.07),"#c54b39")
+		ball(ch,Vector3(0,.57,.13+k*.055),Vector3(.055,.058,.06),"#c54b39")
 	var beak := cone(ch,Vector3(0,.42,.31),Vector3(.11,.15,.11),"#edb448")
 	beak.rotation_degrees.x=90
 	for side in [-1,1]:
 		ball(ch,Vector3(float(side)*.108,.46,.22),Vector3(.045,.045,.045),"#49362b")
 		ball(ch,Vector3(float(side)*.17,.23,-.02),Vector3(.11,.24,.31),"#e8d2b2" if i%2==0 else "#a9663c")
 		rod(ch,Vector3(float(side)*.08,.14,0),Vector3(float(side)*.08,.025,.03),.023,"#cf943e")
-	ball(ch,Vector3(0,.32,-.23),Vector3(.20,.25,.18),"#f3e5cd")
+	ball(ch,Vector3(0,.29,-.21),Vector3(.18,.15,.13),"#f3e5cd" if i%2==0 else "#a9663c")
 	chickens.append(ch)
+
+func build_rooster() -> void:
+	rooster=group(self,Vector3(9.8,0,8.6))
+	rooster.scale=Vector3.ONE*1.25
+	rooster_body=group(rooster)
+	ball(rooster_body,Vector3(0,.30,-.02),Vector3(.37,.40,.48),"#a35b33")
+	ball(rooster_body,Vector3(0,.39,.09),Vector3(.32,.43,.30),"#d89342")
+	ball(rooster_body,Vector3(0,.46,.12),Vector3(.27,.40,.28),"#edbd5c")
+	for i in range(5):
+		var x := (float(i)-2.0)*.065
+		var plumage := "#315c50" if i%2==0 else "#293e58"
+		var feather := ball(rooster_body,Vector3(x,.48+float(2-absi(i-2))*.07,-.24),Vector3(.095,.49,.13),plumage)
+		feather.rotation_degrees.x=-35
+		var tip := ball(rooster_body,Vector3(x,.60+float(2-absi(i-2))*.07,-.39),Vector3(.082,.27,.12),plumage)
+		tip.rotation_degrees.x=35
+	rooster_head=group(rooster_body,Vector3(0,.64,.19))
+	ball(rooster_head,Vector3.ZERO,Vector3(.26,.26,.27),"#e3a34d")
+	for i in range(4):
+		ball(rooster_head,Vector3(0,.16+sin(float(i)*PI/3.0)*.035,-.09+i*.06),Vector3(.083,.16,.085),"#c94b39")
+	ball(rooster_head,Vector3(0,-.11,.12),Vector3(.12,.15,.09),"#b84434")
+	var upper := cone(rooster_head,Vector3(0,-.015,.15),Vector3(.12,.17,.11),"#e8b44e")
+	upper.rotation_degrees.x=90
+	rooster_beak=group(rooster_head,Vector3(0,-.045,.10))
+	var lower := cone(rooster_beak,Vector3(0,-.015,.065),Vector3(.10,.14,.08),"#d89b3c")
+	lower.rotation_degrees.x=90
+	for side in [-1,1]:
+		var k := float(side)
+		ball(rooster_head,Vector3(k*.116,.035,.063),Vector3(.043,.043,.045),"#3f3026")
+		var wing := group(rooster_body,Vector3(k*.15,.35,.04))
+		ball(wing,Vector3(k*.04,-.035,-.04),Vector3(.13,.25,.34),"#b56e39")
+		ball(wing,Vector3(k*.065,-.075,-.14),Vector3(.075,.17,.23),"#425949")
+		rooster_wings.append(wing)
+		var leg := group(rooster,Vector3(k*.09,.20,0))
+		rod(leg,Vector3.ZERO,Vector3(0,-.17,.025),.021,"#d4a044")
+		for toe in [-1,0,1]:
+			rod(leg,Vector3(0,-.17,.025),Vector3(float(toe)*.04,-.18,.105),.012,"#d4a044")
+		rooster_legs.append(leg)
+
+func build_chick() -> Node3D:
+	var chick := group(self)
+	ball(chick,Vector3(0,.12,0),Vector3(.22,.23,.26),"#f4ca64")
+	ball(chick,Vector3(0,.26,.08),Vector3(.21,.21,.21),"#ffe18a")
+	ball(chick,Vector3(0,.365,.035),Vector3(.065,.08,.07),"#f6d174")
+	var beak := cone(chick,Vector3(0,.25,.20),Vector3(.075,.09,.07),"#d58d3d")
+	beak.rotation_degrees.x=90
+	for side in [-1,1]:
+		var k := float(side)
+		ball(chick,Vector3(k*.085,.29,.145),Vector3(.035,.035,.03),"#4c382a")
+		ball(chick,Vector3(k*.10,.13,-.02),Vector3(.065,.10,.15),"#edb94e")
+		rod(chick,Vector3(k*.045,.055,0),Vector3(k*.045,.012,.035),.012,"#d4a044")
+	return chick
 
 func build_bed(uv: Vector2) -> void:
 	var bed := group(self,Vector3(uv.x+.5,.025,uv.y+.5))
@@ -573,12 +626,8 @@ func update_scene(delta: float) -> void:
 	while chickens.size()<int(farm.hens):
 		build_chicken(chickens.size())
 	while chicks.size()<farm.chick_ages.size():
-		var chick := group(self)
-		ball(chick,Vector3(0,.13,0),Vector3(.24,.25,.27),"#f5cb67")
-		ball(chick,Vector3(0,.28,.08),Vector3(.20,.20,.20),"#ffe18a")
-		ball(chick,Vector3(0,.27,.19),Vector3(.08,.065,.09),"#d58d3d")
-		for side in [-1,1]:
-			ball(chick,Vector3(float(side)*.07,.31,.15),Vector3(.035,.035,.03),"#4c382a")
+		var chick := build_chick()
+		chick.position=Vector3(8.7,0,10.4)
 		chicks.append(chick)
 	while chicks.size()>farm.chick_ages.size():
 		var old: Node3D=chicks.pop_back()
@@ -598,12 +647,41 @@ func update_scene(delta: float) -> void:
 			ch.rotation.y=atan2(cos(t)*.18,-sin(t)*.29)
 			ch.rotation.x=0
 	if is_instance_valid(rooster):
-		rooster.position=Vector3(9.8+sin(float(farm.clock))*.23,0,8.6+cos(float(farm.clock))*.18)
-		rooster.rotation.y=float(farm.clock)*.6
+		rooster.visible=bool(farm.has_rooster)
+		var t: float=farm.clock*.95
+		var crowing: bool=float(farm.clock)<float(farm.crow_until)
+		var at := Vector3(9.85+sin(t)*.43,0,8.65+cos(t)*.32)
+		if crowing:
+			rooster_body.position.y=.045
+			rooster_head.rotation.x=-.5
+			rooster_beak.rotation.x=sin(float(farm.clock)*23)*.23+.24
+			for i in range(2):
+				rooster_wings[i].rotation.z=(1.0 if i==0 else -1.0)*(.65+.45*sin(float(farm.clock)*19))
+				rooster_legs[i].rotation.x=0
+		else:
+			rooster.position=rooster.position.lerp(at,1-exp(-4*maxf(delta,.016)))
+			rooster.rotation.y=atan2(cos(t)*.43,-sin(t)*.32)
+			rooster_body.position.y=absf(sin(t*8))*.035
+			rooster_head.rotation.x=sin(t*8)*.07
+			rooster_beak.rotation.x=0
+			for i in range(2):
+				rooster_wings[i].rotation.z=0
+				rooster_legs[i].rotation.x=sin(t*8+float(i)*PI)*.40
 	for i in range(chicks.size()):
-		var t: float=farm.clock*1.7+i*2.0
-		chicks[i].position=Vector3(8.5+float(i)*.27+sin(t)*.15,absf(sin(t*5))*.02,10.3+cos(t)*.16)
-		chicks[i].rotation.y=t
+		var t: float=farm.clock*.8+i*2.0
+		var age: int=farm.chick_ages[i]
+		var chick: Node3D=chicks[i]
+		var size_factor := 1.0+float(age)*.115
+		chick.scale=Vector3.ONE*size_factor
+		var center := Vector3(8.6,0,10.3)
+		if not chickens.is_empty():
+			var mother: Node3D=chickens[i%chickens.size()]
+			center=mother.position+Vector3(.13+float(i%2)*.24,0,.60)
+		var at := center+Vector3(sin(t)*.13,absf(sin(t*7))*.025,cos(t)*.14)
+		chick.position=chick.position.lerp(at,1-exp(-2.2*maxf(delta,.016)))
+		var travel := at-chick.position
+		if Vector2(travel.x,travel.z).length()>.015:
+			chick.rotation.y=lerp_angle(chick.rotation.y,atan2(travel.x,travel.z),1-exp(-5*maxf(delta,.016)))
 	for i in range(eggs_display.size()):
 		eggs_display[i].visible=i<int(farm.nest_eggs)+farm.incubating.size()
 	water_surface.visible=bool(farm.watered)
