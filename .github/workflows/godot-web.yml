@@ -95,7 +95,7 @@ jobs:
               check(farm.gold == 91 and farm.ordered_hens == 0, "Reject order when full")
               farm.open_menu(farm.SELL_HENS)
               farm.sell_bird(1)
-              check(farm.gold == 107 and farm.hens == 3 and farm.trust.size() == 3, "Individual hen sale")
+              check(farm.gold == 107 and farm.hens == 3 and farm.hen_data.size() == 3, "Individual hen sale")
               farm.order_bird(0)
               check(farm.gold == 83 and farm.ordered_hens == 1, "Hen purchase")
               farm.open_menu(farm.SELL_ROOSTERS)
@@ -114,6 +114,40 @@ jobs:
               check(farm.day == 2 and farm.feed == 0 and farm.nest_eggs == 2, "Sleep settles remaining feed exactly once")
               check(farm.hens == 4 and farm.chick_ages.size() == 3 and farm.rooster_count == 1 and farm.reserved_places() == 8, "All purchased birds arrive at dawn")
               check(farm.pending_birds() == 0 and farm.total_drunk() == 0 and farm.total_fed() == 0, "Daily care reset")
+              check(farm.hen_data.size() == farm.hens and farm.chick_data.size() == farm.chick_ages.size() and farm.rooster_data.size() == farm.rooster_count, "Individual bird records match flock")
+              check(farm.egg_quality(3,0.0)==0 and farm.egg_quality(4,0.0)==1 and farm.egg_quality(7,0.0)==2 and farm.egg_quality(10,.329)==3 and farm.egg_quality(10,.33)==2, "All egg tiers and 33 percent boundary")
+              farm.menu_action(40)
+              check(farm.egg_stock[0]==2 and farm.eggs==2, "Collect graded eggs")
+              farm.open_menu(farm.SHIP_EGGS_MENU)
+              farm.quantity=2
+              farm.menu_action(90)
+              check(farm.egg_stock[0]==0 and farm.egg_shipping[0]==2 and farm.egg_value(farm.egg_shipping)==8, "Ship by quality")
+              farm.hen_data[0].trust=7
+              farm.hen_data[1].trust=4
+              farm.hen_data[2].trust=10
+              farm.chick_data[0].trust=5
+              farm.chick_data[0].name="Pip"
+              farm.chick_data[0].custom_name=true
+              farm.chick_ages[0]=5
+              farm.chick_male[0]=true
+              farm.feed=8
+              farm.menu_action(60)
+              farm.menu_action(50)
+              farm.next_day()
+              check(farm.cash_due==8 and farm.egg_shipping[0]==0, "Graded shipment cash at dawn")
+              check(farm.nest_records.size()==4 and farm.nest_records[0].quality==2 and farm.nest_records[1].quality==1 and farm.nest_records[2].quality>=2, "Egg quality follows individual trust")
+              check(farm.hen_data[0].trust==7 and farm.hen_data[0].lifetime_eggs>=1, "No trust loss for missing petting")
+              check(farm.rooster_data[-1].name=="Pip" and farm.rooster_data[-1].trust==5, "Growing bird preserves name and trust")
+              farm.open_menu(farm.ROOSTER_MENU_BASE)
+              var before_trust: int=farm.rooster_data[0].trust
+              farm.menu_action(70)
+              check(farm.rooster_data[0].trust==before_trust+1 and farm.rooster_data[0].petted, "Pet rooster")
+              farm.open_menu(farm.CHICK_MENU_BASE)
+              farm.menu_action(70)
+              check(farm.chick_data[0].petted, "Pet chick")
+              farm.next_day()
+              check(farm.hen_data[0].trust==6 and farm.rooster_data[0].trust==before_trust and not farm.rooster_data[0].petted, "Missing feed or water reduces trust once")
+              check(farm.egg_value([1,1,1,1])==23, "All quality prices")
               farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
