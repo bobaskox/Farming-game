@@ -24,6 +24,9 @@ var box_mesh: BoxMesh
 var cylinder_mesh: CylinderMesh
 var cone_mesh: CylinderMesh
 var camera_initialized := false
+const CAMERA_OFFSETS := [Vector3(13,15,13),Vector3(14,7.5,14),Vector3(5,22,5)]
+const CAMERA_ZOOMS := [1.0,.76,1.18]
+var active_camera_offset := Vector3(13,15,13)
 var daylight: DirectionalLight3D
 var farm_environment: Environment
 var nest_visitor: Node3D
@@ -1335,18 +1338,33 @@ func update_scene(delta: float) -> void:
 		sync_bed(i)
 	var viewport_size := get_viewport().get_visible_rect().size
 	var aspect := viewport_size.x/maxf(viewport_size.y,1.0)
-	camera.size=13.0 if aspect<1.0 else 12.6
+	var base_size := 13.0 if aspect<1.0 else 12.6
 	if aspect<.68:
-		camera.size=12.0
+		base_size=12.0
+	var view := clampi(int(farm.camera_mode),0,CAMERA_OFFSETS.size()-1)
+	var desired_offset: Vector3=CAMERA_OFFSETS[view]
+	var desired_size := base_size*float(CAMERA_ZOOMS[view])
 	var focus := Vector3(uv.x,.4,uv.y)
-	# Follow the player throughout the expanded farm, including landscape.
-	var goal_position := focus+Vector3(13,15,13)
+	var blend := 1-exp(-7*maxf(delta,.016))
+	# Keep the same compass orientation in all views. Smoothly change pitch and zoom.
 	if not camera_initialized:
-		camera.position=goal_position
+		active_camera_offset=desired_offset
+		camera.size=desired_size
+		camera.position=focus+active_camera_offset
 		camera_initialized=true
 	else:
-		camera.position=camera.position.lerp(goal_position,1-exp(-7*maxf(delta,.016)))
-	camera.look_at(camera.position-Vector3(13,15,13),Vector3.UP)
+		active_camera_offset=active_camera_offset.lerp(desired_offset,blend)
+		camera.size=lerpf(camera.size,desired_size,blend)
+		camera.position=camera.position.lerp(focus+active_camera_offset,blend)
+	camera.look_at(camera.position-active_camera_offset,Vector3.UP)
+
+func screen_move_direction(move: Vector2) -> Vector2:
+	# Compensate for foreshortening when moving diagonally with a low or high camera.
+	# At the original pitch this retains the original steering exactly.
+	var classic_sine := 15.0/Vector3(13,15,13).length()
+	var pitch_sine := active_camera_offset.y/maxf(.001,active_camera_offset.length())
+	var slope := maxf(.18,(24.0/39.0)*pitch_sine/classic_sine)
+	return Vector2(move.x+move.y/slope,move.y/slope-move.x).normalized()
 
 func screen_to_grid(pt: Vector2) -> Vector2:
 	var origin := camera.project_ray_origin(pt)
