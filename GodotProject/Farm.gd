@@ -202,7 +202,7 @@ const ICON_ART := {
 	"clock": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#f8e6bf\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M16 7V16L22 20\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
 }
 const MENU_ICONS := ["mail","crate","bed","hen","grain","water","bag"]
-const ACTION_ICONS := {98:"pig",99:"feed_sack",100:"water",101:"coin",110:"pig",111:"pig",112:"pig",113:"pig",10:"carrot_seed",11:"feed_sack",12:"parcel",13:"wheat_seed",20:"carrot",23:"wheat",95:"quern",96:"carrot_seed",97:"wheat_seed",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
+const ACTION_ICONS := {130:"pig",131:"coin",132:"feed_sack",133:"coin",134:"carrot",135:"bag",136:"manure",137:"truffle",138:"truffle",120:"pig",121:"pig",122:"pig",123:"pig",98:"pig",99:"feed_sack",100:"water",101:"coin",110:"pig",111:"pig",112:"pig",113:"pig",10:"carrot_seed",11:"feed_sack",12:"parcel",13:"wheat_seed",20:"carrot",23:"wheat",95:"quern",96:"carrot_seed",97:"wheat_seed",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
 var scene_3d: Node3D
 var names := ["Sow","Water","Harvest"]
@@ -1448,7 +1448,7 @@ func icon_at(key: String,center: Vector2,size: float,muted: bool=false) -> void:
 func menu_detail_icon(index: int) -> String:
 	if bird_kind()>=0:
 		return ["pig" if bird_kind()==3 else "hen","sun","heart","grain","water","egg","clock"][mini(index,6)]
-	if menu==PIG_PEN_MENU or menu==SELL_PIGS_MENU: return ["pig","grain","water","coin","clock"][mini(index,4)]
+	if menu in [PIG_PEN_MENU,SELL_PIGS_MENU,PIG_BREED_MENU,PIG_FEED_MENU,PIG_PRODUCTS_MENU]: return ["pig","grain","water","coin","clock"][mini(index,4)]
 	if menu==SHIP_EGGS_MENU: return "egg"
 	if menu==MILL_MENU or menu==SOW_MENU: return ["wheat","grain","seed"][mini(index,2)]
 	if menu>=SELL_MENU:
@@ -1651,7 +1651,14 @@ func draw_menu() -> void:
 	var y := origin.y+51*ui
 	for i in range(details.size()):
 		icon_at(menu_detail_icon(i),Vector2(origin.x+22*ui,y-5*ui),19*ui)
-		draw_string(font,Vector2(origin.x+36*ui,y),details[i],HORIZONTAL_ALIGNMENT_LEFT,w-48*ui,int(13*ui),Color("#fff2cf"))
+		if bird_kind()==3 and i==2:
+			var trust: int=bird_record(3,bird_index()).get("trust",0)
+			draw_string(font,Vector2(origin.x+36*ui,y),"Trust: %d/10" % trust,HORIZONTAL_ALIGNMENT_LEFT,-1,int(13*ui),Color("#fff2cf"))
+			var heart_size := minf(14*ui,(w-137*ui)/10.0)
+			for j in range(10):
+				icon_at("heart",Vector2(origin.x+130*ui+float(j)*heart_size,y-5*ui),heart_size*.85,j>=trust)
+		else:
+			draw_string(font,Vector2(origin.x+36*ui,y),details[i],HORIZONTAL_ALIGNMENT_LEFT,w-48*ui,int(13*ui),Color("#fff2cf"))
 		y+=21*ui
 	if qty_needed:
 		menu_button(Rect2(Vector2(origin.x+12*ui,y),Vector2(42,33)*ui),"-",-2)
