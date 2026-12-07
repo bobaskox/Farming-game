@@ -43,7 +43,7 @@ const PIGLET_SELL := 18
 const PIG_SELL := 75
 const PIG_GROWTH := 6
 const PIG_RATION := 2
-const PIG_PEN_POSITION := Vector2(4.3,14.0)
+const PIG_PEN_POSITION := Vector2(2.3,13.3)
 var pig_data: Array[Dictionary] = []
 var ordered_pigs := 0
 var pig_feed_reserve := 0
@@ -189,7 +189,12 @@ func _ready() -> void:
 	for i in range(chick_ages.size()):
 		chick_male.append(randf()<.5)
 		chick_data.append(new_bird("Chick",0))
-	pig_data.append(new_pig())
+	var ania := new_pig()
+	ania.name="Ania"
+	ania.male=false
+	ania.custom_name=true
+	ania.protected=true
+	pig_data.append(ania)
 	setup_rename_dialog()
 	setup_crow_audio()
 	setup_flock_audio()
@@ -560,7 +565,7 @@ func setup_rename_dialog() -> void:
 
 func save_bird_name() -> void:
 	var value := rename_field.text.strip_edges()
-	if not rename_bird.is_empty() and not value.is_empty():
+	if not rename_bird.is_empty() and not bool(rename_bird.get("protected",false)) and not value.is_empty():
 		rename_bird.name=value
 		rename_bird.custom_name=true
 		notice="Name saved."
@@ -569,6 +574,10 @@ func save_bird_name() -> void:
 func open_rename() -> void:
 	rename_bird=bird_record(bird_kind(),bird_index())
 	if rename_bird.is_empty(): return
+	if bool(rename_bird.get("protected",false)):
+		rename_bird={}
+		notice="This animal keeps her original name."
+		return
 	rename_field.text=str(rename_bird.name)
 	rename_dialog.popup_centered(Vector2i(280,140))
 	rename_field.grab_focus()
@@ -579,6 +588,7 @@ func new_pig() -> Dictionary:
 	record.male=randf()<.5
 	record.growth=0
 	record.fed=false
+	record.protected=false
 	return record
 
 func pig_sale_price(index: int) -> int:
@@ -648,6 +658,9 @@ func update_pigs_at_dawn() -> void:
 
 func sell_pig(index: int) -> void:
 	if index<0 or index>=pig_data.size(): return
+	if bool(pig_data[index].get("protected",false)):
+		notice="Ania is part of the family."
+		return
 	settle_pig_care()
 	var price := pig_sale_price(index)
 	var name: String=pig_data[index].name
@@ -1305,7 +1318,8 @@ func draw_menu() -> void:
 		SELL_PIGS_MENU:
 			details=["Choose an individual pig to sell."]
 			for i in range(pig_data.size()):
-				rows.append({"text":"%s - %d gold" % [pig_data[i].name,pig_sale_price(i)],"id":110+i,"ok":true})
+				var locked := bool(pig_data[i].get("protected",false))
+				rows.append({"text":"%s - Not for sale" % pig_data[i].name if locked else "%s - %d gold" % [pig_data[i].name,pig_sale_price(i)],"id":110+i,"ok":not locked})
 			rows.append({"text":"Back to pig pen","id":102,"ok":true})
 		MILL_MENU:
 			details=["Wheat in bag: %d" % wheat,"Feed in bag: %d" % feed,"1 wheat = 2 feed | Free grinding"]
@@ -1366,7 +1380,9 @@ func draw_menu() -> void:
 			var record := bird_record(kind,i)
 			if not record.is_empty() and kind==3:
 				details=["%s | %s" % ["Adult pig" if int(record.growth)>=PIG_GROWTH else "Piglet","Male" if bool(record.male) else "Female"],"Age: %d days" % int(record.age),"Trust: %d/10" % int(record.trust),"Fed: %s | Water: %s" % ["Yes" if bool(record.fed) else "No","Yes" if pig_watered else "No"],"Petted today: %s" % ("Yes" if bool(record.petted) else "No"),"Growth: %d/%d cared days" % [mini(PIG_GROWTH,int(record.growth)),PIG_GROWTH]]
-				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)},{"text":"Rename","id":73,"ok":true}]
+				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)}]
+				if not bool(record.get("protected",false)):
+					rows.append({"text":"Rename","id":73,"ok":true})
 			elif not record.is_empty():
 				var sex := "Female" if kind==0 or (kind==1 and not chick_male[i]) else "Male"
 				var fed_today: bool=[i<fed,i<fed_chicks,i<fed_roosters][kind]
