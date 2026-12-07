@@ -389,6 +389,28 @@ jobs:
               await process_frame
               pig_farm.open_menu(pig_farm.SELL_PIGS_MENU)
               await process_frame
+              pig_farm.close_menu()
+              check(pig_farm.camera_mode==0, "Default camera is Classic")
+              var classic_size: float=pig_farm.scene_3d.camera.size
+              var classic_pitch: float=pig_farm.scene_3d.active_camera_offset.normalized().y
+              var old_diagonal: Vector2=Vector2(1.0/39+1.0/24,1.0/24-1.0/39).normalized()
+              check(pig_farm.scene_3d.screen_move_direction(Vector2(1,1)).distance_to(old_diagonal)<.001, "Original Classic controls preserved")
+              var view_button: Vector2=pig_farm.camera_button_rect().get_center()
+              pig_farm.press(view_button,-1)
+              check(pig_farm.camera_mode==1 and pig_farm.finger==-99, "View button switches without starting joystick")
+              for i in range(35):
+                  pig_farm.scene_3d.update_scene(.05)
+              check(pig_farm.scene_3d.camera.size<classic_size*.80 and pig_farm.scene_3d.active_camera_offset.normalized().y<classic_pitch*.75, "Closer view lowers pitch and zooms in")
+              check(pig_farm.scene_3d.screen_move_direction(Vector2.RIGHT).distance_to(Vector2(1,-1).normalized())<.001, "Camera screen-right orientation")
+              pig_farm.press(view_button,-1)
+              for i in range(35):
+                  pig_farm.scene_3d.update_scene(.05)
+              check(pig_farm.camera_mode==2 and pig_farm.scene_3d.active_camera_offset.normalized().y>.9 and pig_farm.scene_3d.camera.size>classic_size*1.1, "Top view raises pitch and zooms out")
+              pig_farm.press(view_button,-1)
+              for i in range(35):
+                  pig_farm.scene_3d.update_scene(.05)
+              check(pig_farm.camera_mode==0 and absf(pig_farm.scene_3d.camera.size-classic_size)<.01, "Cycle back to Classic")
+              await process_frame
               pig_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
