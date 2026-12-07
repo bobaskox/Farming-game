@@ -17,6 +17,23 @@ var chick_sound: AudioStreamWAV
 var next_flock_sound := 5.0
 var gold := 20
 var seeds := 12
+var wheat_seeds := 0
+var wheat := 0
+var ordered_wheat_seeds := 0
+var delivered_wheat_seeds := 0
+var shipping_wheat := 0
+const WHEAT_SEED_PRICE := 3
+const WHEAT_GROWTH := 3
+const WHEAT_YIELD := 4
+const WHEAT_PRICE := 2
+const FEED_PER_WHEAT := 2
+const MILL_POSITION := Vector2(4.0,8.85)
+const MILL_MENU := 206
+const SOW_MENU := 207
+var selected_crop := "carrot"
+var work_crop := "carrot"
+var harvest_feedback := ""
+var mill_until := 0.0
 const MAP_SIZE := 22.0
 const STATIONS := [Vector2(3.8,4.2),Vector2(5.5,7.6),Vector2(2.3,4.25),Vector2(8.1,8.85),Vector2(7.0,9.25),Vector2(9.8,9.25)]
 const STATION_NAMES := ["Orders","Shipping","Home","Coop","Feed","Water"]
@@ -114,6 +131,7 @@ var ui := 1.0
 var font: Font
 var icon_textures: Dictionary = {}
 const ICON_ART := {
+	"wheat": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 29V4\" stroke=\"#9c793f\" stroke-width=\"2\" stroke-linecap=\"round\"/><g fill=\"#e7b958\" stroke=\"#a67b36\" stroke-width=\".8\"><ellipse cx=\"16\" cy=\"5\" rx=\"2.5\" ry=\"4\"/><ellipse cx=\"12\" cy=\"11\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(-36 12 11)\"/><ellipse cx=\"20\" cy=\"11\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(36 20 11)\"/><ellipse cx=\"12\" cy=\"18\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(-36 12 18)\"/><ellipse cx=\"20\" cy=\"18\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(36 20 18)\"/></g></svg>",
 	"coin": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#e9b65b\" stroke=\"#60452f\" stroke-width=\"1.5\"/><circle cx=\"16\" cy=\"16\" r=\"8\" fill=\"#f8d67c\" stroke=\"#bd8641\" stroke-width=\"1.5\"/><path d=\"M16 9v14M12 14l4-4 4 4M12 19h8\" fill=\"none\" stroke=\"#a46c34\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
 	"seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M8 20Q2 14 9 10Q16 10 16 17Q21 10 27 13Q30 20 20 23Z\" fill=\"#d3a66d\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 28V13L21 5\" fill=\"none\" stroke=\"#416a40\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 14Q8 14 7 5Q15 4 18 11Z\" fill=\"#75a44f\" stroke=\"#416a40\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M19 11Q19 3 28 3Q27 11 19 11Z\" fill=\"#a7c875\" stroke=\"#416a40\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
 	"carrot": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 10Q18 7 24 16Q18 25 6 29Q3 30 5 26Z\" fill=\"#ef9144\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M9 18l5 3M13 13l5 3M7 24l4 2\" fill=\"none\" stroke=\"#b86432\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M18 11Q16 4 19 2Q24 4 22 11Q24 4 29 5Q30 11 24 14Q29 12 30 16Q25 19 21 15Z\" fill=\"#75a44f\" stroke=\"#416a40\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
@@ -136,7 +154,7 @@ const ICON_ART := {
 	"clock": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#f8e6bf\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M16 7V16L22 20\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
 }
 const MENU_ICONS := ["mail","crate","bed","hen","grain","water","bag"]
-const ACTION_ICONS := {10:"seed",11:"grain",12:"parcel",20:"carrot",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
+const ACTION_ICONS := {10:"seed",11:"grain",12:"parcel",13:"wheat",20:"carrot",23:"wheat",95:"grain",96:"seed",97:"wheat",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
 var scene_3d: Node3D
 var names := ["Sow","Water","Harvest"]
@@ -160,7 +178,7 @@ func _ready() -> void:
 		grass.append(Vector2(rng.randf()*11,rng.randf()*11))
 	for u in range(5,9):
 		for v in range(3,6):
-			plots.append({"uv":Vector2(u,v),"age":-1,"wet":false})
+			plots.append({"uv":Vector2(u,v),"age":-1,"wet":false,"crop":""})
 	scene_3d=FarmWorldScript.new()
 	add_child(scene_3d)
 	scene_3d.setup(self)
@@ -217,6 +235,8 @@ func press(pt: Vector2,id: int) -> void:
 		var b := clampi(int(pt.x/(screen.x/4)),0,3)
 		if b == 3:
 			open_menu(6)
+		elif b == 0:
+			open_menu(SOW_MENU)
 		else:
 			mode=b
 			notice="Selected: "+names[mode]
@@ -308,21 +328,30 @@ func _process(delta: float) -> void:
 	update_camera(dt)
 	queue_redraw()
 
+func crop_days(crop: String) -> int:
+	return WHEAT_GROWTH if crop=="wheat" else 2
+
+func crop_seed_count(crop: String) -> int:
+	return wheat_seeds if crop=="wheat" else seeds
+
 func start_work(index: int,tool: int) -> void:
 	if work_index>=0:
 		return
 	var bed: Dictionary=plots[index]
-	if tool==0 and (bed.age>=0 or seeds<=0):
-		notice="Already planted or no seeds."
+	var crop: String=selected_crop if tool==0 else str(bed.get("crop","carrot"))
+	var maturity := crop_days(crop)
+	if tool==0 and (bed.age>=0 or crop_seed_count(crop)<=0):
+		notice="Already planted or no %s seeds." % crop
 		return
-	if tool==1 and (bed.age<0 or bed.age>=2 or bed.wet):
+	if tool==1 and (bed.age<0 or bed.age>=maturity or bed.wet):
 		notice="Choose an unwatered growing crop."
 		return
-	if tool==2 and bed.age<2:
+	if tool==2 and bed.age<maturity:
 		notice="Not ready for harvest."
 		return
 	work_index=index
 	work_tool=tool
+	work_crop=crop
 	work_elapsed=0.0
 	work_duration=[.95,1.35,1.15][tool]
 	work_applied=false
@@ -333,33 +362,52 @@ func start_work(index: int,tool: int) -> void:
 	target=player
 	pending=-1
 	walking=false
-	notice=["Sowing carrots...","Watering crops...","Harvesting carrots..."][tool]
+	notice=["Sowing %s..." % ("wheat" if crop=="wheat" else "carrots"),"Watering crops...","Harvesting %s..." % ("wheat" if crop=="wheat" else "carrots")][tool]
 
 func apply_tool(index: int,tool: int) -> void:
 	var bed: Dictionary=plots[index]
 	match tool:
 		0:
-			if bed.age>=0 or seeds<=0:
+			var crop := work_crop if work_index==index and work_tool==0 else selected_crop
+			if bed.age>=0 or crop_seed_count(crop)<=0:
 				notice="Already planted or no seeds."
 				return
 			bed.age=0
-			seeds-=1
-			notice="Carrots planted. Water them."
+			bed.crop=crop
+			if crop=="wheat": wheat_seeds-=1
+			else: seeds-=1
+			notice="%s planted. Water them." % ("Wheat" if crop=="wheat" else "Carrots")
 		1:
-			if bed.age<0 or bed.age>=2:
-				notice="Choose a growing crop."
+			if bed.age<0 or bed.age>=crop_days(str(bed.crop)) or bed.wet:
+				notice="Choose an unwatered growing crop."
 				return
 			bed.wet=true
 			notice="Watered. Advance the day."
 		2:
-			if bed.age<2:
+			if bed.age<crop_days(str(bed.crop)):
 				notice="Not ready for harvest."
 				return
+			if bed.crop=="wheat":
+				wheat+=WHEAT_YIELD
+				harvest_feedback="+%d wheat" % WHEAT_YIELD
+			else:
+				carrots+=3
+				harvest_feedback="+3 carrots"
 			bed.age=-1
 			bed.wet=false
-			carrots+=3
-			notice="Harvested! +3 carrots in your bag."
+			bed.crop=""
+			notice="Harvested! %s in your bag." % harvest_feedback
 	plots[index]=bed
+
+func mill_feed(amount: int) -> void:
+	var count := mini(wheat,maxi(0,amount))
+	if count<=0:
+		notice="Harvest wheat first."
+		return
+	wheat-=count
+	feed+=count*FEED_PER_WHEAT
+	mill_until=clock+1.4
+	notice="Ground %d wheat into %d feed." % [count,count*FEED_PER_WHEAT]
 
 func use_nearby() -> void:
 	# All nearby objects compete by distance, not by category priority.
@@ -378,6 +426,11 @@ func use_nearby() -> void:
 			distance=d
 			nearest_station=i
 			nearest_plot=-1
+	var mill_distance := player.distance_to(MILL_POSITION)
+	if mill_distance<distance and mill_distance<1.10:
+		distance=mill_distance
+		nearest_station=MILL_MENU
+		nearest_plot=-1
 	var birds: Array=scene_3d.chickens
 	for i in range(mini(hens,birds.size())):
 		var bird: Node3D=birds[i]
@@ -657,13 +710,16 @@ func next_day() -> void:
 	fertile_laid_today=false
 	for bed in plots:
 		if bed.wet and bed.age>=0:
-			bed.age=mini(2,bed.age+1)
+			bed.age=mini(crop_days(str(bed.crop)),bed.age+1)
 		bed.wet=false
+	delivered_wheat_seeds+=ordered_wheat_seeds
+	ordered_wheat_seeds=0
 	delivered_seeds+=ordered_seeds
 	delivered_feed+=ordered_feed
 	ordered_seeds=0
 	ordered_feed=0
-	cash_due+=shipping_carrots*5+egg_value(egg_shipping)
+	cash_due+=shipping_carrots*5+shipping_wheat*WHEAT_PRICE+egg_value(egg_shipping)
+	shipping_wheat=0
 	egg_shipping.fill(0)
 	shipping_carrots=0
 	shipping_eggs=0
@@ -816,7 +872,17 @@ func menu_action(action: int) -> void:
 				else:
 					ordered_feed+=count
 				notice="Ordered %d. Delivery tomorrow." % count
+		13:
+			var count := mini(quantity,gold/WHEAT_SEED_PRICE)
+			if count>0:
+				gold-=count*WHEAT_SEED_PRICE
+				ordered_wheat_seeds+=count
+				notice="Ordered %d wheat seeds. Delivery tomorrow." % count
+			else:
+				notice="Not enough gold."
 		12:
+			wheat_seeds+=delivered_wheat_seeds
+			delivered_wheat_seeds=0
 			seeds+=delivered_seeds
 			feed+=delivered_feed
 			delivered_seeds=0
@@ -827,7 +893,18 @@ func menu_action(action: int) -> void:
 			carrots-=count
 			shipping_carrots+=count
 			notice="Packed %d carrots." % count
+		23:
+			var count := mini(wheat,quantity)
+			wheat-=count
+			shipping_wheat+=count
+			notice="Packed %d wheat." % count
 		21: open_menu(SHIP_EGGS_MENU)
+		95: mill_feed(quantity)
+		96,97:
+			selected_crop="wheat" if action==97 else "carrot"
+			mode=0
+			notice="Selected: %s seeds" % selected_crop
+			close_menu()
 		90,91,92,93:
 			var quality := action-90
 			var count := mini(egg_stock[quality],quantity)
@@ -998,6 +1075,7 @@ func menu_detail_icon(index: int) -> String:
 	if bird_kind()>=0:
 		return ["hen","sun","heart","grain","water","egg","clock"][mini(index,6)]
 	if menu==SHIP_EGGS_MENU: return "egg"
+	if menu==MILL_MENU or menu==SOW_MENU: return ["wheat","grain","seed"][mini(index,2)]
 	if menu>=SELL_MENU:
 		return ["hen","coin","clock"][mini(index,2)]
 	match menu:
@@ -1036,21 +1114,21 @@ func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> vo
 		menu_buttons.append({"rect":rect,"action":action})
 
 func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
-	var keys := ["coin","seed","carrot","grain","egg","egg","egg","egg"]
-	var labels := ["Gold","Seeds","Carrots","Feed","Regular eggs","Good eggs","High quality eggs","Excellent eggs"]
-	var values := [gold,seeds,carrots,feed,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3]]
+	var keys := ["coin","seed","carrot","grain","wheat","wheat","egg","egg","egg","egg"]
+	var labels := ["Gold","Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs"]
+	var values := [gold,seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3]]
 	var cell_w := (w-34*ui)*.5
-	var cell_h := maxf(24*ui,minf(55*ui,(h-100*ui)/4.0))
-	for i in range(8):
+	var cell_h := maxf(24*ui,minf(55*ui,(h-100*ui)/5.0))
+	for i in range(10):
 		var pos := origin+Vector2(12*ui+float(i%2)*(cell_w+10*ui),48*ui+floorf(float(i)/2.0)*(cell_h+5*ui))
 		var rect := Rect2(pos,Vector2(cell_w,cell_h))
 		draw_rect(rect,Color("#385443"))
 		draw_rect(rect,Color("#7b956d"),false,1)
 		var icon_size := minf(38*ui,cell_h-8*ui)
-		icon_at(keys[i],pos+Vector2(icon_size*.5+6*ui,cell_h*.5),icon_size*(float(EGG_SCALES[i-4])/1.45 if i>=4 else 1.0))
+		icon_at(keys[i],pos+Vector2(icon_size*.5+6*ui,cell_h*.5),icon_size*(float(EGG_SCALES[i-6])/1.45 if i>=6 else 1.0))
 		draw_string(font,pos+Vector2(icon_size+11*ui,cell_h*.37),labels[i],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*ui,int(11*ui),Color("#fff2cf"))
 		label_at(str(values[i]),pos+Vector2(icon_size+11*ui,cell_h*.78),17,Color("#f5d894"))
-	var tip_y := origin.y+48*ui+4*(cell_h+5*ui)+11*ui
+	var tip_y := origin.y+48*ui+5*(cell_h+5*ui)+11*ui
 	if tip_y<origin.y+h-14*ui:
 		draw_string(font,Vector2(origin.x+12*ui,tip_y),"Orders at mailbox / Sell at crate",HORIZONTAL_ALIGNMENT_LEFT,w-24*ui,int(11*ui),Color("#c4d2ae"))
 
@@ -1066,10 +1144,10 @@ func draw_menu() -> void:
 	if menu<6:
 		title=STATION_NAMES[menu]
 	elif menu>=SELL_MENU:
-		title={SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order birds",SHIP_EGGS_MENU:"Ship eggs"}.get(menu,"Birds")
+		title={SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order birds",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Grain mill",SOW_MENU:"Choose seeds"}.get(menu,"Birds")
 	elif bird_kind()>=0:
 		title=str(bird_record(bird_kind(),bird_index()).get("name","Bird"))
-	var title_icon: String=MENU_ICONS[menu] if menu<7 else ("chick" if bird_kind()==1 else ("egg" if menu==SHIP_EGGS_MENU else "hen"))
+	var title_icon: String=MENU_ICONS[menu] if menu<7 else ("chick" if bird_kind()==1 else ("egg" if menu==SHIP_EGGS_MENU else ("wheat" if menu==MILL_MENU or menu==SOW_MENU else "hen")))
 	icon_at(title_icon,origin+Vector2(25,23)*ui,34*ui)
 	draw_string(font,origin+Vector2(49,30)*ui,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*ui,int(20*ui),Color("#fff2cf"))
 	menu_button(Rect2(origin+Vector2(w-45*ui,7*ui),Vector2(37,34)*ui),"X",-1)
@@ -1078,14 +1156,20 @@ func draw_menu() -> void:
 		return
 	var details: Array[String]=[]
 	var rows: Array[Dictionary]=[]
-	var qty_needed := menu==0 or menu==1 or menu==SHIP_EGGS_MENU
+	var qty_needed := menu==0 or menu==1 or menu==SHIP_EGGS_MENU or menu==MILL_MENU
 	match menu:
 		0:
-			details=["Gold: %d | Orders arrive tomorrow" % gold,"Pending: %d seeds, %d feed" % [ordered_seeds,ordered_feed],"Ready: %d seeds, %d feed" % [delivered_seeds,delivered_feed]]
-			rows=[{"text":"Order seeds - 2 gold each","id":10,"ok":gold>=2},{"text":"Order feed - 2 gold each","id":11,"ok":gold>=2},{"text":"Collect delivery","id":12,"ok":delivered_seeds+delivered_feed>0},{"text":"Order birds","id":46,"ok":true}]
+			details=["Gold: %d | Orders arrive tomorrow" % gold,"Pending C/W seeds: %d/%d | Feed: %d" % [ordered_seeds,ordered_wheat_seeds,ordered_feed],"Ready C/W seeds: %d/%d | Feed: %d" % [delivered_seeds,delivered_wheat_seeds,delivered_feed]]
+			rows=[{"text":"Order carrot seeds - 2 gold","id":10,"ok":gold>=2},{"text":"Order wheat seeds - 3 gold","id":13,"ok":gold>=3},{"text":"Order feed - 2 gold each","id":11,"ok":gold>=2},{"text":"Collect delivery","id":12,"ok":delivered_seeds+delivered_feed+delivered_wheat_seeds>0},{"text":"Order birds","id":46,"ok":true}]
 		1:
-			details=["Carrots: %d | Eggs: %d" % [carrots,eggs],"Packed: %d carrots, %d eggs" % [shipping_carrots,shipping_eggs],"Ready to collect: %d gold" % cash_due]
-			rows=[{"text":"Ship carrots - 5 gold each","id":20,"ok":carrots>0},{"text":"Choose egg quality to ship","id":21,"ok":eggs>0},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
+			details=["Carrots: %d | Wheat: %d | Eggs: %d" % [carrots,wheat,eggs],"Packed C/W/E: %d/%d/%d" % [shipping_carrots,shipping_wheat,shipping_eggs],"Ready to collect: %d gold" % cash_due]
+			rows=[{"text":"Ship carrots - 5 gold each","id":20,"ok":carrots>0},{"text":"Ship wheat - 2 gold each","id":23,"ok":wheat>0},{"text":"Choose egg quality to ship","id":21,"ok":eggs>0},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
+		MILL_MENU:
+			details=["Wheat in bag: %d" % wheat,"Feed in bag: %d" % feed,"1 wheat = 2 feed | Free grinding"]
+			rows=[{"text":"Grind %d wheat into %d feed" % [mini(wheat,quantity),mini(wheat,quantity)*FEED_PER_WHEAT],"id":95,"ok":wheat>0}]
+		SOW_MENU:
+			details=["Choose what to plant on empty beds.","Carrots: 2 watered days, yield 3","Wheat: 3 watered days, yield 4"]
+			rows=[{"text":"Carrot seeds (%d)" % seeds,"id":96,"ok":true},{"text":"Wheat seeds (%d)" % wheat_seeds,"id":97,"ok":true}]
 		SHIP_EGGS_MENU:
 			details=["Packed eggs value: %d gold" % egg_value(egg_shipping)]
 			for i in range(4):
@@ -1177,14 +1261,15 @@ func _draw() -> void:
 	if work_index>=0 and work_tool==2 and work_applied:
 		var uv: Vector2=plots[work_index].uv+Vector2(.5,.5)
 		var point: Vector2=scene_3d.grid_to_screen(uv)
-		label_at("+3 carrots",point-Vector2(22,44+(work_elapsed/work_duration)*22),14,Color("#fff0a0"))
+		label_at(harvest_feedback,point-Vector2(22,44+(work_elapsed/work_duration)*22),14,Color("#fff0a0"))
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0,0,screen.x,54*ui),Color("#243e2f"))
 	label_at("GREENHILL FARM",Vector2(10,18)*ui,14)
 	draw_string(font,Vector2(screen.x-92*ui,18*ui),day_phase(),HORIZONTAL_ALIGNMENT_RIGHT,80*ui,int(11*ui),Color("#e5c992"))
 	var hud_x := 10*ui
 	var hud_keys := ["sun","coin","seed"]
-	var hud_values := ["Day %d" % day,str(gold),str(seeds)]
+	var hud_values := ["Day %d" % day,str(gold),str(crop_seed_count(selected_crop))]
+	if selected_crop=="wheat": hud_keys[2]="wheat"
 	for i in range(3):
 		icon_at(hud_keys[i],Vector2(hud_x+8*ui,31*ui),16*ui)
 		label_at(hud_values[i],Vector2(hud_x+20*ui,36*ui),13)
@@ -1201,9 +1286,9 @@ func _draw() -> void:
 		var width := screen.x/4
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
 		draw_rect(rect,Color("#d5aa66") if i==mode else Color("#304e3a"))
-		var tool_keys := ["seed","can","carrot","bag"]
+		var tool_keys := ["wheat" if selected_crop=="wheat" else "seed","can","carrot","bag"]
 		icon_at(tool_keys[i],rect.get_center()-Vector2(0,8*ui),27*ui)
-		var label: String=names[i] if i<3 else "Bag"
+		var label: String=("Sow wheat" if selected_crop=="wheat" else "Sow carrot") if i==0 else (names[i] if i<3 else "Bag")
 		draw_string(font,Vector2(rect.position.x,rect.position.y+44*ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*ui),Color("#382a1a") if i==mode else Color("#fff2cf"))
 
 	if is_instance_valid(scene_3d):
@@ -1213,6 +1298,11 @@ func _draw() -> void:
 				var pos := at-Vector2(22,25)*ui
 				draw_rect(Rect2(pos-Vector2(3,13)*ui,Vector2(68,18)*ui),Color(0.13,.24,.17,.85))
 				label_at(STATION_NAMES[i],pos,10)
+		var mill_at: Vector2=scene_3d.grid_to_screen(MILL_POSITION)
+		if mill_at.x>0 and mill_at.x<screen.x and mill_at.y>75*ui and mill_at.y<screen.y-150*ui:
+			var pos := mill_at-Vector2(22,25)*ui
+			draw_rect(Rect2(pos-Vector2(3,13)*ui,Vector2(68,18)*ui),Color(0.13,.24,.17,.85))
+			label_at("Mill",pos,10)
 		var pet_bird: Node3D=null
 		if pet_fx>=0 and clock<pet_until:
 			if pet_kind==0 and pet_fx<scene_3d.chickens.size(): pet_bird=scene_3d.chickens[pet_fx]
