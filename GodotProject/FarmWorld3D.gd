@@ -24,6 +24,13 @@ var box_mesh: BoxMesh
 var cylinder_mesh: CylinderMesh
 var cone_mesh: CylinderMesh
 var camera_initialized := false
+var rooster: Node3D
+var chicks: Array[Node3D] = []
+var eggs_display: Array[Node3D] = []
+var water_surface: Node3D
+var grain_display: Node3D
+var delivery_display: Node3D
+var shipment_display: Node3D
 
 func material(hex: String) -> StandardMaterial3D:
 	if materials.has(hex):
@@ -118,19 +125,41 @@ func setup(owner_node: Node) -> void:
 	build_house()
 	build_pond()
 	build_coop()
+	build_economy_stations()
 	# No tall vegetation in or in front of the chicken yard.
 	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2),Vector2(.35,5.1)]:
 		build_tree(Vector3(uv.x,0,uv.y))
 	for i in range(4):
 		build_chicken(i)
+	build_chicken(4)
+	rooster=chickens.pop_back()
+	ball(rooster,Vector3(0,.66,.13),Vector3(.09,.17,.12),"#b84434")
+	ball(rooster,Vector3(0,.43,-.29),Vector3(.19,.42,.24),"#3d614e")
 	for bed in farm.plots:
 		build_bed(Vector2(bed.uv))
 	build_farmer()
 	update_scene(0.0)
 
 func build_ground() -> void:
-	box(self,Vector3(5.5,-.32,5.5),Vector3(29,.55,29),"#789f59")
-	box(self,Vector3(5.5,-.12,5.5),Vector3(11,.22,11),"#91b963")
+	box(self,Vector3(11,-.32,11),Vector3(40,.55,40),"#789f59")
+	box(self,Vector3(11,-.12,11),Vector3(22,.22,22),"#91b963")
+	# Extra meadow with walking paths and a low orchard away from the hens.
+	for i in range(11,22):
+		box(self,Vector3(i+.5,.012,6.5),Vector3(1,.035,.86),"#cdb78c")
+	for i in range(7,22):
+		box(self,Vector3(12.5,.012,i+.5),Vector3(.86,.035,1),"#cdb78c")
+	for i in range(13,22):
+		box(self,Vector3(i+.5,.012,17.5),Vector3(1,.035,.86),"#cdb78c")
+	for i in range(7):
+		build_tree(Vector3(13.5+float(i%4)*2.1,0,1.3+float(i/4)*2.0))
+	for i in range(45):
+		var x := rng.randf_range(11.3,21.7)
+		var z := rng.randf_range(8.0,21.7)
+		if absf(x-12.5)<.7 or absf(z-17.5)<.7:
+			continue
+		ball(self,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
+		if i%3==0:
+			ball(self,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
 	# Warm winding paths, small edge stones and flower clusters.
 	for i in range(11):
 		box(self,Vector3(i+.5,.012,6.5),Vector3(1,.035,.86),"#cdb78c")
@@ -259,6 +288,51 @@ func build_coop() -> void:
 	# Feed bowl and straw in open chicken area.
 	cylinder(coop,Vector3(-.85,.06,1.52),Vector3(.45,.12,.45),"#ad7446")
 	cylinder(coop,Vector3(-.85,.13,1.52),Vector3(.34,.035,.34),"#d8bd77")
+
+func build_economy_stations() -> void:
+	var mail := group(self,Vector3(3.8,0,4.2))
+	box(mail,Vector3(0,.41,0),Vector3(.16,.82,.16),"#8e653e")
+	box(mail,Vector3(0,.82,0),Vector3(.55,.35,.37),"#547b58")
+	var roof_a := box(mail,Vector3(-.14,1.03,0),Vector3(.36,.09,.46),"#b47749")
+	roof_a.rotation_degrees.z=28
+	var roof_b := box(mail,Vector3(.14,1.03,0),Vector3(.36,.09,.46),"#925734")
+	roof_b.rotation_degrees.z=-28
+	box(mail,Vector3(0,.88,.197),Vector3(.32,.045,.02),"#303e31")
+	delivery_display=group(mail,Vector3(.39,.13,.06))
+	box(delivery_display,Vector3.ZERO,Vector3(.30,.26,.30),"#d8b27b")
+	box(delivery_display,Vector3(0,.02,0),Vector3(.07,.28,.31),"#8f6945")
+	var shipping := group(self,Vector3(5.5,0,6.1))
+	box(shipping,Vector3(0,.14,0),Vector3(.71,.28,.62),"#b88d5a")
+	for side in [-1,1]:
+		var k := float(side)
+		box(shipping,Vector3(k*.34,.33,0),Vector3(.08,.38,.65),"#a87b4c")
+		box(shipping,Vector3(0,.33,k*.30),Vector3(.70,.38,.07),"#c39a63")
+	shipment_display=group(shipping,Vector3(0,.42,0))
+	for i in range(3):
+		var carrot := cone(shipment_display,Vector3(-.18+i*.18,0,0),Vector3(.12,.29,.12),"#eb8b39")
+		carrot.rotation_degrees.x=90
+		ball(shipment_display,Vector3(-.18+i*.18,0,.15),Vector3(.11,.12,.12),"#689d44")
+	var nest := group(self,Vector3(8.1,0,8.85))
+	ball(nest,Vector3(0,.07,0),Vector3(.67,.14,.56),"#d3ae6b")
+	ball(nest,Vector3(0,.13,0),Vector3(.51,.10,.41),"#9c793f")
+	for i in range(6):
+		var a := i*TAU/6
+		eggs_display.append(ball(nest,Vector3(cos(a)*.15,.22,sin(a)*.13),Vector3(.13,.19,.13),"#fff0d6"))
+	var feeder := group(self,Vector3(7,0,9.25))
+	cylinder(feeder,Vector3(0,.08,0),Vector3(.52,.16,.52),"#ad7446")
+	cylinder(feeder,Vector3(0,.17,0),Vector3(.42,.035,.42),"#72502f")
+	grain_display=group(feeder,Vector3(0,.20,0))
+	for i in range(7):
+		var a := i*2.4
+		ball(grain_display,Vector3(cos(a)*.13,.01,sin(a)*.13),Vector3(.065,.04,.055),"#eed08a")
+	var trough := group(self,Vector3(9.8,0,9.25))
+	box(trough,Vector3(0,.12,0),Vector3(.73,.24,.43),"#9b7954")
+	box(trough,Vector3(0,.245,0),Vector3(.61,.025,.32),"#624d37")
+	water_surface=box(trough,Vector3(0,.27,0),Vector3(.60,.026,.32),"#77c0d0")
+	delivery_display.hide()
+	shipment_display.hide()
+	grain_display.hide()
+	water_surface.hide()
 
 func build_chicken(i: int) -> void:
 	var ch := group(self)
@@ -436,11 +510,46 @@ func update_scene(delta: float) -> void:
 		if seed_node.visible:
 			var dest := bed_at+Vector3(cos(i*2.4)*.23,0,sin(i*2.4)*.23)
 			seed_node.position=(farmer.position+Vector3(0,.55,0)).lerp(dest,t)+Vector3(0,sin(t*PI)*.30,0)
+	while chickens.size()<int(farm.hens):
+		build_chicken(chickens.size())
+	while chicks.size()<farm.chick_ages.size():
+		var chick := group(self)
+		ball(chick,Vector3(0,.13,0),Vector3(.24,.25,.27),"#f5cb67")
+		ball(chick,Vector3(0,.28,.08),Vector3(.20,.20,.20),"#ffe18a")
+		ball(chick,Vector3(0,.27,.19),Vector3(.08,.065,.09),"#d58d3d")
+		for side in [-1,1]:
+			ball(chick,Vector3(float(side)*.07,.31,.15),Vector3(.035,.035,.03),"#4c382a")
+		chicks.append(chick)
+	while chicks.size()>farm.chick_ages.size():
+		var old: Node3D=chicks.pop_back()
+		old.queue_free()
 	for i in range(chickens.size()):
 		var t: float=farm.clock*.9+i*1.6
 		var ch: Node3D=chickens[i]
-		ch.position=Vector3(7.05+i*.71+sin(t)*.18,absf(sin(t*4))*.025,9.15+cos(t)*.29)
-		ch.rotation.y=atan2(cos(t)*.18,-sin(t)*.29)
+		var at := Vector3(7.05+float(i%4)*.71+sin(t)*.18,absf(sin(t*4))*.025,9.15+float(i/4)*.85+cos(t)*.29)
+		if float(farm.clock)<float(farm.feeding_until):
+			var a := i*TAU/maxi(1,chickens.size())
+			at=Vector3(7+cos(a)*.62,0,9.25+sin(a)*.62)
+			ch.rotation.y=atan2(7-at.x,9.25-at.z)
+			ch.rotation.x=sin(t*12)*.17
+			ch.position=ch.position.lerp(at,1-exp(-5*maxf(delta,.016)))
+		else:
+			ch.position=ch.position.lerp(at,1-exp(-5*maxf(delta,.016)))
+			ch.rotation.y=atan2(cos(t)*.18,-sin(t)*.29)
+			ch.rotation.x=0
+	if is_instance_valid(rooster):
+		rooster.position=Vector3(9.8+sin(float(farm.clock))*.23,0,8.6+cos(float(farm.clock))*.18)
+		rooster.rotation.y=float(farm.clock)*.6
+	for i in range(chicks.size()):
+		var t: float=farm.clock*1.7+i*2.0
+		chicks[i].position=Vector3(8.5+float(i)*.27+sin(t)*.15,absf(sin(t*5))*.02,10.3+cos(t)*.16)
+		chicks[i].rotation.y=t
+	for i in range(eggs_display.size()):
+		eggs_display[i].visible=i<int(farm.nest_eggs)+farm.incubating.size()
+	water_surface.visible=bool(farm.watered)
+	grain_display.visible=int(farm.fed)>0
+	delivery_display.visible=int(farm.delivered_seeds)+int(farm.delivered_feed)>0
+	shipment_display.visible=int(farm.shipping_carrots)+int(farm.shipping_eggs)>0
 	for i in range(tree_crowns.size()):
 		tree_crowns[i].rotation.z=sin(float(farm.clock)*.9+i)*.012
 	for i in range(beds.size()):
@@ -451,8 +560,7 @@ func update_scene(delta: float) -> void:
 	if aspect<.68:
 		camera.size=12.0
 	var focus := Vector3(uv.x,.4,uv.y)
-	if aspect>=1.15:
-		focus=Vector3(5.5,.35,5.5).lerp(focus,.25)
+	# Follow the player throughout the expanded farm, including landscape.
 	var goal_position := focus+Vector3(13,15,13)
 	if not camera_initialized:
 		camera.position=goal_position
