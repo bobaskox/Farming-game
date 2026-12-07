@@ -438,12 +438,26 @@ func finish_care_visit(kind: int,index: int,task: int) -> void:
 				drunk_roosters+=1
 		notice="Watered %d/%d birds today." % [total_drunk(),flock_size()]
 
+func settle_pending_care() -> void:
+	# Resolve only care already requested, without waiting for visual visits.
+	# next_care_visit starts at the first unserved bird, so completed visits
+	# (including a bird currently walking away) cannot consume twice.
+	if is_instance_valid(scene_3d):
+		var visitor: Node3D=scene_3d.care_bird()
+		if is_instance_valid(visitor):
+			visitor.rotation.x=0
+		scene_3d.clear_care_visit()
+	for i in range(FLOCK_CAPACITY*2+1):
+		var visit := next_care_visit()
+		if visit.x<0:
+			break
+		finish_care_visit(visit.x,visit.y,visit.z)
+	feeding_requested=false
+
 func next_day() -> void:
 	if work_index>=0:
 		return
-	if care_busy():
-		notice="Wait for birds to finish eating and drinking."
-		return
+	settle_pending_care()
 	day+=1
 	for bed in plots:
 		if bed.wet and bed.age>=0:
@@ -545,11 +559,8 @@ func menu_action(action: int) -> void:
 			cash_due=0
 			notice="Sales earnings collected."
 		30:
-			if not care_busy():
-				close_menu()
-				next_day()
-			else:
-				notice="Wait for birds to finish eating and drinking."
+			close_menu()
+			next_day()
 		40:
 			eggs+=nest_eggs
 			nest_eggs=0
@@ -766,7 +777,7 @@ func draw_menu() -> void:
 			rows=[{"text":"Ship carrots - 5 gold each","id":20,"ok":carrots>0},{"text":"Ship eggs - 4 gold each","id":21,"ok":eggs>0},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
 		2:
 			details=["Day %d" % day,"Sleep to grow watered crops.","Orders, sales and eggs update at dawn."]
-			rows=[{"text":"Birds finishing care..." if care_busy() else "Sleep until tomorrow","id":30,"ok":not care_busy()}]
+			rows=[{"text":"Sleep until tomorrow","id":30,"ok":true}]
 		3:
 			details=["Hens: %d | Roosters: %d" % [hens,rooster_count],"Eggs: %d | Fertile: %d" % [nest_eggs,fertile_eggs],"Incubating: %d | Chicks: %d" % [incubating.size(),chick_ages.size()],"Coop: %d/%d | %s" % [reserved_places(),FLOCK_CAPACITY,"Delivery tomorrow" if rooster_ordered else "Eggs need no rooster"]]
 			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":fertile_eggs>0 and reserved_places()<FLOCK_CAPACITY},{"text":"Collect all remaining eggs","id":40,"ok":nest_eggs>0},{"text":"Sell rooster (+12 gold)","id":42,"ok":rooster_count>0 and not care_busy()},{"text":"Rooster ordered" if rooster_ordered else "Order rooster (20 gold)","id":43,"ok":not rooster_ordered and gold>=20 and reserved_places()<FLOCK_CAPACITY}]
