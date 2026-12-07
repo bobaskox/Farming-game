@@ -481,26 +481,27 @@ func build_economy_stations() -> void:
 	water_surface.hide()
 
 func build_grain_mill() -> void:
+	# Starter hand quern: two exposed stone discs and one wooden handle.
+	# Keep it in the clearing near the pond, with clear access from the south.
 	var mill := group(self,Vector3(4.0,0,8.85))
-	obstacle_box(Vector2(4.0,8.85),Vector2(.44,.32))
-	for x in [-.32,.32]:
-		for z in [-.23,.23]:
-			box(mill,Vector3(x,.26,z),Vector3(.12,.52,.12),"#795136")
-	box(mill,Vector3(0,.52,0),Vector3(.86,.12,.64),"#b48b59")
-	box(mill,Vector3(0,.25,0),Vector3(.72,.08,.54),"#977044")
-	cylinder(mill,Vector3(0,.64,0),Vector3(.57,.13,.57),"#77786e")
-	mill_wheel=group(mill,Vector3(0,.75,0))
-	cylinder(mill_wheel,Vector3.ZERO,Vector3(.53,.12,.53),"#b0a99a")
-	cylinder(mill_wheel,Vector3(0,.065,0),Vector3(.16,.035,.16),"#67675d")
+	obstacle_box(Vector2(4.0,8.85),Vector2(.56,.48))
+	ball(mill,Vector3(0,.015,0),Vector3(1.48,.04,1.30),"#c9b18a")
+	box(mill,Vector3(0,.13,0),Vector3(.88,.26,.76),"#865f3e")
+	box(mill,Vector3(0,.28,0),Vector3(1.10,.10,.95),"#bb9561")
+	cylinder(mill,Vector3(0,.43,0),Vector3(.96,.22,.96),"#787c75")
+	mill_wheel=group(mill,Vector3(0,.65,0))
+	cylinder(mill_wheel,Vector3.ZERO,Vector3(.89,.22,.89),"#b9b8ab")
+	cylinder(mill_wheel,Vector3(0,.116,0),Vector3(.20,.012,.20),"#55574f")
 	for i in range(8):
 		var angle := float(i)*TAU/8
-		var groove := box(mill_wheel,Vector3(sin(angle)*.18,.065,cos(angle)*.18),Vector3(.025,.01,.14),"#8b8477")
+		var groove := box(mill_wheel,Vector3(sin(angle)*.29,.115,cos(angle)*.29),Vector3(.023,.013,.19),"#99998d")
 		groove.rotation.y=angle
-	mill_handle=group(mill_wheel,Vector3(.19,.10,0))
-	cylinder(mill_handle,Vector3(0,.06,0),Vector3(.065,.19,.065),"#805637")
-	ball(mill,Vector3(-.25,.13,.40),Vector3(.29,.26,.23),"#c9ad77")
-	cylinder(mill,Vector3(.26,.65,.16),Vector3(.19,.12,.19),"#b6844d")
-	ball(mill,Vector3(.26,.72,.16),Vector3(.16,.045,.16),"#e4be71")
+	mill_handle=group(mill_wheel,Vector3(.33,.12,0))
+	cylinder(mill_handle,Vector3(0,.13,0),Vector3(.10,.31,.10),"#805637")
+	ball(mill_handle,Vector3(0,.30,0),Vector3(.14,.08,.14),"#b68a53")
+	# Small wooden collecting bowl, not a mill building or hopper.
+	cylinder(mill,Vector3(.63,.08,.16),Vector3(.37,.15,.37),"#a87745")
+	cylinder(mill,Vector3(.63,.16,.16),Vector3(.29,.018,.29),"#6b4f34")
 
 func build_chicken(i: int) -> void:
 	var ch := group(self,Vector3(7.25+float(i%4)*.68,0,9.65+floorf(float(i)/4.0)*.62))
@@ -1086,9 +1087,11 @@ func update_scene(delta: float) -> void:
 			update_natural_bird(chicks[i],1,i,delta)
 	# Cosmetic dusk, without a deadline or automatic day advancement.
 	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
-	daylight.light_energy=lerpf(1.05,.32,dusk)
-	daylight.light_color=Color("#fff0ce").lerp(Color("#b1c7fa"),dusk)
-	farm_environment.ambient_light_energy=lerpf(.75,.49,dusk)
+	daylight.light_energy=lerpf(1.05,.13,dusk)
+	daylight.light_color=Color("#fff0ce").lerp(Color("#8daae9"),dusk)
+	farm_environment.ambient_light_energy=lerpf(.75,.40,dusk)
+	farm_environment.ambient_light_color=Color("#fff0d6").lerp(Color("#a6bee7"),dusk)
+	farm_environment.background_color=Color("#b7d5c2").lerp(Color("#283e61"),dusk)
 	for i in range(eggs_display.size()):
 		eggs_display[i].visible=i<int(farm.nest_eggs)+farm.incubating.size()
 		if eggs_display[i].visible:
