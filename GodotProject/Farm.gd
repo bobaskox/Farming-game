@@ -14,6 +14,14 @@ var pending_mode := 0
 var joy := Vector2.ZERO
 var finger := -99
 var walking := false
+var facing := Vector2.DOWN
+var walk_phase := 0.0
+var work_index := -1
+var work_tool := -1
+var work_elapsed := 0.0
+var work_duration := 1.0
+var work_applied := false
+var work_position := Vector2.ZERO
 var clock := 0.0
 var notice := "Move with joystick or tap the farm."
 var view_scale := 1.0
@@ -66,6 +74,8 @@ func set_joy(pt: Vector2) -> void:
 	joy = ((pt-stick_center())/(37*ui)).limit_length(1.0)
 
 func press(pt: Vector2,id: int) -> void:
+	if work_index >= 0:
+		return
 	if pt.distance_to(stick_center()) < 57*ui and finger == -99:
 		finger=id
 		pending=-1
@@ -92,7 +102,11 @@ func press(pt: Vector2,id: int) -> void:
 	for i in range(plots.size()):
 		var grid: Vector2=plots[i]["uv"]
 		if uv.floor()==grid:
-			target=grid+Vector2(.5,.5)
+			var center := grid+Vector2(.5,.5)
+			var approach := (player-center).normalized()
+			if approach.length()<.1:
+				approach=Vector2(1,0)
+			target=(center+approach*.85).clamp(Vector2(.15,.15),Vector2(10.85,10.85))
 			pending=i
 			pending_mode=mode
 			break
@@ -127,6 +141,19 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var dt := minf(delta,.05)
 	clock += dt
+	if work_index >= 0:
+		walking=false
+		work_elapsed += dt
+		if not work_applied and work_elapsed >= work_duration*.62:
+			apply_tool(work_index,work_tool)
+			work_applied=true
+		if work_elapsed >= work_duration:
+			work_index=-1
+			work_tool=-1
+		update_camera()
+		queue_redraw()
+		return
+	var before := player
 	var keyboard := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	keyboard += Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	var move := (joy+keyboard).limit_length(1.0)
@@ -141,10 +168,44 @@ func _process(delta: float) -> void:
 		walking=player.distance_to(target)>.035
 		player=player.move_toward(target,4*dt)
 		if player.distance_to(target)<.035 and pending>=0:
-			apply_tool(pending,pending_mode)
+			var index := pending
 			pending=-1
+			start_work(index,pending_mode)
+	var travel := p(player)-p(before)
+	if travel.length()>.05 and work_index<0:
+		facing=travel.normalized()
+		walk_phase+=travel.length()*.18
+	else:
+		walking=false
 	update_camera()
 	queue_redraw()
+
+func start_work(index: int,tool: int) -> void:
+	if work_index>=0:
+		return
+	var bed: Dictionary=plots[index]
+	if tool==0 and (bed.age>=0 or seeds<=0):
+		notice="Already planted or no seeds."
+		return
+	if tool==1 and (bed.age<0 or bed.age>=2 or bed.wet):
+		notice="Choose an unwatered growing crop."
+		return
+	if tool==2 and bed.age<2:
+		notice="Not ready for harvest."
+		return
+	work_index=index
+	work_tool=tool
+	work_elapsed=0.0
+	work_duration=[.95,1.35,1.15][tool]
+	work_applied=false
+	work_position=p(Vector2(bed.uv)+Vector2(.5,.5))
+	var direction := work_position-p(player)
+	if direction.length()>2:
+		facing=direction.normalized()
+	target=player
+	pending=-1
+	walking=false
+	notice=["Sowing carrots...","Watering crops...","Harvesting carrots..."][tool]
 
 func apply_tool(index: int,tool: int) -> void:
 	var bed: Dictionary=plots[index]
@@ -186,9 +247,11 @@ func use_nearby() -> void:
 		notice="Move closer to a plot."
 		return
 	pending=-1
-	apply_tool(nearest,mode)
+	start_work(nearest,mode)
 
 func next_day() -> void:
+	if work_index>=0:
+		return
 	day+=1
 	for bed in plots:
 		if bed.wet and bed.age>=0:
@@ -297,35 +360,147 @@ func crop(bed: Dictionary) -> void:
 				draw_colored_polygon(PackedVector2Array([q+Vector2(-4,-1),q+Vector2(4,-1),q+Vector2(1,8)]),Color("#ed913e"))
 
 func person(at: Vector2) -> void:
-	var step := sin(clock*14)*4 if walking else 0.0
-	var bob := absf(step)*.45 if walking else sin(clock*2)*.5
-	oval(at+Vector2(5,3),Vector2(21,9),Color("#597748"))
+	# Facing is screen-space; the rear and side poses have distinct silhouettes.
+	var side := absf(facing.x)>.48
+	var back := facing.y<-.48
+	var sign_x := -1.0 if facing.x<0 else 1.0
+	var stride := sin(walk_phase)*5.5 if walking else 0.0
+	var bounce := absf(stride)*.52 if walking else sin(clock*2)*.7
+	var progress := clampf(work_elapsed/work_duration,0,1) if work_index>=0 else 0.0
+	var bend := sin(progress*PI) if work_index>=0 else 0.0
+	var crouch := bend*(5.0 if work_tool==1 else 12.0)
+	var lean := facing*bend*8
+	oval(at+Vector2(5,3),Vector2(22,9),Color("#597748"))
 	for k in [-1,1]:
-		var foot := at+Vector2(k*10,-k*step)
+		var step_vec := facing*stride*k
+		var foot := at+Vector2(k*(6 if side else 10),0)+step_vec
+		foot.y-=maxf(0.0,sin(walk_phase)*k)*3.0 if walking else 0.0
 		draw_line(at+Vector2(k*6,-13),foot,Color("#594333"),9,true)
-		oval(foot,Vector2(8,4.5),Color("#e7b98a"))
-	var q := at-Vector2(0,bob)
-	oval(q-Vector2(0,23),Vector2(15,16),Color("#eedcb8"))
+		oval(foot,Vector2(8 if side else 7,4.5),Color("#b9845f"))
+		oval(foot-Vector2(0,1),Vector2(7 if side else 6,3.8),Color("#e7b98a"))
+	var q := at+lean+Vector2(0,crouch-bounce)
+	var width := 11.0 if side else 15.0
+	var shift := sign_x*5 if side else 0.0
+	# Far arm, tunic and waistcoat.
+	var far := q+Vector2(-13*sign_x,-20)-facing*stride*.7
+	draw_line(q+Vector2(-10*sign_x,-30),far,Color("#ead6ad"),8,true)
+	oval(far,Vector2(5,5),Color("#daa376"))
+	oval(q-Vector2(0,23),Vector2(width,16),Color("#49613d"))
+	oval(q-Vector2(0,24),Vector2(width-1,15),Color("#eedcb8"))
+	if back:
+		oval(q-Vector2(0,23),Vector2(width-1,14),Color("#527448"))
+		draw_line(q-Vector2(0,34),q-Vector2(0,12),Color("#3c5735"),2)
+	else:
+		for k in [-1,1]:
+			oval(q+Vector2(k*width*.55,-23),Vector2(width*.4,13),Color("#527448" if k<0 else "#3d623d"))
+		draw_line(q-Vector2(0,32),q-Vector2(0,15),Color("#ad976e"),1)
+		for i in range(3):
+			draw_circle(q+Vector2(0,-29+i*5),1.2,Color("#886343"))
+	draw_line(q+Vector2(-width*.8,-13),q+Vector2(width*.8,-13),Color("#6a4930"),4)
+	if not back:
+		draw_circle(q+Vector2(shift*.3,-13),3,Color("#e5bf74"))
+	else:
+		oval(q+Vector2(7,-20),Vector2(7,8),Color("#92623e"))
+	# Near arm follows the stride or performs the selected tool animation.
+	var hand := q+Vector2(16*sign_x,-17)+facing*stride*.9
+	if work_index>=0:
+		var reach := (work_position-at).limit_length(23.0)
+		if reach.length()<3:
+			reach=facing*16
+		hand=q+Vector2(0,-22)+reach*(.45+.55*bend)
+		if work_tool==2:
+			hand.y-=sin(progress*PI)*17
+	draw_line(q+Vector2(10*sign_x,-30),hand,Color("#e7d0a6"),9,true)
+	oval(hand,Vector2(5,5.5),Color("#daa376"))
+	# Oversized head: profile, front and rear variants.
+	var head := q+Vector2(shift,-50)
+	var hw := 17.0 if side else 20.0
 	for k in [-1,1]:
-		oval(q+Vector2(k*8,-23),Vector2(6,13),Color("#527448"))
-		draw_line(q+Vector2(k*13,-30),q+Vector2(k*18,-19+k*step*.6),Color("#ead6ad"),8,true)
-		oval(q+Vector2(k*18,-16+k*step*.6),Vector2(5,6),Color("#daa376"))
-		draw_colored_polygon(PackedVector2Array([q+Vector2(k*15,-53),q+Vector2(k*25,-57),q+Vector2(k*21,-44),q+Vector2(k*15,-42)]),Color("#e7b18a"))
-	draw_line(q+Vector2(-11,-13),q+Vector2(11,-13),Color("#6a4930"),4)
-	draw_circle(q-Vector2(0,13),3,Color("#e5bf74"))
-	oval(q-Vector2(0,51),Vector2(20,20),Color("#805438"))
-	oval(q-Vector2(0,49),Vector2(18,17),Color("#edbe91"))
+		if side and k==sign_x:
+			continue
+		draw_colored_polygon(PackedVector2Array([head+Vector2(k*(hw-4),-5),head+Vector2(k*(hw+6),-10),head+Vector2(k*(hw+2),5),head+Vector2(k*(hw-4),8)]),Color("#e7b18a"))
+	oval(head,Vector2(hw,20),Color("#805438"))
+	if not back:
+		oval(head+Vector2(shift*.45,2),Vector2(hw-2,17),Color("#edbe91"))
+		if side:
+			oval(head+Vector2(sign_x*(hw-1),3),Vector2(5,4),Color("#e5ac7e"))
+	else:
+		oval(head+Vector2(0,2),Vector2(hw-1,19),Color("#805438"))
+		for i in range(7):
+			var curl := head+Vector2(-12+(i%4)*8,4+(i/4)*9)
+			oval(curl,Vector2(5,6),Color("#956a43"))
 	for i in range(9):
-		var curl := q+Vector2(-16+i*4,-62-5*sin(i*PI/8))
+		var curl := head+Vector2(-hw*.8+i*hw*.2,-12-5*sin(i*PI/8))
 		oval(curl,Vector2(6,7),Color("#785136"))
 		oval(curl-Vector2(1,2),Vector2(4,5),Color("#ad8054"))
-	for k in [-1,1]:
-		var eye := q+Vector2(k*7,-49)
-		oval(eye,Vector2(4,5),Color("#fff6dc"))
-		oval(eye+Vector2(.5,.5),Vector2(2.7,4),Color("#473629"))
-		draw_circle(eye-Vector2(.4,1),1.1,Color.WHITE)
-		oval(q+Vector2(k*12,-43),Vector2(4,2.4),Color("#e7a08a"))
-	draw_arc(q-Vector2(0,42),4,.35,PI-.35,12,Color("#965d47"),1.5,true)
+	if not back:
+		var blink := fmod(clock,4.8)>4.65
+		for k in [-1,1]:
+			if side and k!=sign_x:
+				continue
+			var eye := head+Vector2(k*7+shift*.5,1)
+			if blink:
+				draw_line(eye-Vector2(3,0),eye+Vector2(3,0),Color("#57402e"),2)
+			else:
+				oval(eye,Vector2(4,5),Color("#fff6dc"))
+				oval(eye+Vector2(facing.x*1.1,.5),Vector2(2.7,4),Color("#473629"))
+				draw_circle(eye-Vector2(.4,1),1.1,Color.WHITE)
+			oval(head+Vector2(k*12,7),Vector2(4,2.4),Color("#e7a08a"))
+		draw_arc(head+Vector2(shift*.7,8),4,.35,PI-.35,12,Color("#965d47"),1.5,true)
+	if work_index>=0:
+		draw_tool(hand,progress)
+
+func draw_tool(hand: Vector2,progress: float) -> void:
+	var side := -1.0 if work_position.x<hand.x else 1.0
+	if work_tool==0:
+		oval(hand+Vector2(-side*4,5),Vector2(6,8),Color("#a77c49"))
+		draw_line(hand+Vector2(-7,1),hand+Vector2(2,1),Color("#e5c080"),2)
+	elif work_tool==1:
+		var can := hand+Vector2(side*6,7)
+		oval(can,Vector2(12,9),Color("#456f80"))
+		oval(can-Vector2(2,2),Vector2(10,7),Color("#81aab0"))
+		draw_arc(can-Vector2(side*9,2),7,0,TAU,16,Color("#628f99"),3,true)
+		draw_line(can+Vector2(side*7,1),can+Vector2(side*20,7),Color("#6b969e"),5,true)
+		oval(can+Vector2(side*21,8),Vector2(4,3),Color("#bed0c4"))
+	elif work_tool==2:
+		# A carrot rises from the ground into the farmer's hand.
+		if progress>.42:
+			var carrot := hand+Vector2(0,-3)
+			draw_colored_polygon(PackedVector2Array([carrot+Vector2(-5,-6),carrot+Vector2(5,-6),carrot+Vector2(1,12)]),Color("#ed913e"))
+			for k in [-1,1]:
+				draw_line(carrot-Vector2(0,5),carrot+Vector2(k*5,-16),Color("#72a94f"),3,true)
+
+func work_effects() -> void:
+	if work_index<0:
+		return
+	var progress := clampf(work_elapsed/work_duration,0,1)
+	if progress<.25:
+		return
+	var center := work_position
+	if work_tool==0:
+		for i in range(7):
+			var t := clampf((progress-.25)*1.6-i*.04,0,1)
+			var start := p(player)+Vector2(0,-27)
+			var end := center+Vector2(cos(i*2.4)*12,sin(i*2.4)*8)
+			var point := start.lerp(end,t)+Vector2(0,-sin(t*PI)*19)
+			if t>0 and t<1:
+				draw_circle(point,2.1,Color("#e4c078"))
+	elif work_tool==1:
+		for i in range(14):
+			var t := fmod(progress*2.7+i*.071,1.0)
+			var start := p(player)+Vector2(facing.x*20,-18)
+			var end := center+Vector2(cos(i*2.4)*15,sin(i*2.4)*10)
+			var point := start.lerp(end,t)+Vector2(0,-sin(t*PI)*14)
+			draw_line(point,point+Vector2(1,4),Color("#a5e3f5"),2,true)
+		if progress>.55:
+			draw_arc(center,5+(progress-.55)*26,0,TAU,24,Color(0.65,0.87,0.91,1-progress),2,true)
+	else:
+		for i in range(8):
+			var t := clampf((progress-.35)*1.6,0,1)
+			var point := center+Vector2(cos(i*TAU/8)*t*28,sin(i*TAU/8)*t*15-16*sin(t*PI))
+			draw_circle(point,2.5*(1-t),Color("#e6bc76"))
+		if progress>.62:
+			draw_string(font,center+Vector2(-22,-34-(progress-.62)*38),"+8 gold",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#fff0a0"))
 
 func label_at(text: String,at: Vector2,size: float=14.0,color: Color=Color("#fff2cf")) -> void:
 	draw_string(font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,int(size*ui),color)
@@ -366,6 +541,7 @@ func _draw() -> void:
 			2: coop(at)
 			3: chicken(at,obj.i)
 			4: person(at)
+	work_effects()
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0,0,screen.x,54*ui),Color("#243e2f"))
 	label_at("GREENHILL FARM",Vector2(10,18)*ui,14)
@@ -375,7 +551,7 @@ func _draw() -> void:
 	draw_arc(stick_center(),55*ui,0,TAU,48,Color("#c7d4a0"),2,true)
 	draw_circle(stick_center()+joy*37*ui,24*ui,Color("#d5aa66"))
 	draw_circle(use_center(),36*ui,Color("#d5aa66"))
-	label_at("USE",use_center()+Vector2(-13,5)*ui,13,Color("#382a1a"))
+	label_at("..." if work_index>=0 else "USE",use_center()+Vector2(-13,5)*ui,13,Color("#382a1a"))
 	for i in range(4):
 		var width := screen.x/4
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
