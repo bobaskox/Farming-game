@@ -424,6 +424,74 @@ jobs:
               check(pig_farm.camera_mode==0 and absf(pig_farm.scene_3d.camera.size-classic_size)<.01, "Cycle back to Classic")
               await process_frame
               pig_farm.queue_free()
+              await process_frame
+              var breeding_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(breeding_farm)
+              breeding_farm.pig_data[0].growth=6
+              breeding_farm.pig_data[1].growth=6
+              breeding_farm.pig_data[1].male=true
+              check(breeding_farm.sow_ready(0), "Adult sow and boar can breed")
+              breeding_farm.breed_pig(0)
+              check(breeding_farm.pig_data[0].litter==2 and breeding_farm.pig_data[0].pregnancy==5 and breeding_farm.pig_reserved_places()==4, "Reserve both birth places at conception")
+              breeding_farm.gold=3000
+              breeding_farm.order_pig()
+              check(breeding_farm.ordered_pigs==0 and breeding_farm.gold==3000, "Reserved births block ordering")
+              breeding_farm.breed_pig(0)
+              check(breeding_farm.pig_data[0].pregnancy==5 and breeding_farm.pig_data[0].litter==2, "No duplicate pregnancy")
+              for i in range(4):
+                  breeding_farm.next_day()
+              check(breeding_farm.pig_data.size()==2 and breeding_farm.pig_data[0].pregnancy==1, "Five calendar days gestation")
+              breeding_farm.next_day()
+              breeding_farm.scene_3d.update_scene(.05)
+              check(breeding_farm.pig_data.size()==4 and breeding_farm.pig_data[0].recovery==3 and breeding_farm.pig_data[0].lifetime_piglets==2, "Two births and three day recovery")
+              for i in range(2,4):
+                  check(breeding_farm.pig_data[i].mother_id==breeding_farm.pig_data[0].id and not breeding_farm.pig_data[i].special_ania and not breeding_farm.scene_3d.pigs[i].head.has_node("AniaRibbon"), "Mother identity without inheriting special ribbon")
+              breeding_farm.upgrade_pig_pen()
+              check(breeding_farm.pig_capacity()==8 and breeding_farm.gold==2700 and is_equal_approx(breeding_farm.scene_3d.pig_pen_depth,4.0), "Physical pen expansion")
+              check(not breeding_farm.sow_ready(0), "Recovery prevents immediate breeding")
+              breeding_farm.upgrade_pig_feeder()
+              check(breeding_farm.pig_feeder_capacity()==48 and breeding_farm.gold==2550, "Pig feeder upgrade")
+              breeding_farm.feed=50
+              breeding_farm.refill_pigs()
+              check(breeding_farm.pig_feed_reserve==48 and breeding_farm.feed==2, "Pig feeder fills to capacity")
+              for i in range(3):
+                  breeding_farm.pig_watered=true
+                  breeding_farm.next_day()
+              check(breeding_farm.pig_feed_reserve==24 and breeding_farm.pig_data[0].recovery==0 and breeding_farm.sow_ready(0), "Stored feed consumed daily and recovery ends")
+              breeding_farm.carrots=3
+              breeding_farm.feed_pig_carrots()
+              check(breeding_farm.carrots==0 and breeding_farm.pig_feed_reserve==30, "Carrots convert to pig rations")
+              check(breeding_farm.manure_ready==6, "Cared adults produce fertilizer")
+              breeding_farm.menu_action(136)
+              check(breeding_farm.manure==6 and breeding_farm.manure_ready==0, "Collect fertilizer once")
+              breeding_farm.apply_tool(0,0)
+              breeding_farm.fertilize_plot(0)
+              breeding_farm.fertilize_plot(0)
+              check(breeding_farm.manure==5 and breeding_farm.plots[0].fertilized, "Fertilizer applied once")
+              breeding_farm.apply_tool(0,1)
+              breeding_farm.next_day()
+              check(breeding_farm.plots[0].age==2 and not breeding_farm.plots[0].fertilized, "Fertilizer gives extra watered growth")
+              check(breeding_farm.pig_trust_price(3)==75 and breeding_farm.pig_trust_price(4)==85 and breeding_farm.pig_trust_price(7)==95 and breeding_farm.pig_trust_price(10)==110, "Trust price tiers")
+              breeding_farm.pig_data[0].trust=4
+              breeding_farm.pig_data[0].fed=true
+              breeding_farm.pig_watered=true
+              breeding_farm.search_pig_truffle(0)
+              var found: int=breeding_farm.truffles_ready
+              check(breeding_farm.pig_data[0].truffle_day==breeding_farm.day and not breeding_farm.search_pig_truffle(0) and breeding_farm.truffles_ready==found, "One daily search roll")
+              breeding_farm.truffles_ready=2
+              breeding_farm.menu_action(137)
+              breeding_farm.quantity=2
+              breeding_farm.menu_action(138)
+              breeding_farm.next_day()
+              check(breeding_farm.cash_due==40 and breeding_farm.shipping_truffles==0, "Truffle shipment proceeds")
+              breeding_farm.upgrade_pig_pen()
+              breeding_farm.upgrade_pig_pen()
+              breeding_farm.upgrade_pig_feeder()
+              check(breeding_farm.pig_capacity()==20 and breeding_farm.pig_feeder_capacity()==112 and is_equal_approx(breeding_farm.scene_3d.pig_pen_depth,6.4), "Maximum enclosure and feeder")
+              for m in [breeding_farm.PIG_PEN_MENU,breeding_farm.PIG_BREED_MENU,breeding_farm.PIG_FEED_MENU,breeding_farm.PIG_PRODUCTS_MENU,breeding_farm.SELL_PIGS_MENU,breeding_farm.PIG_MENU_BASE,6,1]:
+                  breeding_farm.open_menu(m)
+                  await process_frame
+              breeding_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
