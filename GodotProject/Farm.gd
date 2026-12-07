@@ -121,6 +121,7 @@ func _ready() -> void:
 	scene_3d.setup(self)
 	update_camera()
 	queue_redraw()
+	print("FARM_READY")
 
 func p(uv: Vector2) -> Vector2:
 	return Vector2(480+(uv.x-uv.y)*39,114+(uv.x+uv.y)*24)
