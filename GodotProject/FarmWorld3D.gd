@@ -301,7 +301,7 @@ func build_economy_stations() -> void:
 	delivery_display=group(mail,Vector3(.39,.13,.06))
 	box(delivery_display,Vector3.ZERO,Vector3(.30,.26,.30),"#d8b27b")
 	box(delivery_display,Vector3(0,.02,0),Vector3(.07,.28,.31),"#8f6945")
-	var shipping := group(self,Vector3(5.5,0,6.1))
+	var shipping := group(self,Vector3(5.5,0,7.6))
 	box(shipping,Vector3(0,.14,0),Vector3(.71,.28,.62),"#b88d5a")
 	for side in [-1,1]:
 		var k := float(side)
