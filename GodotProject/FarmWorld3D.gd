@@ -92,6 +92,14 @@ var water_surface: Node3D
 var grain_display: Node3D
 var mill_wheel: Node3D
 var mill_handle: Node3D
+var pigs: Array[Dictionary] = []
+var pig_feed_mesh: Node3D
+var pig_water_mesh: Node3D
+var pig_visitor := -1
+var pig_eat_elapsed := 0.0
+const PIG_FEED_AT := Vector3(3.35,0,12.65)
+const PIG_WATER_AT := Vector3(5.4,0,12.65)
+const PIG_MUD_AT := Vector3(5.25,0,13.55)
 var coop_root: Node3D
 var nest_root: Node3D
 var feeder_root: Node3D
@@ -199,6 +207,7 @@ func setup(owner_node: Node) -> void:
 	build_coop()
 	build_economy_stations()
 	build_grain_mill()
+	build_pig_pen()
 	ball(self,Vector3(7.5,.015,10.45),Vector3(.94,.025,.69),"#c8af83")
 	# No tall vegetation in or in front of the chicken yard.
 	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2),Vector2(.35,5.1)]:
@@ -502,6 +511,167 @@ func build_grain_mill() -> void:
 	# Small wooden collecting bowl, not a mill building or hopper.
 	cylinder(mill,Vector3(.63,.08,.16),Vector3(.37,.15,.37),"#a87745")
 	cylinder(mill,Vector3(.63,.16,.16),Vector3(.29,.018,.29),"#6b4f34")
+
+func build_pig_pen() -> void:
+	var pen := group(self,Vector3(4.3,0,12.5))
+	box(pen,Vector3(0,.013,0),Vector3(3.8,.04,3.8),"#b9a17c")
+	# Low fences leave a clear entrance on the south side.
+	for side in [-1,1]:
+		var x := float(side)*1.9
+		for i in range(7):
+			box(pen,Vector3(x,.30,-1.9+float(i)*.63),Vector3(.12,.60,.12),"#815b3b")
+		for y in [.19,.43]:
+			box(pen,Vector3(x,y,0),Vector3(.095,.12,3.8),"#b48a58")
+		obstacle_box(Vector2(4.3+x,12.5),Vector2(.065,1.9))
+		for y in [.19,.43]:
+			box(pen,Vector3(float(side)*1.35,y,1.9),Vector3(1.1,.12,.095),"#b48a58")
+		for p in [.8,1.9]:
+			box(pen,Vector3(float(side)*p,.30,1.9),Vector3(.12,.60,.12),"#815b3b")
+		obstacle_box(Vector2(4.3+float(side)*1.35,14.4),Vector2(.55,.065))
+	for i in range(7):
+		box(pen,Vector3(-1.9+float(i)*.63,.30,-1.9),Vector3(.12,.60,.12),"#815b3b")
+	for y in [.19,.43]:
+		box(pen,Vector3(0,y,-1.9),Vector3(3.8,.12,.095),"#b48a58")
+	obstacle_box(Vector2(4.3,10.6),Vector2(1.9,.065))
+	# Open-front wooden shelter with straw bedding.
+	var shelter := group(pen,Vector3(0,0,-1.10))
+	box(shelter,Vector3(0,.06,0),Vector3(2.4,.12,1.25),"#c9ac68")
+	box(shelter,Vector3(0,.65,-.59),Vector3(2.4,1.3,.12),"#af8050")
+	for side in [-1,1]:
+		box(shelter,Vector3(float(side)*1.15,.65,0),Vector3(.12,1.3,1.25),"#af8050")
+		box(shelter,Vector3(float(side)*1.15,.65,.56),Vector3(.15,1.3,.15),"#785135")
+	var roof := box(shelter,Vector3(0,1.40,0),Vector3(2.70,.17,1.54),"#9c6443")
+	roof.rotation_degrees.x=-9
+	for i in range(8):
+		var straw := box(shelter,Vector3(-.95+float(i)*.27,.13,.06),Vector3(.18,.04,.90),"#dabb76")
+		straw.rotation.y=sin(float(i))* .3
+	obstacle_box(Vector2(4.3,11.4),Vector2(1.20,.62))
+	# Feed and drinking troughs, distinct from the chicken stations.
+	var feeder := group(self,PIG_FEED_AT)
+	var water := group(self,PIG_WATER_AT)
+	for trough in [feeder,water]:
+		box(trough,Vector3(0,.11,0),Vector3(.73,.22,.46),"#94683e")
+		box(trough,Vector3(0,.227,0),Vector3(.62,.018,.35),"#62472f")
+	pig_feed_mesh=box(feeder,Vector3(0,.246,0),Vector3(.58,.025,.31),"#d9b16b")
+	pig_water_mesh=box(water,Vector3(0,.246,0),Vector3(.58,.025,.31),"#75b7c8")
+	ball(self,PIG_MUD_AT+Vector3(0,.034,0),Vector3(1.17,.045,.93),"#74513c")
+	ball(self,PIG_MUD_AT+Vector3(.12,.060,.08),Vector3(.68,.021,.53),"#906b4d")
+
+func build_pig(index: int) -> Dictionary:
+	var root := group(self,Vector3(3.45+float(index%2)*1.35,0,13.1+floorf(float(index)/2.0)*.55))
+	var body := group(root,Vector3(0,.31,0))
+	ball(body,Vector3(0,.04,-.04),Vector3(.58,.58,.86),"#e7aaa5")
+	ball(body,Vector3(0,.12,-.20),Vector3(.52,.46,.54),"#efbbb3")
+	var head := group(body,Vector3(0,.06,.36))
+	ball(head,Vector3(0,.02,0),Vector3(.44,.44,.44),"#efb4ad")
+	ball(head,Vector3(0,-.045,.22),Vector3(.29,.20,.18),"#d78d91")
+	for side in [-1,1]:
+		var k := float(side)
+		ball(head,Vector3(k*.066,-.04,.302),Vector3(.037,.045,.018),"#905761")
+		ball(head,Vector3(k*.16,.10,.138),Vector3(.043,.047,.03),"#50372e")
+		var ear := cone(head,Vector3(k*.14,.25,-.035),Vector3(.14,.28,.13),"#db969b")
+		ear.rotation_degrees.z=-k*28
+	var feet: Array[Node3D]=[]
+	for x in [-.17,.17]:
+		for z in [-.24,.23]:
+			var foot := group(root,Vector3(x,.24,z))
+			box(foot,Vector3(0,-.075,0),Vector3(.105,.18,.115),"#df9f9b")
+			box(foot,Vector3(0,-.18,.014),Vector3(.11,.065,.13),"#855b52")
+			feet.append(foot)
+	var tail := group(body,Vector3(0,.19,-.43))
+	for i in range(7):
+		var a := float(i)*TAU/7
+		var b := float(i+1)*TAU/7
+		rod(tail,Vector3(cos(a)*.075,sin(a)*.075,-float(i)*.013),Vector3(cos(b)*.075,sin(b)*.075,-float(i+1)*.013),.018,"#d98f91")
+	return {"root":root,"body":body,"head":head,"feet":feet,"tail":tail,"state":"idle","until":0.0,"target":root.position}
+
+func remove_pig(index: int) -> void:
+	if index<0 or index>=pigs.size(): return
+	clear_pig_feed_visit()
+	var model: Dictionary=pigs[index]
+	pigs.remove_at(index)
+	var root: Node3D=model.root
+	root.hide()
+	root.queue_free()
+
+func clear_pig_feed_visit() -> void:
+	pig_visitor=-1
+	pig_eat_elapsed=0.0
+
+func pig_walk(model: Dictionary,target: Vector3,speed: float,delta: float) -> bool:
+	var root: Node3D=model.root
+	var planar := Vector3(root.position.x,0,root.position.z)
+	var difference := target-planar
+	if difference.length()<.05:
+		root.position=target
+		return true
+	root.rotation.y=lerp_angle(root.rotation.y,atan2(difference.x,difference.z),minf(1.0,delta*8))
+	root.position=planar.move_toward(target,speed*delta)
+	for j in range(4):
+		model.feet[j].rotation.x=sin(float(farm.clock)*12.0+float(j%2)*PI+float(j/2)*PI)*.43
+	return root.position.distance_to(target)<.05
+
+func update_pigs(delta: float) -> void:
+	while pigs.size()<farm.pig_data.size():
+		pigs.append(build_pig(pigs.size()))
+	while pigs.size()>farm.pig_data.size():
+		remove_pig(pigs.size()-1)
+	pig_feed_mesh.visible=int(farm.pig_feed_reserve)>0
+	pig_water_mesh.visible=bool(farm.pig_watered)
+	if pig_visitor<0: pig_visitor=int(farm.next_hungry_pig())
+	for i in range(pigs.size()):
+		var model: Dictionary=pigs[i]
+		var root: Node3D=model.root
+		var body: Node3D=model.body
+		var head: Node3D=model.head
+		var growth: int=farm.pig_data[i].growth
+		root.scale=Vector3.ONE*lerpf(.58,1.0,float(growth)/float(farm.PIG_GROWTH))
+		body.position.y=.31
+		body.rotation=Vector3.ZERO
+		head.rotation=Vector3.ZERO
+		root.rotation.z=0
+		for foot in model.feet: foot.rotation.x=0
+		model.tail.rotation.z=sin(float(farm.clock)*5.0+float(i))*.18
+		if i==pig_visitor:
+			var approach := PIG_FEED_AT+Vector3(0,0,.49)
+			if pig_walk(model,approach,1.15,delta):
+				root.rotation.y=PI
+				head.rotation.x=.25+.45*absf(sin(float(farm.clock)*9.0))
+				pig_eat_elapsed+=delta
+				if pig_eat_elapsed>=1.15:
+					farm.finish_pig_feed(i)
+					clear_pig_feed_visit()
+			continue
+		if float(farm.day_elapsed)>=float(farm.EVENING_AT):
+			var bed := Vector3(3.55+float(i%2)*1.45,0,11.45+floorf(float(i)/2.0)*.42)
+			if pig_walk(model,bed,.95,delta):
+				body.position.y=.19
+				head.rotation.x=.15
+				for foot in model.feet: foot.rotation.x=.75
+			continue
+		var now: float=farm.clock
+		if now>=float(model.until):
+			var choice := behavior_rng.randf()
+			model.state="walk" if choice<.43 else ("root" if choice<.64 else ("rest" if choice<.84 else "mud"))
+			model.until=now+behavior_rng.randf_range(3.0,7.0)
+			model.target=Vector3(behavior_rng.randf_range(2.95,5.65),0,behavior_rng.randf_range(12.2,13.85))
+		match str(model.state):
+			"walk":
+				var target: Vector3=model.target
+				pig_walk(model,target,.85,delta)
+			"root":
+				head.rotation.x=.45+.24*sin(now*7)
+				head.rotation.y=.18*sin(now*5)
+			"rest":
+				body.position.y=.19
+				for foot in model.feet: foot.rotation.x=.70
+			"mud":
+				if pig_walk(model,PIG_MUD_AT,.95,delta):
+					body.position.y=.19
+					root.rotation.z=.27*sin(now*4)
+					head.rotation.x=.18
+			_:
+				head.rotation.y=.10*sin(now*2)
 
 func build_chicken(i: int) -> void:
 	var ch := group(self,Vector3(7.25+float(i%4)*.68,0,9.65+floorf(float(i)/4.0)*.62))
@@ -1085,6 +1255,7 @@ func update_scene(delta: float) -> void:
 		chicks[i].scale=Vector3.ONE*(1.0+float(farm.chick_ages[i])*.115)
 		if not care_owns(1,i):
 			update_natural_bird(chicks[i],1,i,delta)
+	update_pigs(delta)
 	# Cosmetic dusk, without a deadline or automatic day advancement.
 	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
 	daylight.light_energy=lerpf(1.05,.13,dusk)
