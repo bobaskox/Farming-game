@@ -808,6 +808,9 @@ func update_scene(delta: float) -> void:
 			chick.rotation.y=lerp_angle(chick.rotation.y,atan2(travel.x,travel.z),1-exp(-5*maxf(delta,.016)))
 	for i in range(eggs_display.size()):
 		eggs_display[i].visible=i<int(farm.nest_eggs)+farm.incubating.size()
+		if eggs_display[i].visible:
+			var quality: int=farm.visible_egg_quality(i)
+			eggs_display[i].scale=Vector3.ONE*float(farm.EGG_SCALES[quality])
 	water_surface.visible=bool(farm.watered)
 	grain_display.visible=bool(farm.feeding_requested) and int(farm.feed)>0
 	delivery_display.visible=int(farm.delivered_seeds)+int(farm.delivered_feed)>0
