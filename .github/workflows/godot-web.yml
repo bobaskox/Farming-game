@@ -73,12 +73,51 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/site/godot"
-          godot --headless --path GodotProject --export-release Web "$GITHUB_WORKSPACE/site/godot/index.html"
+          version="game-${GITHUB_SHA:0:12}"
+          godot --headless --path GodotProject --export-release Web "$GITHUB_WORKSPACE/site/godot/$version.html"
+          test -s "site/godot/$version.wasm"
+          test -s "site/godot/$version.pck"
+          cp "site/godot/$version.html" site/godot/index.html
           test -s site/godot/index.html
-          test -s site/godot/index.wasm
-          test -s site/godot/index.pck
           cp index.html site/index.html
           touch site/.nojekyll
+      - name: Test exported game in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/farm-browser
+          npm install --prefix /tmp/farm-browser --no-audit --no-fund playwright@1.58.2
+          python3 -m http.server 8765 --directory site >/tmp/farm-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          cat >/tmp/farm-browser/check.cjs <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const browser = await chromium.launch({
+              channel: 'chrome', headless: true,
+              args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']
+            });
+            try {
+              const page = await browser.newPage({viewport:{width:420,height:800}});
+              const errors = [];
+              let ready = false;
+              page.on('console', m => {
+                const value = m.text();
+                console.log('BROWSER', m.type(), value);
+                if (value.includes('FARM_READY')) ready = true;
+                if (/SCRIPT ERROR|Parse Error|Failed to load script/.test(value)) errors.push(value);
+              });
+              page.on('pageerror', e => { console.log('PAGE ERROR', e.message); errors.push(e.message); });
+              await page.goto('http://127.0.0.1:8765/godot/', {waitUntil:'domcontentloaded'});
+              for (let i=0; i<90 && !ready && !errors.length; i++) await page.waitForTimeout(1000);
+              if (!ready) throw new Error('Farm did not initialize: ' + await page.locator('body').innerText());
+              await page.waitForTimeout(2000);
+              if (errors.length) throw new Error(errors.join('\n'));
+              console.log('WEB FARM READY');
+            } finally { await browser.close(); }
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/farm-browser/check.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: godot-web
