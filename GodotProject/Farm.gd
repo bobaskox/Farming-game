@@ -59,12 +59,38 @@ var offset := Vector2.ZERO
 var screen := Vector2(960,650)
 var ui := 1.0
 var font: Font
+var icon_textures: Dictionary = {}
+const ICON_ART := {
+	"coin": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#e9b65b\" stroke=\"#60452f\" stroke-width=\"1.5\"/><circle cx=\"16\" cy=\"16\" r=\"8\" fill=\"#f8d67c\" stroke=\"#bd8641\" stroke-width=\"1.5\"/><path d=\"M16 9v14M12 14l4-4 4 4M12 19h8\" fill=\"none\" stroke=\"#a46c34\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M8 20Q2 14 9 10Q16 10 16 17Q21 10 27 13Q30 20 20 23Z\" fill=\"#d3a66d\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 28V13L21 5\" fill=\"none\" stroke=\"#416a40\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 14Q8 14 7 5Q15 4 18 11Z\" fill=\"#75a44f\" stroke=\"#416a40\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M19 11Q19 3 28 3Q27 11 19 11Z\" fill=\"#a7c875\" stroke=\"#416a40\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"carrot": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 10Q18 7 24 16Q18 25 6 29Q3 30 5 26Z\" fill=\"#ef9144\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M9 18l5 3M13 13l5 3M7 24l4 2\" fill=\"none\" stroke=\"#b86432\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M18 11Q16 4 19 2Q24 4 22 11Q24 4 29 5Q30 11 24 14Q29 12 30 16Q25 19 21 15Z\" fill=\"#75a44f\" stroke=\"#416a40\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"egg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 3C10 3 5 13 5 20C5 27 10 30 16 30C23 30 27 26 27 20C27 12 21 3 16 3Z\" fill=\"#f8e6bf\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10 12Q7 17 9 21\" fill=\"none\" stroke=\"#fff8e9\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"grain": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M8 29L24 4\" fill=\"none\" stroke=\"#8b6a3d\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M19 13Q13 9 18 3Q24 5 19 13Z\" fill=\"#e9b65b\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 19Q7 19 7 11Q15 10 16 19Z\" fill=\"#f1cf82\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M20 17Q21 9 29 10Q30 17 20 17Z\" fill=\"#e9b65b\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 25Q4 25 3 19Q10 17 12 25Z\" fill=\"#f1cf82\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 24Q18 17 25 19Q24 26 15 24Z\" fill=\"#e9b65b\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"water": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 2C12 10 5 16 5 21C5 28 10 30 16 30C23 30 27 26 27 21C27 15 20 9 16 2Z\" fill=\"#71b8d2\" stroke=\"#3e6e82\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10 19Q8 24 13 26\" fill=\"none\" stroke=\"#d9f5fc\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"crate": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"3\" y=\"8\" width=\"26\" height=\"21\" rx=\"1\" fill=\"#b38351\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M4 13H28M4 22H28M6 9L26 28M26 9L6 28\" fill=\"none\" stroke=\"#e3bb80\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"2\" y=\"5\" width=\"28\" height=\"5\" rx=\"1\" fill=\"#d4a36a\" stroke=\"#60452f\" stroke-width=\"1.5\"/></svg>",
+	"parcel": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M3 9L16 3L29 9V25L16 30L3 25Z\" fill=\"#c99a61\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M3 9L16 15L29 9M16 15V30\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10 6L23 12V18L19 20V14L6 8Z\" fill=\"#f4d28d\" stroke=\"#a77d47\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"mail": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"13\" y=\"17\" width=\"5\" height=\"13\" rx=\"1\" fill=\"#99704a\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M3 17V9Q3 4 9 4H23Q28 4 28 9V19H3Z\" fill=\"#719671\" stroke=\"#416a40\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M9 5Q15 5 15 10V19\" fill=\"none\" stroke=\"#416a40\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"5\" y=\"11\" width=\"8\" height=\"2\" rx=\"1\" fill=\"#493c32\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M23 13V3H30V9H23\" fill=\"none\" stroke=\"#bb5c49\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"moon": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M22 3Q10 5 10 16Q10 27 23 27Q17 32 9 27Q1 23 3 13Q5 3 15 2Z\" fill=\"#f2ca75\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M25 5L27 9L31 10L27 12L25 16L23 12L19 10L23 9Z\" fill=\"#fff1bf\" stroke=\"#c69a55\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"bed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"3\" y=\"18\" width=\"26\" height=\"9\" rx=\"2\" fill=\"#a8784f\" stroke=\"#60452f\" stroke-width=\"1.5\"/><rect x=\"4\" y=\"11\" width=\"24\" height=\"10\" rx=\"3\" fill=\"#f0d7a7\" stroke=\"#60452f\" stroke-width=\"1.5\"/><rect x=\"5\" y=\"7\" width=\"9\" height=\"10\" rx=\"2\" fill=\"#fff2d6\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M15 12H27V20H15Z\" fill=\"#7a9e77\" stroke=\"#416a40\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M4 7V29M28 15V29\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"hen": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><ellipse cx=\"13\" cy=\"20\" rx=\"11\" ry=\"8\" fill=\"#f7e6cb\" stroke=\"#60452f\" stroke-width=\"1.5\"/><ellipse cx=\"11\" cy=\"21\" rx=\"6\" ry=\"4\" fill=\"#d8bc99\" stroke=\"#60452f\" stroke-width=\"1.5\"/><circle cx=\"23\" cy=\"12\" r=\"6\" fill=\"#fff0d6\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M19 6Q18 2 21 3L23 5Q23 1 26 3L27 7Z\" fill=\"#d65b47\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M28 11L31 14L27 16Z\" fill=\"#e8ad4c\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"24\" cy=\"11\" r=\"1.1\" fill=\"#4c382a\" stroke=\"#4c382a\" stroke-width=\"1.5\"/><path d=\"M10 27V30M19 27V30\" fill=\"none\" stroke=\"#b78344\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"chick": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><ellipse cx=\"14\" cy=\"22\" rx=\"10\" ry=\"7\" fill=\"#f1c96e\" stroke=\"#60452f\" stroke-width=\"1.5\"/><circle cx=\"19\" cy=\"12\" r=\"8\" fill=\"#ffe08a\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M26 12L30 15L25 17Z\" fill=\"#e58b39\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"21\" cy=\"10\" r=\"1.2\" fill=\"#49392b\" stroke=\"#49392b\" stroke-width=\"1.5\"/><path d=\"M10 28V30M18 28V30\" fill=\"none\" stroke=\"#b78344\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"hatch": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M5 18Q5 5 16 3Q27 6 27 18L22 15L17 20L12 15L8 20Z\" fill=\"#f8e6bf\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M5 20L10 17L15 22L20 17L27 20Q27 29 16 30Q5 29 5 20Z\" fill=\"#f4d7a7\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"16\" cy=\"13\" r=\"3\" fill=\"#f1c96e\" stroke=\"#a77a3f\" stroke-width=\"1.5\"/></svg>",
+	"heart": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 29L4 17Q-1 9 5 5Q11 1 16 9Q21 1 27 5Q33 9 28 17Z\" fill=\"#e47f8e\" stroke=\"#984c59\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M6 10Q7 6 11 7\" fill=\"none\" stroke=\"#ffd4d6\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"bag": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M11 7V5Q16 1 21 5V7\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"5\" y=\"8\" width=\"22\" height=\"22\" rx=\"5\" fill=\"#a9754d\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M6 15V11Q16 4 26 11V17Q16 21 6 15Z\" fill=\"#d3a66d\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"9\" y=\"21\" width=\"14\" height=\"7\" rx=\"2\" fill=\"#c4915e\" stroke=\"#60452f\" stroke-width=\"1.5\"/><rect x=\"14\" y=\"15\" width=\"4\" height=\"6\" rx=\"1\" fill=\"#e9b65b\" stroke=\"#60452f\" stroke-width=\"1.5\"/></svg>",
+	"can": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M5 13Q0 6 4 5Q10 2 12 11\" fill=\"none\" stroke=\"#557f88\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M9 10H23L26 27H6Z\" fill=\"#7ca9af\" stroke=\"#456f80\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M23 15L28 6L31 8L26 21Z\" fill=\"#89b6bf\" stroke=\"#456f80\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M8 11L22 11\" fill=\"none\" stroke=\"#d1e5df\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"hand": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M7 16V9Q7 6 10 7V14V5Q10 2 13 4V13V4Q16 1 19 5V14V8Q22 5 25 8V19Q25 28 18 30H12Q5 28 3 21L2 17Q3 13 7 16Z\" fill=\"#edbd91\" stroke=\"#60452f\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"sun": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"8\" fill=\"#e9b65b\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M16 1V5M16 27V31M1 16H5M27 16H31M5 5L8 8M24 24L27 27M5 27L8 24M24 8L27 5\" fill=\"none\" stroke=\"#d5a657\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+	"clock": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#f8e6bf\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M16 7V16L22 20\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+}
+const MENU_ICONS := ["mail","crate","bed","hen","grain","water","bag"]
+const ACTION_ICONS := {10:"seed",11:"grain",12:"parcel",20:"carrot",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",50:"grain",60:"water",70:"heart"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
 var scene_3d: Node3D
 var names := ["Sow","Water","Harvest"]
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
+	load_menu_icons()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 123
 	for i in range(650):
@@ -431,12 +457,72 @@ func menu_action(action: int) -> void:
 				notice="Already petted today."
 	queue_redraw()
 
+func load_menu_icons() -> void:
+	for key in ICON_ART:
+		var image := Image.new()
+		if image.load_svg_from_string(ICON_ART[key]) == OK:
+			icon_textures[key]=ImageTexture.create_from_image(image)
+
+func icon_at(key: String,center: Vector2,size: float,muted: bool=false) -> void:
+	if not icon_textures.has(key):
+		return
+	var tint := Color(.78,.78,.73,.62) if muted else Color.WHITE
+	draw_texture_rect(icon_textures[key],Rect2(center-Vector2.ONE*size*.5,Vector2.ONE*size),false,tint)
+
+func menu_detail_icon(index: int) -> String:
+	match menu:
+		0: return ["coin","clock","parcel"][index]
+		1: return ["carrot","crate","coin"][index]
+		2: return ["sun","moon","clock"][index]
+		3: return ["hen","egg","chick"][index]
+		4: return ["grain","hen","water"][index]
+		5: return ["water","sun"][index]
+		_: return ["heart","hen"][mini(index,1)]
+
 func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> void:
 	draw_rect(rect,Color("#d5aa66") if enabled else Color("#526454"))
+	draw_rect(rect,Color("#f3d19a") if enabled else Color("#778474"),false,1)
 	var color := Color("#392c1c") if enabled else Color("#b2b9a2")
-	draw_string(font,rect.position+Vector2(9*ui,rect.size.y*.65),label,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-12*ui,int(14*ui),color)
+	var icon_key: String=ACTION_ICONS.get(action,"")
+	var inset := 9*ui
+	if not icon_key.is_empty():
+		var icon_size := minf(29*ui,rect.size.y-6*ui)
+		icon_at(icon_key,rect.position+Vector2(7*ui+icon_size*.5,rect.size.y*.5),icon_size,not enabled)
+		inset=12*ui+icon_size
+	var text_size := int(clampf(rect.size.y*.40,11*ui,14*ui))
+	if action<0:
+		var center := rect.get_center()
+		var radius := 6*ui
+		if action==-1:
+			draw_line(center-Vector2.ONE*radius,center+Vector2.ONE*radius,color,2*ui,true)
+			draw_line(center+Vector2(-radius,radius),center+Vector2(radius,-radius),color,2*ui,true)
+		else:
+			draw_line(center-Vector2(radius,0),center+Vector2(radius,0),color,2*ui,true)
+			if action==-3:
+				draw_line(center-Vector2(0,radius),center+Vector2(0,radius),color,2*ui,true)
+	else:
+		draw_string(font,rect.position+Vector2(inset,rect.size.y*.5+text_size*.34),label,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-inset-5*ui,text_size,color)
 	if enabled:
 		menu_buttons.append({"rect":rect,"action":action})
+
+func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
+	var keys := ["coin","seed","carrot","grain","egg"]
+	var labels := ["Gold","Seeds","Carrots","Feed","Eggs"]
+	var values := [gold,seeds,carrots,feed,eggs]
+	var cell_w := (w-34*ui)*.5
+	var cell_h := maxf(24*ui,minf(55*ui,(h-100*ui)/3.0))
+	for i in range(5):
+		var pos := origin+Vector2(12*ui+float(i%2)*(cell_w+10*ui),48*ui+floorf(float(i)/2.0)*(cell_h+5*ui))
+		var rect := Rect2(pos,Vector2(cell_w,cell_h))
+		draw_rect(rect,Color("#385443"))
+		draw_rect(rect,Color("#7b956d"),false,1)
+		var icon_size := minf(38*ui,cell_h-8*ui)
+		icon_at(keys[i],pos+Vector2(icon_size*.5+6*ui,cell_h*.5),icon_size)
+		label_at(labels[i],pos+Vector2(icon_size+11*ui,cell_h*.37),11)
+		label_at(str(values[i]),pos+Vector2(icon_size+11*ui,cell_h*.78),17,Color("#f5d894"))
+	var tip_y := origin.y+48*ui+3*(cell_h+5*ui)+11*ui
+	if tip_y<origin.y+h-14*ui:
+		draw_string(font,Vector2(origin.x+12*ui,tip_y),"Orders at mailbox / Sell at crate",HORIZONTAL_ALIGNMENT_LEFT,w-24*ui,int(11*ui),Color("#c4d2ae"))
 
 func draw_menu() -> void:
 	menu_buttons.clear()
@@ -451,8 +537,13 @@ func draw_menu() -> void:
 		title=STATION_NAMES[menu]
 	elif menu>=7:
 		title="Hen %d" % (menu-6)
-	label_at(title,origin+Vector2(13,25)*ui,20)
+	var title_icon: String=MENU_ICONS[menu] if menu<7 else "hen"
+	icon_at(title_icon,origin+Vector2(25,23)*ui,34*ui)
+	label_at(title,origin+Vector2(49,30)*ui,20)
 	menu_button(Rect2(origin+Vector2(w-45*ui,7*ui),Vector2(37,34)*ui),"X",-1)
+	if menu==6:
+		draw_bag_items(origin,w,h)
+		return
 	var details: Array[String]=[]
 	var rows: Array[Dictionary]=[]
 	var qty_needed := menu==0 or menu==1
@@ -483,8 +574,9 @@ func draw_menu() -> void:
 				details=["Trust: %d/10" % trust[i],"Pet your hen once a day."]
 				rows=[{"text":"Pet hen","id":70,"ok":not petted[i]}]
 	var y := origin.y+51*ui
-	for detail in details:
-		draw_string(font,Vector2(origin.x+12*ui,y),detail,HORIZONTAL_ALIGNMENT_LEFT,w-24*ui,int(13*ui),Color("#fff2cf"))
+	for i in range(details.size()):
+		icon_at(menu_detail_icon(i),Vector2(origin.x+22*ui,y-5*ui),19*ui)
+		draw_string(font,Vector2(origin.x+36*ui,y),details[i],HORIZONTAL_ALIGNMENT_LEFT,w-48*ui,int(13*ui),Color("#fff2cf"))
 		y+=21*ui
 	if qty_needed:
 		menu_button(Rect2(Vector2(origin.x+12*ui,y),Vector2(42,33)*ui),"-",-2)
@@ -511,19 +603,29 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0,0,screen.x,54*ui),Color("#243e2f"))
 	label_at("GREENHILL FARM",Vector2(10,18)*ui,14)
-	label_at("Day %d   Gold %d   Seeds %d" % [day,gold,seeds],Vector2(10,36)*ui,13)
+	var hud_x := 10*ui
+	var hud_keys := ["sun","coin","seed"]
+	var hud_values := ["Day %d" % day,str(gold),str(seeds)]
+	for i in range(3):
+		icon_at(hud_keys[i],Vector2(hud_x+8*ui,31*ui),16*ui)
+		label_at(hud_values[i],Vector2(hud_x+20*ui,36*ui),13)
+		hud_x+=font.get_string_size(hud_values[i],HORIZONTAL_ALIGNMENT_LEFT,-1,int(13*ui)).x+35*ui
 	label_at(notice,Vector2(10,50)*ui,10)
 	if finger!=-99 and menu<0:
 		draw_circle(stick_center(),55*ui,Color(0.13,.22,.15,.58))
 		draw_arc(stick_center(),55*ui,0,TAU,48,Color("#c7d4a0"),2,true)
 		draw_circle(stick_center()+joy*37*ui,24*ui,Color("#d5aa66"))
 	draw_circle(use_center(),36*ui,Color("#d5aa66"))
-	label_at("..." if work_index>=0 else "USE",use_center()+Vector2(-13,5)*ui,13,Color("#382a1a"))
+	icon_at("hand",use_center()+Vector2(0,-8*ui),29*ui,work_index>=0)
+	label_at("..." if work_index>=0 else "USE",use_center()+Vector2(-13,23)*ui,11,Color("#382a1a"))
 	for i in range(4):
 		var width := screen.x/4
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
 		draw_rect(rect,Color("#d5aa66") if i==mode else Color("#304e3a"))
-		label_at(names[i] if i<3 else "Bag",rect.position+Vector2(7*ui,30*ui),13,Color("#382a1a") if i==mode else Color("#fff2cf"))
+		var tool_keys := ["seed","can","carrot","bag"]
+		icon_at(tool_keys[i],rect.get_center()-Vector2(0,8*ui),27*ui)
+		var label: String=names[i] if i<3 else "Bag"
+		draw_string(font,Vector2(rect.position.x,rect.position.y+44*ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*ui),Color("#382a1a") if i==mode else Color("#fff2cf"))
 
 	if is_instance_valid(scene_3d):
 		for i in range(STATIONS.size()):
