@@ -223,8 +223,7 @@ func _process(delta: float) -> void:
 	walking=move.length()>.12
 	if walking:
 		var direction := Vector2(move.x/39+move.y/24,move.y/24-move.x/39).normalized()
-		player+=direction*4*move.length()*dt
-		player=player.clamp(Vector2(.15,.15),Vector2(MAP_SIZE-.15,MAP_SIZE-.15))
+		player=scene_3d.move_on_ground(player,direction*4*move.length()*dt)
 		target=player
 		pending=-1
 		pending_station=-1
