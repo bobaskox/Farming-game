@@ -24,8 +24,12 @@ var cash_due := 0
 var nest_eggs := 0
 var fertile_eggs := 0
 var incubating: Array[int] = []
-var chick_ages: Array[int] = []
+var chick_ages: Array[int] = [0,0]
 var hens := 4
+var has_rooster := true
+var rooster_ordered := false
+var crow_until := 0.0
+var crow_audio: AudioStreamPlayer
 var fed := 0
 var watered := false
 var trust: Array[int] = [0,0,0,0]
@@ -83,7 +87,7 @@ const ICON_ART := {
 	"clock": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#f8e6bf\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M16 7V16L22 20\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
 }
 const MENU_ICONS := ["mail","crate","bed","hen","grain","water","bag"]
-const ACTION_ICONS := {10:"seed",11:"grain",12:"parcel",20:"carrot",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",50:"grain",60:"water",70:"heart"}
+const ACTION_ICONS := {10:"seed",11:"grain",12:"parcel",20:"carrot",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"hen",50:"grain",60:"water",70:"heart"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
 var scene_3d: Node3D
 var names := ["Sow","Water","Harvest"]
@@ -91,6 +95,7 @@ var names := ["Sow","Water","Harvest"]
 func _ready() -> void:
 	font = ThemeDB.fallback_font
 	load_menu_icons()
+	setup_crow_audio()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 123
 	for i in range(650):
@@ -358,10 +363,10 @@ func next_day() -> void:
 	cash_due+=shipping_carrots*5+shipping_eggs*4
 	shipping_carrots=0
 	shipping_eggs=0
-	if watered:
+	if watered and has_rooster:
 		var produced := mini(fed,hens)
 		nest_eggs+=produced
-		# A rooster lives in the yard. One egg per cared-for day can hatch.
+		# Game rule: a resident rooster is required for all egg production.
 		if produced>0:
 			fertile_eggs+=1
 	fed=0
@@ -370,7 +375,7 @@ func next_day() -> void:
 		petted[i]=false
 	for i in range(chick_ages.size()-1,-1,-1):
 		chick_ages[i]+=1
-		if chick_ages[i]>=3:
+		if chick_ages[i]>=6:
 			chick_ages.remove_at(i)
 			hens+=1
 			trust.append(0)
@@ -381,6 +386,16 @@ func next_day() -> void:
 			incubating.remove_at(i)
 			chick_ages.append(0)
 	notice="Good morning! Collect deliveries, earnings and eggs."
+	if rooster_ordered:
+		has_rooster=true
+		rooster_ordered=false
+		notice="Your new rooster has arrived!"
+	if has_rooster:
+		crow_until=clock+2.2
+		if is_instance_valid(crow_audio):
+			crow_audio.play()
+	else:
+		notice="No rooster: hens will not lay eggs."
 
 func menu_action(action: int) -> void:
 	match action:
@@ -434,6 +449,15 @@ func menu_action(action: int) -> void:
 				notice="Egg incubating for 3 days."
 			else:
 				notice="No fertile egg or coop is full."
+		42:
+			if has_rooster:
+				has_rooster=false
+				gold+=12
+				notice="Rooster sold. Hens cannot lay eggs."
+			elif not rooster_ordered and gold>=20:
+				gold-=20
+				rooster_ordered=true
+				notice="Rooster ordered. Arrives tomorrow."
 		50:
 			var count := mini(feed,maxi(0,hens-fed))
 			feed-=count
@@ -457,6 +481,41 @@ func menu_action(action: int) -> void:
 				notice="Already petted today."
 	queue_redraw()
 
+func setup_crow_audio() -> void:
+	# Short, stylized synthesized crow, no external audio assets.
+	var sample_rate := 22050
+	var frames := int(float(sample_rate)*1.75)
+	var pcm := PackedByteArray()
+	pcm.resize(frames*2)
+	var phase := 0.0
+	for i in range(frames):
+		var t := float(i)/float(sample_rate)
+		var pulse := 0.0
+		var freq := 620.0
+		if t<.24:
+			pulse=sin(PI*t/.24)
+			freq=590.0+t*450.0
+		elif t>.31 and t<.55:
+			pulse=sin(PI*(t-.31)/.24)
+			freq=730.0
+		elif t>.62:
+			var u := clampf((t-.62)/1.08,0,1)
+			pulse=sin(PI*u)*.94
+			freq=850.0-320.0*u
+		phase+=TAU*freq/float(sample_rate)
+		var tone := sin(phase)+.36*sin(phase*2.0)+.18*sin(phase*3.0)
+		var sample := int(clampf(tone*pulse*.31,-1,1)*32767.0)
+		pcm.encode_s16(i*2,sample)
+	var wav := AudioStreamWAV.new()
+	wav.format=AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate=sample_rate
+	wav.stereo=false
+	wav.data=pcm
+	crow_audio=AudioStreamPlayer.new()
+	crow_audio.stream=wav
+	crow_audio.volume_db=-12.0
+	add_child(crow_audio)
+
 func load_menu_icons() -> void:
 	for key in ICON_ART:
 		var image := Image.new()
@@ -474,7 +533,7 @@ func menu_detail_icon(index: int) -> String:
 		0: return ["coin","clock","parcel"][index]
 		1: return ["carrot","crate","coin"][index]
 		2: return ["sun","moon","clock"][index]
-		3: return ["hen","egg","chick"][index]
+		3: return ["hen","egg","chick","sun"][index]
 		4: return ["grain","hen","water"][index]
 		5: return ["water","sun"][index]
 		_: return ["heart","hen"][mini(index,1)]
@@ -558,10 +617,10 @@ func draw_menu() -> void:
 			details=["Day %d" % day,"Sleep to grow watered crops.","Orders, sales and eggs update at dawn."]
 			rows=[{"text":"Sleep until tomorrow","id":30,"ok":true}]
 		3:
-			details=["Hens: %d | Rooster: 1" % hens,"Eggs: %d | Fertile: %d" % [nest_eggs,fertile_eggs],"Incubating: %d | Chicks: %d" % [incubating.size(),chick_ages.size()]]
-			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":fertile_eggs>0 and hens+incubating.size()+chick_ages.size()<8},{"text":"Collect all remaining eggs","id":40,"ok":nest_eggs>0}]
+			details=["Hens: %d | Rooster: %s" % [hens,"1" if has_rooster else "0"],"Eggs: %d | Fertile: %d" % [nest_eggs,fertile_eggs],"Incubating: %d | Young birds: %d" % [incubating.size(),chick_ages.size()],"Eggs require a rooster." if not rooster_ordered else "Rooster arrives tomorrow."]
+			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":fertile_eggs>0 and hens+incubating.size()+chick_ages.size()<8},{"text":"Collect all remaining eggs","id":40,"ok":nest_eggs>0},{"text":"Sell rooster (+12 gold)" if has_rooster else ("Rooster ordered" if rooster_ordered else "Order rooster (20 gold)"),"id":42,"ok":has_rooster or (not rooster_ordered and gold>=20)}]
 		4:
-			details=["Feed in bag: %d" % feed,"Fed today: %d/%d" % [fed,hens],"Fed hens need water to lay eggs."]
+			details=["Feed in bag: %d" % feed,"Fed today: %d/%d" % [fed,hens],"Eggs need feed, water and rooster."]
 			rows=[{"text":"Feed hungry hens","id":50,"ok":feed>0 and fed<hens}]
 		5:
 			details=["Water: "+("Fresh" if watered else "Empty"),"Refill once every morning."]
