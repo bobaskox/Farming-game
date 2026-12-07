@@ -75,12 +75,7 @@ func move_on_ground(from: Vector2,motion: Vector2) -> Vector2:
 			pos=y_step
 	return pos
 
-var rooster: Node3D
-var rooster_head: Node3D
-var rooster_beak: Node3D
-var rooster_wings: Array[Node3D] = []
-var rooster_legs: Array[Node3D] = []
-var rooster_body: Node3D
+var rooster_models: Array[Dictionary] = []
 var chicks: Array[Node3D] = []
 var eggs_display: Array[Node3D] = []
 var water_surface: Node3D
@@ -187,7 +182,8 @@ func setup(owner_node: Node) -> void:
 		build_tree(Vector3(uv.x,0,uv.y))
 	for i in range(4):
 		build_chicken(i)
-	build_rooster()
+	for i in range(int(farm.rooster_count)):
+		build_rooster()
 	for bed in farm.plots:
 		build_bed(Vector2(bed.uv))
 	build_farmer()
@@ -412,9 +408,11 @@ func build_chicken(i: int) -> void:
 	chickens.append(ch)
 
 func build_rooster() -> void:
-	rooster=group(self,Vector3(9.8,0,8.6))
+	var rooster := group(self,Vector3(9.8,0,8.6))
+	var rooster_wings: Array[Node3D] = []
+	var rooster_legs: Array[Node3D] = []
 	rooster.scale=Vector3.ONE*1.25
-	rooster_body=group(rooster)
+	var rooster_body := group(rooster)
 	ball(rooster_body,Vector3(0,.30,-.02),Vector3(.37,.40,.48),"#a35b33")
 	ball(rooster_body,Vector3(0,.39,.09),Vector3(.32,.43,.30),"#d89342")
 	ball(rooster_body,Vector3(0,.46,.12),Vector3(.27,.40,.28),"#edbd5c")
@@ -425,14 +423,14 @@ func build_rooster() -> void:
 		feather.rotation_degrees.x=-35
 		var tip := ball(rooster_body,Vector3(x,.60+float(2-absi(i-2))*.07,-.39),Vector3(.082,.27,.12),plumage)
 		tip.rotation_degrees.x=35
-	rooster_head=group(rooster_body,Vector3(0,.64,.19))
+	var rooster_head := group(rooster_body,Vector3(0,.64,.19))
 	ball(rooster_head,Vector3.ZERO,Vector3(.26,.26,.27),"#e3a34d")
 	for i in range(4):
 		ball(rooster_head,Vector3(0,.16+sin(float(i)*PI/3.0)*.035,-.09+i*.06),Vector3(.083,.16,.085),"#c94b39")
 	ball(rooster_head,Vector3(0,-.11,.12),Vector3(.12,.15,.09),"#b84434")
 	var upper := cone(rooster_head,Vector3(0,-.015,.15),Vector3(.12,.17,.11),"#e8b44e")
 	upper.rotation_degrees.x=90
-	rooster_beak=group(rooster_head,Vector3(0,-.045,.10))
+	var rooster_beak := group(rooster_head,Vector3(0,-.045,.10))
 	var lower := cone(rooster_beak,Vector3(0,-.015,.065),Vector3(.10,.14,.08),"#d89b3c")
 	lower.rotation_degrees.x=90
 	for side in [-1,1]:
@@ -447,6 +445,14 @@ func build_rooster() -> void:
 		for toe in [-1,0,1]:
 			rod(leg,Vector3(0,-.17,.025),Vector3(float(toe)*.04,-.18,.105),.012,"#d4a044")
 		rooster_legs.append(leg)
+	rooster_models.append({"root":rooster,"body":rooster_body,"head":rooster_head,"beak":rooster_beak,"wings":rooster_wings,"legs":rooster_legs})
+
+func remove_hen(index: int) -> void:
+	if index>=0 and index<chickens.size():
+		var hen: Node3D=chickens[index]
+		chickens.remove_at(index)
+		hen.hide()
+		hen.queue_free()
 
 func build_chick() -> Node3D:
 	var chick := group(self)
@@ -625,6 +631,15 @@ func update_scene(delta: float) -> void:
 			seed_node.position=(farmer.position+Vector3(0,.55,0)).lerp(dest,t)+Vector3(0,sin(t*PI)*.30,0)
 	while chickens.size()<int(farm.hens):
 		build_chicken(chickens.size())
+	while chickens.size()>int(farm.hens):
+		remove_hen(chickens.size()-1)
+	while rooster_models.size()<int(farm.rooster_count):
+		build_rooster()
+	while rooster_models.size()>int(farm.rooster_count):
+		var model: Dictionary=rooster_models.pop_back()
+		var old_rooster: Node3D=model.root
+		old_rooster.hide()
+		old_rooster.queue_free()
 	while chicks.size()<farm.chick_ages.size():
 		var chick := build_chick()
 		chick.position=Vector3(8.7,0,10.4)
@@ -646,11 +661,17 @@ func update_scene(delta: float) -> void:
 			ch.position=ch.position.lerp(at,1-exp(-5*maxf(delta,.016)))
 			ch.rotation.y=atan2(cos(t)*.18,-sin(t)*.29)
 			ch.rotation.x=0
-	if is_instance_valid(rooster):
-		rooster.visible=bool(farm.has_rooster)
-		var t: float=farm.clock*.95
+	for r in range(rooster_models.size()):
+		var model: Dictionary=rooster_models[r]
+		var rooster: Node3D=model.root
+		var rooster_body: Node3D=model.body
+		var rooster_head: Node3D=model.head
+		var rooster_beak: Node3D=model.beak
+		var rooster_wings: Array[Node3D]=model.wings
+		var rooster_legs: Array[Node3D]=model.legs
+		var t: float=farm.clock*.95+float(r)*1.7
 		var crowing: bool=float(farm.clock)<float(farm.crow_until)
-		var at := Vector3(9.85+sin(t)*.43,0,8.65+cos(t)*.32)
+		var at := Vector3(9.85+sin(t)*.43-float(r%3)*.65,0,8.65+cos(t)*.32+float(r/3)*.7)
 		if crowing:
 			rooster_body.position.y=.045
 			rooster_head.rotation.x=-.5
@@ -685,7 +706,7 @@ func update_scene(delta: float) -> void:
 	for i in range(eggs_display.size()):
 		eggs_display[i].visible=i<int(farm.nest_eggs)+farm.incubating.size()
 	water_surface.visible=bool(farm.watered)
-	grain_display.visible=int(farm.fed)>0
+	grain_display.visible=int(farm.total_fed())>0
 	delivery_display.visible=int(farm.delivered_seeds)+int(farm.delivered_feed)>0
 	shipment_display.visible=int(farm.shipping_carrots)+int(farm.shipping_eggs)>0
 	for i in range(tree_crowns.size()):
