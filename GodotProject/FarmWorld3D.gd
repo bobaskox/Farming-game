@@ -24,6 +24,10 @@ var box_mesh: BoxMesh
 var cylinder_mesh: CylinderMesh
 var cone_mesh: CylinderMesh
 var camera_initialized := false
+var daylight: DirectionalLight3D
+var farm_environment: Environment
+var nest_visitor: Node3D
+var behavior_rng := RandomNumberGenerator.new()
 # Ground-plane collision footprints; birds intentionally never register here.
 const PLAYER_RADIUS := .23
 var obstacles: Array[Dictionary] = []
@@ -141,6 +145,7 @@ func rod(parent: Node3D, a: Vector3,b: Vector3,r: float,color: String) -> MeshIn
 func setup(owner_node: Node) -> void:
 	farm=owner_node
 	rng.seed=123
+	behavior_rng.randomize()
 	sphere_mesh=SphereMesh.new()
 	sphere_mesh.radius=.5
 	sphere_mesh.height=1
@@ -168,8 +173,10 @@ func setup(owner_node: Node) -> void:
 	environment.ambient_light_color=Color("#fff0d6")
 	environment.ambient_light_energy=.75
 	env.environment=environment
+	farm_environment=environment
 	add_child(env)
 	var sun := DirectionalLight3D.new()
+	daylight=sun
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-56,-36,0)
 	sun.light_color=Color("#fff0ce")
@@ -189,6 +196,7 @@ func setup(owner_node: Node) -> void:
 	build_pond()
 	build_coop()
 	build_economy_stations()
+	ball(self,Vector3(7.5,.015,10.45),Vector3(.94,.025,.69),"#c8af83")
 	# No tall vegetation in or in front of the chicken yard.
 	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2),Vector2(.35,5.1)]:
 		build_tree(Vector3(uv.x,0,uv.y))
@@ -470,18 +478,31 @@ func build_economy_stations() -> void:
 	water_surface.hide()
 
 func build_chicken(i: int) -> void:
-	var ch := group(self)
-	ball(ch,Vector3(0,.23,0),Vector3(.39,.39,.47),"#f0e2cc" if i%2==0 else "#bd7e49")
-	ball(ch,Vector3(0,.43,.16),Vector3(.25,.25,.25),"#f6ead1" if i%2==0 else "#d29760")
+	var ch := group(self,Vector3(7.25+float(i%4)*.68,0,9.65+floorf(float(i)/4.0)*.62))
+	var body := group(ch)
+	var head := group(body,Vector3(0,.43,.16))
+	var wings: Array[Node3D]=[]
+	var feet: Array[Node3D]=[]
+	var main_color := "#f0e2cc" if i%2==0 else "#bd7e49"
+	var head_color := "#f6ead1" if i%2==0 else "#d29760"
+	var wing_color := "#e8d2b2" if i%2==0 else "#a9663c"
+	ball(body,Vector3(0,.23,0),Vector3(.39,.39,.47),main_color)
+	ball(head,Vector3.ZERO,Vector3(.25,.25,.25),head_color)
 	for k in range(3):
-		ball(ch,Vector3(0,.57,.13+k*.055),Vector3(.055,.058,.06),"#c54b39")
-	var beak := cone(ch,Vector3(0,.42,.31),Vector3(.11,.15,.11),"#edb448")
+		ball(head,Vector3(0,.14,-.03+k*.055),Vector3(.055,.058,.06),"#c54b39")
+	var beak := cone(head,Vector3(0,-.01,.15),Vector3(.11,.15,.11),"#edb448")
 	beak.rotation_degrees.x=90
 	for side in [-1,1]:
-		ball(ch,Vector3(float(side)*.108,.46,.22),Vector3(.045,.045,.045),"#49362b")
-		ball(ch,Vector3(float(side)*.17,.23,-.02),Vector3(.11,.24,.31),"#e8d2b2" if i%2==0 else "#a9663c")
-		rod(ch,Vector3(float(side)*.08,.14,0),Vector3(float(side)*.08,.025,.03),.023,"#cf943e")
-	ball(ch,Vector3(0,.29,-.21),Vector3(.18,.15,.13),"#f3e5cd" if i%2==0 else "#a9663c")
+		var k := float(side)
+		ball(head,Vector3(k*.108,.03,.06),Vector3(.045,.045,.045),"#49362b")
+		var wing := group(body,Vector3(k*.14,.25,.04))
+		ball(wing,Vector3(k*.03,-.02,-.06),Vector3(.11,.24,.31),wing_color)
+		wings.append(wing)
+		var foot := group(ch,Vector3(k*.08,.14,0))
+		rod(foot,Vector3.ZERO,Vector3(0,-.115,.03),.023,"#cf943e")
+		feet.append(foot)
+	ball(body,Vector3(0,.29,-.21),Vector3(.18,.15,.13),main_color)
+	ch.set_meta("rig",{"body":body,"head":head,"wings":wings,"legs":feet})
 	chickens.append(ch)
 
 func build_rooster() -> void:
@@ -522,7 +543,9 @@ func build_rooster() -> void:
 		for toe in [-1,0,1]:
 			rod(leg,Vector3(0,-.17,.025),Vector3(float(toe)*.04,-.18,.105),.012,"#d4a044")
 		rooster_legs.append(leg)
-	rooster_models.append({"root":rooster,"body":rooster_body,"head":rooster_head,"beak":rooster_beak,"wings":rooster_wings,"legs":rooster_legs})
+	var rig := {"root":rooster,"body":rooster_body,"head":rooster_head,"beak":rooster_beak,"wings":rooster_wings,"legs":rooster_legs}
+	rooster.set_meta("rig",rig)
+	rooster_models.append(rig)
 
 func remove_hen(index: int) -> void:
 	if index>=0 and index<chickens.size():
@@ -540,16 +563,25 @@ func remove_chick(index: int) -> void:
 
 func build_chick() -> Node3D:
 	var chick := group(self)
-	ball(chick,Vector3(0,.12,0),Vector3(.22,.23,.26),"#f4ca64")
-	ball(chick,Vector3(0,.26,.08),Vector3(.21,.21,.21),"#ffe18a")
-	ball(chick,Vector3(0,.365,.035),Vector3(.065,.08,.07),"#f6d174")
-	var beak := cone(chick,Vector3(0,.25,.20),Vector3(.075,.09,.07),"#d58d3d")
+	var body := group(chick)
+	var head := group(body,Vector3(0,.26,.08))
+	var wings: Array[Node3D]=[]
+	var feet: Array[Node3D]=[]
+	ball(body,Vector3(0,.12,0),Vector3(.22,.23,.26),"#f4ca64")
+	ball(head,Vector3.ZERO,Vector3(.21,.21,.21),"#ffe18a")
+	ball(head,Vector3(0,.105,-.045),Vector3(.065,.08,.07),"#f6d174")
+	var beak := cone(head,Vector3(0,-.01,.12),Vector3(.075,.09,.07),"#d58d3d")
 	beak.rotation_degrees.x=90
 	for side in [-1,1]:
 		var k := float(side)
-		ball(chick,Vector3(k*.085,.29,.145),Vector3(.035,.035,.03),"#4c382a")
-		ball(chick,Vector3(k*.10,.13,-.02),Vector3(.065,.10,.15),"#edb94e")
-		rod(chick,Vector3(k*.045,.055,0),Vector3(k*.045,.012,.035),.012,"#d4a044")
+		ball(head,Vector3(k*.085,.03,.065),Vector3(.035,.035,.03),"#4c382a")
+		var wing := group(body,Vector3(k*.08,.14,.015))
+		ball(wing,Vector3(k*.02,-.01,-.035),Vector3(.065,.10,.15),"#edb94e")
+		wings.append(wing)
+		var foot := group(chick,Vector3(k*.045,.055,0))
+		rod(foot,Vector3.ZERO,Vector3(0,-.043,.035),.012,"#d4a044")
+		feet.append(foot)
+	chick.set_meta("rig",{"body":body,"head":head,"wings":wings,"legs":feet})
 	return chick
 
 func build_bed(uv: Vector2) -> void:
@@ -660,6 +692,192 @@ func build_farmer() -> void:
 		seed_node.hide()
 		seeds_fx.append(seed_node)
 
+func reset_bird_pose(bird: Node3D) -> void:
+	bird.rotation.x=0
+	bird.rotation.z=0
+	var rig: Dictionary=bird.get_meta("rig",{})
+	if rig.is_empty(): return
+	var body: Node3D=rig.body
+	var head: Node3D=rig.head
+	body.position.y=0
+	body.rotation=Vector3.ZERO
+	head.rotation=Vector3.ZERO
+	for wing in rig.wings:
+		wing.rotation=Vector3.ZERO
+	for leg in rig.legs:
+		leg.rotation=Vector3.ZERO
+	if rig.has("beak"):
+		rig.beak.rotation.x=0
+
+func set_bird_state(bird: Node3D,state: String,duration: float,target: Vector3=Vector3.ZERO) -> void:
+	bird.set_meta("state",state)
+	bird.set_meta("state_start",float(farm.clock))
+	bird.set_meta("state_end",float(farm.clock)+duration)
+	bird.set_meta("state_target",target)
+
+func release_nest(bird: Node3D) -> void:
+	if nest_visitor==bird:
+		nest_visitor=null
+
+func walk_bird(bird: Node3D,target: Vector3,speed: float,delta: float) -> bool:
+	var planar := Vector3(bird.position.x,0,bird.position.z)
+	var difference := target-planar
+	if difference.length()<.06:
+		bird.position=target
+		return true
+	bird.rotation.y=lerp_angle(bird.rotation.y,atan2(difference.x,difference.z),minf(1.0,delta*10))
+	var step := planar.move_toward(target,speed*delta)
+	bird.position=step+Vector3(0,absf(sin(float(farm.clock)*19))* .022,0)
+	var rig: Dictionary=bird.get_meta("rig")
+	for j in range(2):
+		rig.legs[j].rotation.x=sin(float(farm.clock)*19+float(j)*PI)*.38
+	return step.distance_to(target)<.06
+
+func yard_target(kind: int,index: int) -> Vector3:
+	var level: int=farm.coop_level
+	var x := behavior_rng.randf_range(7.0,9.45+float(level-1)*1.1)
+	var z := behavior_rng.randf_range(9.55,9.75+float(level-1)*1.55)
+	if level==1: z=behavior_rng.randf_range(9.6,10.45)
+	return Vector3(x,0,z)
+
+func select_behavior(bird: Node3D,kind: int,index: int) -> void:
+	var choice := behavior_rng.randf()
+	if kind==1 and not chickens.is_empty() and choice<.52:
+		set_bird_state(bird,"follow",behavior_rng.randf_range(3.0,7.0))
+	elif choice<.24:
+		set_bird_state(bird,"walk",behavior_rng.randf_range(2.5,5.0),yard_target(kind,index))
+	elif choice<.39:
+		set_bird_state(bird,"peck",behavior_rng.randf_range(1.6,3.8))
+	elif choice<.50:
+		set_bird_state(bird,"scratch",behavior_rng.randf_range(2.0,3.8))
+	elif choice<.64:
+		set_bird_state(bird,"preen",behavior_rng.randf_range(2.2,4.0))
+	elif choice<.75:
+		set_bird_state(bird,"rest",behavior_rng.randf_range(3.0,7.0))
+	elif choice<.85 and kind!=1:
+		var dust := Vector3(7.5+behavior_rng.randf_range(-.27,.27),0,10.45+behavior_rng.randf_range(-.18,.18))
+		set_bird_state(bird,"dust_walk",5.0,dust)
+	elif choice<.93:
+		set_bird_state(bird,"flap",1.3)
+	else:
+		set_bird_state(bird,"idle",behavior_rng.randf_range(1.4,4.5))
+
+func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void:
+	var now: float=farm.clock
+	var state: String=bird.get_meta("state","idle")
+	var end: float=bird.get_meta("state_end",0.0)
+	var entry := Vector3(8.1,0,8.48)
+	var rig: Dictionary=bird.get_meta("rig")
+	var body: Node3D=rig.body
+	var head: Node3D=rig.head
+	reset_bird_pose(bird)
+	# Day change wakes birds immediately; no animation can delay sleep.
+	if int(bird.get_meta("behavior_day",0))!=int(farm.day):
+		release_nest(bird)
+		if not bird.visible:
+			bird.position=entry
+		bird.show()
+		bird.set_meta("behavior_day",int(farm.day))
+		set_bird_state(bird,"walk",4.0,yard_target(kind,index))
+		state="walk"
+		end=now+4.0
+	if kind==2 and now<float(farm.crow_until):
+		bird.show()
+		body.position.y=.045
+		head.rotation.x=-.5
+		rig.beak.rotation.x=sin(now*23)*.23+.24
+		for j in range(2):
+			rig.wings[j].rotation.z=(1.0 if j==0 else -1.0)*(.65+.45*sin(now*19))
+		return
+	if float(farm.day_elapsed)>=float(farm.EVENING_AT):
+		release_nest(bird)
+		if state=="sleep":
+			bird.hide()
+			return
+		if state!="return":
+			set_bird_state(bird,"return",30.0,entry)
+		if walk_bird(bird,entry,1.3,delta):
+			set_bird_state(bird,"sleep",999999.0)
+			bird.hide()
+		return
+	bird.show()
+	# A hen which has eaten and drunk may lay once per day in the nest.
+	if is_instance_valid(nest_visitor) and (nest_visitor.is_queued_for_deletion() or not nest_visitor.visible):
+		nest_visitor=null
+	if kind==0 and not is_instance_valid(nest_visitor) and bool(farm.hen_can_lay(index)) and float(farm.day_elapsed)>4.0:
+		nest_visitor=bird
+		set_bird_state(bird,"nest_walk",12.0,Vector3(8.1,0,9.18))
+		state="nest_walk"
+		end=now+12.0
+	if state=="nest_walk":
+		if walk_bird(bird,Vector3(8.1,0,9.18),1.25,delta):
+			set_bird_state(bird,"nest_lay",2.0)
+		elif now>end:
+			release_nest(bird)
+			set_bird_state(bird,"idle",1.0)
+		return
+	if state=="nest_lay":
+		body.position.y=-.065
+		head.rotation.x=.18
+		if now>=end:
+			farm.lay_hen_egg(index)
+			release_nest(bird)
+			set_bird_state(bird,"walk",4.0,yard_target(kind,index))
+		return
+	if now>=end or state=="sleep" or state=="return":
+		select_behavior(bird,kind,index)
+		state=str(bird.get_meta("state"))
+	var elapsed := now-float(bird.get_meta("state_start",now))
+	match state:
+		"walk":
+			var target: Vector3=bird.get_meta("state_target")
+			if walk_bird(bird,target,1.05 if kind!=1 else .85,delta):
+				set_bird_state(bird,"idle",behavior_rng.randf_range(1.0,2.0))
+		"follow":
+			if chickens.is_empty():
+				set_bird_state(bird,"idle",1.0)
+			else:
+				var hen: Node3D=chickens[index%chickens.size()]
+				var target := Vector3(hen.position.x+(.25 if index%2==0 else -.25),0,hen.position.z+.46)
+				if bird.position.distance_to(target)>.15:
+					walk_bird(bird,target,.95,delta)
+		"peck":
+			head.rotation.x=.15+.85*pow(maxf(0.0,sin(elapsed*TAU*2.7)),2)
+			body.rotation.x=.12
+		"scratch":
+			body.rotation.x=.08*sin(elapsed*12)
+			for j in range(2):
+				rig.legs[j].rotation.x=.65*maxf(0.0,sin(elapsed*12+float(j)*PI))
+			head.rotation.x=.28
+		"preen":
+			head.rotation.y=.85*sin(elapsed*3.5)
+			head.rotation.x=.65+.22*sin(elapsed*8)
+			rig.wings[0].rotation.z=.20
+			rig.wings[1].rotation.z=-.20
+		"rest":
+			body.position.y=-.055 if kind!=1 else -.028
+			head.rotation.x=.18
+			for foot in rig.legs: foot.rotation.x=.65
+		"dust_walk":
+			var target: Vector3=bird.get_meta("state_target")
+			if walk_bird(bird,target,1.1,delta):
+				set_bird_state(bird,"dust",3.7)
+		"dust":
+			bird.rotation.z=.38*sin(elapsed*5.0)
+			body.position.y=-.05
+			for j in range(2):
+				rig.wings[j].rotation.z=(1.0 if j==0 else -1.0)*(.42+.30*sin(elapsed*13))
+				rig.legs[j].rotation.x=.42*sin(elapsed*10+float(j)*PI)
+		"flap":
+			for j in range(2):
+				rig.wings[j].rotation.z=(1.0 if j==0 else -1.0)*(.65+.52*sin(elapsed*19))
+			body.position.y=absf(sin(elapsed*19))*.05
+		_:
+			head.rotation.y=.12*sin(now*2.5+index)
+	# One quiet sound at a time for the whole flock.
+	if kind!=2 and state!="rest" and behavior_rng.randf()<delta*.24:
+		farm.play_flock_voice(bird.position,kind==1)
+
 func care_owns(kind: int,index: int) -> bool:
 	return care_kind==kind and care_index==index
 
@@ -699,26 +917,19 @@ func update_bird_care(delta: float) -> void:
 	if not is_instance_valid(bird):
 		clear_care_visit()
 		return
-	var station := Vector3(7,0,9.25) if care_task==0 else Vector3(9.8,0,9.25)
+	if not bird.visible:
+		bird.position=Vector3(8.1,0,8.48)
+		bird.show()
+	release_nest(bird)
+	set_bird_state(bird,"idle",1.0)
+	reset_bird_pose(bird)
+	var station := Vector3(7,0,9.25)
 	var reach := .40 if care_kind==1 else (.62 if care_kind==2 else .49)
 	var approach := station+Vector3(0,0,reach)
-	var exit_at := station+Vector3(.78 if care_task==0 else -.78,0,reach+.43)
+	var exit_at := station+Vector3(.78,0,reach+.43)
 	var dt := minf(delta,.05)
 	var speed := 1.65 if care_kind==1 else 2.25
 	care_elapsed+=dt
-	# Reset articulated rooster pose while a feeding or drinking visit owns it.
-	if care_kind==2:
-		var model: Dictionary=rooster_models[care_index]
-		var body: Node3D=model.body
-		var head: Node3D=model.head
-		var beak: Node3D=model.beak
-		body.position.y=0
-		head.rotation.x=0
-		beak.rotation.x=0
-		for wing in model.wings:
-			wing.rotation.z=0
-		for leg in model.legs:
-			leg.rotation.x=0
 	if care_phase==0 or care_phase==2:
 		var destination := approach if care_phase==0 else exit_at
 		var planar := Vector3(bird.position.x,0,bird.position.z)
@@ -738,13 +949,11 @@ func update_bird_care(delta: float) -> void:
 		return
 	bird.position=approach
 	bird.rotation.y=PI
-	# Fast repeated pecks for grain, slower dipping and lifting for water.
-	if care_task==0:
-		bird.rotation.x=.10+.55*pow(maxf(0,sin(care_elapsed*TAU*3.4)),2)
-	else:
-		bird.rotation.x=.08+.49*pow(maxf(0,sin(care_elapsed*TAU*1.7)),2)
-	if care_elapsed>= (0.95 if care_task==0 else 1.10):
-		bird.rotation.x=0
+	var rig: Dictionary=bird.get_meta("rig")
+	rig.head.rotation.x=.15+.85*pow(maxf(0.0,sin(care_elapsed*TAU*3.4)),2)
+	bird.rotation.x=.16+.18*sin(care_elapsed*TAU*3.4)
+	if care_elapsed>=.95:
+		reset_bird_pose(bird)
 		farm.finish_care_visit(care_kind,care_index,care_task)
 		care_phase=2
 		care_elapsed=0.0
@@ -822,63 +1031,20 @@ func update_scene(delta: float) -> void:
 		old.queue_free()
 	update_bird_care(delta)
 	for i in range(chickens.size()):
-		if care_owns(0,i):
-			continue
-		var t: float=farm.clock*.9+i*1.6
-		var ch: Node3D=chickens[i]
-		var cols := 4+int(farm.coop_level)-1
-		var at := Vector3(7.05+float(i%cols)*.65+sin(t)*.18,absf(sin(t*4))*.025,9.45+floorf(float(i)/float(cols))*.72+cos(t)*.29)
-		ch.position=ch.position.lerp(at,1-exp(-5*maxf(delta,.016)))
-		ch.rotation.y=atan2(cos(t)*.18,-sin(t)*.29)
-		ch.rotation.x=0
-	for r in range(rooster_models.size()):
-		if care_owns(2,r):
-			continue
-		var model: Dictionary=rooster_models[r]
-		var rooster: Node3D=model.root
-		var rooster_body: Node3D=model.body
-		var rooster_head: Node3D=model.head
-		var rooster_beak: Node3D=model.beak
-		var rooster_wings: Array[Node3D]=model.wings
-		var rooster_legs: Array[Node3D]=model.legs
-		var t: float=farm.clock*.95+float(r)*1.7
-		var crowing: bool=float(farm.clock)<float(farm.crow_until)
-		var cols := 3+int(farm.coop_level)-1
-		var at := Vector3(7.65+float(r%cols)*.65+sin(t)*.23,0,10.05+cos(t)*.23+floorf(float(r)/float(cols))*.70)
-		if crowing:
-			rooster_body.position.y=.045
-			rooster_head.rotation.x=-.5
-			rooster_beak.rotation.x=sin(float(farm.clock)*23)*.23+.24
-			for i in range(2):
-				rooster_wings[i].rotation.z=(1.0 if i==0 else -1.0)*(.65+.45*sin(float(farm.clock)*19))
-				rooster_legs[i].rotation.x=0
-		else:
-			rooster.position=rooster.position.lerp(at,1-exp(-4*maxf(delta,.016)))
-			rooster.rotation.y=atan2(cos(t)*.43,-sin(t)*.32)
-			rooster_body.position.y=absf(sin(t*8))*.035
-			rooster_head.rotation.x=sin(t*8)*.07
-			rooster_beak.rotation.x=0
-			for i in range(2):
-				rooster_wings[i].rotation.z=0
-				rooster_legs[i].rotation.x=sin(t*8+float(i)*PI)*.40
+		if not care_owns(0,i):
+			update_natural_bird(chickens[i],0,i,delta)
+	for i in range(rooster_models.size()):
+		if not care_owns(2,i):
+			update_natural_bird(rooster_models[i].root,2,i,delta)
 	for i in range(chicks.size()):
-		var t: float=farm.clock*.8+i*2.0
-		var age: int=farm.chick_ages[i]
-		var chick: Node3D=chicks[i]
-		var size_factor := 1.0+float(age)*.115
-		chick.scale=Vector3.ONE*size_factor
-		if care_owns(1,i):
-			continue
-		chick.rotation.x=0
-		var center := Vector3(8.6,0,10.3)
-		if not chickens.is_empty():
-			var mother: Node3D=chickens[i%chickens.size()]
-			center=mother.position+Vector3(.13+float(i%2)*.24,0,.60)
-		var at := center+Vector3(sin(t)*.13,absf(sin(t*7))*.025,cos(t)*.14)
-		chick.position=chick.position.lerp(at,1-exp(-2.2*maxf(delta,.016)))
-		var travel := at-chick.position
-		if Vector2(travel.x,travel.z).length()>.015:
-			chick.rotation.y=lerp_angle(chick.rotation.y,atan2(travel.x,travel.z),1-exp(-5*maxf(delta,.016)))
+		chicks[i].scale=Vector3.ONE*(1.0+float(farm.chick_ages[i])*.115)
+		if not care_owns(1,i):
+			update_natural_bird(chicks[i],1,i,delta)
+	# Cosmetic dusk, without a deadline or automatic day advancement.
+	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
+	daylight.light_energy=lerpf(1.05,.32,dusk)
+	daylight.light_color=Color("#fff0ce").lerp(Color("#b1c7fa"),dusk)
+	farm_environment.ambient_light_energy=lerpf(.75,.49,dusk)
 	for i in range(eggs_display.size()):
 		eggs_display[i].visible=i<int(farm.nest_eggs)+farm.incubating.size()
 		if eggs_display[i].visible:
