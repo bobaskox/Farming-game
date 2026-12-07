@@ -39,7 +39,29 @@ var mill_until := 0.0
 const PIG_PEN_MENU := 208
 const SELL_PIGS_MENU := 209
 const PIG_MENU_BASE := 300
-const PIG_CAPACITY := 4
+const PIG_CAPACITY := 20
+const PIG_CAPACITIES := [4,8,12,20]
+const PIG_PEN_PRICES := [300,700,1400]
+const PIG_FEED_PRICES := [150,350]
+const PIG_FEED_CAPACITIES := [0,48,112]
+const PIG_PREGNANCY := 5
+const PIG_RECOVERY := 3
+const PIG_BREED_MENU := 210
+const PIG_FEED_MENU := 211
+const PIG_PRODUCTS_MENU := 212
+const TRUFFLE_PRICE := 20
+var pig_pen_level := 1
+var pig_feeder_level := 1
+var manure := 0
+var manure_ready := 0
+var truffles := 0
+var truffles_ready := 0
+var shipping_truffles := 0
+var pig_birth_notice := ""
+var pig_audio: AudioStreamPlayer
+var pig_grunt: AudioStreamWAV
+var pig_squeal: AudioStreamWAV
+var next_pig_sound := 0.0
 const PIGLET_PRICE := 30
 const PIGLET_SELL := 18
 const PIG_SELL := 75
@@ -149,6 +171,8 @@ var ui := 1.0
 var font: Font
 var icon_textures: Dictionary = {}
 const ICON_ART := {
+	"manure": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M4 26Q3 20 9 19Q7 13 14 12Q12 6 18 7Q24 10 23 15Q30 17 28 26Z\" fill=\"#94643d\" stroke=\"#67452b\" stroke-width=\"1.5\"/><path d=\"M10 22L14 18M19 24L23 20M16 13L19 11\" stroke=\"#d1ac6d\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>",
+	"truffle": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M8 5L15 3L22 5L28 12L27 22L21 28L10 28L4 22L3 13Z\" fill=\"#63473b\" stroke=\"#3b2b26\" stroke-width=\"1.5\"/><path d=\"M8 10L13 8L16 13L10 16ZM20 7L24 12L20 16L17 12ZM9 20L14 16L19 21L15 26ZM23 19L25 23L20 26\" fill=\"#98735a\"/></svg>",
 	"pig": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M7 13L4 3Q10 2 13 9M25 13L28 3Q22 2 19 9\" fill=\"#df969c\" stroke=\"#92575c\" stroke-width=\"1.5\"/><ellipse cx=\"16\" cy=\"17\" rx=\"13\" ry=\"12\" fill=\"#efb2ae\" stroke=\"#92575c\" stroke-width=\"1.4\"/><ellipse cx=\"16\" cy=\"21\" rx=\"8\" ry=\"5\" fill=\"#d98b91\" stroke=\"#92575c\"/><ellipse cx=\"13\" cy=\"21\" rx=\"1.2\" ry=\"1.8\" fill=\"#855057\"/><ellipse cx=\"19\" cy=\"21\" rx=\"1.2\" ry=\"1.8\" fill=\"#855057\"/><circle cx=\"10\" cy=\"14\" r=\"1.7\" fill=\"#49352d\"/><circle cx=\"22\" cy=\"14\" r=\"1.7\" fill=\"#49352d\"/></svg>",
 	"carrot_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3L22 3L20 9Q26 12 28 24Q28 29 23 30H9Q4 29 4 24Q6 13 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2.3\" stroke-linecap=\"round\"/><path d=\"M8 23Q8 27 11 28\" fill=\"none\" stroke=\"#f0d7a5\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"12\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\" stroke=\"#a27a4c\" stroke-width=\".8\"/><path d=\"M16 16Q21 15 21 19L12 24Q10 25 11 22L14 17Z\" fill=\"#e88a39\" stroke=\"#a85424\" stroke-width=\".7\"/><path d=\"M17 16L17 13M18 16L21 13M16 16L14 13\" stroke=\"#4f8547\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>",
 	"wheat_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3L22 3L20 9Q26 12 28 24Q28 29 23 30H9Q4 29 4 24Q6 13 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2.3\" stroke-linecap=\"round\"/><path d=\"M8 23Q8 27 11 28\" fill=\"none\" stroke=\"#f0d7a5\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"12\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\" stroke=\"#a27a4c\" stroke-width=\".8\"/><path d=\"M16 24V14\" stroke=\"#997039\" stroke-width=\"1.1\"/><g fill=\"#e1ae47\" stroke=\"#a27a35\" stroke-width=\".5\"><ellipse cx=\"16\" cy=\"15\" rx=\"1.4\" ry=\"2.4\"/><ellipse cx=\"13.8\" cy=\"18\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(-38 13.8 18)\"/><ellipse cx=\"18.2\" cy=\"18\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(38 18.2 18)\"/><ellipse cx=\"13.8\" cy=\"21\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(-38 13.8 21)\"/><ellipse cx=\"18.2\" cy=\"21\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(38 18.2 21)\"/></g></svg>",
@@ -199,11 +223,13 @@ func _ready() -> void:
 	ania.custom_name=true
 	ania.protected=true
 	ania.special_ania=true
+	ania.coat=0
 	pig_data.append(ania)
 	pig_data.append(new_pig())
 	setup_rename_dialog()
 	setup_crow_audio()
 	setup_flock_audio()
+	setup_pig_audio()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 123
 	for i in range(650):
@@ -275,14 +301,14 @@ func press(pt: Vector2,id: int) -> void:
 		use_nearby()
 		return
 	if pt.y > screen.y-56*ui:
-		var b := clampi(int(pt.x/(screen.x/4)),0,3)
-		if b == 3:
+		var b := clampi(int(pt.x/(screen.x/5)),0,4)
+		if b == 4:
 			open_menu(6)
 		elif b == 0:
 			open_menu(SOW_MENU)
 		else:
 			mode=b
-			notice="Selected: "+names[mode]
+			notice="Selected: Fertilizer" if mode==3 else "Selected: "+names[mode]
 		return
 	# Floating stick starts anywhere across the bottom third, outside HUD buttons.
 	if pt.y>=screen.y*2.0/3.0 and pt.y<=screen.y-56*ui and finger==-99:
@@ -377,7 +403,20 @@ func crop_days(crop: String) -> int:
 func crop_seed_count(crop: String) -> int:
 	return wheat_seeds if crop=="wheat" else seeds
 
+func fertilize_plot(index: int) -> void:
+	if index<0 or index>=plots.size() or manure<=0: return
+	var bed: Dictionary=plots[index]
+	if int(bed.age)<0 or int(bed.age)>=crop_days(str(bed.crop)) or bool(bed.get("fertilized",false)):
+		notice="Choose an unfertilized growing crop."
+		return
+	manure-=1
+	bed.fertilized=true
+	notice="Fertilized. Extra growth on the next watered day."
+
 func start_work(index: int,tool: int) -> void:
+	if tool==3:
+		fertilize_plot(index)
+		return
 	if work_index>=0:
 		return
 	var bed: Dictionary=plots[index]
@@ -439,6 +478,7 @@ func apply_tool(index: int,tool: int) -> void:
 			bed.age=-1
 			bed.wet=false
 			bed.crop=""
+			bed.fertilized=false
 			notice="Harvested! %s in your bag." % harvest_feedback
 	plots[index]=bed
 
@@ -500,7 +540,7 @@ func use_nearby() -> void:
 			distance=d
 			nearest_station=ROOSTER_MENU_BASE+i
 			nearest_plot=-1
-	var pen_distance := player.distance_to(PIG_PEN_POSITION)
+	var pen_distance := player.distance_to(pig_pen_position())
 	if pen_distance<distance and pen_distance<1.10:
 		distance=pen_distance
 		nearest_station=PIG_PEN_MENU
@@ -607,14 +647,78 @@ func new_pig() -> Dictionary:
 	record.fed=false
 	record.protected=false
 	record.special_ania=false
+	record.coat=randi_range(0,3)
+	record.pregnancy=0
+	record.litter=0
+	record.recovery=0
+	record.mother_id=-1
+	record.lifetime_piglets=0
+	record.truffle_day=0
 	return record
+
+func pig_capacity() -> int:
+	return int(PIG_CAPACITIES[pig_pen_level-1])
+
+func pig_reserved_places() -> int:
+	var count := pig_data.size()+ordered_pigs
+	for pig in pig_data: count+=int(pig.litter)
+	return count
+
+func pig_pen_position() -> Vector2:
+	return PIG_PEN_POSITION+Vector2(0,2.4*float(pig_pen_level-1))
+
+func pig_feeder_capacity() -> int:
+	return pig_capacity()*PIG_RATION if pig_feeder_level==1 else int(PIG_FEED_CAPACITIES[pig_feeder_level-1])
+
+func upgrade_pig_pen() -> void:
+	if pig_pen_level>=PIG_CAPACITIES.size(): return
+	var price: int=PIG_PEN_PRICES[pig_pen_level-1]
+	if gold<price: return
+	gold-=price
+	pig_pen_level+=1
+	scene_3d.rebuild_pig_pen()
+	notice="Pig pen upgraded to level %d." % pig_pen_level
+
+func upgrade_pig_feeder() -> void:
+	if pig_feeder_level>=3: return
+	var price: int=PIG_FEED_PRICES[pig_feeder_level-1]
+	if gold<price: return
+	gold-=price
+	pig_feeder_level+=1
+	scene_3d.rebuild_pig_pen()
+	notice="Pig feeder upgraded to level %d." % pig_feeder_level
+
+func has_boar() -> bool:
+	for pig in pig_data:
+		if bool(pig.male) and int(pig.growth)>=PIG_GROWTH: return true
+	return false
+
+func sow_ready(index: int) -> bool:
+	if index<0 or index>=pig_data.size(): return false
+	var pig: Dictionary=pig_data[index]
+	return not bool(pig.male) and int(pig.growth)>=PIG_GROWTH and int(pig.pregnancy)==0 and int(pig.recovery)==0 and has_boar() and pig_capacity()-pig_reserved_places()>=2
+
+func breed_pig(index: int) -> void:
+	if not sow_ready(index):
+		notice="Need an adult sow, boar and at least two free places."
+		return
+	var pig: Dictionary=pig_data[index]
+	pig.litter=randi_range(2,mini(4,pig_capacity()-pig_reserved_places()))
+	pig.pregnancy=PIG_PREGNANCY
+	notice="%s is expecting piglets in 5 days." % pig.name
+
+func pig_trust_price(trust: int) -> int:
+	if trust>=10: return 110
+	if trust>=7: return 95
+	if trust>=4: return 85
+	return PIG_SELL
 
 func pig_sale_price(index: int) -> int:
 	if index<0 or index>=pig_data.size(): return 0
-	return PIG_SELL if int(pig_data[index].growth)>=PIG_GROWTH else PIGLET_SELL
+	return pig_trust_price(int(pig_data[index].trust)) if int(pig_data[index].growth)>=PIG_GROWTH else PIGLET_SELL
 
 func order_pig() -> void:
-	if pig_data.size()+ordered_pigs>=PIG_CAPACITY or gold<PIGLET_PRICE:
+	if pig_reserved_places()>=pig_capacity() or gold<PIGLET_PRICE:
 		notice="Not enough gold or pig pen space."
 		return
 	gold-=PIGLET_PRICE
@@ -627,8 +731,23 @@ func hungry_pigs() -> int:
 		if not bool(pig.fed): count+=1
 	return count
 
+func pig_refill_space() -> int:
+	var space := maxi(0,pig_feeder_capacity()-pig_feed_reserve)
+	if pig_feeder_level==1: space=mini(space,maxi(0,hungry_pigs()*PIG_RATION-pig_feed_reserve))
+	return space-space%PIG_RATION
+
 func pig_refill_amount() -> int:
-	return mini(maxi(0,hungry_pigs()*PIG_RATION-pig_feed_reserve),feed-feed%PIG_RATION)
+	return mini(pig_refill_space(),feed-feed%PIG_RATION)
+
+func pig_carrot_amount() -> int:
+	return mini(carrots,pig_refill_space()/PIG_RATION)
+
+func feed_pig_carrots() -> void:
+	var count := pig_carrot_amount()
+	if count<=0: return
+	carrots-=count
+	pig_feed_reserve+=count*PIG_RATION
+	notice="Added %d carrots (%d feed portions)." % [count,count*PIG_RATION]
 
 func refill_pigs() -> void:
 	var amount := pig_refill_amount()
@@ -656,20 +775,50 @@ func settle_pig_care() -> void:
 	scene_3d.clear_pig_feed_visit()
 	for i in range(pig_data.size()):
 		if not finish_pig_feed(next_hungry_pig()): break
-	feed+=pig_feed_reserve
-	pig_feed_reserve=0
+	if pig_feeder_level==1:
+		feed+=pig_feed_reserve
+		pig_feed_reserve=0
+
+func search_pig_truffle(index: int) -> bool:
+	if index<0 or index>=pig_data.size(): return false
+	var pig: Dictionary=pig_data[index]
+	if int(pig.growth)<PIG_GROWTH or int(pig.trust)<4 or not bool(pig.fed) or not pig_watered or int(pig.truffle_day)==day: return false
+	pig.truffle_day=day
+	if randf()<.20:
+		truffles_ready+=1
+		return true
+	return false
 
 func update_pigs_at_dawn() -> void:
 	settle_pig_care()
-	for pig in pig_data:
+	var newborns: Array[Dictionary]=[]
+	pig_birth_notice=""
+	for i in range(pig_data.size()):
+		var pig: Dictionary=pig_data[i]
 		var cared := bool(pig.fed) and pig_watered
+		if cared and int(pig.growth)>=PIG_GROWTH:
+			manure_ready+=1
+			search_pig_truffle(i)
 		daily_bird_update(pig,cared)
 		if cared and int(pig.growth)<PIG_GROWTH:
 			pig.growth=int(pig.growth)+1
 			if int(pig.growth)==PIG_GROWTH and not bool(pig.custom_name):
-				pig.name="Pig %d" % int(pig.id)
+				pig.name="%s %d" % ["Boar" if bool(pig.male) else "Sow",int(pig.id)]
+		if int(pig.recovery)>0: pig.recovery=int(pig.recovery)-1
+		if int(pig.pregnancy)>0:
+			pig.pregnancy=int(pig.pregnancy)-1
+			if int(pig.pregnancy)==0:
+				for j in range(int(pig.litter)):
+					var baby := new_pig()
+					baby.mother_id=int(pig.id)
+					newborns.append(baby)
+				pig.lifetime_piglets=int(pig.lifetime_piglets)+int(pig.litter)
+				pig.litter=0
+				pig.recovery=PIG_RECOVERY
 		pig.fed=false
 	pig_watered=false
+	for baby in newborns: pig_data.append(baby)
+	if not newborns.is_empty(): pig_birth_notice="%d piglets were born!" % newborns.size()
 	for i in range(ordered_pigs):
 		pig_data.append(new_pig())
 	ordered_pigs=0
@@ -679,6 +828,9 @@ func sell_pig(index: int) -> void:
 	if bool(pig_data[index].get("protected",false)):
 		notice="Ania is part of the family."
 		return
+	if int(pig_data[index].pregnancy)>0:
+		notice="A pregnant sow cannot be sold."
+		return
 	settle_pig_care()
 	var price := pig_sale_price(index)
 	var name: String=pig_data[index].name
@@ -686,6 +838,7 @@ func sell_pig(index: int) -> void:
 	scene_3d.remove_pig(index)
 	pet_fx=-1
 	gold+=price
+	sale_page=mini(sale_page,maxi(0,ceili(float(pig_data.size())/4.0)-1))
 	notice="Sold %s for %d gold." % [name,price]
 
 func daily_bird_update(record: Dictionary,cared: bool) -> void:
@@ -861,7 +1014,8 @@ func next_day() -> void:
 	fertile_laid_today=false
 	for bed in plots:
 		if bed.wet and bed.age>=0:
-			bed.age=mini(crop_days(str(bed.crop)),bed.age+1)
+			bed.age=mini(crop_days(str(bed.crop)),bed.age+1+(1 if bool(bed.get("fertilized",false)) else 0))
+			bed.fertilized=false
 		bed.wet=false
 	delivered_wheat_seeds+=ordered_wheat_seeds
 	ordered_wheat_seeds=0
@@ -869,7 +1023,8 @@ func next_day() -> void:
 	delivered_feed+=ordered_feed
 	ordered_seeds=0
 	ordered_feed=0
-	cash_due+=shipping_carrots*5+shipping_wheat*WHEAT_PRICE+egg_value(egg_shipping)
+	cash_due+=shipping_carrots*5+shipping_wheat*WHEAT_PRICE+egg_value(egg_shipping)+shipping_truffles*TRUFFLE_PRICE
+	shipping_truffles=0
 	shipping_wheat=0
 	egg_shipping.fill(0)
 	shipping_carrots=0
@@ -937,6 +1092,7 @@ func next_day() -> void:
 	ordered_roosters=0
 	if arrivals>0:
 		notice="%d new birds arrived at the coop!" % arrivals
+	if not pig_birth_notice.is_empty(): notice=pig_birth_notice
 	# New arrivals are counted before the daily automatic feeder queue starts.
 	feeding_requested=stored_feed>0 and flock_size()>0
 	if rooster_count>0:
@@ -1004,12 +1160,16 @@ func sell_bird(index: int) -> void:
 	sale_page=mini(sale_page,maxi(0,ceili(float(sale_count())/4.0)-1))
 
 func menu_action(action: int) -> void:
-	if action>=110 and action<110+PIG_CAPACITY and menu==SELL_PIGS_MENU:
-		sell_pig(action-110)
+	if action>=110 and action<=113 and menu==SELL_PIGS_MENU:
+		sell_pig(sale_page*4+action-110)
 		queue_redraw()
 		return
 	if action>=80 and action<=83 and menu>=SELL_HENS and menu<=SELL_ROOSTERS:
 		sell_bird(sale_page*4+action-80)
+		queue_redraw()
+		return
+	if action>=120 and action<=123 and menu==PIG_BREED_MENU:
+		breed_pig(sale_page*4+action-120)
 		queue_redraw()
 		return
 	match action:
@@ -1061,6 +1221,23 @@ func menu_action(action: int) -> void:
 			notice="Fresh water for the pigs."
 		101: open_menu(SELL_PIGS_MENU)
 		102: open_menu(PIG_PEN_MENU)
+		130: open_menu(PIG_BREED_MENU)
+		131: upgrade_pig_pen()
+		132: open_menu(PIG_FEED_MENU)
+		133: upgrade_pig_feeder()
+		134: feed_pig_carrots()
+		135: open_menu(PIG_PRODUCTS_MENU)
+		136:
+			manure+=manure_ready
+			manure_ready=0
+		137:
+			truffles+=truffles_ready
+			truffles_ready=0
+		138:
+			var count := mini(quantity,truffles)
+			truffles-=count
+			shipping_truffles+=count
+			notice="Packed %d truffles." % count
 		95: mill_feed(quantity)
 		96,97:
 			selected_crop="wheat" if action==97 else "carrot"
@@ -1204,6 +1381,41 @@ func make_bird_voice(chick: bool) -> AudioStreamWAV:
 	wav.data=pcm
 	return wav
 
+func make_pig_voice(young: bool) -> AudioStreamWAV:
+	var rate := 22050
+	var frames := int(float(rate)*.62)
+	var pcm := PackedByteArray()
+	pcm.resize(frames*2)
+	var phase := 0.0
+	for i in range(frames):
+		var t := float(i)/float(rate)
+		var pulse := fmod(t,.23)
+		var envelope := sin(PI*pulse/.18) if pulse<.18 else 0.0
+		var freq := (570.0+200.0*sin(t*25)) if young else (100.0+35.0*sin(t*34))
+		phase+=TAU*freq/float(rate)
+		var tone := sin(phase)+.45*sin(phase*2)+.18*sin(phase*3)
+		pcm.encode_s16(i*2,int(clampf(tone*envelope*.26,-1,1)*32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format=AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate=rate
+	wav.data=pcm
+	return wav
+
+func setup_pig_audio() -> void:
+	pig_grunt=make_pig_voice(false)
+	pig_squeal=make_pig_voice(true)
+	pig_audio=AudioStreamPlayer.new()
+	add_child(pig_audio)
+
+func play_pig_voice(at: Vector3,young: bool) -> void:
+	if clock<next_pig_sound or day_phase()=="Night" or not is_instance_valid(pig_audio) or pig_audio.playing: return
+	var distance := player.distance_to(Vector2(at.x,at.z))
+	if distance>7.5: return
+	next_pig_sound=clock+randf_range(6,12)
+	pig_audio.stream=pig_squeal if young else pig_grunt
+	pig_audio.volume_db=-16-distance*2
+	pig_audio.play()
+
 func setup_flock_audio() -> void:
 	cluck_sound=make_bird_voice(false)
 	chick_sound=make_bird_voice(true)
@@ -1277,21 +1489,21 @@ func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> vo
 		menu_buttons.append({"rect":rect,"action":action})
 
 func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
-	var keys := ["coin","carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg","egg","egg"]
-	var labels := ["Gold","Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs"]
-	var values := [gold,seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3]]
+	var keys := ["coin","carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg","egg","egg","manure","truffle"]
+	var labels := ["Gold","Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles"]
+	var values := [gold,seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles]
 	var cell_w := (w-34*ui)*.5
-	var cell_h := maxf(24*ui,minf(55*ui,(h-100*ui)/5.0))
-	for i in range(10):
+	var cell_h := maxf(24*ui,minf(55*ui,(h-100*ui)/6.0))
+	for i in range(12):
 		var pos := origin+Vector2(12*ui+float(i%2)*(cell_w+10*ui),48*ui+floorf(float(i)/2.0)*(cell_h+5*ui))
 		var rect := Rect2(pos,Vector2(cell_w,cell_h))
 		draw_rect(rect,Color("#385443"))
 		draw_rect(rect,Color("#7b956d"),false,1)
 		var icon_size := minf(38*ui,cell_h-8*ui)
-		icon_at(keys[i],pos+Vector2(icon_size*.5+6*ui,cell_h*.5),icon_size*(float(EGG_SCALES[i-6])/1.45 if i>=6 else 1.0))
+		icon_at(keys[i],pos+Vector2(icon_size*.5+6*ui,cell_h*.5),icon_size*(float(EGG_SCALES[i-6])/1.45 if i>=6 and i<10 else 1.0))
 		draw_string(font,pos+Vector2(icon_size+11*ui,cell_h*.37),labels[i],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*ui,int(11*ui),Color("#fff2cf"))
 		label_at(str(values[i]),pos+Vector2(icon_size+11*ui,cell_h*.78),17,Color("#f5d894"))
-	var tip_y := origin.y+48*ui+5*(cell_h+5*ui)+11*ui
+	var tip_y := origin.y+48*ui+6*(cell_h+5*ui)+11*ui
 	if tip_y<origin.y+h-14*ui:
 		draw_string(font,Vector2(origin.x+12*ui,tip_y),"Orders at mailbox / Sell at crate",HORIZONTAL_ALIGNMENT_LEFT,w-24*ui,int(11*ui),Color("#c4d2ae"))
 
@@ -1309,11 +1521,11 @@ func draw_menu() -> void:
 	elif bird_kind()==3:
 		title=str(bird_record(3,bird_index()).get("name","Pig"))
 	elif menu>=SELL_MENU:
-		title={PIG_PEN_MENU:"Pig Pen",SELL_PIGS_MENU:"Sell pigs",SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order animals",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Hand Quern",SOW_MENU:"Choose seeds"}.get(menu,"Birds")
+		title={PIG_PEN_MENU:"Pig Pen",SELL_PIGS_MENU:"Sell pigs",PIG_BREED_MENU:"Breed pigs",PIG_FEED_MENU:"Pig feed",PIG_PRODUCTS_MENU:"Pig products",SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order animals",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Hand Quern",SOW_MENU:"Choose seeds"}.get(menu,"Birds")
 	elif bird_kind()>=0:
 		title=str(bird_record(bird_kind(),bird_index()).get("name","Bird"))
 	var title_icon: String=MENU_ICONS[menu] if menu<7 else ("chick" if bird_kind()==1 else ("egg" if menu==SHIP_EGGS_MENU else ("quern" if menu==MILL_MENU else ("carrot_seed" if menu==SOW_MENU else "hen"))))
-	if bird_kind()==3 or menu==PIG_PEN_MENU or menu==SELL_PIGS_MENU: title_icon="pig"
+	if bird_kind()==3 or menu in [PIG_PEN_MENU,SELL_PIGS_MENU,PIG_BREED_MENU,PIG_FEED_MENU,PIG_PRODUCTS_MENU]: title_icon="pig"
 	icon_at(title_icon,origin+Vector2(25,23)*ui,34*ui)
 	draw_string(font,origin+Vector2(49,30)*ui,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*ui,int(20*ui),Color("#fff2cf"))
 	menu_button(Rect2(origin+Vector2(w-45*ui,7*ui),Vector2(37,34)*ui),"X",-1)
@@ -1329,16 +1541,33 @@ func draw_menu() -> void:
 			rows=[{"text":"Order carrot seeds - 2 gold","id":10,"ok":gold>=2},{"text":"Order wheat seeds - 3 gold","id":13,"ok":gold>=3},{"text":"Order feed - 2 gold each","id":11,"ok":gold>=2},{"text":"Collect delivery","id":12,"ok":delivered_seeds+delivered_feed+delivered_wheat_seeds>0},{"text":"Order animals","id":46,"ok":true}]
 		1:
 			details=["Carrots: %d | Wheat: %d | Eggs: %d" % [carrots,wheat,eggs],"Packed C/W/E: %d/%d/%d" % [shipping_carrots,shipping_wheat,shipping_eggs],"Ready to collect: %d gold" % cash_due]
-			rows=[{"text":"Ship carrots - 5 gold each","id":20,"ok":carrots>0},{"text":"Ship wheat - 2 gold each","id":23,"ok":wheat>0},{"text":"Choose egg quality to ship","id":21,"ok":eggs>0},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
+			rows=[{"text":"Ship carrots - 5 gold each","id":20,"ok":carrots>0},{"text":"Ship wheat - 2 gold each","id":23,"ok":wheat>0},{"text":"Choose egg quality to ship","id":21,"ok":eggs>0},{"text":"Ship truffles - 20 gold","id":138,"ok":truffles>0},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
 		PIG_PEN_MENU:
-			details=["Pigs: %d/%d | Ordered: %d" % [pig_data.size(),PIG_CAPACITY,ordered_pigs],"Fed today: %d/%d | 2 feed each" % [pig_data.size()-hungry_pigs(),pig_data.size()],"Water: %s | Bag feed: %d" % ["Fresh" if pig_watered else "Empty",feed],"Trough: %d portions" % pig_feed_reserve]
-			rows=[{"text":"Add %d feed" % pig_refill_amount(),"id":99,"ok":pig_refill_amount()>0},{"text":"Fill pig water trough","id":100,"ok":not pig_watered and not pig_data.is_empty()},{"text":"Sell pigs","id":101,"ok":not pig_data.is_empty()}]
-		SELL_PIGS_MENU:
-			details=["Choose an individual pig to sell."]
-			for i in range(pig_data.size()):
-				var locked := bool(pig_data[i].get("protected",false))
-				rows.append({"text":"%s - Not for sale" % pig_data[i].name if locked else "%s - %d gold" % [pig_data[i].name,pig_sale_price(i)],"id":110+i,"ok":not locked})
-			rows.append({"text":"Back to pig pen","id":102,"ok":true})
+			details=["Level %d | Places: %d/%d" % [pig_pen_level,pig_reserved_places(),pig_capacity()],"Pigs: %d | Ordered: %d | Reserved births: %d" % [pig_data.size(),ordered_pigs,pig_reserved_places()-pig_data.size()-ordered_pigs],"Fed: %d/%d | Water: %s" % [pig_data.size()-hungry_pigs(),pig_data.size(),"Fresh" if pig_watered else "Empty"]]
+			rows=[{"text":"Feed & feeder upgrades","id":132,"ok":true},{"text":"Fill pig water trough","id":100,"ok":not pig_watered and not pig_data.is_empty()},{"text":"Breed pigs","id":130,"ok":true},{"text":"Sell pigs","id":101,"ok":not pig_data.is_empty()},{"text":"Collect fertilizer / truffles","id":135,"ok":true}]
+			if pig_pen_level<4: rows.append({"text":"Expand pen - %d gold" % PIG_PEN_PRICES[pig_pen_level-1],"id":131,"ok":gold>=PIG_PEN_PRICES[pig_pen_level-1]})
+		PIG_FEED_MENU:
+			details=["Feeder level %d | Stored %d/%d" % [pig_feeder_level,pig_feed_reserve,pig_feeder_capacity()],"Bag: %d feed | %d carrots" % [feed,carrots],"1 carrot = 2 feed portions"]
+			rows=[{"text":"Add %d feed" % pig_refill_amount(),"id":99,"ok":pig_refill_amount()>0},{"text":"Add %d carrots" % pig_carrot_amount(),"id":134,"ok":pig_carrot_amount()>0}]
+			if pig_feeder_level<3: rows.append({"text":"Upgrade feeder - %d gold" % PIG_FEED_PRICES[pig_feeder_level-1],"id":133,"ok":gold>=PIG_FEED_PRICES[pig_feeder_level-1]})
+			rows.append({"text":"Back","id":102,"ok":true})
+		PIG_PRODUCTS_MENU:
+			details=["Fertilizer: %d ready | %d in bag" % [manure_ready,manure],"Truffles: %d ready | %d in bag" % [truffles_ready,truffles],"Cared adults produce fertilizer.","Trusted adults may find truffles."]
+			rows=[{"text":"Collect fertilizer","id":136,"ok":manure_ready>0},{"text":"Collect truffles","id":137,"ok":truffles_ready>0},{"text":"Back","id":102,"ok":true}]
+		SELL_PIGS_MENU,PIG_BREED_MENU:
+			var breeding := menu==PIG_BREED_MENU
+			details=["Adult boar: %s | Free places: %d" % ["Yes" if has_boar() else "No",pig_capacity()-pig_reserved_places()] if breeding else "Choose an individual pig to sell.","Page %d/%d" % [sale_page+1,maxi(1,ceili(float(pig_data.size())/4.0))]]
+			for i in range(sale_page*4,mini(pig_data.size(),sale_page*4+4)):
+				var pig: Dictionary=pig_data[i]
+				var locked := bool(pig.protected) or int(pig.pregnancy)>0
+				if breeding:
+					var state := "Pregnant: %d days" % int(pig.pregnancy) if int(pig.pregnancy)>0 else ("Recovery: %d days" % int(pig.recovery) if int(pig.recovery)>0 else ("Boar" if bool(pig.male) else "Sow"))
+					rows.append({"text":"%s | %s" % [pig.name,state],"id":120+i%4,"ok":sow_ready(i)})
+				else:
+					rows.append({"text":"%s - Not for sale" % pig.name if locked else "%s - %d gold" % [pig.name,pig_sale_price(i)],"id":110+i%4,"ok":not locked})
+			if sale_page>0: rows.append({"text":"Previous","id":86,"ok":true})
+			if (sale_page+1)*4<pig_data.size(): rows.append({"text":"Next","id":85,"ok":true})
+			rows.append({"text":"Back","id":102,"ok":true})
 		MILL_MENU:
 			details=["Wheat in bag: %d" % wheat,"Feed in bag: %d" % feed,"1 wheat = 2 feed | Free grinding"]
 			rows=[{"text":"Grind %d wheat into %d feed" % [mini(wheat,quantity),mini(wheat,quantity)*FEED_PER_WHEAT],"id":95,"ok":wheat>0}]
@@ -1369,8 +1598,8 @@ func draw_menu() -> void:
 		6:
 			details=["Gold: %d" % gold,"Seeds: %d    Carrots: %d" % [seeds,carrots],"Feed: %d    Eggs: %d" % [feed,eggs],"Visit the mailbox to order supplies.","Visit the shipping crate to sell.","Sleep at the house to advance the day."]
 		ORDER_BIRDS:
-			details=["Gold: %d" % gold,"Reserved places: %d/%d" % [reserved_places(),coop_capacity()],"Pending: %d hens, %d chicks, %d roosters" % [ordered_hens,ordered_chicks,ordered_roosters],"Pig places: %d/%d (%d ordered)" % [pig_data.size()+ordered_pigs,PIG_CAPACITY,ordered_pigs]]
-			rows=[{"text":"Order hen - 24 gold","id":44,"ok":gold>=24 and reserved_places()<coop_capacity()},{"text":"Order chick - 9 gold","id":45,"ok":gold>=9 and reserved_places()<coop_capacity()},{"text":"Order rooster - 20 gold","id":43,"ok":gold>=20 and reserved_places()<coop_capacity()},{"text":"Order piglet - 30 gold","id":98,"ok":gold>=PIGLET_PRICE and pig_data.size()+ordered_pigs<PIG_CAPACITY},{"text":"Back to orders","id":87,"ok":true}]
+			details=["Gold: %d" % gold,"Reserved places: %d/%d" % [reserved_places(),coop_capacity()],"Pending: %d hens, %d chicks, %d roosters" % [ordered_hens,ordered_chicks,ordered_roosters],"Pig places: %d/%d (%d ordered)" % [pig_reserved_places(),pig_capacity(),ordered_pigs]]
+			rows=[{"text":"Order hen - 24 gold","id":44,"ok":gold>=24 and reserved_places()<coop_capacity()},{"text":"Order chick - 9 gold","id":45,"ok":gold>=9 and reserved_places()<coop_capacity()},{"text":"Order rooster - 20 gold","id":43,"ok":gold>=20 and reserved_places()<coop_capacity()},{"text":"Order piglet - 30 gold","id":98,"ok":gold>=PIGLET_PRICE and pig_reserved_places()<pig_capacity()},{"text":"Back to orders","id":87,"ok":true}]
 		SELL_MENU:
 			details=["Select a bird type to sell."]
 			rows=[{"text":"Hens (%d)" % hens,"id":47,"ok":hens>0},{"text":"Chicks (%d)" % chick_ages.size(),"id":48,"ok":not chick_ages.is_empty()},{"text":"Roosters (%d)" % rooster_count,"id":49,"ok":rooster_count>0},{"text":"Back to coop","id":84,"ok":true}]
@@ -1397,7 +1626,11 @@ func draw_menu() -> void:
 			var i := bird_index()
 			var record := bird_record(kind,i)
 			if not record.is_empty() and kind==3:
-				details=["%s | %s" % ["Adult pig" if int(record.growth)>=PIG_GROWTH else "Piglet","Male" if bool(record.male) else "Female"],"Age: %d days" % int(record.age),"Trust: %d/10" % int(record.trust),"Fed: %s | Water: %s" % ["Yes" if bool(record.fed) else "No","Yes" if pig_watered else "No"],"Petted today: %s" % ("Yes" if bool(record.petted) else "No"),"Growth: %d/%d cared days" % [mini(PIG_GROWTH,int(record.growth)),PIG_GROWTH]]
+				details=["%s | %s" % [("Boar" if bool(record.male) else "Sow") if int(record.growth)>=PIG_GROWTH else "Piglet","Male" if bool(record.male) else "Female"],"Age: %d days" % int(record.age),"Trust: %d/10" % int(record.trust),"Fed: %s | Water: %s" % ["Yes" if bool(record.fed) else "No","Yes" if pig_watered else "No"],"Petted today: %s" % ("Yes" if bool(record.petted) else "No"),"Growth: %d/%d cared days" % [mini(PIG_GROWTH,int(record.growth)),PIG_GROWTH]]
+				if int(record.growth)>=PIG_GROWTH:
+					details[5]="Sale: %d gold" % pig_sale_price(i) if not bool(record.protected) else "Part of the family"
+					if not bool(record.male):
+						details.append("Pregnancy: %d days left | Born: %d" % [int(record.pregnancy),int(record.lifetime_piglets)] if int(record.pregnancy)>0 else "Recovery: %d | Born: %d" % [int(record.recovery),int(record.lifetime_piglets)])
 				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)}]
 				if not bool(record.get("protected",false)):
 					rows.append({"text":"Rename","id":73,"ok":true})
@@ -1491,13 +1724,13 @@ func _draw() -> void:
 	draw_circle(use_center(),36*ui,Color("#d5aa66"))
 	icon_at("hand",use_center()+Vector2(0,-8*ui),29*ui,work_index>=0)
 	label_at("..." if work_index>=0 else "USE",use_center()+Vector2(-13,23)*ui,11,Color("#382a1a"))
-	for i in range(4):
-		var width := screen.x/4
+	for i in range(5):
+		var width := screen.x/5
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
 		draw_rect(rect,Color("#d5aa66") if i==mode else Color("#304e3a"))
-		var tool_keys := ["wheat_seed" if selected_crop=="wheat" else "carrot_seed","can","carrot","bag"]
+		var tool_keys := ["wheat_seed" if selected_crop=="wheat" else "carrot_seed","can","carrot","manure","bag"]
 		icon_at(tool_keys[i],rect.get_center()-Vector2(0,8*ui),27*ui)
-		var label: String=("Sow wheat" if selected_crop=="wheat" else "Sow carrot") if i==0 else (names[i] if i<3 else "Bag")
+		var label: String=("Sow wheat" if selected_crop=="wheat" else "Sow carrot") if i==0 else (names[i] if i<3 else ("Fertilize" if i==3 else "Bag"))
 		draw_string(font,Vector2(rect.position.x,rect.position.y+44*ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*ui),Color("#382a1a") if i==mode else Color("#fff2cf"))
 
 	if is_instance_valid(scene_3d):
@@ -1508,7 +1741,7 @@ func _draw() -> void:
 		var mill_at: Vector2=scene_3d.grid_to_screen(MILL_POSITION)
 		if mill_at.x>0 and mill_at.x<screen.x and mill_at.y>75*ui and mill_at.y<screen.y-150*ui:
 			draw_station_tag("Hand Quern",mill_at,"quern")
-		var pig_at: Vector2=scene_3d.grid_to_screen(PIG_PEN_POSITION)
+		var pig_at: Vector2=scene_3d.grid_to_screen(pig_pen_position())
 		if pig_at.x>0 and pig_at.x<screen.x and pig_at.y>75*ui and pig_at.y<screen.y-150*ui:
 			draw_station_tag("Pig Pen",pig_at,"pig")
 		var pet_bird: Node3D=null
