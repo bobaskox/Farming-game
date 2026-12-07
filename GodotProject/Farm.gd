@@ -6,6 +6,15 @@ var plots: Array[Dictionary] = []
 var trees := [Vector2(.3,1.1),Vector2(1.2,.4),Vector2(3.5,.4),Vector2(8.7,.3),Vector2(10.4,1.8),Vector2(10.5,4.7),Vector2(10,8.5),Vector2(7.8,10.2),Vector2(1,9.5),Vector2(.4,6.6)]
 var grass: Array[Vector2] = []
 var day := 1
+# Cosmetic daylight cycle; sleeping remains available at any time.
+const EVENING_AT := 150.0
+const NIGHT_AT := 180.0
+var day_elapsed := 0.0
+var fertile_laid_today := false
+var flock_audio: AudioStreamPlayer3D
+var cluck_sound: AudioStreamWAV
+var chick_sound: AudioStreamWAV
+var next_flock_sound := 5.0
 var gold := 20
 var seeds := 12
 const MAP_SIZE := 22.0
@@ -144,6 +153,7 @@ func _ready() -> void:
 		chick_data.append(new_bird("Chick",0))
 	setup_rename_dialog()
 	setup_crow_audio()
+	setup_flock_audio()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 123
 	for i in range(650):
@@ -255,6 +265,7 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var dt := minf(delta,.05)
 	clock += dt
+	day_elapsed+=dt
 	if menu>=0:
 		walking=false
 		update_camera(dt)
@@ -370,6 +381,7 @@ func use_nearby() -> void:
 	var birds: Array=scene_3d.chickens
 	for i in range(mini(hens,birds.size())):
 		var bird: Node3D=birds[i]
+		if not bird.visible: continue
 		var d := player.distance_to(Vector2(bird.position.x,bird.position.z))
 		if d<distance and d<.85:
 			distance=d
@@ -378,6 +390,7 @@ func use_nearby() -> void:
 	var young: Array=scene_3d.chicks
 	for i in range(mini(chick_ages.size(),young.size())):
 		var bird: Node3D=young[i]
+		if not bird.visible: continue
 		var d := player.distance_to(Vector2(bird.position.x,bird.position.z))
 		if d<distance and d<.65:
 			distance=d
@@ -385,6 +398,7 @@ func use_nearby() -> void:
 			nearest_plot=-1
 	for i in range(mini(rooster_count,scene_3d.rooster_models.size())):
 		var bird: Node3D=scene_3d.rooster_models[i].root
+		if not bird.visible: continue
 		var d := player.distance_to(Vector2(bird.position.x,bird.position.z))
 		if d<distance and d<.85:
 			distance=d
@@ -605,6 +619,28 @@ func settle_pending_care() -> void:
 		finish_care_visit(visit.x,visit.y,visit.z)
 	feeding_requested=false
 
+func hen_can_lay(index: int) -> bool:
+	return index>=0 and index<hens and index<fed and index<drunk_hens and int(hen_data[index].get("laid_day",0))!=day
+
+func lay_hen_egg(index: int) -> bool:
+	if not hen_can_lay(index): return false
+	var record: Dictionary=hen_data[index]
+	var quality := egg_quality(int(record.trust),randf())
+	var fertile := rooster_count>0 and not fertile_laid_today
+	nest_records.append({"quality":quality,"fertile":fertile})
+	nest_eggs+=1
+	record.lifetime_eggs=int(record.lifetime_eggs)+1
+	record.laid_day=day
+	if fertile:
+		fertile_eggs+=1
+		fertile_laid_today=true
+	return true
+
+func day_phase() -> String:
+	if day_elapsed>=NIGHT_AT: return "Night"
+	if day_elapsed>=EVENING_AT: return "Evening"
+	return "Daylight"
+
 func next_day() -> void:
 	if work_index>=0:
 		return
@@ -613,7 +649,12 @@ func next_day() -> void:
 		# Basic bowl cannot hold overnight reserves; return unused grain.
 		feed+=stored_feed
 		stored_feed=0
+	# Resolve unfinished nest visits without delaying sleep.
+	for i in range(hens):
+		lay_hen_egg(i)
 	day+=1
+	day_elapsed=0.0
+	fertile_laid_today=false
 	for bed in plots:
 		if bed.wet and bed.age>=0:
 			bed.age=mini(2,bed.age+1)
@@ -626,20 +667,8 @@ func next_day() -> void:
 	egg_shipping.fill(0)
 	shipping_carrots=0
 	shipping_eggs=0
-	var fertile_today := false
 	for i in range(hens):
-		var record: Dictionary=hen_data[i]
-		var cared := i<fed and i<drunk_hens
-		if cared:
-			var quality := egg_quality(int(record.trust),randf())
-			var fertile := rooster_count>0 and not fertile_today
-			nest_records.append({"quality":quality,"fertile":fertile})
-			nest_eggs+=1
-			record.lifetime_eggs=int(record.lifetime_eggs)+1
-			if fertile:
-				fertile_eggs+=1
-				fertile_today=true
-		daily_bird_update(record,cared)
+		daily_bird_update(hen_data[i],i<fed and i<drunk_hens)
 	for i in range(rooster_count):
 		daily_bird_update(rooster_data[i],i<fed_roosters and i<drunk_roosters)
 	for i in range(chick_data.size()):
@@ -915,6 +944,50 @@ func setup_crow_audio() -> void:
 	crow_audio.volume_db=-12.0
 	add_child(crow_audio)
 
+func make_bird_voice(chick: bool) -> AudioStreamWAV:
+	var rate := 22050
+	var frames := int(float(rate)*(.38 if chick else .52))
+	var pcm := PackedByteArray()
+	pcm.resize(frames*2)
+	var phase := 0.0
+	for i in range(frames):
+		var t := float(i)/float(rate)
+		var pulse_time := fmod(t,.13 if chick else .18)
+		var pulse_length := .095 if chick else .125
+		var envelope := sin(PI*pulse_time/pulse_length) if pulse_time<pulse_length else 0.0
+		var frequency := (1900.0+350.0*sin(t*19.0)) if chick else (340.0+160.0*sin(t*31.0))
+		phase+=TAU*frequency/float(rate)
+		var tone := sin(phase)+(.25 if chick else .48)*sin(phase*2.0)
+		pcm.encode_s16(i*2,int(clampf(tone*envelope*.26,-1,1)*32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format=AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate=rate
+	wav.data=pcm
+	return wav
+
+func setup_flock_audio() -> void:
+	cluck_sound=make_bird_voice(false)
+	chick_sound=make_bird_voice(true)
+	flock_audio=AudioStreamPlayer3D.new()
+	flock_audio.volume_db=-17.0
+	flock_audio.max_distance=9.0
+	flock_audio.unit_size=2.0
+	scene_audio_attach()
+
+func scene_audio_attach() -> void:
+	# The farm's 3D listener follows the player; attach after world creation.
+	add_child(flock_audio)
+
+func play_flock_voice(at: Vector3,chick: bool) -> void:
+	if clock<next_flock_sound or day_phase()=="Night" or clock<crow_until: return
+	if not is_instance_valid(flock_audio) or flock_audio.playing: return
+	if player.distance_to(Vector2(at.x,at.z))>7.5: return
+	next_flock_sound=clock+randf_range(5.5,11.0)
+	flock_audio.position=at+Vector3(0,.35,0)
+	flock_audio.stream=chick_sound if chick else cluck_sound
+	flock_audio.pitch_scale=randf_range(.9,1.1)
+	flock_audio.play()
+
 func load_menu_icons() -> void:
 	for key in ICON_ART:
 		var image := Image.new()
@@ -1114,6 +1187,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0,0,screen.x,54*ui),Color("#243e2f"))
 	label_at("GREENHILL FARM",Vector2(10,18)*ui,14)
+	draw_string(font,Vector2(screen.x-92*ui,18*ui),day_phase(),HORIZONTAL_ALIGNMENT_RIGHT,80*ui,int(11*ui),Color("#e5c992"))
 	var hud_x := 10*ui
 	var hud_keys := ["sun","coin","seed"]
 	var hud_values := ["Day %d" % day,str(gold),str(seeds)]
