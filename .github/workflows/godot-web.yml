@@ -291,6 +291,21 @@ jobs:
               await process_frame
               crop_farm.open_menu(crop_farm.MILL_MENU)
               await process_frame
+              check(crop_farm.STATION_NAMES[3]=="Chicken Coop", "Chicken Coop label")
+              check(crop_farm.icon_textures.has("carrot_seed") and crop_farm.icon_textures.has("wheat_seed") and crop_farm.icon_textures.has("feed_sack") and crop_farm.icon_textures.has("quern") and crop_farm.icon_textures.has("sunset"), "New SVG icons loaded")
+              check(crop_farm.icon_textures["wheat_seed"] != crop_farm.icon_textures["wheat"], "Seed bag and crop have separate textures")
+              check(is_instance_valid(crop_farm.scene_3d.mill_wheel) and is_instance_valid(crop_farm.scene_3d.mill_handle), "Starter quern visible")
+              crop_farm.close_menu()
+              crop_farm.day_elapsed=0
+              crop_farm.scene_3d.update_scene(.05)
+              var day_energy: float=crop_farm.scene_3d.daylight.light_energy
+              crop_farm.day_elapsed=crop_farm.NIGHT_AT+1
+              crop_farm.scene_3d.update_scene(.05)
+              check(crop_farm.day_phase()=="Night" and crop_farm.scene_3d.daylight.light_energy<day_energy*.25, "Visible night lighting")
+              await process_frame
+              crop_farm.next_day()
+              crop_farm.scene_3d.update_scene(.05)
+              check(crop_farm.day_phase()=="Daylight" and is_equal_approx(crop_farm.scene_3d.daylight.light_energy,day_energy), "Morning restores daylight")
               crop_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
