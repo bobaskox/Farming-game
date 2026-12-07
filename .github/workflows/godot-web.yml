@@ -312,6 +312,18 @@ jobs:
               root.add_child(pig_farm)
               check(pig_farm.pig_data.size()==1 and pig_farm.scene_3d.pigs.size()==1, "Starter piglet and model")
               check(pig_farm.flock_size()==7 and pig_farm.reserved_places()==7, "Pig pen independent from coop")
+              check(pig_farm.pig_data[0].name=="Ania" and not pig_farm.pig_data[0].male and pig_farm.pig_data[0].protected, "Ania is a protected female")
+              check(pig_farm.scene_3d.pigs[0].root.scale.x>=1.0, "Larger starter piglet")
+              var initial_gold: int=pig_farm.gold
+              pig_farm.sell_pig(0)
+              check(pig_farm.pig_data.size()==1 and pig_farm.gold==initial_gold, "Cannot sell Ania")
+              pig_farm.open_menu(pig_farm.PIG_MENU_BASE)
+              pig_farm.open_rename()
+              check(not pig_farm.rename_dialog.visible, "Cannot open rename dialog for Ania")
+              pig_farm.rename_bird=pig_farm.pig_data[0]
+              pig_farm.rename_field.text="Other"
+              pig_farm.save_bird_name()
+              check(pig_farm.pig_data[0].name=="Ania", "Direct rename guard")
               pig_farm.gold=100
               pig_farm.order_pig()
               pig_farm.order_pig()
@@ -347,7 +359,11 @@ jobs:
               check(pig_farm.pig_data[0].growth==6 and pig_farm.pig_sale_price(0)==75, "Adult after six cared days")
               pig_farm.open_menu(pig_farm.SELL_PIGS_MENU)
               pig_farm.menu_action(110)
-              check(pig_farm.pig_data.size()==3 and pig_farm.gold==85 and pig_farm.scene_3d.pigs.size()==3, "Individual adult sale")
+              check(pig_farm.pig_data.size()==4 and pig_farm.gold==10 and pig_farm.pig_data[0].name=="Ania", "Ania remains protected after growth")
+              pig_farm.scene_3d.update_scene(.05)
+              check(is_equal_approx(pig_farm.scene_3d.pigs[0].root.scale.x,1.6), "Larger adult pig")
+              pig_farm.menu_action(111)
+              check(pig_farm.pig_data.size()==3 and pig_farm.gold==85 and pig_farm.scene_3d.pigs.size()==3 and pig_farm.pig_data[0].name=="Ania", "Other adult pigs remain sellable")
               pig_farm.open_menu(pig_farm.PIG_MENU_BASE)
               await process_frame
               pig_farm.open_menu(pig_farm.PIG_PEN_MENU)
