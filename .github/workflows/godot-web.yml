@@ -197,6 +197,42 @@ jobs:
               farm.open_menu(4)
               await process_frame
               farm.queue_free()
+              await process_frame
+              var behavior_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(behavior_farm)
+              var world = behavior_farm.scene_3d
+              behavior_farm.menu_action(60)
+              behavior_farm.menu_action(50)
+              behavior_farm.settle_pending_care()
+              behavior_farm.day_elapsed=10.0
+              for i in range(440):
+                  behavior_farm.clock+=.05
+                  world.update_scene(.05)
+              check(behavior_farm.nest_eggs==4 and behavior_farm.fertile_eggs==1, "Four actual nest visits and only one fertile egg")
+              check(not behavior_farm.lay_hen_egg(0), "Cannot lay twice in a day")
+              behavior_farm.menu_action(40)
+              check(not behavior_farm.lay_hen_egg(0) and behavior_farm.nest_eggs==0, "Collecting eggs cannot allow another egg")
+              behavior_farm.day_elapsed=behavior_farm.EVENING_AT+1
+              for i in range(200):
+                  behavior_farm.clock+=.05
+                  world.update_scene(.05)
+              check(not world.chickens[0].visible and not world.chicks[0].visible and not world.rooster_models[0].root.visible, "Flock returns to coop at dusk")
+              behavior_farm.next_day()
+              world.update_scene(.05)
+              check(behavior_farm.day==2 and behavior_farm.day_elapsed==0 and world.chickens[0].visible and behavior_farm.nest_eggs==0, "Immediate sleep and morning wake without duplicate eggs")
+              behavior_farm.feed=1
+              behavior_farm.day_elapsed=behavior_farm.NIGHT_AT+1
+              for i in range(200):
+                  behavior_farm.clock+=.05
+                  world.update_scene(.05)
+              behavior_farm.menu_action(50)
+              for i in range(160):
+                  behavior_farm.clock+=.05
+                  world.update_scene(.05)
+              check(behavior_farm.total_fed()==1 and behavior_farm.stored_feed==0, "Night care overrides sleeping without blocking")
+              behavior_farm.next_day()
+              check(behavior_farm.day==3 and behavior_farm.nest_eggs==0, "Missing water still prevents eggs")
+              behavior_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
