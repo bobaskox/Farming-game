@@ -29,6 +29,8 @@ var offset := Vector2.ZERO
 var screen := Vector2(960,650)
 var ui := 1.0
 var font: Font
+const World3D = preload("res://FarmWorld3D.gd")
+var scene_3d: Node3D
 var names := ["Sow","Water","Harvest"]
 
 func _ready() -> void:
@@ -40,6 +42,9 @@ func _ready() -> void:
 	for u in range(5,9):
 		for v in range(3,6):
 			plots.append({"uv":Vector2(u,v),"age":-1,"wet":false})
+	scene_3d=World3D.new()
+	add_child(scene_3d)
+	scene_3d.setup(self)
 	update_camera()
 	queue_redraw()
 
@@ -49,7 +54,7 @@ func p(uv: Vector2) -> Vector2:
 func world(pt: Vector2) -> Vector2:
 	return Vector2((pt.x-480)/78+(pt.y-114)/48,(pt.y-114)/48-(pt.x-480)/78)
 
-func update_camera() -> void:
+func update_camera(delta: float=0.0) -> void:
 	screen = get_viewport_rect().size
 	ui = clampf(minf(screen.x/420.0,screen.y/520.0),0.72,1.6)
 	var area := Vector2(screen.x,maxf(1,screen.y-110*ui))
@@ -63,6 +68,8 @@ func update_camera() -> void:
 	if visible_world.y > 650:
 		center.y = (650-visible_world.y)/2
 	offset = Vector2(0,54*ui)-center*view_scale
+	if is_instance_valid(scene_3d):
+		scene_3d.update_scene(delta)
 
 func stick_center() -> Vector2:
 	return Vector2(70*ui,screen.y-123*ui)
@@ -94,7 +101,7 @@ func press(pt: Vector2,id: int) -> void:
 		return
 	if pt.y < 54*ui or finger != -99:
 		return
-	var uv := world((pt-offset)/view_scale)
+	var uv: Vector2 = scene_3d.screen_to_grid(pt)
 	if uv.x<0 or uv.y<0 or uv.x>=11 or uv.y>=11:
 		return
 	target=uv
@@ -150,7 +157,7 @@ func _process(delta: float) -> void:
 		if work_elapsed >= work_duration:
 			work_index=-1
 			work_tool=-1
-		update_camera()
+		update_camera(dt)
 		queue_redraw()
 		return
 	var before := player
@@ -177,7 +184,7 @@ func _process(delta: float) -> void:
 		walk_phase+=travel.length()*.18
 	else:
 		walking=false
-	update_camera()
+	update_camera(dt)
 	queue_redraw()
 
 func start_work(index: int,tool: int) -> void:
@@ -508,40 +515,11 @@ func label_at(text: String,at: Vector2,size: float=14.0,color: Color=Color("#fff
 func _draw() -> void:
 	if font==null:
 		return
-	draw_set_transform(offset,0,Vector2.ONE*view_scale)
-	draw_rect(Rect2(0,0,960,650),Color("#8ca96b"))
-	var greens := [Color("#93b760"),Color("#9abd65"),Color("#9ab963"),Color("#a1bf69")]
-	for u in range(11):
-		for v in range(11):
-			tile(Vector2(u,v),Color("#c6ad7d") if v==6 or (u==4 and v<4) else greens[(u*13+v*7)%4])
-	for i in range(grass.size()):
-		var q := p(grass[i])
-		draw_line(q,q+Vector2(-2,-4),Color("#789e52"),1)
-		if i%8==0:
-			draw_circle(q,2,Color("#f0e2a0"))
-	for bed in plots:
-		crop(bed)
-	pond(p(Vector2(2.2,7.3)))
-	var objects: Array[Dictionary]=[]
-	for i in range(trees.size()):
-		var uv: Vector2=trees[i]
-		objects.append({"z":uv.x+uv.y,"kind":0,"uv":uv,"i":i})
-	objects.append({"z":4.8,"kind":1,"uv":Vector2(2.4,2.4),"i":0})
-	objects.append({"z":15.5,"kind":2,"uv":Vector2(8,7.5),"i":0})
-	for i in range(4):
-		var uv := Vector2(7+i*.65+sin(clock*.8+i)*.15,8.5+cos(clock+i)*.15)
-		objects.append({"z":uv.x+uv.y,"kind":3,"uv":uv,"i":i})
-	objects.append({"z":player.x+player.y,"kind":4,"uv":player,"i":0})
-	objects.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.z<b.z)
-	for obj in objects:
-		var at := p(obj.uv)
-		match obj.kind:
-			0: tree(at,obj.i)
-			1: house(at)
-			2: coop(at)
-			3: chicken(at,obj.i)
-			4: person(at)
-	work_effects()
+	# Native 3D world is rendered by Camera3D. Canvas only draws the HUD.
+	if work_index>=0 and work_tool==2 and work_applied:
+		var uv: Vector2=plots[work_index].uv+Vector2(.5,.5)
+		var point: Vector2=scene_3d.grid_to_screen(uv)
+		label_at("+8 gold",point-Vector2(22,44+(work_elapsed/work_duration)*22),14,Color("#fff0a0"))
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0,0,screen.x,54*ui),Color("#243e2f"))
 	label_at("GREENHILL FARM",Vector2(10,18)*ui,14)
