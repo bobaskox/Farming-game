@@ -147,7 +147,19 @@ jobs:
               check(farm.chick_data[0].petted, "Pet chick")
               farm.next_day()
               check(farm.hen_data[0].trust==6 and farm.rooster_data[0].trust==before_trust and not farm.rooster_data[0].petted, "Missing feed or water reduces trust once")
-              check(farm.egg_value([1,1,1,1])==23, "All quality prices")
+              var sample_counts: Array[int]=[1,1,1,1]
+              check(farm.egg_value(sample_counts)==23, "All quality prices")
+              farm.open_menu(farm.ROOSTER_MENU_BASE)
+              farm.open_rename()
+              farm.rename_field.text="Bert"
+              farm.save_bird_name()
+              farm.rename_dialog.hide()
+              check(farm.rooster_data[0].name=="Bert", "Rename selected individual")
+              await process_frame
+              farm.open_menu(farm.SHIP_EGGS_MENU)
+              await process_frame
+              farm.open_menu(6)
+              await process_frame
               farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
