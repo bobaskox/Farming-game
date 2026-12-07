@@ -398,14 +398,21 @@ jobs:
               var view_button: Vector2=pig_farm.camera_button_rect().get_center()
               pig_farm.press(view_button,-1)
               check(pig_farm.camera_mode==1 and pig_farm.finger==-99, "View button switches without starting joystick")
-              for i in range(35):
+              for i in range(40):
                   pig_farm.scene_3d.update_scene(.05)
-              check(pig_farm.scene_3d.camera.size<classic_size*.80 and pig_farm.scene_3d.active_camera_offset.normalized().y<classic_pitch*.75, "Closer view lowers pitch and zooms in")
+              check(pig_farm.CAMERA_NAMES[1]=="Straight" and absf(pig_farm.scene_3d.active_camera_offset.x)<.001, "Straight view aligns with map axes")
+              check(absf(pig_farm.scene_3d.camera.size-classic_size)<.01 and absf(pig_farm.scene_3d.active_camera_offset.normalized().y-classic_pitch)<.001, "Straight retains Classic pitch and zoom")
+              check(pig_farm.scene_3d.screen_move_direction(Vector2.RIGHT).distance_to(Vector2.RIGHT)<.001, "Straight right movement follows world x")
+              check(pig_farm.scene_3d.screen_move_direction(Vector2.UP).distance_to(Vector2.UP)<.001, "Straight up movement follows negative world z")
+              pig_farm.press(view_button,-1)
+              for i in range(40):
+                  pig_farm.scene_3d.update_scene(.05)
+              check(pig_farm.camera_mode==2 and pig_farm.scene_3d.camera.size<classic_size*.80 and pig_farm.scene_3d.active_camera_offset.normalized().y<classic_pitch*.75, "Closer view lowers pitch and zooms in")
               check(pig_farm.scene_3d.screen_move_direction(Vector2.RIGHT).distance_to(Vector2(1,-1).normalized())<.001, "Camera screen-right orientation")
               pig_farm.press(view_button,-1)
               for i in range(35):
                   pig_farm.scene_3d.update_scene(.05)
-              check(pig_farm.camera_mode==2 and pig_farm.scene_3d.active_camera_offset.normalized().y>.9 and pig_farm.scene_3d.camera.size>classic_size*1.1, "Top view raises pitch and zooms out")
+              check(pig_farm.camera_mode==3 and pig_farm.scene_3d.active_camera_offset.normalized().y>.9 and pig_farm.scene_3d.camera.size>classic_size*1.1, "Top view raises pitch and zooms out")
               pig_farm.press(view_button,-1)
               for i in range(35):
                   pig_farm.scene_3d.update_scene(.05)
