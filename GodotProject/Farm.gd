@@ -31,6 +31,8 @@ var hens := 4
 var rooster_count := 1
 # Preserve the original eight bird places plus the starting rooster.
 const FLOCK_CAPACITY := 9
+const CHICK_MENU_BASE := 100
+const CHICK_SELL_PRICE := 6
 var fed_chicks := 0
 var fed_roosters := 0
 var rooster_ordered := false
@@ -93,7 +95,7 @@ const ICON_ART := {
 	"clock": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#f8e6bf\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M16 7V16L22 20\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
 }
 const MENU_ICONS := ["mail","crate","bed","hen","grain","water","bag"]
-const ACTION_ICONS := {10:"seed",11:"grain",12:"parcel",20:"carrot",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"hen",43:"hen",50:"grain",60:"water",70:"heart",71:"coin"}
+const ACTION_ICONS := {10:"seed",11:"grain",12:"parcel",20:"carrot",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"hen",43:"hen",50:"grain",60:"water",70:"heart",71:"coin",72:"coin"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
 var scene_3d: Node3D
 var names := ["Sow","Water","Harvest"]
@@ -332,6 +334,14 @@ func use_nearby() -> void:
 			distance=d
 			nearest_station=7+i
 			nearest_plot=-1
+	var young: Array=scene_3d.chicks
+	for i in range(mini(chick_ages.size(),young.size())):
+		var bird: Node3D=young[i]
+		var d := player.distance_to(Vector2(bird.position.x,bird.position.z))
+		if d<distance and d<.65:
+			distance=d
+			nearest_station=CHICK_MENU_BASE+i
+			nearest_plot=-1
 	if nearest_station>=0:
 		open_menu(nearest_station)
 	elif nearest_plot>=0:
@@ -533,6 +543,17 @@ func menu_action(action: int) -> void:
 				gold+=16
 				notice="Hen sold for 16 gold."
 				close_menu()
+		72:
+			var i := menu-CHICK_MENU_BASE
+			if i>=0 and i<chick_ages.size():
+				if i<fed_chicks:
+					fed_chicks-=1
+				chick_ages.remove_at(i)
+				chick_male.remove_at(i)
+				scene_3d.remove_chick(i)
+				gold+=CHICK_SELL_PRICE
+				notice="Chick sold for %d gold." % CHICK_SELL_PRICE
+				close_menu()
 	queue_redraw()
 
 func setup_crow_audio() -> void:
@@ -583,6 +604,8 @@ func icon_at(key: String,center: Vector2,size: float,muted: bool=false) -> void:
 	draw_texture_rect(icon_textures[key],Rect2(center-Vector2.ONE*size*.5,Vector2.ONE*size),false,tint)
 
 func menu_detail_icon(index: int) -> String:
+	if menu>=CHICK_MENU_BASE:
+		return ["chick","sun","grain","water","clock"][index]
 	match menu:
 		0: return ["coin","clock","parcel"][index]
 		1: return ["carrot","crate","coin"][index]
@@ -648,9 +671,11 @@ func draw_menu() -> void:
 	var title := "Backpack"
 	if menu<6:
 		title=STATION_NAMES[menu]
+	elif menu>=CHICK_MENU_BASE:
+		title="Chick %d" % (menu-CHICK_MENU_BASE+1)
 	elif menu>=7:
 		title="Hen %d" % (menu-6)
-	var title_icon: String=MENU_ICONS[menu] if menu<7 else "hen"
+	var title_icon: String=MENU_ICONS[menu] if menu<7 else ("chick" if menu>=CHICK_MENU_BASE else "hen")
 	icon_at(title_icon,origin+Vector2(25,23)*ui,34*ui)
 	label_at(title,origin+Vector2(49,30)*ui,20)
 	menu_button(Rect2(origin+Vector2(w-45*ui,7*ui),Vector2(37,34)*ui),"X",-1)
@@ -682,10 +707,16 @@ func draw_menu() -> void:
 		6:
 			details=["Gold: %d" % gold,"Seeds: %d    Carrots: %d" % [seeds,carrots],"Feed: %d    Eggs: %d" % [feed,eggs],"Visit the mailbox to order supplies.","Visit the shipping crate to sell.","Sleep at the house to advance the day."]
 		_:
-			var i := menu-7
-			if i>=0 and i<hens:
-				details=["Trust: %d/10" % trust[i],"Pet your hen once a day."]
-				rows=[{"text":"Pet hen","id":70,"ok":not petted[i]},{"text":"Sell hen (+16 gold)","id":71,"ok":true}]
+			if menu>=CHICK_MENU_BASE:
+				var i := menu-CHICK_MENU_BASE
+				if i>=0 and i<chick_ages.size():
+					details=["Sex: %s" % ("Male - future rooster" if chick_male[i] else "Female - future hen"),"Age: %d days of growth" % chick_ages[i],"Fed today: %s" % ("Yes" if i<fed_chicks else "No"),"Fresh water: %s" % ("Yes" if watered else "No"),"Days of care to adulthood: %d" % (6-chick_ages[i])]
+					rows=[{"text":"Sell chick (+%d gold)" % CHICK_SELL_PRICE,"id":72,"ok":true}]
+			else:
+				var i := menu-7
+				if i>=0 and i<hens:
+					details=["Trust: %d/10" % trust[i],"Pet your hen once a day."]
+					rows=[{"text":"Pet hen","id":70,"ok":not petted[i]},{"text":"Sell hen (+16 gold)","id":71,"ok":true}]
 	var y := origin.y+51*ui
 	for i in range(details.size()):
 		icon_at(menu_detail_icon(i),Vector2(origin.x+22*ui,y-5*ui),19*ui)
