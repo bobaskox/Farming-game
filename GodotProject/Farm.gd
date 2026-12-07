@@ -11,7 +11,7 @@ const EVENING_AT := 150.0
 const NIGHT_AT := 180.0
 var day_elapsed := 0.0
 var fertile_laid_today := false
-var flock_audio: AudioStreamPlayer3D
+var flock_audio: AudioStreamPlayer
 var cluck_sound: AudioStreamWAV
 var chick_sound: AudioStreamWAV
 var next_flock_sound := 5.0
@@ -968,14 +968,8 @@ func make_bird_voice(chick: bool) -> AudioStreamWAV:
 func setup_flock_audio() -> void:
 	cluck_sound=make_bird_voice(false)
 	chick_sound=make_bird_voice(true)
-	flock_audio=AudioStreamPlayer3D.new()
+	flock_audio=AudioStreamPlayer.new()
 	flock_audio.volume_db=-17.0
-	flock_audio.max_distance=9.0
-	flock_audio.unit_size=2.0
-	scene_audio_attach()
-
-func scene_audio_attach() -> void:
-	# The farm's 3D listener follows the player; attach after world creation.
 	add_child(flock_audio)
 
 func play_flock_voice(at: Vector3,chick: bool) -> void:
@@ -983,7 +977,7 @@ func play_flock_voice(at: Vector3,chick: bool) -> void:
 	if not is_instance_valid(flock_audio) or flock_audio.playing: return
 	if player.distance_to(Vector2(at.x,at.z))>7.5: return
 	next_flock_sound=clock+randf_range(5.5,11.0)
-	flock_audio.position=at+Vector3(0,.35,0)
+	flock_audio.volume_db=-17.0-player.distance_to(Vector2(at.x,at.z))*2.0
 	flock_audio.stream=chick_sound if chick else cluck_sound
 	flock_audio.pitch_scale=randf_range(.9,1.1)
 	flock_audio.play()
