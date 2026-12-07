@@ -10,7 +10,7 @@ var day := 1
 const EVENING_AT := 150.0
 const NIGHT_AT := 180.0
 var day_elapsed := 0.0
-const CAMERA_NAMES := ["Classic","Closer","Top"]
+const CAMERA_NAMES := ["Classic","Straight","Closer","Top"]
 var camera_mode := 0
 var fertile_laid_today := false
 var flock_audio: AudioStreamPlayer
