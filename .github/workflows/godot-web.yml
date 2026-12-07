@@ -390,7 +390,12 @@ jobs:
               pig_farm.open_menu(pig_farm.SELL_PIGS_MENU)
               await process_frame
               pig_farm.close_menu()
-              check(pig_farm.camera_mode==0, "Default camera is Classic")
+              check(pig_farm.camera_mode==1 and pig_farm.CAMERA_NAMES[pig_farm.camera_mode]=="Straight", "Default camera is Straight")
+              check(absf(pig_farm.scene_3d.active_camera_offset.x)<.001, "Straight is active immediately at startup")
+              pig_farm.camera_mode=0
+              for i in range(40):
+                  pig_farm.scene_3d.update_scene(.05)
+              check(pig_farm.camera_mode==0, "Classic comparison available")
               var classic_size: float=pig_farm.scene_3d.camera.size
               var classic_pitch: float=pig_farm.scene_3d.active_camera_offset.normalized().y
               var old_diagonal: Vector2=Vector2(1.0/39+1.0/24,1.0/24-1.0/39).normalized()
