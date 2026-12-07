@@ -41,6 +41,7 @@ var mode := 0
 var pending := -1
 var pending_mode := 0
 var joy := Vector2.ZERO
+var joy_origin := Vector2.ZERO
 var finger := -99
 var walking := false
 var facing := Vector2.DOWN
@@ -52,7 +53,7 @@ var work_duration := 1.0
 var work_applied := false
 var work_position := Vector2.ZERO
 var clock := 0.0
-var notice := "Move with joystick or tap the farm."
+var notice := "Drag on the left to move. USE to interact."
 var view_scale := 1.0
 var offset := Vector2.ZERO
 var screen := Vector2(960,650)
@@ -101,7 +102,7 @@ func update_camera(delta: float=0.0) -> void:
 		scene_3d.update_scene(delta)
 
 func stick_center() -> Vector2:
-	return Vector2(70*ui,screen.y-123*ui)
+	return joy_origin
 
 func use_center() -> Vector2:
 	return Vector2(screen.x-57*ui,screen.y-123*ui)
@@ -119,12 +120,6 @@ func press(pt: Vector2,id: int) -> void:
 		return
 	if work_index >= 0:
 		return
-	if pt.distance_to(stick_center()) < 57*ui and finger == -99:
-		finger=id
-		pending=-1
-		pending_station=-1
-		set_joy(pt)
-		return
 	if pt.distance_to(use_center()) < 43*ui:
 		use_nearby()
 		return
@@ -136,37 +131,15 @@ func press(pt: Vector2,id: int) -> void:
 			mode=b
 			notice="Selected: "+names[mode]
 		return
-	if pt.y < 54*ui or finger != -99:
-		return
-	var uv: Vector2 = scene_3d.screen_to_grid(pt)
-	if uv.x<0 or uv.y<0 or uv.x>=MAP_SIZE or uv.y>=MAP_SIZE:
-		return
-	target=uv
-	pending=-1
-	pending_station=-1
-	for i in range(STATIONS.size()):
-		var station: Vector2=STATIONS[i]
-		if uv.distance_to(station)<.72:
-			walk_to_station(i,station)
-			return
-	var birds: Array=scene_3d.chickens
-	for i in range(mini(hens,birds.size())):
-		var bird: Node3D=birds[i]
-		var at := Vector2(bird.position.x,bird.position.z)
-		if uv.distance_to(at)<.36:
-			walk_to_station(7+i,at)
-			return
-	for i in range(plots.size()):
-		var grid: Vector2=plots[i]["uv"]
-		if uv.floor()==grid:
-			var center := grid+Vector2(.5,.5)
-			var approach := (player-center).normalized()
-			if approach.length()<.1:
-				approach=Vector2(1,0)
-			target=(center+approach*.85).clamp(Vector2(.15,.15),Vector2(MAP_SIZE-.15,MAP_SIZE-.15))
-			pending=i
-			pending_mode=mode
-			break
+	# Floating stick owns the first touch on the left playable area.
+	if pt.x<screen.x*.5 and pt.y>=54*ui and finger==-99:
+		finger=id
+		joy_origin=pt
+		joy=Vector2.ZERO
+		target=player
+		pending=-1
+		pending_station=-1
+	# All other world taps are intentionally ignored.
 
 func release(id: int) -> void:
 	if finger == id:
@@ -180,7 +153,9 @@ func _notification(what: int) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
-		if event.pressed:
+		if event.canceled:
+			release(event.index)
+		elif event.pressed:
 			press(event.position,event.index)
 		else:
 			release(event.index)
@@ -228,16 +203,10 @@ func _process(delta: float) -> void:
 		pending=-1
 		pending_station=-1
 	else:
-		walking=player.distance_to(target)>.035
-		player=player.move_toward(target,4*dt)
-		if player.distance_to(target)<.035 and pending>=0:
-			var index := pending
-			pending=-1
-			start_work(index,pending_mode)
-		elif player.distance_to(target)<.035 and pending_station>=0:
-			var station := pending_station
-			pending_station=-1
-			open_menu(station)
+		walking=false
+		target=player
+		pending=-1
+		pending_station=-1
 	var travel := p(player)-p(before)
 	if travel.length()>.05 and work_index<0:
 		facing=travel.normalized()
@@ -331,14 +300,6 @@ func use_nearby() -> void:
 		return
 	pending=-1
 	start_work(nearest,mode)
-
-func walk_to_station(index: int,at: Vector2) -> void:
-	var approach := (player-at).normalized()
-	if approach.length()<.1:
-		approach=Vector2(1,0)
-	target=(at+approach*.55).clamp(Vector2(.15,.15),Vector2(MAP_SIZE-.15,MAP_SIZE-.15))
-	pending=-1
-	pending_station=index
 
 func open_menu(index: int) -> void:
 	menu=index
@@ -552,9 +513,10 @@ func _draw() -> void:
 	label_at("GREENHILL FARM",Vector2(10,18)*ui,14)
 	label_at("Day %d   Gold %d   Seeds %d" % [day,gold,seeds],Vector2(10,36)*ui,13)
 	label_at(notice,Vector2(10,50)*ui,10)
-	draw_circle(stick_center(),55*ui,Color(0.13,.22,.15,.68))
-	draw_arc(stick_center(),55*ui,0,TAU,48,Color("#c7d4a0"),2,true)
-	draw_circle(stick_center()+joy*37*ui,24*ui,Color("#d5aa66"))
+	if finger!=-99 and menu<0:
+		draw_circle(stick_center(),55*ui,Color(0.13,.22,.15,.58))
+		draw_arc(stick_center(),55*ui,0,TAU,48,Color("#c7d4a0"),2,true)
+		draw_circle(stick_center()+joy*37*ui,24*ui,Color("#d5aa66"))
 	draw_circle(use_center(),36*ui,Color("#d5aa66"))
 	label_at("..." if work_index>=0 else "USE",use_center()+Vector2(-13,5)*ui,13,Color("#382a1a"))
 	for i in range(4):
