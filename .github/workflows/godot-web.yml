@@ -68,6 +68,59 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/import.log; then exit 1; fi
           godot --headless --path GodotProject --quit-after 10 2>&1 | tee /tmp/game.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/game.log; then exit 1; fi
+      - name: Poultry mechanics regression test
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat >/tmp/poultry-test.gd <<'GD'
+          extends SceneTree
+          var failures: int = 0
+
+          func _initialize() -> void:
+              call_deferred("run_test")
+
+          func check(condition: bool, message: String) -> void:
+              if not condition:
+                  failures += 1
+                  push_error(message)
+
+          func run_test() -> void:
+              var farm = load("res://Farm.tscn").instantiate()
+              root.add_child(farm)
+              farm.gold = 100
+              check(farm.flock_size() == 7 and farm.reserved_places() == 7, "Initial flock")
+              farm.order_bird(1)
+              check(farm.gold == 91 and farm.ordered_chicks == 1 and farm.reserved_places() == 8, "Chick purchase and reserved slot")
+              farm.order_bird(0)
+              check(farm.gold == 91 and farm.ordered_hens == 0, "Reject order when full")
+              farm.open_menu(farm.SELL_HENS)
+              farm.sell_bird(1)
+              check(farm.gold == 107 and farm.hens == 3 and farm.trust.size() == 3, "Individual hen sale")
+              farm.order_bird(0)
+              check(farm.gold == 83 and farm.ordered_hens == 1, "Hen purchase")
+              farm.open_menu(farm.SELL_ROOSTERS)
+              farm.sell_bird(0)
+              check(farm.gold == 95 and farm.rooster_count == 0, "Rooster sale")
+              farm.order_bird(2)
+              check(farm.gold == 75 and farm.reserved_places() == 8, "Rooster purchase")
+              farm.open_menu(5)
+              farm.menu_action(60)
+              check(farm.total_drunk() == farm.flock_size() and farm.next_care_visit().x == -1, "Instant watering without animation")
+              farm.feed = 2
+              farm.menu_action(50)
+              check(farm.next_care_visit() == Vector3i(0,0,0), "Feeding queue begins with hungry hen")
+              farm.finish_care_visit(0,0,0)
+              farm.next_day()
+              check(farm.day == 2 and farm.feed == 0 and farm.nest_eggs == 2, "Sleep settles remaining feed exactly once")
+              check(farm.hens == 4 and farm.chick_ages.size() == 3 and farm.rooster_count == 1 and farm.reserved_places() == 8, "All purchased birds arrive at dawn")
+              check(farm.pending_birds() == 0 and farm.total_drunk() == 0 and farm.total_fed() == 0, "Daily care reset")
+              farm.queue_free()
+              print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
+              quit(0 if failures == 0 else 1)
+          GD
+          timeout 45s godot --headless --path GodotProject --script /tmp/poultry-test.gd 2>&1 | tee /tmp/poultry.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/poultry.log; then exit 1; fi
+          grep -q 'POULTRY_STAGE_1_TEST: PASS' /tmp/poultry.log
       - name: Export Web
         shell: bash
         run: |
