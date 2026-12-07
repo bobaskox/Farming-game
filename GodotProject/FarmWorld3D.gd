@@ -77,6 +77,12 @@ func move_on_ground(from: Vector2,motion: Vector2) -> Vector2:
 
 var rooster_models: Array[Dictionary] = []
 var chicks: Array[Node3D] = []
+# One visitor at a time; each visit approaches, consumes and clears the station.
+var care_kind := -1
+var care_index := -1
+var care_task := -1
+var care_phase := 0
+var care_elapsed := 0.0
 var eggs_display: Array[Node3D] = []
 var water_surface: Node3D
 var grain_display: Node3D
@@ -583,6 +589,95 @@ func build_farmer() -> void:
 		seed_node.hide()
 		seeds_fx.append(seed_node)
 
+func care_owns(kind: int,index: int) -> bool:
+	return care_kind==kind and care_index==index
+
+func care_bird() -> Node3D:
+	match care_kind:
+		0:
+			if care_index>=0 and care_index<chickens.size():
+				return chickens[care_index]
+		1:
+			if care_index>=0 and care_index<chicks.size():
+				return chicks[care_index]
+		2:
+			if care_index>=0 and care_index<rooster_models.size():
+				return rooster_models[care_index].root
+	return null
+
+func clear_care_visit() -> void:
+	care_kind=-1
+	care_index=-1
+	care_task=-1
+	care_phase=0
+	care_elapsed=0.0
+
+func update_bird_care(delta: float) -> void:
+	if delta<=0:
+		return
+	if care_kind<0:
+		var visit: Vector3i=farm.next_care_visit()
+		if visit.x<0:
+			return
+		care_kind=visit.x
+		care_index=visit.y
+		care_task=visit.z
+		care_phase=0
+		care_elapsed=0.0
+	var bird := care_bird()
+	if not is_instance_valid(bird):
+		clear_care_visit()
+		return
+	var station := Vector3(7,0,9.25) if care_task==0 else Vector3(9.8,0,9.25)
+	var reach := .40 if care_kind==1 else (.62 if care_kind==2 else .49)
+	var approach := station+Vector3(0,0,reach)
+	var exit_at := station+Vector3(.78 if care_task==0 else -.78,0,reach+.43)
+	var dt := minf(delta,.05)
+	var speed := 1.65 if care_kind==1 else 2.25
+	care_elapsed+=dt
+	# Reset articulated rooster pose while a feeding or drinking visit owns it.
+	if care_kind==2:
+		var model: Dictionary=rooster_models[care_index]
+		var body: Node3D=model.body
+		var head: Node3D=model.head
+		var beak: Node3D=model.beak
+		body.position.y=0
+		head.rotation.x=0
+		beak.rotation.x=0
+		for wing in model.wings:
+			wing.rotation.z=0
+		for leg in model.legs:
+			leg.rotation.x=0
+	if care_phase==0 or care_phase==2:
+		var destination := approach if care_phase==0 else exit_at
+		var planar := Vector3(bird.position.x,0,bird.position.z)
+		var heading := destination-planar
+		if heading.length()>.02:
+			bird.rotation.y=lerp_angle(bird.rotation.y,atan2(heading.x,heading.z),minf(1,dt*12))
+		planar=planar.move_toward(destination,speed*dt)
+		bird.position=planar+Vector3(0,absf(sin(care_elapsed*19))*.035,0)
+		bird.rotation.x=0
+		if planar.distance_to(destination)<.025:
+			bird.position=destination
+			care_elapsed=0
+			if care_phase==2:
+				clear_care_visit()
+			else:
+				care_phase=1
+		return
+	bird.position=approach
+	bird.rotation.y=PI
+	# Fast repeated pecks for grain, slower dipping and lifting for water.
+	if care_task==0:
+		bird.rotation.x=.10+.55*pow(maxf(0,sin(care_elapsed*TAU*3.4)),2)
+	else:
+		bird.rotation.x=.08+.49*pow(maxf(0,sin(care_elapsed*TAU*1.7)),2)
+	if care_elapsed>= (0.95 if care_task==0 else 1.10):
+		bird.rotation.x=0
+		farm.finish_care_visit(care_kind,care_index,care_task)
+		care_phase=2
+		care_elapsed=0.0
+
 func update_scene(delta: float) -> void:
 	if not is_instance_valid(farmer):
 		return
@@ -654,21 +749,19 @@ func update_scene(delta: float) -> void:
 	while chicks.size()>farm.chick_ages.size():
 		var old: Node3D=chicks.pop_back()
 		old.queue_free()
+	update_bird_care(delta)
 	for i in range(chickens.size()):
+		if care_owns(0,i):
+			continue
 		var t: float=farm.clock*.9+i*1.6
 		var ch: Node3D=chickens[i]
 		var at := Vector3(7.05+float(i%4)*.71+sin(t)*.18,absf(sin(t*4))*.025,9.15+float(i/4)*.85+cos(t)*.29)
-		if float(farm.clock)<float(farm.feeding_until):
-			var a := i*TAU/maxi(1,chickens.size())
-			at=Vector3(7+cos(a)*.62,0,9.25+sin(a)*.62)
-			ch.rotation.y=atan2(7-at.x,9.25-at.z)
-			ch.rotation.x=sin(t*12)*.17
-			ch.position=ch.position.lerp(at,1-exp(-5*maxf(delta,.016)))
-		else:
-			ch.position=ch.position.lerp(at,1-exp(-5*maxf(delta,.016)))
-			ch.rotation.y=atan2(cos(t)*.18,-sin(t)*.29)
-			ch.rotation.x=0
+		ch.position=ch.position.lerp(at,1-exp(-5*maxf(delta,.016)))
+		ch.rotation.y=atan2(cos(t)*.18,-sin(t)*.29)
+		ch.rotation.x=0
 	for r in range(rooster_models.size()):
+		if care_owns(2,r):
+			continue
 		var model: Dictionary=rooster_models[r]
 		var rooster: Node3D=model.root
 		var rooster_body: Node3D=model.body
@@ -701,6 +794,9 @@ func update_scene(delta: float) -> void:
 		var chick: Node3D=chicks[i]
 		var size_factor := 1.0+float(age)*.115
 		chick.scale=Vector3.ONE*size_factor
+		if care_owns(1,i):
+			continue
+		chick.rotation.x=0
 		var center := Vector3(8.6,0,10.3)
 		if not chickens.is_empty():
 			var mother: Node3D=chickens[i%chickens.size()]
@@ -713,7 +809,7 @@ func update_scene(delta: float) -> void:
 	for i in range(eggs_display.size()):
 		eggs_display[i].visible=i<int(farm.nest_eggs)+farm.incubating.size()
 	water_surface.visible=bool(farm.watered)
-	grain_display.visible=int(farm.total_fed())>0
+	grain_display.visible=bool(farm.feeding_requested) and int(farm.feed)>0
 	delivery_display.visible=int(farm.delivered_seeds)+int(farm.delivered_feed)>0
 	shipment_display.visible=int(farm.shipping_carrots)+int(farm.shipping_eggs)>0
 	for i in range(tree_crowns.size()):
