@@ -24,6 +24,57 @@ var box_mesh: BoxMesh
 var cylinder_mesh: CylinderMesh
 var cone_mesh: CylinderMesh
 var camera_initialized := false
+# Ground-plane collision footprints; birds intentionally never register here.
+const PLAYER_RADIUS := .23
+var obstacles: Array[Dictionary] = []
+
+func obstacle_ellipse(at: Vector2,radii: Vector2) -> void:
+	obstacles.append({"center":at,"half":radii,"ellipse":true,"delivery":false})
+
+func obstacle_box(at: Vector2,half: Vector2,delivery: bool=false) -> void:
+	obstacles.append({"center":at,"half":half,"ellipse":false,"delivery":delivery})
+
+func obstacle_clearance(pt: Vector2,obstacle: Dictionary) -> float:
+	var center: Vector2=obstacle.center
+	var half: Vector2=obstacle.half
+	var local := (pt-center).abs()
+	if obstacle.ellipse:
+		var expanded := half+Vector2.ONE*PLAYER_RADIUS
+		return ((local/expanded).length()-1.0)*minf(expanded.x,expanded.y)
+	var d := local-half
+	var outside := Vector2(maxf(d.x,0.0),maxf(d.y,0.0)).length()
+	return outside+minf(maxf(d.x,d.y),0.0)-PLAYER_RADIUS
+
+func can_step(from: Vector2,to: Vector2) -> bool:
+	for obstacle in obstacles:
+		if obstacle.delivery and int(farm.delivered_seeds)+int(farm.delivered_feed)==0:
+			continue
+		var clearance := obstacle_clearance(to,obstacle)
+		if clearance<0.0:
+			# Allow escape if a parcel appears under the character.
+			if clearance<=obstacle_clearance(from,obstacle)+.00001:
+				return false
+	return true
+
+func move_on_ground(from: Vector2,motion: Vector2) -> Vector2:
+	# Small steps prevent tunneling; independent axes allow wall sliding.
+	var count := maxi(1,ceili(motion.length()/.055))
+	var step := motion/float(count)
+	var pos := from
+	var limit := float(farm.MAP_SIZE)-PLAYER_RADIUS
+	for i in range(count):
+		var dest := (pos+step).clamp(Vector2.ONE*PLAYER_RADIUS,Vector2.ONE*limit)
+		if can_step(pos,dest):
+			pos=dest
+			continue
+		var x_step := Vector2(dest.x,pos.y)
+		if can_step(pos,x_step):
+			pos=x_step
+		var y_step := Vector2(pos.x,dest.y)
+		if can_step(pos,y_step):
+			pos=y_step
+	return pos
+
 var rooster: Node3D
 var chicks: Array[Node3D] = []
 var eggs_display: Array[Node3D] = []
@@ -188,6 +239,8 @@ func build_ground() -> void:
 
 func build_house() -> void:
 	var home := group(self,Vector3(2.3,0,2.2))
+	obstacle_ellipse(Vector2(2.3,2.2),Vector2(1.86,1.61))
+	obstacle_ellipse(Vector2(2.3,3.55),Vector2(1.40,.43))
 	ball(home,Vector3(0,.62,0),Vector3(3.9,2.5,3.4),"#719648")
 	ball(home,Vector3(0,.80,-.08),Vector3(3.7,2.25,3.35),"#a3c16b")
 	# The front wall and round timber door face the camera.
@@ -227,6 +280,7 @@ func build_house() -> void:
 
 func build_pond() -> void:
 	var pond := group(self,Vector3(2.1,0,8.0))
+	obstacle_ellipse(Vector2(2.1,8.0),Vector2(1.36,1.06))
 	ball(pond,Vector3(0,.035,0),Vector3(2.65,.18,2.05),"#a9b191")
 	pond_surface=ball(pond,Vector3(0,.10,0),Vector3(2.45,.12,1.86),"#69b2b5")
 	var water := material("#69b2b5")
@@ -247,6 +301,7 @@ func build_pond() -> void:
 
 func build_tree(at: Vector3) -> void:
 	var root := group(self,at)
+	obstacle_ellipse(Vector2(at.x,at.z),Vector2(.16,.16))
 	cylinder(root,Vector3(0,.67,0),Vector3(.29,1.34,.29),"#805637")
 	rod(root,Vector3(0,.65,0),Vector3(.45,1.42,.12),.10,"#916943")
 	rod(root,Vector3(0,.75,0),Vector3(-.43,1.42,-.15),.085,"#916943")
@@ -261,6 +316,8 @@ func build_tree(at: Vector3) -> void:
 
 func build_coop() -> void:
 	var coop := group(self,Vector3(8.1,0,7.55))
+	obstacle_box(Vector2(8.1,7.55),Vector2(.65,.55))
+	obstacle_box(Vector2(8.1,8.51),Vector2(.24,.43))
 	for x in [-.46,.46]:
 		for z in [-.32,.32]:
 			box(coop,Vector3(x,.22,z),Vector3(.11,.44,.11),"#765036")
@@ -291,6 +348,8 @@ func build_coop() -> void:
 
 func build_economy_stations() -> void:
 	var mail := group(self,Vector3(3.8,0,4.2))
+	obstacle_box(Vector2(3.8,4.2),Vector2(.29,.20))
+	obstacle_box(Vector2(4.19,4.26),Vector2(.15,.15),true)
 	box(mail,Vector3(0,.41,0),Vector3(.16,.82,.16),"#8e653e")
 	box(mail,Vector3(0,.82,0),Vector3(.55,.35,.37),"#547b58")
 	var roof_a := box(mail,Vector3(-.14,1.03,0),Vector3(.36,.09,.46),"#b47749")
@@ -302,6 +361,7 @@ func build_economy_stations() -> void:
 	box(delivery_display,Vector3.ZERO,Vector3(.30,.26,.30),"#d8b27b")
 	box(delivery_display,Vector3(0,.02,0),Vector3(.07,.28,.31),"#8f6945")
 	var shipping := group(self,Vector3(5.5,0,7.6))
+	obstacle_box(Vector2(5.5,7.6),Vector2(.38,.34))
 	box(shipping,Vector3(0,.14,0),Vector3(.71,.28,.62),"#b88d5a")
 	for side in [-1,1]:
 		var k := float(side)
