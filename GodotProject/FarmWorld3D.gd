@@ -24,8 +24,8 @@ var box_mesh: BoxMesh
 var cylinder_mesh: CylinderMesh
 var cone_mesh: CylinderMesh
 var camera_initialized := false
-const CAMERA_OFFSETS := [Vector3(13,15,13),Vector3(14,7.5,14),Vector3(5,22,5)]
-const CAMERA_ZOOMS := [1.0,.76,1.18]
+const CAMERA_OFFSETS := [Vector3(13,15,13),Vector3(0,15,18.384776),Vector3(14,7.5,14),Vector3(5,22,5)]
+const CAMERA_ZOOMS := [1.0,1.0,.76,1.18]
 var active_camera_offset := Vector3(13,15,13)
 var daylight: DirectionalLight3D
 var farm_environment: Environment
@@ -1346,7 +1346,7 @@ func update_scene(delta: float) -> void:
 	var desired_size := base_size*float(CAMERA_ZOOMS[view])
 	var focus := Vector3(uv.x,.4,uv.y)
 	var blend := 1-exp(-7*maxf(delta,.016))
-	# Keep the same compass orientation in all views. Smoothly change pitch and zoom.
+	# Smoothly change camera orientation, pitch and zoom.
 	if not camera_initialized:
 		active_camera_offset=desired_offset
 		camera.size=desired_size
@@ -1364,7 +1364,9 @@ func screen_move_direction(move: Vector2) -> Vector2:
 	var classic_sine := 15.0/Vector3(13,15,13).length()
 	var pitch_sine := active_camera_offset.y/maxf(.001,active_camera_offset.length())
 	var slope := maxf(.18,(24.0/39.0)*pitch_sine/classic_sine)
-	return Vector2(move.x+move.y/slope,move.y/slope-move.x).normalized()
+	var down := Vector2(active_camera_offset.x,active_camera_offset.z).normalized()
+	var right := Vector2(down.y,-down.x)
+	return (right*move.x+down*(move.y/slope)).normalized()
 
 func screen_to_grid(pt: Vector2) -> Vector2:
 	var origin := camera.project_ray_origin(pt)
