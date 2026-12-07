@@ -1707,6 +1707,8 @@ func _draw() -> void:
 	draw_rect(phase_rect,Color("#293b56") if phase=="Night" else Color("#47533b"))
 	icon_at(phase_icon,phase_rect.position+Vector2(12,11)*ui,19*ui)
 	draw_string(font,phase_rect.position+Vector2(25,15)*ui,phase,HORIZONTAL_ALIGNMENT_LEFT,73*ui,int(12*ui),phase_color)
+	var release_label := "Alpha "+str(ProjectSettings.get_setting("application/config/version","0.4.0"))
+	draw_string(font,Vector2(screen.x-111*ui,37*ui),release_label,HORIZONTAL_ALIGNMENT_RIGHT,103*ui,int(10*ui),Color("#c8d6ba"))
 	if menu<0 and ((day_elapsed>=EVENING_AT and day_elapsed<EVENING_AT+5.0) or (day_elapsed>=NIGHT_AT and day_elapsed<NIGHT_AT+5.0)):
 		var banner := "Evening - birds return to the coop" if phase=="Evening" else "Night - the flock is resting"
 		var banner_w := minf(screen.x-20*ui,320*ui)
