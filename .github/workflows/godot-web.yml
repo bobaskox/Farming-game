@@ -552,6 +552,60 @@ jobs:
               check(field_farm.menu==0 and field_farm.use_finger==field_farm.NO_USE_FINGER, "Stations still open without repeat")
               field_farm.release(11)
               field_farm.queue_free()
+              await process_frame
+              var trade_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(trade_farm)
+              trade_farm.gold=300
+              trade_farm.open_menu(trade_farm.ORDER_SEEDS_MENU)
+              trade_farm.quantity=3
+              trade_farm.menu_action(10)
+              trade_farm.menu_action(13)
+              trade_farm.menu_action(11)
+              trade_farm.order_pig()
+              trade_farm.order_bird(0)
+              check(trade_farm.pending_order_value()==75 and trade_farm.gold==225, "Order summary matches payment")
+              trade_farm.open_menu(trade_farm.ORDER_CANCEL_MENU)
+              trade_farm.quantity=99
+              trade_farm.menu_action(170)
+              trade_farm.menu_action(176)
+              check(trade_farm.ordered_seeds==0 and trade_farm.ordered_pigs==0 and trade_farm.gold==261 and trade_farm.pending_order_value()==39, "Refund and release reserved pig space")
+              trade_farm.menu_action(176)
+              check(trade_farm.gold==261, "Cannot refund twice")
+              trade_farm.carrots=12
+              trade_farm.wheat=8
+              trade_farm.truffles=2
+              trade_farm.egg_stock[2]=5
+              trade_farm.eggs=5
+              trade_farm.quantity=12
+              trade_farm.menu_action(20)
+              trade_farm.menu_action(23)
+              trade_farm.menu_action(138)
+              trade_farm.menu_action(92)
+              check(trade_farm.shipment_value()==146, "All four goods and graded eggs valued")
+              trade_farm.scene_3d.update_trade_displays()
+              for category in trade_farm.scene_3d.shipment_groups:
+                  check(category.get_child(0).visible, "Packed product category displayed")
+              check(trade_farm.scene_3d.shipment_groups[0].get_child(1).visible and not trade_farm.scene_3d.shipment_groups[0].get_child(2).visible, "Shipment count changes crate visuals")
+              trade_farm.withdraw_shipment(0,2)
+              trade_farm.withdraw_shipment(5,2)
+              check(trade_farm.carrots==2 and trade_farm.egg_stock[2]==2 and trade_farm.eggs==2 and trade_farm.shipment_value()==124, "Withdraw product and preserve egg grade")
+              trade_farm.next_day()
+              trade_farm.scene_3d.update_trade_displays()
+              check(trade_farm.cash_due==124 and trade_farm.shipment_value()==0 and trade_farm.pending_order_value()==0, "Dawn settles trade once")
+              check(trade_farm.delivered_wheat_seeds==3 and trade_farm.delivered_feed==3 and trade_farm.hens==5, "Remaining supplies and animal arrive")
+              check(trade_farm.scene_3d.delivery_display.visible and trade_farm.scene_3d.merchant_cart.visible, "Morning merchant and delivered goods visible")
+              check(trade_farm.scene_3d.merchant_cart.find_child("MiniaturePony",true,false)!=null and trade_farm.scene_3d.merchant_cart.find_child("HobbitMerchant",true,false)!=null and trade_farm.scene_3d.merchant_wheels.size()==4, "Open cart driver and pony built")
+              trade_farm.menu_action(12)
+              trade_farm.menu_action(22)
+              trade_farm.scene_3d.update_trade_displays()
+              check(trade_farm.gold==385 and not trade_farm.scene_3d.delivery_display.visible and trade_farm.scene_3d.merchant_cart.visible, "Collect immediately without waiting for merchant animation")
+              trade_farm.day_elapsed=21.0
+              trade_farm.scene_3d.update_trade_displays()
+              check(not trade_farm.scene_3d.merchant_cart.visible, "Merchant leaves after cosmetic visit")
+              for m in [0,1,trade_farm.ORDER_SEEDS_MENU,trade_farm.ORDER_SUPPLIES_MENU,trade_farm.ORDER_DELIVERIES_MENU,trade_farm.ORDER_SUMMARY_MENU,trade_farm.ORDER_CANCEL_MENU,trade_farm.SHIP_ADD_MENU,trade_farm.SHIP_REMOVE_MENU,trade_farm.SHIP_REMOVE_EGGS_MENU]:
+                  trade_farm.open_menu(m)
+                  await process_frame
+              trade_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
