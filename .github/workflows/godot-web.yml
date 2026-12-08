@@ -687,6 +687,73 @@ jobs:
               menu_farm.open_menu(0)
               check(menu_farm.menu_content_page==0,"New menu resets content pagination")
               menu_farm.queue_free()
+              await process_frame
+              var audit = load("res://Farm.tscn").instantiate()
+              root.add_child(audit)
+              var path := "user://greenhill-audit-test.save"
+              for suffix in ["",".bak",".tmp"]:
+                  if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+              audit.gold=123
+              audit.camera_mode=2
+              audit.player=Vector2(7.5,7.15)
+              audit.pig_data[1].name="Pip"
+              audit.pig_data[1].custom_name=true
+              audit.hen_data[0].trust=6
+              audit.apply_tool(0,0)
+              audit.apply_tool(0,1)
+              audit.ordered_feed=3
+              audit.egg_stock[1]=2
+              audit.eggs=2
+              audit.toggle_animal_sale(2,0)
+              check(audit.validate_state(audit.snapshot_state()),"Live save state passes validation")
+              check(audit.write_save(path),"Write local versioned save")
+              audit.gold=222
+              check(audit.write_save(path),"Replace save with backup")
+              var saved: Dictionary=audit.read_save(path)
+              check(not saved.is_empty() and saved.get("gold")==222,"Read latest save")
+              audit.gold=0
+              audit.camera_mode=0
+              audit.player=Vector2.ZERO
+              check(audit.restore_state(saved),"Load save and rebuild world")
+              check(audit.gold==222 and audit.camera_mode==2 and audit.player==Vector2(7.5,7.15) and audit.pig_data[1].name=="Pip" and audit.hen_data[0].trust==6 and audit.plots[0].wet and audit.ordered_feed==3 and audit.egg_stock[1]==2 and audit.animal_sale_value()==12,"Save preserves economy, crop, animals, camera, pending trade and player position")
+              var corrupt := FileAccess.open(path,FileAccess.WRITE)
+              corrupt.store_var({"schema":999},false)
+              corrupt.close()
+              var backup: Dictionary=audit.read_save(path)
+              check(not backup.is_empty() and backup.get("gold")==123,"Reject unknown schema and recover backup")
+              var broken: Dictionary=saved.duplicate(true)
+              broken.gold=-1
+              check(not audit.validate_state(broken),"Reject invalid money")
+              for suffix in ["",".bak",".tmp"]:
+                  if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+              audit.start_new_session()
+              check(audit.day==1 and audit.gold==20 and audit.seeds==12 and audit.pig_data[0].name=="Ania" and audit.animal_sale_count()==0,"New session resets farm safely")
+              audit.gold=0
+              audit.seeds=0
+              check(audit.recovery_available(),"Emergency seeds when all income options exhausted")
+              audit.request_recovery()
+              check(audit.seeds==3 and not audit.recovery_available(),"Recovery is limited and cannot be repeatedly claimed")
+              audit.request_recovery()
+              check(audit.seeds==3,"No duplicate recovery seeds")
+              audit.next_day()
+              audit.scene_3d.update_trade_displays()
+              check(not audit.scene_3d.merchant_cart.visible,"No merchant when no trade")
+              var stopped: Vector2=audit.scene_3d.move_on_ground(Vector2(5.65,10.2),Vector2(1.0,0))
+              check(stopped.x<6.0,"Chicken side fence blocks the farmer")
+              var gate_walk: Vector2=audit.scene_3d.move_on_ground(Vector2(8.1,12.0),Vector2(0,-1.0))
+              check(gate_walk.distance_to(Vector2(8.1,11.0))<.05,"Chicken gate stays open")
+              audit.open_menu(3)
+              audit.menu_action(242)
+              check(audit.husbandry_tab==1,"Livestock Animals tab")
+              audit.menu_action(243)
+              check(audit.husbandry_tab==2,"Livestock Products tab")
+              audit.graphics_quality=0
+              audit.apply_settings()
+              check(not audit.scene_3d.daylight.shadow_enabled,"Low graphics setting disables shadows")
+              audit.graphics_quality=1
+              audit.apply_settings()
+              check(audit.scene_3d.daylight.shadow_enabled,"Standard graphics restores shadows")
+              audit.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
@@ -726,17 +793,34 @@ jobs:
               const page = await browser.newPage({viewport:{width:420,height:800}});
               const errors = [];
               let ready = false;
+              let session = '';
               page.on('console', m => {
                 const value = m.text();
                 console.log('BROWSER', m.type(), value);
                 if (value.includes('FARM_READY')) ready = true;
+                if (value.includes('FARM_SESSION_READY')) session = value;
                 if (/SCRIPT ERROR|Parse Error|Failed to load script/.test(value)) errors.push(value);
               });
               page.on('pageerror', e => { console.log('PAGE ERROR', e.message); errors.push(e.message); });
               await page.goto('http://127.0.0.1:8765/godot/', {waitUntil:'domcontentloaded'});
               for (let i=0; i<90 && !ready && !errors.length; i++) await page.waitForTimeout(1000);
               if (!ready) throw new Error('Farm did not initialize: ' + await page.locator('body').innerText());
-              await page.waitForTimeout(2000);
+              await page.waitForTimeout(1500);
+              await page.locator('canvas').focus();
+              await page.keyboard.press('Enter');
+              for (let i=0; i<20 && !session && !errors.length; i++) await page.waitForTimeout(500);
+              if (!session.includes('NEW')) throw new Error('New game did not start: '+session);
+              await page.waitForTimeout(5000);
+              ready=false; session='';
+              await page.reload({waitUntil:'domcontentloaded'});
+              for (let i=0; i<90 && !ready && !errors.length; i++) await page.waitForTimeout(1000);
+              if (!ready) throw new Error('Reload did not initialize');
+              await page.waitForTimeout(1500);
+              await page.locator('canvas').focus();
+              await page.keyboard.press('Enter');
+              for (let i=0; i<20 && !session && !errors.length; i++) await page.waitForTimeout(500);
+              if (!session.includes('CONTINUE')) throw new Error('Browser save did not persist across reload: '+session);
+              await page.waitForTimeout(1000);
               if (errors.length) throw new Error(errors.join('\n'));
               console.log('WEB FARM READY');
             } finally { await browser.close(); }
