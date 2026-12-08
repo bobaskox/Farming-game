@@ -1577,21 +1577,31 @@ func icon_at(key: String,center: Vector2,size: float,muted: bool=false) -> void:
 	draw_texture_rect(icon_textures[key],Rect2(center-Vector2.ONE*size*.5,Vector2.ONE*size),false,tint)
 
 func menu_detail_icon(index: int) -> String:
+	# A safe fallback makes new detail rows independent of icon list length.
+	var icons: Array[String]=["hen"]
 	if bird_kind()>=0:
-		return ["pig" if bird_kind()==3 else "hen","sun","heart","grain","water","egg","clock"][mini(index,6)]
-	if menu in [PIG_PEN_MENU,SELL_PIGS_MENU,PIG_BREED_MENU,PIG_FEED_MENU,PIG_PRODUCTS_MENU]: return ["pig","grain","water","coin","clock"][mini(index,4)]
-	if menu==SHIP_EGGS_MENU: return "egg"
-	if menu==MILL_MENU or menu==SOW_MENU: return ["wheat","grain","seed"][mini(index,2)]
-	if menu>=SELL_MENU:
-		return ["hen","coin","clock"][mini(index,2)]
-	match menu:
-		0: return ["coin","clock","parcel"][index]
-		1: return ["carrot","crate","coin"][index]
-		2: return ["sun","moon","clock"][index]
-		3: return ["hen","egg","chick","sun","egg"][mini(index,4)]
-		4: return ["grain","hen","grain","coin"][mini(index,3)]
-		5: return ["water","hen","sun"][index]
-		_: return "hen"
+		icons=["pig" if bird_kind()==3 else "hen","sun","heart","grain","water","egg","clock"]
+	elif menu in [PIG_PEN_MENU,SELL_PIGS_MENU,PIG_BREED_MENU,PIG_FEED_MENU,PIG_PRODUCTS_MENU]:
+		icons=["pig","grain","water","coin","clock"]
+	elif menu in [SHIP_EGGS_MENU,SHIP_REMOVE_EGGS_MENU]:
+		icons=["egg"]
+	elif menu in [MILL_MENU,SOW_MENU]:
+		icons=["wheat","grain","seed"]
+	elif menu in [ORDER_SEEDS_MENU,ORDER_SUPPLIES_MENU,ORDER_DELIVERIES_MENU,ORDER_SUMMARY_MENU,ORDER_CANCEL_MENU]:
+		icons=["coin","parcel","grain","clock"]
+	elif menu in [SHIP_ADD_MENU,SHIP_REMOVE_MENU]:
+		icons=["crate","bag","coin"]
+	elif menu>=SELL_MENU:
+		icons=["hen","coin","clock"]
+	else:
+		match menu:
+			0: icons=["coin","clock","parcel"]
+			1: icons=["coin","carrot","crate","coin"]
+			2: icons=["sun","moon","clock"]
+			3: icons=["hen","egg","chick","sun","egg"]
+			4: icons=["grain","hen","grain","coin"]
+			5: icons=["water","hen","sun"]
+	return icons[clampi(index,0,icons.size()-1)]
 
 func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> void:
 	draw_rect(rect,Color("#d5aa66") if enabled else Color("#526454"))
