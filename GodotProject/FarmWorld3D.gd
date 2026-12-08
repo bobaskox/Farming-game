@@ -122,6 +122,13 @@ var nest_root: Node3D
 var feeder_root: Node3D
 var reserve_grain: Node3D
 var coop_obstacles: Array[Dictionary] = []
+var coop_fence_obstacles: Array[Dictionary]=[]
+var chicken_nav: AStarGrid2D
+var pig_nav: AStarGrid2D
+var pig_wall_blocks: Array[Rect2]=[]
+var chicken_nav_dirty := true
+var pig_nav_dirty := true
+const NAV_STEP := .25
 var feeder_obstacles: Array[Dictionary] = []
 var delivery_display: Node3D
 var shipment_display: Node3D
@@ -176,6 +183,42 @@ func rod(parent: Node3D, a: Vector3,b: Vector3,r: float,color: String) -> MeshIn
 		node.quaternion=Quaternion(Vector3.UP,direction.normalized())
 	return node
 
+func set_quality(level: int) -> void:
+	if is_instance_valid(daylight):
+		daylight.shadow_enabled=level>0
+		daylight.directional_shadow_max_distance=36 if level>0 else 12
+
+# Batch immutable small meshes sharing a shape and material. Keep animated
+# rigs, individual interactive objects, and dirt paths independent.
+func batch_static(parent: Node3D,nodes: Array) -> void:
+	var batches := {}
+	for item in nodes:
+		if not item is MeshInstance3D: continue
+		var node: MeshInstance3D=item
+		if node.mesh==null or node.material_override==null: continue
+		var key := "%d:%d" % [node.mesh.get_instance_id(),node.material_override.get_instance_id()]
+		if not batches.has(key): batches[key]=[]
+		batches[key].append(node)
+	for key in batches:
+		var list: Array=batches[key]
+		if list.size()<2: continue
+		var first: MeshInstance3D=list[0]
+		var multi := MultiMesh.new()
+		multi.transform_format=MultiMesh.TRANSFORM_3D
+		multi.mesh=first.mesh
+		multi.instance_count=list.size()
+		for i in range(list.size()):
+			var instance: MeshInstance3D=list[i]
+			multi.set_instance_transform(i,instance.transform)
+		var merged := MultiMeshInstance3D.new()
+		merged.multimesh=multi
+		merged.material_override=first.material_override
+		merged.cast_shadow=first.cast_shadow
+		parent.add_child(merged)
+		for item in list:
+			parent.remove_child(item)
+			item.queue_free()
+
 func setup(owner_node: Node) -> void:
 	farm=owner_node
 	rng.seed=123
@@ -225,7 +268,10 @@ func setup(owner_node: Node) -> void:
 	camera.current=true
 	camera.near=.1
 	camera.far=80
+	var ground_start := get_child_count()
 	build_ground()
+	var decorations := get_children().slice(ground_start)
+	batch_static(self,decorations)
 	build_house()
 	build_pond()
 	build_coop()
@@ -236,7 +282,7 @@ func setup(owner_node: Node) -> void:
 	# No tall vegetation in or in front of the chicken yard.
 	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2),Vector2(.35,5.1)]:
 		build_tree(Vector3(uv.x,0,uv.y))
-	for i in range(4):
+	for i in range(int(farm.hens)):
 		build_chicken(i)
 	for i in range(int(farm.rooster_count)):
 		build_rooster()
@@ -495,6 +541,7 @@ func replace_group(old: Node3D) -> void:
 func rebuild_coop() -> void:
 	replace_group(coop_root)
 	remove_poultry_obstacles(coop_obstacles)
+	remove_poultry_obstacles(coop_fence_obstacles)
 	build_coop()
 	rebuild_nests()
 
@@ -530,6 +577,95 @@ func pig_trough_position(kind: int) -> Vector2:
 	var at := PIG_FEED_AT if kind==0 else PIG_WATER_AT
 	return Vector2(at.x,at.z)
 
+func build_animal_nav(pig: bool) -> AStarGrid2D:
+	var nav := AStarGrid2D.new()
+	var lower: Vector2
+	var upper: Vector2
+	var blockers: Array[Rect2]=[]
+	if pig:
+		lower=Vector2(pig_pen_center.x-PIG_PEN_HALF_WIDTH+.3,pig_pen_center.z-pig_pen_depth+.3)
+		upper=Vector2(pig_pen_center.x+PIG_PEN_HALF_WIDTH-.3,pig_pen_center.z+pig_pen_depth-.3)
+		blockers.assign(pig_wall_blocks)
+	else:
+		lower=Vector2(6.45,7.05)
+		upper=Vector2(10.2+float(farm.coop_level-1)*1.12,11.15+float(farm.coop_level-1)*1.55)
+		for i in range(int(farm.coop_level)):
+			blockers.append(Rect2(Vector2(8.1+float(i)*1.12-.60,7.0),Vector2(1.20,1.08)))
+		blockers.append(Rect2(Vector2(6.74,8.99),Vector2(.52,.52)))
+		blockers.append(Rect2(Vector2(9.435,9.035),Vector2(.73,.43)))
+		if int(farm.feeder_level)>1:
+			blockers.append(Rect2(Vector2(6.67,8.61),Vector2(.66,.42)))
+	var first := Vector2i(ceili(lower.x/NAV_STEP),ceili(lower.y/NAV_STEP))
+	var last := Vector2i(floori(upper.x/NAV_STEP),floori(upper.y/NAV_STEP))
+	nav.region=Rect2i(first,last-first+Vector2i.ONE)
+	nav.cell_size=Vector2.ONE*NAV_STEP
+	nav.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	nav.update()
+	for y in range(first.y,last.y+1):
+		for x in range(first.x,last.x+1):
+			var id := Vector2i(x,y)
+			var pos := Vector2(id)*NAV_STEP
+			for rect in blockers:
+				if rect.grow(.13 if pig else .07).has_point(pos):
+					nav.set_point_solid(id,true)
+					break
+	return nav
+
+func nearest_nav_cell(nav: AStarGrid2D,at: Vector2) -> Vector2i:
+	var rounded := Vector2i(roundi(at.x/NAV_STEP),roundi(at.y/NAV_STEP))
+	var first := nav.region.position
+	var last := nav.region.end-Vector2i.ONE
+	rounded=rounded.clamp(first,last)
+	if not nav.is_point_solid(rounded): return rounded
+	var best := rounded
+	var best_distance := INF
+	for y in range(maxi(first.y,rounded.y-5),mini(last.y,rounded.y+5)+1):
+		for x in range(maxi(first.x,rounded.x-5),mini(last.x,rounded.x+5)+1):
+			var id := Vector2i(x,y)
+			if nav.is_point_solid(id): continue
+			var distance := (Vector2(id)*NAV_STEP).distance_squared_to(at)
+			if distance<best_distance:
+				best_distance=distance
+				best=id
+	return best
+
+func animal_nav(pig: bool) -> AStarGrid2D:
+	if pig:
+		if pig_nav_dirty or pig_nav==null:
+			pig_nav=build_animal_nav(true)
+			pig_nav_dirty=false
+		return pig_nav
+	if chicken_nav_dirty or chicken_nav==null:
+		chicken_nav=build_animal_nav(false)
+		chicken_nav_dirty=false
+	return chicken_nav
+
+func animal_step(root: Node3D,target: Vector3,speed: float,delta: float,pig: bool) -> Vector3:
+	var planar := Vector3(root.position.x,0,root.position.z)
+	var nav := animal_nav(pig)
+	var start := nearest_nav_cell(nav,Vector2(planar.x,planar.z))
+	var end := nearest_nav_cell(nav,Vector2(target.x,target.z))
+	var cached_end: Vector2i=root.get_meta("nav_end",Vector2i(999,999))
+	var cached_nav: int=root.get_meta("nav_grid",0)
+	var path: Array=root.get_meta("nav_path",[])
+	if cached_end!=end or cached_nav!=nav.get_instance_id() or path.is_empty():
+		path.assign(nav.get_id_path(start,end))
+		root.set_meta("nav_end",end)
+		root.set_meta("nav_grid",nav.get_instance_id())
+	# Move to the first safe waypoint; drop waypoints only after arrival.
+	while not path.is_empty():
+		var cell: Vector2i=path[0]
+		var waypoint := Vector3(float(cell.x)*NAV_STEP,0,float(cell.y)*NAV_STEP)
+		if planar.distance_to(waypoint)>.045:
+			root.set_meta("nav_path",path)
+			return planar.move_toward(waypoint,speed*delta)
+		path.pop_front()
+	root.set_meta("nav_path",path)
+	# Exact interaction positions are retained if their nearest cell is usable.
+	var end_pos := Vector3(float(end.x)*NAV_STEP,0,float(end.y)*NAV_STEP)
+	var dest := target if target.distance_to(end_pos)<.23 else end_pos
+	return planar.move_toward(dest,speed*delta)
+
 func call_destination(kind: int) -> Vector3:
 	var at: Vector2=farm.player
 	if kind==3:
@@ -539,13 +675,15 @@ func call_destination(kind: int) -> Vector3:
 		at.x=clampf(at.x,6.65,10.05+float(farm.coop_level-1)*1.12)
 		at.y=clampf(at.y,9.0,10.95+float(farm.coop_level-1)*1.55)
 	var toward: Vector2=farm.player-at
-	if toward.length()<.65:
-		at.y+=.62 if kind==3 and at.y<pig_pen_center.z+pig_pen_depth-1.2 else (-.62 if kind==3 else .62)
+	if toward.length()<.45:
+		at.y+=.40 if kind==3 and at.y<pig_pen_center.z+pig_pen_depth-1.0 else (-.40 if kind==3 else .40)
 	if kind==3:
 		at.y=clampf(at.y,pig_pen_center.z-pig_pen_depth+1.9,pig_pen_center.z+pig_pen_depth-.50)
 	else:
 		at.y=clampf(at.y,9.0,10.95+float(farm.coop_level-1)*1.55)
-	return Vector3(at.x,0,at.y)
+	var nav := animal_nav(kind==3)
+	var id := nearest_nav_cell(nav,at)
+	return Vector3(float(id.x)*NAV_STEP,0,float(id.y)*NAV_STEP)
 
 func is_called(kind: int,index: int) -> bool:
 	if int(farm.called_id)<0 or int(farm.call_kind)!=kind or float(farm.clock)>float(farm.call_until): return false
@@ -553,6 +691,7 @@ func is_called(kind: int,index: int) -> bool:
 	return not record.is_empty() and int(record.id)==int(farm.called_id)
 
 func build_coop() -> void:
+	chicken_nav_dirty=true
 	coop_root=group(self,Vector3(8.1,0,7.55))
 	var coop := coop_root
 	poultry_obstacle(Vector2(8.1,7.55),Vector2(.65,.55),coop_obstacles)
@@ -600,11 +739,16 @@ func build_coop() -> void:
 		for i in range(ceili(depth/.7)+1):
 			box(coop,Vector3(x,.22,float(i)*depth/float(ceili(depth/.7))),Vector3(.09,.44,.09),"#997348")
 		box(coop,Vector3(x,.22,depth*.5),Vector3(.08,.08,depth),"#b58a54")
+	# Solid player fence segments. The gate is clear on every level.
+	poultry_obstacle(Vector2(8.1+(left+right)*.5,6.75),Vector2(width*.5,.065),coop_fence_obstacles)
+	for x in [left,right]:
+		poultry_obstacle(Vector2(8.1+x,7.55+(depth-.8)*.5),Vector2(.065,(depth+.8)*.5),coop_fence_obstacles)
 	# Front rails with a broad entrance; leave the feeder and water inside.
 	for side in [-1,1]:
 		var outer := left if side<0 else right
 		var inner := -.75 if side<0 else .75
 		var length := absf(outer-inner)
+		poultry_obstacle(Vector2(8.1+(outer+inner)*.5,7.55+depth),Vector2(length*.5,.065),coop_fence_obstacles)
 		for y in [.21,.40]:
 			box(coop,Vector3((outer+inner)*.5,y,depth),Vector3(length,.08,.08),"#b58a54")
 		for x in [outer,inner]:
@@ -625,6 +769,7 @@ func rebuild_nests() -> void:
 			eggs_display.append(ball(nest,Vector3(cos(a)*.15,.22,sin(a)*.13),Vector3(.13,.19,.13),"#fff0d6"))
 
 func rebuild_feeder() -> void:
+	chicken_nav_dirty=true
 	replace_group(feeder_root)
 	remove_poultry_obstacles(feeder_obstacles)
 	feeder_root=group(self,Vector3(7,0,9.25))
@@ -830,20 +975,36 @@ func build_merchant() -> void:
 
 func update_merchant() -> void:
 	if not is_instance_valid(merchant_cart): return
-	# Daily trade settles immediately at dawn. The visit is purely visual.
+	# Only actual trade triggers a visit. Settlement is immediate, animation cosmetic.
 	var elapsed: float=farm.day_elapsed
 	merchant_cart.visible=int(farm.merchant_day)==int(farm.day) and elapsed<20.0
 	if not merchant_cart.visible: return
-	var moving := elapsed<8.0 or elapsed>12.0
-	var x := lerpf(23.0,8.0,clampf(elapsed/8.0,0,1)) if elapsed<12.0 else lerpf(8.0,23.0,clampf((elapsed-12.0)/8.0,0,1))
-	merchant_cart.position=Vector3(x,0,6.5)
-	merchant_cart.rotation.y=-PI*.5 if elapsed<12.0 else PI*.5
-	var walk := elapsed*12.0
+	var moving := elapsed<8.0 or elapsed>11.0
+	var distance := 0.0
+	if elapsed<8.0:
+		merchant_cart.position=Vector3(lerpf(29.5,8.0,elapsed/8.0),0,6.15)
+		merchant_cart.rotation.y=-PI*.5
+		distance=elapsed/8.0*21.5
+	elif elapsed<11.0:
+		merchant_cart.position=Vector3(8.0,0,6.15)
+		merchant_cart.rotation.y=-PI*.5
+		distance=21.5
+	elif elapsed<14.0:
+		var angle := PI*(elapsed-11.0)/3.0
+		merchant_cart.position=Vector3(8.0-sin(angle)*.55,0,6.70-cos(angle)*.55)
+		merchant_cart.rotation.y=-PI*.5+angle
+		distance=21.5+angle*.55
+	else:
+		var t := (elapsed-14.0)/6.0
+		merchant_cart.position=Vector3(lerpf(8.0,29.5,t),0,lerpf(7.25,6.5,clampf(t*5.0,0,1)))
+		merchant_cart.rotation.y=PI*.5
+		distance=21.5+PI*.55+(elapsed-14.0)/6.0*21.5
+	var walk := distance*7.0
 	for i in range(pony_legs.size()):
 		pony_legs[i].rotation.x=sin(walk+float(i%2)*PI+float(i/2)*PI)*.38 if moving else 0.0
 	pony_head.rotation.x=sin(walk*.5)*.045 if moving else .025
 	for wheel in merchant_wheels:
-		wheel.rotation.x=elapsed*5.0 if moving else 40.0
+		wheel.rotation.x=distance/.27
 
 func update_trade_displays() -> void:
 	var deliveries := [int(farm.delivered_seeds),int(farm.delivered_wheat_seeds),int(farm.delivered_feed)]
@@ -897,6 +1058,8 @@ func rebuild_pig_pen() -> void:
 		model.until=0.0
 
 func build_pig_pen() -> void:
+	pig_nav_dirty=true
+	pig_wall_blocks.clear()
 	var start_obstacles := obstacles.size()
 	var level: int=farm.pig_pen_level
 	pig_pen_depth=PIG_PEN_HALF_DEPTH+1.2*float(level-1)
@@ -953,6 +1116,9 @@ func build_pig_pen() -> void:
 	# Feed and drinking troughs, distinct from the chicken stations.
 	var feeder := group(pen,PIG_FEED_AT-pig_pen_center)
 	var water := group(pen,PIG_WATER_AT-pig_pen_center)
+	for at in [PIG_FEED_AT,PIG_WATER_AT]:
+		obstacle_box(Vector2(at.x,at.z),Vector2(.365,.23))
+		pig_wall_blocks.append(Rect2(Vector2(at.x-.365,at.z-.23),Vector2(.73,.46)))
 	for trough in [feeder,water]:
 		box(trough,Vector3(0,.11,0),Vector3(.73,.22,.46),"#94683e")
 		box(trough,Vector3(0,.227,0),Vector3(.62,.018,.35),"#62472f")
@@ -962,6 +1128,8 @@ func build_pig_pen() -> void:
 	if int(farm.pig_feeder_level)>1:
 		var tall := .85 if int(farm.pig_feeder_level)==2 else 1.30
 		var hopper := group(feeder,Vector3(0,0,-.55))
+		obstacle_box(Vector2(PIG_FEED_AT.x,PIG_FEED_AT.z-.55),Vector2(.44,.31))
+		pig_wall_blocks.append(Rect2(Vector2(PIG_FEED_AT.x-.44,PIG_FEED_AT.z-.86),Vector2(.88,.62)))
 		box(hopper,Vector3(0,tall*.5,0),Vector3(.88,tall,.62),"#b48a58")
 		box(hopper,Vector3(0,tall+.04,0),Vector3(.98,.12,.72),"#775539")
 		box(hopper,Vector3(0,tall*.52,.32),Vector3(.37,tall*.75,.04),"#5d482e")
@@ -972,6 +1140,7 @@ func build_pig_pen() -> void:
 	# Low oak-root foraging patch (kept inside the pen).
 	pig_search_at=pig_pen_center+Vector3(1.8,0,-.55)
 	var forage := group(pen,pig_search_at-pig_pen_center)
+	pig_wall_blocks.append(Rect2(Vector2(pig_search_at.x-.13,pig_search_at.z-.48),Vector2(.26,.26)))
 	ball(forage,Vector3(0,.02,0),Vector3(1.18,.04,.95),"#89724f")
 	cylinder(forage,Vector3(0,.21,-.35),Vector3(.26,.42,.26),"#906748")
 	for j in range(4):
@@ -1001,7 +1170,12 @@ func build_pig_shelter(pen: Node3D,at: Vector3,width: float,depth: float) -> voi
 	for i in range(count):
 		var straw := box(shelter,Vector3(-width*.45+float(i)*width*.9/float(count),.13,.06),Vector3(.18,.04,depth*.75),"#dabb76")
 		straw.rotation.y=sin(float(i))*.3
-	obstacle_box(Vector2(pig_pen_center.x+at.x,pig_pen_center.z+at.z),Vector2(width*.5,depth*.5))
+	# Animals may enter the open shelter; only the side/back walls block them.
+	var center := Vector2(pig_pen_center.x+at.x,pig_pen_center.z+at.z)
+	for side in [-1,1]:
+		pig_wall_blocks.append(Rect2(center+Vector2(float(side)*(width*.5-.06)-.06,-depth*.5),Vector2(.12,depth)))
+	pig_wall_blocks.append(Rect2(center+Vector2(-width*.5,-depth*.5),Vector2(width,.12)))
+	obstacle_box(center,Vector2(width*.5,depth*.5))
 
 func build_pig(index: int) -> Dictionary:
 	var root := group(self,pig_pen_center+Vector3(-1.25+float(index%3)*1.25,0,clampf(.55+float(index/3)*.65,-pig_pen_depth+.7,pig_pen_depth-.7)))
@@ -1071,8 +1245,10 @@ func pig_walk(model: Dictionary,target: Vector3,speed: float,delta: float) -> bo
 	if difference.length()<.05:
 		root.position=target
 		return true
-	root.rotation.y=lerp_angle(root.rotation.y,atan2(difference.x,difference.z),minf(1.0,delta*8))
-	root.position=planar.move_toward(target,speed*delta)
+	var step := animal_step(root,target,speed,delta,true)
+	var heading_step := step-planar
+	if heading_step.length()>.001: root.rotation.y=lerp_angle(root.rotation.y,atan2(heading_step.x,heading_step.z),minf(1.0,delta*8))
+	root.position=step
 	for j in range(4):
 		model.feet[j].rotation.x=sin(float(farm.clock)*12.0+float(j%2)*PI+float(j/2)*PI)*.43
 	return root.position.distance_to(target)<.05
@@ -1352,6 +1528,7 @@ func sync_bed(i: int) -> void:
 						for side in [-1,1]:
 							var kernel := ball(root,at+Vector3(float(side)*.023,h-.045+float(k)*.038,0),Vector3(.044,.075,.045),head_color)
 							kernel.rotation_degrees.z=-float(side)*28
+		batch_static(root,root.get_children())
 		return
 	for x in [-.24,.24]:
 		for z in [-.24,.24]:
@@ -1364,6 +1541,7 @@ func sync_bed(i: int) -> void:
 				leaf.rotation_degrees=Vector3(sin(a)*35,0,-cos(a)*35)
 			if age==2:
 				cone(root,at+Vector3(0,.025,0),Vector3(.13,.21,.13),"#e98a3b").rotation_degrees.z=180
+	batch_static(root,root.get_children())
 
 func build_farmer() -> void:
 	farmer=group(self)
@@ -1465,8 +1643,9 @@ func walk_bird(bird: Node3D,target: Vector3,speed: float,delta: float) -> bool:
 	if difference.length()<.06:
 		bird.position=target
 		return true
-	bird.rotation.y=lerp_angle(bird.rotation.y,atan2(difference.x,difference.z),minf(1.0,delta*10))
-	var step := planar.move_toward(target,speed*delta)
+	var step := animal_step(bird,target,speed,delta,false)
+	var heading_step := step-planar
+	if heading_step.length()>.001: bird.rotation.y=lerp_angle(bird.rotation.y,atan2(heading_step.x,heading_step.z),minf(1.0,delta*10))
 	bird.position=step+Vector3(0,absf(sin(float(farm.clock)*19))* .022,0)
 	var rig: Dictionary=bird.get_meta("rig")
 	for j in range(2):
@@ -1681,7 +1860,7 @@ func update_bird_care(delta: float) -> void:
 		var heading := destination-planar
 		if heading.length()>.02:
 			bird.rotation.y=lerp_angle(bird.rotation.y,atan2(heading.x,heading.z),minf(1,dt*12))
-		planar=planar.move_toward(destination,speed*dt)
+		planar=animal_step(bird,destination,speed,dt,false)
 		bird.position=planar+Vector3(0,absf(sin(care_elapsed*19))*.035,0)
 		bird.rotation.x=0
 		if planar.distance_to(destination)<.025:
