@@ -832,6 +832,9 @@ jobs:
               await process_frame
               var pet_farm = load("res://Farm.tscn").instantiate()
               root.add_child(pet_farm)
+              # Headless DisplayServer has no real phone viewport. Test touch geometry explicitly.
+              pet_farm.screen=Vector2(420,800)
+              pet_farm.ui=1.0
               var pet_slot := Vector2(pet_farm.screen.x*4.5/6.0,pet_farm.screen.y-20)
               pet_farm.press(pet_slot,5)
               check(pet_farm.mode==pet_farm.PET_MODE and pet_farm.menu==-1,"Pet toolbar selection does not open a menu")
@@ -863,6 +866,35 @@ jobs:
               check(pet_farm.validate_state(pet_farm.snapshot_state()),"Pet tool is valid in a saved game")
               pet_farm.press(Vector2(pet_farm.screen.x*5.5/6.0,pet_farm.screen.y-20),9)
               check(pet_farm.menu==6,"Backpack remains last toolbar slot")
+              pet_farm.close_menu()
+              check(pet_farm.petting_entries(3,true).size()==4 and pet_farm.petting_entries(3,false).size()==3,"Daily poultry list partitions all birds")
+              check(pet_farm.petting_entries(pet_farm.PIG_PEN_MENU,true).size()==1 and pet_farm.petting_entries(pet_farm.PIG_PEN_MENU,false).size()==1,"Daily pig list partitions both pigs")
+              pet_farm.open_menu(3)
+              pet_farm.menu_action(244)
+              check(pet_farm.husbandry_tab==pet_farm.PET_LIST_TAB,"Daily petting tab")
+              root.size=Vector2i(420,800)
+              await process_frame
+              await process_frame
+              var menu_call_found := false
+              for item in pet_farm.menu_buttons:
+                  if int(item.action)==pet_farm.PET_CALL_NEXT: menu_call_found=true
+              check(menu_call_found,"Call next visible on first petting page")
+              pet_farm.menu_action(pet_farm.PET_CALL_BASE+2)
+              check(pet_farm.called_id==pet_farm.hen_data[2].id and pet_farm.menu==-1 and pet_farm.mode==pet_farm.PET_MODE,"Call selected unpetted hen")
+              pet_farm.call_next_animal(3)
+              check(pet_farm.called_id==pet_farm.hen_data[2].id,"Call next keeps outstanding animal")
+              pet_farm.player=Vector2(8,10)
+              pet_farm.scene_3d.animal_node(0,2).position=Vector3(8.7,0,10)
+              pet_farm.interact_or_pet()
+              check(pet_farm.hen_data[2].petted and pet_farm.called_id==-1 and pet_farm.petting_entries(3,true).size()==5,"Called animal gets petted and moves to completed list")
+              pet_farm.press(pet_farm.call_next_rect().get_center(),10)
+              check(pet_farm.called_id==pet_farm.hen_data[3].id,"Call next HUD button selects remaining hen")
+              pet_farm.open_menu(pet_farm.PIG_PEN_MENU)
+              pet_farm.menu_action(244)
+              pet_farm.menu_action(pet_farm.PET_CALL_BASE+3*64+1)
+              check(pet_farm.called_id==pet_farm.pig_data[1].id and pet_farm.pet_call_parent==pet_farm.PIG_PEN_MENU,"Call unpetted pig from list")
+              pet_farm.next_day()
+              check(pet_farm.petting_entries(3,true).is_empty() and pet_farm.petting_entries(pet_farm.PIG_PEN_MENU,true).is_empty(),"Petting lists reset at dawn")
               pet_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
