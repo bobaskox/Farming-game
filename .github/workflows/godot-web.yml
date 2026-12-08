@@ -241,6 +241,8 @@ jobs:
               var crop_farm = load("res://Farm.tscn").instantiate()
               root.add_child(crop_farm)
               crop_farm.gold=20
+              check(crop_farm.wheat_seeds==12 and crop_farm.feed==100 and crop_farm.plots.size()==24 and crop_farm.scene_3d.beds.size()==24,"Expanded starter field and supplies")
+              crop_farm.wheat_seeds=0
               crop_farm.open_menu(0)
               crop_farm.quantity=3
               crop_farm.menu_action(13)
@@ -256,40 +258,54 @@ jobs:
               check(crop_farm.wheat_seeds==2, "Occupied plot cannot consume seed")
               crop_farm.menu_action(96)
               crop_farm.apply_tool(1,0)
-              for i in range(2):
-                  crop_farm.apply_tool(0,1)
-                  crop_farm.apply_tool(1,1)
-                  crop_farm.next_day()
-              check(crop_farm.plots[0].age==2 and crop_farm.plots[1].age==2, "Shared watering with independent growth")
-              crop_farm.apply_tool(0,2)
-              check(crop_farm.wheat==0 and crop_farm.plots[0].age==2, "Immature wheat cannot be harvested")
-              crop_farm.apply_tool(1,2)
-              check(crop_farm.carrots==3 and crop_farm.plots[1].age==-1, "Carrot harvest unchanged")
-              crop_farm.next_day()
-              check(crop_farm.plots[0].age==2, "Unwatered wheat does not grow")
+              crop_farm.manure=2
+              crop_farm.fertilize_plot(0)
               crop_farm.apply_tool(0,1)
+              check(not crop_farm.plots[0].wet and crop_farm.manure==2 and not crop_farm.plot_can_use(0,1) and not crop_farm.plot_can_use(0,3),"Wheat rejects water and fertilizer")
+              crop_farm.fertilize_plot(1)
+              crop_farm.fertilize_plot(1)
+              check(crop_farm.manure==1 and crop_farm.plots[1].fertilized,"Carrot fertilizer once per cycle")
+              crop_farm.apply_tool(2,0)
+              for i in range(5):
+                  crop_farm.apply_tool(1,1)
+                  crop_farm.apply_tool(2,1)
+                  crop_farm.next_day()
+              check(crop_farm.plots[0].age==5 and crop_farm.plots[1].age==5 and crop_farm.plots[2].age==5,"Five nights, no accelerated carrot growth")
+              crop_farm.apply_tool(1,2)
+              crop_farm.apply_tool(0,2)
+              check(crop_farm.carrots==0 and crop_farm.wheat==0,"Immature harvest rejected")
+              crop_farm.next_day()
+              check(crop_farm.plots[0].age==6 and crop_farm.plots[1].age==5 and crop_farm.plots[1].fertilized,"Dry carrots stall, wheat grows without water, fertilizer persists")
+              crop_farm.apply_tool(1,1)
+              crop_farm.apply_tool(2,1)
+              crop_farm.next_day()
+              check(crop_farm.plots[0].age==7 and crop_farm.plots[1].age==6 and crop_farm.plots[2].age==6,"Carrots mature after six watered nights")
+              crop_farm.apply_tool(1,2)
+              check(crop_farm.carrots==5 and crop_farm.plots[1].age==-1 and not crop_farm.plots[1].fertilized,"Fertilized harvest yields five and clears flag")
+              crop_farm.apply_tool(2,2)
+              check(crop_farm.carrots==8,"Unfertilized carrot harvest yields three")
               crop_farm.next_day()
               crop_farm.scene_3d.update_scene(.05)
-              check(crop_farm.plots[0].age==3 and crop_farm.scene_3d.plants[0].get_child_count()>0, "Mature wheat visual")
+              check(crop_farm.plots[0].age==8 and crop_farm.scene_3d.plants[0].get_child_count()>0,"Mature wheat visual after eight nights")
               crop_farm.apply_tool(0,2)
-              check(crop_farm.wheat==4 and crop_farm.plots[0].age==-1, "Harvest four wheat")
+              check(crop_farm.wheat==8 and crop_farm.plots[0].age==-1,"Harvest eight wheat")
               crop_farm.apply_tool(0,2)
-              check(crop_farm.wheat==4, "No repeated harvest")
+              check(crop_farm.wheat==8,"No repeated harvest")
               crop_farm.close_menu()
               crop_farm.player=crop_farm.MILL_POSITION+Vector2(0,.7)
               crop_farm.use_nearby()
               check(crop_farm.menu==crop_farm.MILL_MENU, "Mill reachable")
               var old_feed: int=crop_farm.feed
-              crop_farm.quantity=3
+              crop_farm.quantity=7
               crop_farm.menu_action(95)
-              check(crop_farm.wheat==1 and crop_farm.feed==old_feed+6, "Grind wheat at two portions per unit")
+              check(crop_farm.wheat==1 and crop_farm.feed==old_feed+14, "Grind wheat at two portions per unit")
               crop_farm.open_menu(1)
               crop_farm.menu_action(23)
               check(crop_farm.wheat==0 and crop_farm.shipping_wheat==1, "Ship wheat")
               crop_farm.next_day()
               check(crop_farm.cash_due==2 and crop_farm.shipping_wheat==0, "Wheat sale credited once")
               crop_farm.menu_action(95)
-              check(crop_farm.feed==old_feed+6, "No free feed from empty mill")
+              check(crop_farm.feed==old_feed+14, "No free feed from empty mill")
               crop_farm.open_menu(6)
               await process_frame
               crop_farm.open_menu(0)
@@ -481,7 +497,7 @@ jobs:
               check(breeding_farm.manure==5 and breeding_farm.plots[0].fertilized, "Fertilizer applied once")
               breeding_farm.apply_tool(0,1)
               breeding_farm.next_day()
-              check(breeding_farm.plots[0].age==2 and not breeding_farm.plots[0].fertilized, "Fertilizer gives extra watered growth")
+              check(breeding_farm.plots[0].age==1 and breeding_farm.plots[0].fertilized, "Fertilizer persists and does not accelerate growth")
               check(breeding_farm.pig_trust_price(3)==75 and breeding_farm.pig_trust_price(4)==85 and breeding_farm.pig_trust_price(7)==95 and breeding_farm.pig_trust_price(10)==110, "Trust price tiers")
               breeding_farm.pig_data[0].trust=4
               breeding_farm.pig_data[0].fed=true
@@ -547,7 +563,7 @@ jobs:
               field_farm.mode=2
               check(field_farm.nearest_work_plot()==-1, "Immature crops not selected for harvest")
               for bed in field_farm.plots:
-                  if bed.age>=0: bed.age=2
+                  if bed.age>=0: bed.age=field_farm.CARROT_GROWTH
               field_farm.press(use_pt,10)
               for i in range(85):
                   field_farm._process(.05)
@@ -726,10 +742,36 @@ jobs:
               check(not audit.validate_state(broken),"Reject invalid money")
               for suffix in ["",".bak",".tmp"]:
                   if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+              var legacy: Dictionary=saved.duplicate(true)
+              legacy.plots.resize(12)
+              legacy.plots[0].age=2
+              legacy.plots[0].crop="carrot"
+              legacy.plots[0].fertilized=true
+              legacy.plots[1].age=2
+              legacy.plots[1].crop="wheat"
+              legacy.plots[1].wet=true
+              legacy.plots[1].fertilized=true
+              legacy.feed=8
+              legacy.wheat_seeds=1
+              var migrated: Dictionary=audit.migrate_legacy_state(legacy)
+              check(audit.validate_state(migrated) and migrated.plots.size()==24,"Old 12-plot save migrates to 24 plots")
+              check(migrated.plots[0].age==6 and migrated.plots[0].fertilized and migrated.plots[1].age==5 and not migrated.plots[1].wet and not migrated.plots[1].fertilized,"Legacy crop maturity and fertilizer migrated")
+              check(migrated.gold==222 and migrated.feed==100 and migrated.wheat_seeds==13 and migrated.manure==int(legacy.manure)+1,"Migration preserves money and grants one-time supplies")
+              var legacy_file := FileAccess.open(path,FileAccess.WRITE)
+              legacy_file.store_var({"schema":1,"state":legacy},false)
+              legacy_file.close()
+              var loaded_legacy: Dictionary=audit.read_save(path)
+              check(not loaded_legacy.is_empty() and loaded_legacy.plots.size()==24,"Read schema 1 save through migration")
+              check(audit.restore_state(loaded_legacy) and audit.write_save(path),"Write migrated schema 2 save")
+              var reloaded: Dictionary=audit.read_save(path)
+              check(reloaded.feed==100 and reloaded.wheat_seeds==13,"No duplicate supply grant on reload")
+              for suffix in ["",".bak",".tmp"]:
+                  if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
               audit.start_new_session()
               check(audit.day==1 and audit.gold==20 and audit.seeds==12 and audit.pig_data[0].name=="Ania" and audit.animal_sale_count()==0,"New session resets farm safely")
               audit.gold=0
               audit.seeds=0
+              audit.wheat_seeds=0
               check(audit.recovery_available(),"Emergency seeds when all income options exhausted")
               audit.request_recovery()
               check(audit.seeds==3 and not audit.recovery_available(),"Recovery is limited and cannot be repeatedly claimed")
