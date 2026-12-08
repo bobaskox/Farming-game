@@ -196,6 +196,10 @@ var save_tick := 0.0
 var save_status := ""
 var husbandry_tab := 0
 var save_path := SAVE_PATH
+const PET_MODE := 4
+const BAG_SLOT := 5
+const TOOL_SLOTS := 6
+const PET_RANGE := 1.3
 var mode := 0
 var pending := -1
 var pending_mode := 0
@@ -313,7 +317,7 @@ func validate_state(data: Dictionary) -> bool:
 		if typeof(data[key])!=typeof(initial_state[key]): return false
 	for key in SAVE_INT_FIELDS:
 		if int(data[key])<0: return false
-	if int(data.day)<1 or int(data.camera_mode)>=CAMERA_NAMES.size() or int(data.mode)>3: return false
+	if int(data.day)<1 or int(data.camera_mode)>=CAMERA_NAMES.size() or int(data.mode)>PET_MODE: return false
 	if int(data.coop_level)<1 or int(data.coop_level)>4 or int(data.pig_pen_level)<1 or int(data.pig_pen_level)>4: return false
 	if int(data.feeder_level)<1 or int(data.feeder_level)>3 or int(data.pig_feeder_level)<1 or int(data.pig_feeder_level)>3: return false
 	if int(data.graphics_quality)>1 or int(data.sound_level)>100 or float(data.day_elapsed)<0 or not is_finite(float(data.day_elapsed)): return false
@@ -587,14 +591,14 @@ func press(pt: Vector2,id: int) -> void:
 	if work_index >= 0:
 		return
 	if pt.y > screen.y-56*ui:
-		var b := clampi(int(pt.x/(screen.x/5)),0,4)
-		if b == 4:
+		var b := clampi(int(pt.x/(screen.x/TOOL_SLOTS)),0,TOOL_SLOTS-1)
+		if b == BAG_SLOT:
 			open_menu(6)
 		elif b == 0:
 			open_menu(SOW_MENU)
 		else:
 			mode=b
-			notice="Selected: Fertilizer" if mode==3 else "Selected: "+names[mode]
+			notice="Pet: approach an animal and press PET." if mode==PET_MODE else ("Selected: Fertilizer" if mode==3 else "Selected: "+names[mode])
 		return
 	# Floating stick starts anywhere across the bottom third, outside HUD buttons.
 	if pt.y>=screen.y*2.0/3.0 and pt.y<=screen.y-56*ui and finger==-99:
@@ -647,10 +651,11 @@ func _input(event: InputEvent) -> void:
 			KEY_V:
 				if menu<0: cycle_camera()
 				return
-			KEY_1,KEY_2,KEY_3,KEY_4:
+			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:
 				if menu<0 and work_index<0:
 					mode=int(event.physical_keycode)-KEY_1
 					if mode==0: open_menu(SOW_MENU)
+					elif mode==PET_MODE: notice="Pet: approach an animal and press PET."
 				return
 	if event is InputEventScreenTouch:
 		if event.canceled:
@@ -1306,12 +1311,46 @@ func called_pet_index() -> int:
 	for i in range(records.size()):
 		if int(records[i].id)!=called_id or bool(records[i].petted): continue
 		var animal: Node3D=scene_3d.animal_node(call_kind,i)
-		if is_instance_valid(animal) and animal.visible and player.distance_to(Vector2(animal.position.x,animal.position.z))<=1.3: return i
+		if is_instance_valid(animal) and animal.visible and player.distance_to(Vector2(animal.position.x,animal.position.z))<=PET_RANGE: return i
 	return -1
 
+# Choose the closest visible animal that has not received today's affection.
+# An already-petted animal never blocks a second eligible animal nearby.
+func nearest_pet_target(only_unpetted: bool=true) -> Vector2i:
+	var result := Vector2i(-1,-1)
+	if not is_instance_valid(scene_3d): return result
+	var best := PET_RANGE+.0001
+	for kind in range(4):
+		var records := animal_records(kind)
+		for index in range(records.size()):
+			if only_unpetted and bool(records[index].get("petted",false)): continue
+			var animal: Node3D=scene_3d.animal_node(kind,index)
+			if not is_instance_valid(animal) or not animal.visible: continue
+			var distance := player.distance_to(Vector2(animal.position.x,animal.position.z))
+			if distance<=PET_RANGE and distance<best:
+				best=distance
+				result=Vector2i(kind,index)
+	return result
+
 func interact_or_pet() -> void:
+	if menu>=0 or work_index>=0: return
+	if mode==PET_MODE:
+		use_finger=NO_USE_FINGER
+		var pet := nearest_pet_target()
+		if pet.x>=0:
+			pet_animal(pet.x,pet.y)
+		else:
+			var nearby := nearest_pet_target(false)
+			if nearby.x>=0:
+				notice="Nearby animals have already been petted today."
+			else:
+				# Keep management books, troughs, trade and other stations usable.
+				var chosen := resolve_use_target()
+				if chosen.x>=0: open_menu(chosen.x)
+				else: notice="Move closer to an animal to pet it."
+		return
 	var index := called_pet_index()
-	if index>=0 and work_index<0: pet_animal(call_kind,index)
+	if index>=0: pet_animal(call_kind,index)
 	else: use_nearby()
 
 func call_animal(kind: int,index: int) -> void:
@@ -1328,7 +1367,7 @@ func pet_animal(kind: int,index: int) -> void:
 	var record := bird_record(kind,index)
 	if record.is_empty() or bool(record.petted): return
 	var animal: Node3D=scene_3d.animal_node(kind,index)
-	if not is_instance_valid(animal) or not animal.visible or player.distance_to(Vector2(animal.position.x,animal.position.z))>1.3:
+	if not is_instance_valid(animal) or not animal.visible or player.distance_to(Vector2(animal.position.x,animal.position.z))>PET_RANGE:
 		call_animal(kind,index)
 		return
 	record.petted=true
@@ -2188,7 +2227,7 @@ func draw_menu() -> void:
 			details=["Graphics: %s" % ("Standard" if graphics_quality==1 else "Low (no shadows)"),"Sound: %d%%" % sound_level]
 			rows=[{"text":"Toggle graphics quality","id":235,"ok":true},{"text":"Change sound volume","id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
 		HELP_MENU:
-			details=["Move: WASD / arrows or touch joystick","Interact / pet: E or Space / USE","1-4: tools | B/I: backpack | V: camera","Escape: close menu / pause","Autosave: local browser storage"]
+			details=["Move: WASD / arrows or touch joystick","Interact / pet: E or Space / USE","1-5: tools (5: Pet) | B/I: backpack | V: camera","Escape: close menu / pause","Autosave: local browser storage"]
 			rows=[{"text":"Back","id":234,"ok":true}]
 		0:
 			details=["Gold: %d | Orders arrive tomorrow" % gold,"Pending order value: %d gold" % pending_order_value(),"Deliveries ready: %d items" % (delivered_seeds+delivered_wheat_seeds+delivered_feed)]
@@ -2510,14 +2549,14 @@ func _draw() -> void:
 		draw_circle(stick_center()+joy*37*ui,24*ui,Color("#d5aa66"))
 	draw_circle(use_center(),36*ui,Color("#d5aa66"))
 	icon_at("hand",use_center()+Vector2(0,-8*ui),29*ui,work_index>=0)
-	label_at("..." if work_index>=0 else ("PET" if called_pet_index()>=0 else "USE"),use_center()+Vector2(-13,23)*ui,11,Color("#382a1a"))
-	for i in range(5):
-		var width := screen.x/5
+	label_at("..." if work_index>=0 else ("PET" if mode==PET_MODE or called_pet_index()>=0 else "USE"),use_center()+Vector2(-13,23)*ui,11,Color("#382a1a"))
+	for i in range(TOOL_SLOTS):
+		var width := screen.x/TOOL_SLOTS
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
 		draw_rect(rect,Color("#d5aa66") if i==mode else Color("#304e3a"))
-		var tool_keys := ["wheat_seed" if selected_crop=="wheat" else "carrot_seed","can","carrot","manure","bag"]
+		var tool_keys := ["wheat_seed" if selected_crop=="wheat" else "carrot_seed","can","carrot","manure","heart","bag"]
 		icon_at(tool_keys[i],rect.get_center()-Vector2(0,8*ui),27*ui)
-		var label: String=("Sow wheat" if selected_crop=="wheat" else "Sow carrot") if i==0 else (names[i] if i<3 else ("Fertilize" if i==3 else "Bag"))
+		var label: String=("Sow wheat" if selected_crop=="wheat" else "Sow carrot") if i==0 else (names[i] if i<3 else ("Fertilize" if i==3 else ("Pet" if i==PET_MODE else "Bag")))
 		draw_string(font,Vector2(rect.position.x,rect.position.y+44*ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*ui),Color("#382a1a") if i==mode else Color("#fff2cf"))
 
 	if is_instance_valid(scene_3d):
@@ -2545,6 +2584,13 @@ func _draw() -> void:
 			var at: Vector2=scene_3d.grid_to_screen(scene_3d.pig_trough_position(k))
 			if at.x>0 and at.x<screen.x and at.y>75*ui and at.y<screen.y-150*ui:
 				draw_station_tag("Pig feed" if k==0 else "Pig water",at,"grain" if k==0 else "water")
+		if menu<0 and mode==PET_MODE:
+			var nearest := nearest_pet_target()
+			if nearest.x>=0:
+				var animal: Node3D=scene_3d.animal_node(nearest.x,nearest.y)
+				var at: Vector2=scene_3d.grid_to_screen(Vector2(animal.position.x,animal.position.z))
+				if at.x>0 and at.x<screen.x and at.y>75*ui and at.y<screen.y-100*ui:
+					draw_station_tag("",at,"heart")
 		var pet_bird: Node3D=null
 		if pet_fx>=0 and clock<pet_until:
 			if pet_kind==0 and pet_fx<scene_3d.chickens.size(): pet_bird=scene_3d.chickens[pet_fx]
