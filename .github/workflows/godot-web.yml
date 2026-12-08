@@ -490,6 +490,15 @@ jobs:
               breeding_farm.upgrade_pig_pen()
               breeding_farm.upgrade_pig_feeder()
               check(breeding_farm.pig_capacity()==20 and breeding_farm.pig_feeder_capacity()==112 and is_equal_approx(breeding_farm.scene_3d.pig_pen_depth,6.4), "Maximum enclosure and feeder")
+              var paths: Node3D=breeding_farm.scene_3d.get_node("FarmPaths")
+              check(paths.get_child_count()==10, "Five continuous dirt paths and batched detail meshes")
+              for route in paths.get_children():
+                  check(route is MeshInstance3D and route.mesh.get_surface_count()==1 and route.mesh.get_faces().size()>0, "Path geometry generated")
+              var access: Node3D=breeding_farm.scene_3d.pig_pen_root.get_node("PigAccessPath")
+              var access_mesh: MeshInstance3D=access.get_node("DirtRibbon")
+              var access_bounds: AABB=access_mesh.mesh.get_aabb()
+              check(access_bounds.end.z>20.5 and access_bounds.position.z<14.5, "Expanded pen access follows new gate")
+              check(breeding_farm.scene_3d.move_on_ground(Vector2(4.5,12),Vector2(0,1.5)).distance_to(Vector2(4.5,13.5))<.01, "Paths do not block movement")
               for m in [breeding_farm.PIG_PEN_MENU,breeding_farm.PIG_BREED_MENU,breeding_farm.PIG_FEED_MENU,breeding_farm.PIG_PRODUCTS_MENU,breeding_farm.SELL_PIGS_MENU,breeding_farm.PIG_MENU_BASE,6,1]:
                   breeding_farm.open_menu(m)
                   await process_frame
