@@ -619,6 +619,12 @@ func resolve_use_target() -> Vector2i:
 			distance=d
 			nearest_station=PIG_MENU_BASE+i
 			nearest_plot=-1
+	# A sign or trough remains usable even with animals gathering nearby.
+	for station in [3,4,5]:
+		if player.distance_to(Vector2(STATIONS[station]))<.48: return Vector2i(station,-1)
+	if pen_distance<.48: return Vector2i(PIG_PEN_MENU,-1)
+	for k in range(2):
+		if player.distance_to(scene_3d.pig_trough_position(k))<.48: return Vector2i(PIG_FEED_MENU if k==0 else PIG_WATER_MENU,-1)
 	return Vector2i(nearest_station,nearest_plot)
 
 func use_nearby() -> void:
@@ -970,11 +976,12 @@ func settle_animal_sales() -> void:
 		if i<drunk_roosters: drunk_roosters-=1
 		rooster_count-=1
 		rooster_data.remove_at(i)
-		var model: Dictionary=scene_3d.rooster_models[i]
-		scene_3d.rooster_models.remove_at(i)
-		var bird: Node3D=model.root
-		bird.hide()
-		bird.queue_free()
+		if i<scene_3d.rooster_models.size():
+			var model: Dictionary=scene_3d.rooster_models[i]
+			scene_3d.rooster_models.remove_at(i)
+			var bird: Node3D=model.root
+			bird.hide()
+			bird.queue_free()
 	called_id=-1
 	pet_fx=-1
 
@@ -1763,6 +1770,9 @@ func draw_menu() -> void:
 	if bird_kind()==3 or menu in [PIG_PEN_MENU,SELL_PIGS_MENU,PIG_BREED_MENU,PIG_FEED_MENU,PIG_PRODUCTS_MENU]: title_icon="pig"
 	if menu in [ORDER_SEEDS_MENU,ORDER_SUPPLIES_MENU,ORDER_DELIVERIES_MENU,ORDER_SUMMARY_MENU,ORDER_CANCEL_MENU]: title_icon="mail"
 	if menu in [SHIP_ADD_MENU,SHIP_REMOVE_MENU,SHIP_REMOVE_EGGS_MENU]: title_icon="crate"
+	if menu==PIG_WATER_MENU: title_icon="water"
+	if menu==COOP_PRODUCTS_MENU: title_icon="egg"
+	if menu==ANIMAL_LIST_MENU and animal_group==3: title_icon="pig"
 	icon_at(title_icon,origin+Vector2(25,23)*ui,34*ui)
 	draw_string(font,origin+Vector2(49,30)*ui,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*ui,int(20*ui),Color("#fff2cf"))
 	menu_button(Rect2(origin+Vector2(w-45*ui,7*ui),Vector2(37,34)*ui),"X",-1)
@@ -2065,6 +2075,10 @@ func _draw() -> void:
 					var pos: Vector2=scene_3d.grid_to_screen(Vector2(animal.position.x,animal.position.z))
 					if pos.x>0 and pos.x<screen.x and pos.y>80*ui and pos.y<screen.y-100*ui:
 						draw_station_tag("For sale",pos,"coin")
+		for k in range(2):
+			var at: Vector2=scene_3d.grid_to_screen(scene_3d.pig_trough_position(k))
+			if at.x>0 and at.x<screen.x and at.y>75*ui and at.y<screen.y-150*ui:
+				draw_station_tag("Pig feed" if k==0 else "Pig water",at,"grain" if k==0 else "water")
 		var pet_bird: Node3D=null
 		if pet_fx>=0 and clock<pet_until:
 			if pet_kind==0 and pet_fx<scene_3d.chickens.size(): pet_bird=scene_3d.chickens[pet_fx]
