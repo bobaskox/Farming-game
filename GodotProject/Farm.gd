@@ -705,6 +705,7 @@ func fertilize_plot(index: int) -> void:
 func start_work(index: int,tool: int) -> void:
 	if tool==3:
 		fertilize_plot(index)
+		save_progress()
 		return
 	if work_index>=0:
 		return
@@ -727,8 +728,8 @@ func start_work(index: int,tool: int) -> void:
 	work_duration=[.95,1.35,1.15][tool]
 	work_applied=false
 	work_position=p(Vector2(bed.uv)+Vector2(.5,.5))
-	var direction := work_position-p(player)
-	if direction.length()>2:
+	var direction := Vector2(bed.uv)+Vector2(.5,.5)-player
+	if direction.length()>.05:
 		facing=direction.normalized()
 	target=player
 	pending=-1
@@ -1677,9 +1678,11 @@ func menu_action(action: int) -> void:
 		235:
 			graphics_quality=1-graphics_quality
 			apply_settings()
+			save_progress()
 		236:
 			sound_level=(sound_level+25)%125
 			apply_settings()
+			save_progress()
 		237: request_recovery()
 		238: open_menu(HELP_MENU)
 		239:
@@ -2114,8 +2117,13 @@ func draw_menu() -> void:
 	var qty_needed := menu in [ORDER_SEEDS_MENU,ORDER_SUPPLIES_MENU,ORDER_CANCEL_MENU,SHIP_ADD_MENU,SHIP_REMOVE_MENU,SHIP_REMOVE_EGGS_MENU,SHIP_EGGS_MENU,MILL_MENU]
 	match menu:
 		TITLE_MENU:
-			details=["Alpha "+str(ProjectSettings.get_setting("application/config/version","0.6.0")),"A cozy fantasy farm",save_status if not save_status.is_empty() else ("Local save available" if save_available else "No saved game")]
-			rows=[{"text":"Resume farm","id":240,"ok":session_active},{"text":"Continue saved game","id":230,"ok":save_available},{"text":"New game","id":231,"ok":true},{"text":"Settings","id":233,"ok":true},{"text":"Controls","id":238,"ok":true},{"text":"Save now","id":239,"ok":session_active}]
+			details=[save_status if not save_status.is_empty() else ("Local save available" if save_available else "Welcome to Greenhill Farm")]
+			if session_active: rows.append({"text":"Resume farm","id":240,"ok":true})
+			elif save_available: rows.append({"text":"Continue saved game","id":230,"ok":true})
+			rows.append({"text":"New game","id":231,"ok":true})
+			rows.append({"text":"Settings","id":233,"ok":true})
+			rows.append({"text":"Controls","id":238,"ok":true})
+			if session_active: rows.append({"text":"Save now","id":239,"ok":true})
 		NEW_GAME_MENU:
 			details=["Start over? Your current local save will be replaced."]
 			rows=[{"text":"Start new farm","id":232,"ok":true},{"text":"Cancel","id":234,"ok":true}]
