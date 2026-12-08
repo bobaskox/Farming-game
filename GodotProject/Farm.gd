@@ -129,8 +129,6 @@ const PIG_WATER_MENU := 221
 const ANIMAL_LIST_MENU := 222
 const ANIMAL_GROUP_MENU := 223
 const COOP_PRODUCTS_MENU := 224
-const COOP_TAB_MENU := 229
-const PIG_TAB_MENU := 230
 var animal_group := 0
 var animal_parent := 3
 var called_id := -1
@@ -192,8 +190,6 @@ var save_enabled := false
 var save_tick := 0.0
 var save_status := ""
 var husbandry_tab := 0
-var husbandry_parent := 3
-var tab_menu := -1
 var save_path := SAVE_PATH
 var mode := 0
 var pending := -1
@@ -345,9 +341,26 @@ func validate_state(data: Dictionary) -> bool:
 					protected_count+=1
 					if bool(record.get("for_sale",false)): return false
 	if protected_count!=1 or data.pig_data.size()+data.ordered_pigs+litter_count>PIG_CAPACITIES[data.pig_pen_level-1]: return false
+	if int(data.fed)>int(data.hens) or int(data.drunk_hens)>int(data.hens) or int(data.fed_roosters)>int(data.rooster_count) or int(data.drunk_roosters)>int(data.rooster_count) or int(data.fed_chicks)>data.chick_ages.size() or int(data.drunk_chicks)>data.chick_ages.size(): return false
+	for age in data.chick_ages:
+		if not age is int or age<0 or age>=6: return false
+	for sex in data.chick_male+data.incubating_male:
+		if not sex is bool: return false
+	for remaining in data.incubating:
+		if not remaining is int or remaining<1 or remaining>3: return false
+	for quality in data.incubation_quality:
+		if not quality is int or quality<0 or quality>3: return false
+	var egg_total := 0
+	var packed_total := 0
+	for amount in data.egg_stock: egg_total+=int(amount)
+	for amount in data.egg_shipping: packed_total+=int(amount)
+	if egg_total!=int(data.eggs) or packed_total!=int(data.shipping_eggs): return false
 	if data.nest_records.size()!=data.nest_eggs: return false
+	var fertile_count := 0
 	for record in data.nest_records:
 		if not record is Dictionary or not record.has_all(["quality","fertile"]) or int(record.quality)<0 or int(record.quality)>3: return false
+		if bool(record.fertile): fertile_count+=1
+	if fertile_count!=int(data.fertile_eggs): return false
 	return true
 
 func read_save(path: String) -> Dictionary:
@@ -383,8 +396,9 @@ func write_save(path: String) -> bool:
 
 func save_progress() -> void:
 	if not save_enabled or not session_active or work_index>=0: return
-	save_available=write_save(save_path)
-	save_status="Saved locally" if save_available else "Save failed - try again"
+	var saved := write_save(save_path)
+	save_available=saved or not read_save(save_path).is_empty()
+	save_status="Saved locally" if saved else "Save failed - try again"
 	if OS.has_feature("web") and not OS.is_userfs_persistent():
 		save_status="Browser storage unavailable - progress may be lost"
 	save_tick=0.0
@@ -563,7 +577,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_ESCAPE:
-				if menu==TITLE_MENU and not session_active: return
+				if not session_active and save_enabled:
+					open_menu(TITLE_MENU)
+					return
 				if menu>=0: close_menu()
 				elif work_index<0: open_menu(TITLE_MENU)
 				return
@@ -605,7 +621,9 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	save_tick+=delta
-	if save_tick>=5.0 and work_index<0: save_progress()
+	if save_tick>=5.0 and work_index<0:
+		save_tick=0.0
+		save_progress()
 	clock += dt
 	day_elapsed+=dt
 	if menu>=0:
@@ -622,6 +640,7 @@ func _process(delta: float) -> void:
 		if work_elapsed >= work_duration:
 			work_index=-1
 			work_tool=-1
+			save_progress()
 			# Holding USE repeats only valid nearby crop work; never opens a menu.
 			if use_finger!=NO_USE_FINGER and mode<3 and joy.length()<.12 and not Input.is_action_pressed("ui_left") and not Input.is_action_pressed("ui_right") and not Input.is_action_pressed("ui_up") and not Input.is_action_pressed("ui_down") and not Input.is_physical_key_pressed(KEY_W) and not Input.is_physical_key_pressed(KEY_A) and not Input.is_physical_key_pressed(KEY_S) and not Input.is_physical_key_pressed(KEY_D):
 				var next_plot := nearest_work_plot()
@@ -879,6 +898,7 @@ func open_menu(index: int) -> void:
 
 func close_menu() -> void:
 	menu=-1
+	save_progress()
 	menu_buttons.clear()
 	queue_redraw()
 
@@ -1420,7 +1440,6 @@ func next_day() -> void:
 		return
 	use_finger=NO_USE_FINGER
 	settle_pending_care()
-	settle_pig_care()
 	if feeder_level==1:
 		# Basic bowl cannot hold overnight reserves; return unused grain.
 		feed+=stored_feed
@@ -1641,7 +1660,9 @@ func menu_action(action: int) -> void:
 			if not session_active and save_enabled: open_menu(TITLE_MENU)
 			else: close_menu()
 		230: continue_session()
-		231: open_menu(NEW_GAME_MENU) if save_available else start_new_session()
+		231:
+			if save_available: open_menu(NEW_GAME_MENU)
+			else: start_new_session()
 		232: start_new_session()
 		233: open_menu(SETTINGS_MENU)
 		234: open_menu(TITLE_MENU)
