@@ -388,8 +388,8 @@ func build_ground() -> void:
 	# Short branch to the round front door.
 	build_dirt_path(paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),.89,.019,212,soil,verge)
 	# Meadow walks remain narrow and softly winding.
-	build_dirt_path(paths,PackedVector2Array([Vector2(12.5,6.5),Vector2(12.45,10),Vector2(12.65,13.8),Vector2(12.5,17.5),Vector2(12.32,22),Vector2(12.6,26),Vector2(12.5,29.8)]),1.02,.022,213,soil,verge)
-	build_dirt_path(paths,PackedVector2Array([Vector2(12.5,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),.92,.025,214,soil,verge)
+	build_dirt_path(paths,PackedVector2Array([Vector2(14.55,6.5),Vector2(14.5,10),Vector2(14.7,13.8),Vector2(14.55,17.5),Vector2(14.4,22),Vector2(14.6,26),Vector2(14.55,29.8)]),1.02,.022,213,soil,verge)
+	build_dirt_path(paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),.92,.025,214,soil,verge)
 	for i in range(60):
 		var x := rng.randf_range(-7.6,29.6)
 		var z := rng.randf_range(-7.6,29.6)
@@ -733,18 +733,18 @@ func build_coop() -> void:
 	var width := right-left
 	for i in range(ceili(width/.65)+1):
 		var x := left+width*float(i)/float(ceili(width/.65))
-		box(coop,Vector3(x,.27,-.8),Vector3(.09,.54,.09),"#997348")
+		box(coop,Vector3(x,.27,-.65),Vector3(.09,.54,.09),"#997348")
 	for y in [.23,.42]:
-		box(coop,Vector3((right+left)*.5,y,-.8),Vector3(width,.085,.08),"#b58a54")
+		box(coop,Vector3((right+left)*.5,y,-.65),Vector3(width,.085,.08),"#b58a54")
 	for side in [-1,1]:
 		var x := left if side<0 else right
 		for i in range(ceili(depth/.7)+1):
 			box(coop,Vector3(x,.22,float(i)*depth/float(ceili(depth/.7))),Vector3(.09,.44,.09),"#997348")
-		box(coop,Vector3(x,.22,depth*.5),Vector3(.08,.08,depth),"#b58a54")
+		box(coop,Vector3(x,.22,(depth-.65)*.5),Vector3(.08,.08,depth+.65),"#b58a54")
 	# Solid player fence segments. The gate is clear on every level.
-	poultry_obstacle(Vector2(8.1+(left+right)*.5,6.75),Vector2(width*.5,.065),coop_fence_obstacles)
+	poultry_obstacle(Vector2(8.1+(left+right)*.5,6.90),Vector2(width*.5,.065),coop_fence_obstacles)
 	for x in [left,right]:
-		poultry_obstacle(Vector2(8.1+x,7.55+(depth-.8)*.5),Vector2(.065,(depth+.8)*.5),coop_fence_obstacles)
+		poultry_obstacle(Vector2(8.1+x,7.55+(depth-.65)*.5),Vector2(.065,(depth+.65)*.5),coop_fence_obstacles)
 	# Front rails with a broad entrance; leave the feeder and water inside.
 	for side in [-1,1]:
 		var outer := left if side<0 else right
@@ -756,6 +756,7 @@ func build_coop() -> void:
 		for x in [outer,inner]:
 			box(coop,Vector3(x,.27,depth),Vector3(.10,.54,.10),"#997348")
 	animal_sign(coop,Vector3(-.72,0,1.30),"Coop")
+	batch_static(coop,coop.get_children())
 
 func rebuild_nests() -> void:
 	replace_group(nest_root)
@@ -1892,7 +1893,7 @@ func update_scene(delta: float) -> void:
 	var uv: Vector2=farm.player
 	farmer.position=Vector3(uv.x,0,uv.y)
 	var face: Vector2=farm.facing
-	var direction := Vector2(face.x/39+face.y/24,face.y/24-face.x/39).normalized()
+	var direction := face.normalized()
 	if direction.length()>.01:
 		var goal := atan2(direction.x,direction.y)
 		heading=lerp_angle(heading,goal,1-exp(-16*maxf(delta,.016)))
