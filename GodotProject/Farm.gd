@@ -76,7 +76,7 @@ const MAP_MIN := -8.0
 const MAP_MAX := 30.0
 const MAP_SIZE := MAP_MAX-MAP_MIN
 const STATIONS := [Vector2(3.8,4.2),Vector2(5.5,7.6),Vector2(2.3,4.25),Vector2(8.1,8.85),Vector2(7.0,9.25),Vector2(9.8,9.25)]
-const STATION_NAMES := ["Orders","Shipping","Home","Chicken Coop","Feed","Water"]
+const STATION_NAMES := ["Trading Post","Shipping Station","Home","Chicken Coop","Feed","Water"]
 var carrots := 0
 var eggs := 0
 var feed := 8
@@ -117,6 +117,17 @@ const SELL_HENS := 201
 const SELL_CHICKS := 202
 const SELL_ROOSTERS := 203
 const ORDER_BIRDS := 204
+const ORDER_SEEDS_MENU := 213
+const ORDER_SUPPLIES_MENU := 214
+const ORDER_DELIVERIES_MENU := 215
+const ORDER_SUMMARY_MENU := 216
+const SHIP_ADD_MENU := 217
+const SHIP_REMOVE_MENU := 218
+const SHIP_REMOVE_EGGS_MENU := 219
+const ORDER_CANCEL_MENU := 220
+const ORDER_NAMES := ["Carrot seeds","Wheat seeds","Feed","Hens","Chicks","Roosters","Piglets"]
+const ORDER_PRICES := [2,3,2,24,9,20,30]
+var merchant_day := 0
 var sale_page := 0
 const CHICK_MENU_BASE := 100
 const CHICK_SELL_PRICE := 6
@@ -205,7 +216,7 @@ const ICON_ART := {
 	"clock": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#f8e6bf\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M16 7V16L22 20\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
 }
 const MENU_ICONS := ["mail","crate","bed","hen","grain","water","bag"]
-const ACTION_ICONS := {130:"pig",131:"coin",132:"feed_sack",133:"coin",134:"carrot",135:"bag",136:"manure",137:"truffle",138:"truffle",120:"pig",121:"pig",122:"pig",123:"pig",98:"pig",99:"feed_sack",100:"water",101:"coin",110:"pig",111:"pig",112:"pig",113:"pig",10:"carrot_seed",11:"feed_sack",12:"parcel",13:"wheat_seed",20:"carrot",23:"wheat",95:"quern",96:"carrot_seed",97:"wheat_seed",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
+const ACTION_ICONS := {140:"carrot_seed",141:"feed_sack",142:"parcel",143:"mail",144:"coin",145:"crate",146:"bag",147:"egg",180:"carrot",181:"wheat",182:"truffle",183:"egg",184:"egg",185:"egg",186:"egg",130:"pig",131:"coin",132:"feed_sack",133:"coin",134:"carrot",135:"bag",136:"manure",137:"truffle",138:"truffle",120:"pig",121:"pig",122:"pig",123:"pig",98:"pig",99:"feed_sack",100:"water",101:"coin",110:"pig",111:"pig",112:"pig",113:"pig",10:"carrot_seed",11:"feed_sack",12:"parcel",13:"wheat_seed",20:"carrot",23:"wheat",95:"quern",96:"carrot_seed",97:"wheat_seed",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
 var scene_3d: Node3D
 var names := ["Sow","Water","Harvest"]
@@ -1070,7 +1081,8 @@ func next_day() -> void:
 	delivered_feed+=ordered_feed
 	ordered_seeds=0
 	ordered_feed=0
-	cash_due+=shipping_carrots*5+shipping_wheat*WHEAT_PRICE+egg_value(egg_shipping)+shipping_truffles*TRUFFLE_PRICE
+	cash_due+=shipment_value()
+	merchant_day=day
 	shipping_truffles=0
 	shipping_wheat=0
 	egg_shipping.fill(0)
@@ -1206,7 +1218,69 @@ func sell_bird(index: int) -> void:
 			notice="Rooster sold for 12 gold."
 	sale_page=mini(sale_page,maxi(0,ceili(float(sale_count())/4.0)-1))
 
+func pending_order_counts() -> Array[int]:
+	return [ordered_seeds,ordered_wheat_seeds,ordered_feed,ordered_hens,ordered_chicks,ordered_roosters,ordered_pigs]
+
+func pending_order_value() -> int:
+	var counts := pending_order_counts()
+	var total := 0
+	for i in range(counts.size()): total+=counts[i]*int(ORDER_PRICES[i])
+	return total
+
+func cancel_order(kind: int,amount: int) -> void:
+	var counts := pending_order_counts()
+	if kind<0 or kind>=counts.size(): return
+	var count := mini(maxi(0,amount),counts[kind])
+	if count==0: return
+	match kind:
+		0: ordered_seeds-=count
+		1: ordered_wheat_seeds-=count
+		2: ordered_feed-=count
+		3: ordered_hens-=count
+		4: ordered_chicks-=count
+		5: ordered_roosters-=count
+		6: ordered_pigs-=count
+	var refund := count*int(ORDER_PRICES[kind])
+	gold+=refund
+	notice="Cancelled %d | Refunded %d gold." % [count,refund]
+
+func shipment_value() -> int:
+	return shipping_carrots*5+shipping_wheat*WHEAT_PRICE+egg_value(egg_shipping)+shipping_truffles*TRUFFLE_PRICE
+
+func withdraw_shipment(kind: int,amount: int) -> void:
+	var count := maxi(0,amount)
+	match kind:
+		0:
+			count=mini(count,shipping_carrots)
+			shipping_carrots-=count
+			carrots+=count
+		1:
+			count=mini(count,shipping_wheat)
+			shipping_wheat-=count
+			wheat+=count
+		2:
+			count=mini(count,shipping_truffles)
+			shipping_truffles-=count
+			truffles+=count
+		3,4,5,6:
+			var quality := kind-3
+			count=mini(count,egg_shipping[quality])
+			egg_shipping[quality]-=count
+			egg_stock[quality]+=count
+			shipping_eggs-=count
+			eggs+=count
+		_: return
+	notice="Returned %d products to your bag." % count
+
 func menu_action(action: int) -> void:
+	if action>=170 and action<=176 and menu==ORDER_CANCEL_MENU:
+		cancel_order(action-170,quantity)
+		queue_redraw()
+		return
+	if action>=180 and action<=186 and menu in [SHIP_REMOVE_MENU,SHIP_REMOVE_EGGS_MENU]:
+		withdraw_shipment(action-180,quantity)
+		queue_redraw()
+		return
 	if action>=110 and action<=113 and menu==SELL_PIGS_MENU:
 		sell_pig(sale_page*4+action-110)
 		queue_redraw()
@@ -1260,6 +1334,16 @@ func menu_action(action: int) -> void:
 			wheat-=count
 			shipping_wheat+=count
 			notice="Packed %d wheat." % count
+		140: open_menu(ORDER_SEEDS_MENU)
+		141: open_menu(ORDER_SUPPLIES_MENU)
+		142: open_menu(ORDER_DELIVERIES_MENU)
+		143: open_menu(ORDER_SUMMARY_MENU)
+		144: open_menu(ORDER_CANCEL_MENU)
+		145: open_menu(SHIP_ADD_MENU)
+		146: open_menu(SHIP_REMOVE_MENU)
+		147: open_menu(SHIP_REMOVE_EGGS_MENU)
+		148: open_menu(1)
+		149: open_menu(ORDER_SUMMARY_MENU)
 		21: open_menu(SHIP_EGGS_MENU)
 		98: order_pig()
 		99: refill_pigs()
@@ -1299,7 +1383,7 @@ func menu_action(action: int) -> void:
 			eggs-=count
 			shipping_eggs+=count
 			notice="Packed %d %s eggs." % [count,EGG_NAMES[quality]]
-		94: open_menu(1)
+		94: open_menu(SHIP_ADD_MENU)
 		22:
 			gold+=cash_due
 			cash_due=0
@@ -1568,11 +1652,13 @@ func draw_menu() -> void:
 	elif bird_kind()==3:
 		title=str(bird_record(3,bird_index()).get("name","Pig"))
 	elif menu>=SELL_MENU:
-		title={PIG_PEN_MENU:"Pig Pen",SELL_PIGS_MENU:"Sell pigs",PIG_BREED_MENU:"Breed pigs",PIG_FEED_MENU:"Pig feed",PIG_PRODUCTS_MENU:"Pig products",SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order animals",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Hand Quern",SOW_MENU:"Choose seeds"}.get(menu,"Birds")
+		title={PIG_PEN_MENU:"Pig Pen",SELL_PIGS_MENU:"Sell pigs",PIG_BREED_MENU:"Breed pigs",PIG_FEED_MENU:"Pig feed",PIG_PRODUCTS_MENU:"Pig products",SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order animals",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Hand Quern",SOW_MENU:"Choose seeds",ORDER_SEEDS_MENU:"Order seeds",ORDER_SUPPLIES_MENU:"Animal supplies",ORDER_DELIVERIES_MENU:"Deliveries",ORDER_SUMMARY_MENU:"Order summary",ORDER_CANCEL_MENU:"Cancel orders",SHIP_ADD_MENU:"Add products",SHIP_REMOVE_MENU:"Remove products",SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(menu,"Birds")
 	elif bird_kind()>=0:
 		title=str(bird_record(bird_kind(),bird_index()).get("name","Bird"))
 	var title_icon: String=MENU_ICONS[menu] if menu<7 else ("chick" if bird_kind()==1 else ("egg" if menu==SHIP_EGGS_MENU else ("quern" if menu==MILL_MENU else ("carrot_seed" if menu==SOW_MENU else "hen"))))
 	if bird_kind()==3 or menu in [PIG_PEN_MENU,SELL_PIGS_MENU,PIG_BREED_MENU,PIG_FEED_MENU,PIG_PRODUCTS_MENU]: title_icon="pig"
+	if menu in [ORDER_SEEDS_MENU,ORDER_SUPPLIES_MENU,ORDER_DELIVERIES_MENU,ORDER_SUMMARY_MENU,ORDER_CANCEL_MENU]: title_icon="mail"
+	if menu in [SHIP_ADD_MENU,SHIP_REMOVE_MENU,SHIP_REMOVE_EGGS_MENU]: title_icon="crate"
 	icon_at(title_icon,origin+Vector2(25,23)*ui,34*ui)
 	draw_string(font,origin+Vector2(49,30)*ui,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*ui,int(20*ui),Color("#fff2cf"))
 	menu_button(Rect2(origin+Vector2(w-45*ui,7*ui),Vector2(37,34)*ui),"X",-1)
@@ -1581,14 +1667,47 @@ func draw_menu() -> void:
 		return
 	var details: Array[String]=[]
 	var rows: Array[Dictionary]=[]
-	var qty_needed := menu==0 or menu==1 or menu==SHIP_EGGS_MENU or menu==MILL_MENU
+	var qty_needed := menu in [ORDER_SEEDS_MENU,ORDER_SUPPLIES_MENU,ORDER_CANCEL_MENU,SHIP_ADD_MENU,SHIP_REMOVE_MENU,SHIP_REMOVE_EGGS_MENU,SHIP_EGGS_MENU,MILL_MENU]
 	match menu:
 		0:
-			details=["Gold: %d | Orders arrive tomorrow" % gold,"Pending C/W seeds: %d/%d | Feed: %d" % [ordered_seeds,ordered_wheat_seeds,ordered_feed],"Ready C/W seeds: %d/%d | Feed: %d" % [delivered_seeds,delivered_wheat_seeds,delivered_feed]]
-			rows=[{"text":"Order carrot seeds - 2 gold","id":10,"ok":gold>=2},{"text":"Order wheat seeds - 3 gold","id":13,"ok":gold>=3},{"text":"Order feed - 2 gold each","id":11,"ok":gold>=2},{"text":"Collect delivery","id":12,"ok":delivered_seeds+delivered_feed+delivered_wheat_seeds>0},{"text":"Order animals","id":46,"ok":true}]
+			details=["Gold: %d | Orders arrive tomorrow" % gold,"Pending order value: %d gold" % pending_order_value(),"Deliveries ready: %d items" % (delivered_seeds+delivered_wheat_seeds+delivered_feed)]
+			rows=[{"text":"Seeds","id":140,"ok":true},{"text":"Animal supplies","id":141,"ok":true},{"text":"Animals","id":46,"ok":true},{"text":"Deliveries","id":142,"ok":true},{"text":"Order summary","id":143,"ok":true}]
+		ORDER_SEEDS_MENU:
+			details=["Gold: %d" % gold,"Carrot seeds: %d | Wheat seeds: %d" % [seeds,wheat_seeds]]
+			rows=[{"text":"Order carrot seeds - 2 gold","id":10,"ok":gold>=2},{"text":"Order wheat seeds - 3 gold","id":13,"ok":gold>=3},{"text":"Back","id":87,"ok":true}]
+		ORDER_SUPPLIES_MENU:
+			details=["Gold: %d | Feed in bag: %d" % [gold,feed],"Feed ordered: %d" % ordered_feed]
+			rows=[{"text":"Order feed - 2 gold each","id":11,"ok":gold>=2},{"text":"Back","id":87,"ok":true}]
+		ORDER_DELIVERIES_MENU:
+			details=["Carrot seeds: %d" % delivered_seeds,"Wheat seeds: %d" % delivered_wheat_seeds,"Feed portions: %d" % delivered_feed,"Animals arrive directly at their pens."]
+			rows=[{"text":"Collect delivery","id":12,"ok":delivered_seeds+delivered_feed+delivered_wheat_seeds>0},{"text":"Back","id":87,"ok":true}]
+		ORDER_SUMMARY_MENU:
+			var counts := pending_order_counts()
+			details=["Today's orders | %d gold" % pending_order_value()]
+			for k in range(counts.size()):
+				if counts[k]>0: details.append("%s: %d | %d gold" % [ORDER_NAMES[k],counts[k],counts[k]*int(ORDER_PRICES[k])])
+			rows=[{"text":"Cancel pending items","id":144,"ok":pending_order_value()>0},{"text":"Back","id":87,"ok":true}]
+		ORDER_CANCEL_MENU:
+			var counts := pending_order_counts()
+			details=["Choose items to cancel. Full refund."]
+			for k in range(sale_page*4,mini(counts.size(),sale_page*4+4)):
+				if counts[k]>0: rows.append({"text":"%s (%d) - %d gold each" % [ORDER_NAMES[k],counts[k],ORDER_PRICES[k]],"id":170+k,"ok":true})
+			if sale_page==0: rows.append({"text":"Animal orders","id":85,"ok":true})
+			else: rows.append({"text":"Supply orders","id":86,"ok":true})
+			rows.append({"text":"Back to summary","id":149,"ok":true})
 		1:
-			details=["Carrots: %d | Wheat: %d | Eggs: %d" % [carrots,wheat,eggs],"Packed C/W/E: %d/%d/%d" % [shipping_carrots,shipping_wheat,shipping_eggs],"Ready to collect: %d gold" % cash_due]
-			rows=[{"text":"Ship carrots - 5 gold each","id":20,"ok":carrots>0},{"text":"Ship wheat - 2 gold each","id":23,"ok":wheat>0},{"text":"Choose egg quality to ship","id":21,"ok":eggs>0},{"text":"Ship truffles - 20 gold","id":138,"ok":truffles>0},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
+			details=["Today's shipment | %d gold" % shipment_value(),"Carrots: %d | Wheat: %d" % [shipping_carrots,shipping_wheat],"Eggs: %d | Truffles: %d" % [shipping_eggs,shipping_truffles],"Earnings ready: %d gold" % cash_due]
+			rows=[{"text":"Add products","id":145,"ok":true},{"text":"Remove products","id":146,"ok":shipment_value()>0},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
+		SHIP_ADD_MENU:
+			details=["Packed value: %d gold" % shipment_value(),"Choose products from your bag."]
+			rows=[{"text":"Carrots (%d) - 5 gold" % carrots,"id":20,"ok":carrots>0},{"text":"Wheat (%d) - 2 gold" % wheat,"id":23,"ok":wheat>0},{"text":"Eggs (%d) - choose grade" % eggs,"id":21,"ok":eggs>0},{"text":"Truffles (%d) - 20 gold" % truffles,"id":138,"ok":truffles>0},{"text":"Back","id":148,"ok":true}]
+		SHIP_REMOVE_MENU:
+			details=["Return packed products to your bag."]
+			rows=[{"text":"Return carrots (%d)" % shipping_carrots,"id":180,"ok":shipping_carrots>0},{"text":"Return wheat (%d)" % shipping_wheat,"id":181,"ok":shipping_wheat>0},{"text":"Return truffles (%d)" % shipping_truffles,"id":182,"ok":shipping_truffles>0},{"text":"Return eggs (%d)" % shipping_eggs,"id":147,"ok":shipping_eggs>0},{"text":"Back","id":148,"ok":true}]
+		SHIP_REMOVE_EGGS_MENU:
+			details=["Choose egg grade to return."]
+			for k in range(4): rows.append({"text":"%s (%d)" % [EGG_NAMES[k],egg_shipping[k]],"id":183+k,"ok":egg_shipping[k]>0})
+			rows.append({"text":"Back","id":146,"ok":true})
 		PIG_PEN_MENU:
 			details=["Level %d | Places: %d/%d" % [pig_pen_level,pig_reserved_places(),pig_capacity()],"Pigs: %d | Ordered: %d | Reserved births: %d" % [pig_data.size(),ordered_pigs,pig_reserved_places()-pig_data.size()-ordered_pigs],"Fed: %d/%d | Water: %s" % [pig_data.size()-hungry_pigs(),pig_data.size(),"Fresh" if pig_watered else "Empty"]]
 			rows=[{"text":"Feed & feeder upgrades","id":132,"ok":true},{"text":"Fill pig water trough","id":100,"ok":not pig_watered and not pig_data.is_empty()},{"text":"Breed pigs","id":130,"ok":true},{"text":"Sell pigs","id":101,"ok":not pig_data.is_empty()},{"text":"Collect fertilizer / truffles","id":135,"ok":true}]
