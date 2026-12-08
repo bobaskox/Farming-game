@@ -129,6 +129,8 @@ const PIG_WATER_MENU := 221
 const ANIMAL_LIST_MENU := 222
 const ANIMAL_GROUP_MENU := 223
 const COOP_PRODUCTS_MENU := 224
+const COOP_TAB_MENU := 229
+const PIG_TAB_MENU := 230
 var animal_group := 0
 var animal_parent := 3
 var called_id := -1
@@ -171,6 +173,28 @@ var menu_buttons: Array[Dictionary] = []
 var menu_content_page := 0
 var menu_content_pages := 1
 var menu_ui := 1.0
+const TITLE_MENU := 225
+const SETTINGS_MENU := 226
+const NEW_GAME_MENU := 227
+const HELP_MENU := 228
+const SAVE_PATH := "user://greenhill.save"
+const SAVE_SCHEMA := 1
+const SAVE_FIELDS := ["day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop"]
+const SAVE_INT_FIELDS := ["day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level"]
+const SAVE_ARRAY_FIELDS := ["plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
+var relief_day := 0
+var graphics_quality := 1
+var sound_level := 100
+var initial_state: Dictionary={}
+var save_available := false
+var session_active := false
+var save_enabled := false
+var save_tick := 0.0
+var save_status := ""
+var husbandry_tab := 0
+var husbandry_parent := 3
+var tab_menu := -1
+var save_path := SAVE_PATH
 var mode := 0
 var pending := -1
 var pending_mode := 0
@@ -264,12 +288,177 @@ func _ready() -> void:
 	for u in range(5,9):
 		for v in range(3,6):
 			plots.append({"uv":Vector2(u,v),"age":-1,"wet":false,"crop":""})
+	initial_state=snapshot_state()
+	save_enabled=DisplayServer.get_name()!="headless"
+	save_available=not read_save(save_path).is_empty()
+	session_active=not save_enabled
+	rebuild_world()
+	if save_enabled: open_menu(TITLE_MENU)
+	queue_redraw()
+	print("FARM_READY")
+
+func snapshot_state() -> Dictionary:
+	var data := {}
+	for key in SAVE_FIELDS:
+		var value: Variant=get(key)
+		data[key]=value.duplicate(true) if value is Array or value is Dictionary else value
+	return data
+
+func validate_state(data: Dictionary) -> bool:
+	for key in SAVE_FIELDS:
+		if not data.has(key): return false
+		if typeof(data[key])!=typeof(initial_state[key]): return false
+	for key in SAVE_INT_FIELDS:
+		if int(data[key])<0: return false
+	if int(data.day)<1 or int(data.camera_mode)>=CAMERA_NAMES.size() or int(data.mode)>3: return false
+	if int(data.coop_level)<1 or int(data.coop_level)>4 or int(data.pig_pen_level)<1 or int(data.pig_pen_level)>4: return false
+	if int(data.feeder_level)<1 or int(data.feeder_level)>3 or int(data.pig_feeder_level)<1 or int(data.pig_feeder_level)>3: return false
+	if int(data.graphics_quality)>1 or int(data.sound_level)>100 or float(data.day_elapsed)<0 or not is_finite(float(data.day_elapsed)): return false
+	if not data.player.is_finite() or data.player.x<MAP_MIN or data.player.x>MAP_MAX or data.player.y<MAP_MIN or data.player.y>MAP_MAX: return false
+	if str(data.selected_crop) not in ["carrot","wheat"] or data.plots.size()!=initial_state.plots.size(): return false
+	for i in range(data.plots.size()):
+		var bed: Variant=data.plots[i]
+		if not bed is Dictionary or not bed.has_all(["uv","age","wet","crop"]): return false
+		if bed.uv!=initial_state.plots[i].uv or int(bed.age)<-1 or int(bed.age)>3 or str(bed.crop) not in ["","carrot","wheat"]: return false
+	for key in ["egg_stock","egg_shipping"]:
+		if data[key].size()!=4: return false
+		for amount in data[key]:
+			if not amount is int or amount<0: return false
+	if data.hen_data.size()!=data.hens or data.rooster_data.size()!=data.rooster_count or data.chick_data.size()!=data.chick_ages.size() or data.chick_male.size()!=data.chick_ages.size(): return false
+	if data.incubating.size()!=data.incubating_male.size() or data.incubating.size()!=data.incubation_quality.size(): return false
+	if data.hens+data.rooster_count+data.chick_data.size()+data.incubating.size()+data.ordered_hens+data.ordered_chicks+data.ordered_roosters>COOP_CAPACITIES[data.coop_level-1]: return false
+	if data.pig_data.size()+data.ordered_pigs>PIG_CAPACITIES[data.pig_pen_level-1]: return false
+	var seen := {}
+	var protected_count := 0
+	var litter_count := 0
+	for key in ["hen_data","chick_data","rooster_data","pig_data"]:
+		for record in data[key]:
+			if not record is Dictionary or not record.has_all(["id","name","age","trust","petted","custom_name","lifetime_eggs","cared_days"]): return false
+			if int(record.id)<1 or int(record.id)>=int(data.next_bird_id) or seen.has(record.id) or int(record.trust)<0 or int(record.trust)>10: return false
+			seen[record.id]=true
+			if bool(record.get("for_sale",false)) and int(record.get("sale_price",0))<=0: return false
+			if key=="pig_data":
+				if not record.has_all(["male","growth","fed","protected","special_ania","coat","pregnancy","litter","recovery","mother_id","lifetime_piglets","truffle_day"]): return false
+				if int(record.growth)<0 or int(record.growth)>PIG_GROWTH or int(record.coat)<0 or int(record.coat)>3 or int(record.litter)<0 or int(record.litter)>4: return false
+				litter_count+=int(record.litter)
+				if bool(record.protected):
+					protected_count+=1
+					if bool(record.get("for_sale",false)): return false
+	if protected_count!=1 or data.pig_data.size()+data.ordered_pigs+litter_count>PIG_CAPACITIES[data.pig_pen_level-1]: return false
+	if data.nest_records.size()!=data.nest_eggs: return false
+	for record in data.nest_records:
+		if not record is Dictionary or not record.has_all(["quality","fertile"]) or int(record.quality)<0 or int(record.quality)>3: return false
+	return true
+
+func read_save(path: String) -> Dictionary:
+	for candidate in [path,path+".bak"]:
+		if not FileAccess.file_exists(candidate): continue
+		var file := FileAccess.open(candidate,FileAccess.READ)
+		if file==null or file.get_length()>2000000: continue
+		var payload: Variant=file.get_var(false)
+		file.close()
+		if payload is Dictionary and int(payload.get("schema",0))==SAVE_SCHEMA and payload.get("state") is Dictionary:
+			var data: Dictionary=payload.state
+			if validate_state(data): return data
+	return {}
+
+func write_save(path: String) -> bool:
+	if work_index>=0: return false
+	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if file==null: return false
+	file.store_var({"schema":SAVE_SCHEMA,"state":snapshot_state()},false)
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	if error!=OK: return false
+	var absolute := ProjectSettings.globalize_path(path)
+	var backup := absolute+".bak"
+	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(path+".bak"): DirAccess.remove_absolute(backup)
+		if DirAccess.rename_absolute(absolute,backup)!=OK: return false
+	if DirAccess.rename_absolute(absolute+".tmp",absolute)!=OK:
+		if FileAccess.file_exists(path+".bak"): DirAccess.rename_absolute(backup,absolute)
+		return false
+	return true
+
+func save_progress() -> void:
+	if not save_enabled or not session_active or work_index>=0: return
+	save_available=write_save(save_path)
+	save_status="Saved locally" if save_available else "Save failed - try again"
+	if OS.has_feature("web") and not OS.is_userfs_persistent():
+		save_status="Browser storage unavailable - progress may be lost"
+	save_tick=0.0
+
+func restore_state(data: Dictionary) -> bool:
+	if not validate_state(data): return false
+	for key in SAVE_FIELDS:
+		if key in SAVE_ARRAY_FIELDS:
+			var destination: Array=get(key)
+			destination.assign(data[key].duplicate(true))
+		else: set(key,data[key])
+	target=player
+	work_index=-1
+	work_tool=-1
+	work_applied=false
+	called_id=-1
+	pet_fx=-1
+	crow_until=0.0
+	mill_until=0.0
+	joy=Vector2.ZERO
+	finger=-99
+	use_finger=NO_USE_FINGER
+	rebuild_world()
+	return true
+
+func rebuild_world() -> void:
+	if is_instance_valid(scene_3d):
+		remove_child(scene_3d)
+		scene_3d.queue_free()
 	scene_3d=FarmWorldScript.new()
 	add_child(scene_3d)
 	scene_3d.setup(self)
+	apply_settings()
 	update_camera()
-	queue_redraw()
-	print("FARM_READY")
+
+func apply_settings() -> void:
+	var volume := -80.0 if sound_level==0 else linear_to_db(float(sound_level)/100.0)
+	AudioServer.set_bus_volume_db(0,volume)
+	if is_instance_valid(scene_3d): scene_3d.set_quality(graphics_quality)
+
+func start_new_session() -> void:
+	var fresh := initial_state.duplicate(true)
+	fresh.graphics_quality=graphics_quality
+	fresh.sound_level=sound_level
+	restore_state(fresh)
+	session_active=true
+	close_menu()
+	notice="Welcome to Greenhill Farm!"
+	save_progress()
+
+func continue_session() -> void:
+	var data := read_save(save_path)
+	if data.is_empty():
+		notice="No valid save found."
+		save_available=false
+		return
+	if restore_state(data):
+		session_active=true
+		close_menu()
+		notice="Welcome back!"
+		save_progress()
+
+func recovery_available() -> bool:
+	if gold>=2 or seeds>0 or wheat_seeds>0 or carrots>0 or wheat>0 or eggs>0 or truffles>0 or cash_due>0 or shipment_value()>0 or animal_sale_value()>0 or pending_order_value()>0 or delivered_seeds+delivered_wheat_seeds+delivered_feed>0 or relief_day==day: return false
+	for bed in plots:
+		if int(bed.age)>=0: return false
+	return true
+
+func request_recovery() -> void:
+	if not recovery_available(): return
+	seeds+=3
+	relief_day=day
+	notice="The merchant donated 3 carrot seeds. Plant and water them."
+	save_progress()
 
 func p(uv: Vector2) -> Vector2:
 	return Vector2(480+(uv.x-uv.y)*39,114+(uv.x+uv.y)*24)
@@ -319,6 +508,9 @@ func press(pt: Vector2,id: int) -> void:
 				menu_action(int(button.action))
 				return
 		return
+	if Rect2(Vector2(screen.x-116*ui,96*ui),Vector2(108,30)*ui).has_point(pt) and work_index<0:
+		open_menu(TITLE_MENU)
+		return
 	if camera_button_rect().has_point(pt):
 		cycle_camera()
 		return
@@ -327,7 +519,7 @@ func press(pt: Vector2,id: int) -> void:
 			var chosen := resolve_use_target()
 			if chosen.y>=0 and mode<3:
 				use_finger=id
-			use_nearby()
+			interact_or_pet()
 		return
 	if work_index >= 0:
 		return
@@ -359,7 +551,8 @@ func release(id: int) -> void:
 		joy=Vector2.ZERO
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if is_instance_valid(scene_3d): save_progress()
 		use_finger=NO_USE_FINGER
 		finger=-99
 		joy=Vector2.ZERO
@@ -367,6 +560,27 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(rename_dialog) and rename_dialog.visible:
 		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_ESCAPE:
+				if menu==TITLE_MENU and not session_active: return
+				if menu>=0: close_menu()
+				elif work_index<0: open_menu(TITLE_MENU)
+				return
+			KEY_E,KEY_SPACE:
+				if menu<0: interact_or_pet()
+				return
+			KEY_I,KEY_B:
+				if menu<0 and work_index<0: open_menu(6)
+				return
+			KEY_V:
+				if menu<0: cycle_camera()
+				return
+			KEY_1,KEY_2,KEY_3,KEY_4:
+				if menu<0 and work_index<0:
+					mode=int(event.physical_keycode)-KEY_1
+					if mode==0: open_menu(SOW_MENU)
+				return
 	if event is InputEventScreenTouch:
 		if event.canceled:
 			release(event.index)
@@ -387,6 +601,11 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var dt := minf(delta,.05)
+	if menu==TITLE_MENU or menu==NEW_GAME_MENU or menu==SETTINGS_MENU or menu==HELP_MENU:
+		queue_redraw()
+		return
+	save_tick+=delta
+	if save_tick>=5.0 and work_index<0: save_progress()
 	clock += dt
 	day_elapsed+=dt
 	if menu>=0:
@@ -643,6 +862,7 @@ func use_nearby() -> void:
 		notice="No suitable plot or object nearby."
 
 func open_menu(index: int) -> void:
+	if index in [3,PIG_PEN_MENU]: husbandry_tab=0
 	menu_content_page=0
 	menu_content_pages=1
 	use_finger=NO_USE_FINGER
@@ -993,15 +1213,29 @@ func settle_animal_sales() -> void:
 func animal_menu_id(kind: int,index: int) -> int:
 	return int([7,CHICK_MENU_BASE,ROOSTER_MENU_BASE,PIG_MENU_BASE][kind])+index
 
+func called_pet_index() -> int:
+	if called_id<0 or clock>call_until: return -1
+	var records := animal_records(call_kind)
+	for i in range(records.size()):
+		if int(records[i].id)!=called_id or bool(records[i].petted): continue
+		var animal: Node3D=scene_3d.animal_node(call_kind,i)
+		if is_instance_valid(animal) and animal.visible and player.distance_to(Vector2(animal.position.x,animal.position.z))<=1.3: return i
+	return -1
+
+func interact_or_pet() -> void:
+	var index := called_pet_index()
+	if index>=0 and work_index<0: pet_animal(call_kind,index)
+	else: use_nearby()
+
 func call_animal(kind: int,index: int) -> void:
 	var record := bird_record(kind,index)
 	if record.is_empty(): return
 	called_id=int(record.id)
 	call_kind=kind
-	call_until=clock+18.0
+	call_until=clock+40.0
 	call_target=player
 	close_menu()
-	notice="Calling %s. Stay nearby to pet." % record.name
+	notice="Calling %s. Wait inside the pen or near its gate." % record.name
 
 func pet_animal(kind: int,index: int) -> void:
 	var record := bird_record(kind,index)
@@ -1018,6 +1252,7 @@ func pet_animal(kind: int,index: int) -> void:
 	called_id=-1
 	notice="%s feels loved!" % record.name
 	close_menu()
+	save_progress()
 
 func daily_bird_update(record: Dictionary,cared: bool) -> void:
 	record.age=int(record.age)+1
@@ -1193,8 +1428,9 @@ func next_day() -> void:
 	# Resolve unfinished nest visits without delaying sleep.
 	for i in range(hens):
 		lay_hen_egg(i)
-	settle_animal_sales()
+	var trade_today := pending_order_value()>0 or shipment_value()>0 or animal_sale_value()>0
 	update_pigs_at_dawn()
+	settle_animal_sales()
 	day+=1
 	day_elapsed=0.0
 	fertile_laid_today=false
@@ -1210,7 +1446,7 @@ func next_day() -> void:
 	ordered_seeds=0
 	ordered_feed=0
 	cash_due+=shipment_value()
-	merchant_day=day
+	merchant_day=day if trade_today else 0
 	shipping_truffles=0
 	shipping_wheat=0
 	egg_shipping.fill(0)
@@ -1286,6 +1522,7 @@ func next_day() -> void:
 		crow_until=clock+2.2
 		if is_instance_valid(crow_audio):
 			crow_audio.play()
+	save_progress()
 
 
 func order_bird(kind: int) -> void:
@@ -1366,6 +1603,11 @@ func withdraw_shipment(kind: int,amount: int) -> void:
 	notice="Returned %d products to your bag." % count
 
 func menu_action(action: int) -> void:
+	if action in [241,242,243]:
+		husbandry_tab=action-241
+		menu_content_page=0
+		queue_redraw()
+		return
 	if action==-4 or action==-5:
 		menu_content_page=clampi(menu_content_page+(-1 if action==-4 else 1),0,maxi(0,menu_content_pages-1))
 		queue_redraw()
@@ -1395,7 +1637,26 @@ func menu_action(action: int) -> void:
 		queue_redraw()
 		return
 	match action:
-		-1: close_menu()
+		-1:
+			if not session_active and save_enabled: open_menu(TITLE_MENU)
+			else: close_menu()
+		230: continue_session()
+		231: open_menu(NEW_GAME_MENU) if save_available else start_new_session()
+		232: start_new_session()
+		233: open_menu(SETTINGS_MENU)
+		234: open_menu(TITLE_MENU)
+		235:
+			graphics_quality=1-graphics_quality
+			apply_settings()
+		236:
+			sound_level=(sound_level+25)%125
+			apply_settings()
+		237: request_recovery()
+		238: open_menu(HELP_MENU)
+		239:
+			save_progress()
+			notice=save_status
+		240: close_menu()
 		-2: quantity=maxi(1,quantity-1)
 		-3: quantity=mini(99,quantity+1)
 		10,11:
@@ -1802,7 +2063,7 @@ func draw_menu() -> void:
 	elif bird_kind()==3:
 		title=str(bird_record(3,bird_index()).get("name","Pig"))
 	elif menu>=SELL_MENU:
-		title={PIG_PEN_MENU:"Pig Pen",SELL_PIGS_MENU:"Sell pigs",PIG_BREED_MENU:"Breed pigs",PIG_FEED_MENU:"Pig feed",PIG_PRODUCTS_MENU:"Pig products",SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order animals",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Hand Quern",SOW_MENU:"Choose seeds",ORDER_SEEDS_MENU:"Order seeds",ORDER_SUPPLIES_MENU:"Animal supplies",ORDER_DELIVERIES_MENU:"Deliveries",ORDER_SUMMARY_MENU:"Order summary",ORDER_CANCEL_MENU:"Cancel orders",PIG_WATER_MENU:"Pig water",ANIMAL_LIST_MENU:"Animals",ANIMAL_GROUP_MENU:"Choose animals",COOP_PRODUCTS_MENU:"Eggs & incubation",SHIP_ADD_MENU:"Add products",SHIP_REMOVE_MENU:"Remove products",SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(menu,"Birds")
+		title={TITLE_MENU:"Greenhill Farm",SETTINGS_MENU:"Settings",NEW_GAME_MENU:"New game",HELP_MENU:"Controls",PIG_PEN_MENU:"Pig Pen",SELL_PIGS_MENU:"Sell pigs",PIG_BREED_MENU:"Breed pigs",PIG_FEED_MENU:"Pig feed",PIG_PRODUCTS_MENU:"Pig products",SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order animals",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Hand Quern",SOW_MENU:"Choose seeds",ORDER_SEEDS_MENU:"Order seeds",ORDER_SUPPLIES_MENU:"Animal supplies",ORDER_DELIVERIES_MENU:"Deliveries",ORDER_SUMMARY_MENU:"Order summary",ORDER_CANCEL_MENU:"Cancel orders",PIG_WATER_MENU:"Pig water",ANIMAL_LIST_MENU:"Animals",ANIMAL_GROUP_MENU:"Choose animals",COOP_PRODUCTS_MENU:"Eggs & incubation",SHIP_ADD_MENU:"Add products",SHIP_REMOVE_MENU:"Remove products",SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(menu,"Birds")
 	elif bird_kind()>=0:
 		title=str(bird_record(bird_kind(),bird_index()).get("name","Bird"))
 	var title_icon: String=MENU_ICONS[menu] if menu<7 else ("chick" if bird_kind()==1 else ("egg" if menu==SHIP_EGGS_MENU else ("quern" if menu==MILL_MENU else ("carrot_seed" if menu==SOW_MENU else "hen"))))
@@ -1822,9 +2083,22 @@ func draw_menu() -> void:
 	var rows: Array[Dictionary]=[]
 	var qty_needed := menu in [ORDER_SEEDS_MENU,ORDER_SUPPLIES_MENU,ORDER_CANCEL_MENU,SHIP_ADD_MENU,SHIP_REMOVE_MENU,SHIP_REMOVE_EGGS_MENU,SHIP_EGGS_MENU,MILL_MENU]
 	match menu:
+		TITLE_MENU:
+			details=["Alpha "+str(ProjectSettings.get_setting("application/config/version","0.6.0")),"A cozy fantasy farm",save_status if not save_status.is_empty() else ("Local save available" if save_available else "No saved game")]
+			rows=[{"text":"Resume farm","id":240,"ok":session_active},{"text":"Continue saved game","id":230,"ok":save_available},{"text":"New game","id":231,"ok":true},{"text":"Settings","id":233,"ok":true},{"text":"Controls","id":238,"ok":true},{"text":"Save now","id":239,"ok":session_active}]
+		NEW_GAME_MENU:
+			details=["Start over? Your current local save will be replaced."]
+			rows=[{"text":"Start new farm","id":232,"ok":true},{"text":"Cancel","id":234,"ok":true}]
+		SETTINGS_MENU:
+			details=["Graphics: %s" % ("Standard" if graphics_quality==1 else "Low (no shadows)"),"Sound: %d%%" % sound_level]
+			rows=[{"text":"Toggle graphics quality","id":235,"ok":true},{"text":"Change sound volume","id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
+		HELP_MENU:
+			details=["Move: WASD / arrows or touch joystick","Interact / pet: E or Space / USE","1-4: tools | B/I: backpack | V: camera","Escape: close menu / pause","Autosave: local browser storage"]
+			rows=[{"text":"Back","id":234,"ok":true}]
 		0:
 			details=["Gold: %d | Orders arrive tomorrow" % gold,"Pending order value: %d gold" % pending_order_value(),"Deliveries ready: %d items" % (delivered_seeds+delivered_wheat_seeds+delivered_feed)]
 			rows=[{"text":"Seeds","id":140,"ok":true},{"text":"Animal supplies","id":141,"ok":true},{"text":"Animals","id":46,"ok":true},{"text":"Deliveries","id":142,"ok":true},{"text":"Order summary","id":143,"ok":true}]
+			if recovery_available(): rows.append({"text":"Request 3 emergency seeds","id":237,"ok":true})
 		ORDER_SEEDS_MENU:
 			details=["Gold: %d" % gold,"Carrot seeds: %d | Ordered: %d" % [seeds,ordered_seeds],"Wheat seeds: %d | Ordered: %d" % [wheat_seeds,ordered_wheat_seeds]]
 			rows=[{"text":"Order carrot seeds - 2 gold","id":10,"ok":gold>=2},{"text":"Order wheat seeds - 3 gold","id":13,"ok":gold>=3},{"text":"Back","id":87,"ok":true}]
@@ -1988,6 +2262,20 @@ func draw_menu() -> void:
 		if not record.is_empty():
 			if bool(record.get("for_sale",false)): details[0]+=" | For sale"
 			rows.append({"text":"Call to me","id":161,"ok":true})
+	# Persistent husbandry tabs reduce long lists while retaining existing actions.
+	if menu in [3,PIG_PEN_MENU]:
+		var filtered: Array[Dictionary]=[]
+		var care_ids := [150,151,52,132,162,131]
+		var animal_ids := [154,42,155,101,130]
+		var product_ids := [152,135]
+		for row in rows:
+			if int(row.id) in [care_ids,animal_ids,product_ids][husbandry_tab]: filtered.append(row)
+		rows=filtered
+		var tab_w := (w-24*m)/3.0
+		for k in range(3):
+			var rect := Rect2(origin+Vector2(12*m+float(k)*tab_w,47*m),Vector2(tab_w-3*m,34*m))
+			menu_button(rect,["Care","Animals","Products"][k],241+k,true)
+			if k==husbandry_tab: draw_rect(rect,Color("#fff2cf"),false,2)
 	# Build pages of readable blocks. Never compress buttons to fit a crowded menu.
 	var blocks: Array[Dictionary]=[]
 	var detail_size := maxi(15,int(18*m))
@@ -1997,14 +2285,15 @@ func draw_menu() -> void:
 		var hearts := bird_kind()==3 and k==2
 		blocks.append({"kind":"detail","lines":lines,"index":k,"hearts":hearts,"height":maxf(line_h,float(lines.size())*line_h)+(20*m if hearts else 0.0)})
 	if qty_needed:
-		blocks.append({"kind":"qty","height":46*m})
+		pass
 	for row in rows:
 		var button_width := w-24*m
 		var inset := 44*m if ACTION_ICONS.has(int(row.id)) else 14*m
 		var lines := menu_wrap(str(row.text),button_width-inset-8*m,maxi(15,int(19*m)))
 		blocks.append({"kind":"button","row":row,"lines":lines,"height":maxf(44*m,float(lines.size())*24*m+12*m)})
 	var pages: Array[Array]=[[]]
-	var capacity := maxf(45*m,h-50*m-67*m)
+	var top := 88*m if menu in [3,PIG_PEN_MENU] else 50*m
+	var capacity := maxf(45*m,h-top-67*m-(46*m if qty_needed else 0.0))
 	var used := 0.0
 	for block in blocks:
 		var block_h: float=block.height
@@ -2015,7 +2304,12 @@ func draw_menu() -> void:
 		used+=block_h
 	menu_content_pages=pages.size()
 	menu_content_page=clampi(menu_content_page,0,menu_content_pages-1)
-	var y := origin.y+50*m
+	var y := origin.y+top
+	if qty_needed:
+		menu_button(Rect2(Vector2(origin.x+12*m,y+2*m),Vector2(48,39)*m),"-",-2)
+		draw_string(font,Vector2(origin.x+70*m,y+29*m),"Qty: %d" % quantity,HORIZONTAL_ALIGNMENT_LEFT,-1,int(20*m),Color("#fff2cf"))
+		menu_button(Rect2(Vector2(origin.x+w-60*m,y+2*m),Vector2(48,39)*m),"+",-3)
+		y+=46*m
 	for block in pages[menu_content_page]:
 		var bh: float=block.height
 		match str(block.kind):
@@ -2121,7 +2415,7 @@ func _draw() -> void:
 		draw_circle(stick_center()+joy*37*ui,24*ui,Color("#d5aa66"))
 	draw_circle(use_center(),36*ui,Color("#d5aa66"))
 	icon_at("hand",use_center()+Vector2(0,-8*ui),29*ui,work_index>=0)
-	label_at("..." if work_index>=0 else "USE",use_center()+Vector2(-13,23)*ui,11,Color("#382a1a"))
+	label_at("..." if work_index>=0 else ("PET" if called_pet_index()>=0 else "USE"),use_center()+Vector2(-13,23)*ui,11,Color("#382a1a"))
 	for i in range(5):
 		var width := screen.x/5
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
@@ -2167,6 +2461,10 @@ func _draw() -> void:
 			draw_circle(center+Vector2(-4,-2)*ui,5*ui,Color("#e8788c"))
 			draw_circle(center+Vector2(4,-2)*ui,5*ui,Color("#e8788c"))
 			draw_colored_polygon(PackedVector2Array([center+Vector2(-8,0)*ui,center+Vector2(8,0)*ui,center+Vector2(0,10)*ui]),Color("#e8788c"))
+	var pause_rect := Rect2(Vector2(screen.x-116*ui,96*ui),Vector2(108,30)*ui)
+	draw_rect(pause_rect,Color("#263f31"))
+	draw_rect(pause_rect,Color("#c6ae76"),false,1)
+	draw_string(font,pause_rect.position+Vector2(12,21)*ui,"MENU",HORIZONTAL_ALIGNMENT_CENTER,84*ui,int(13*ui),Color("#fff2cf"))
 	var view_rect := camera_button_rect()
 	draw_rect(view_rect,Color("#263f31"))
 	draw_rect(view_rect,Color("#c6ae76"),false,1)
