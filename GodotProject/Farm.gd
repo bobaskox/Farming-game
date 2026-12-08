@@ -814,7 +814,7 @@ func resolve_use_target() -> Vector2i:
 	if nearest_plot>=0:
 		distance=player.distance_to(Vector2(plots[nearest_plot].uv)+Vector2(.5,.5))
 	for i in range(STATIONS.size()):
-		var d := player.distance_to(Vector2(STATIONS[i]))
+		var d := player.distance_to(station_position(i))
 		if d<distance and d<1.10:
 			distance=d
 			nearest_station=i
@@ -871,8 +871,9 @@ func resolve_use_target() -> Vector2i:
 			nearest_plot=-1
 	# A sign or trough remains usable even with animals gathering nearby.
 	for station in [3,4,5]:
-		if player.distance_to(Vector2(STATIONS[station]))<.48: return Vector2i(station,-1)
-	if pen_distance<.48: return Vector2i(PIG_PEN_MENU,-1)
+		if player.distance_to(station_position(station))<.48: return Vector2i(station,-1)
+	if player.distance_to(coop_ledger_position())<.78: return Vector2i(3,-1)
+	if pen_distance<.78: return Vector2i(PIG_PEN_MENU,-1)
 	for k in range(2):
 		if player.distance_to(scene_3d.pig_trough_position(k))<.48: return Vector2i(PIG_FEED_MENU if k==0 else PIG_WATER_MENU,-1)
 	return Vector2i(nearest_station,nearest_plot)
@@ -998,8 +999,15 @@ func pig_reserved_places() -> int:
 	for pig in pig_data: count+=int(pig.litter)
 	return count
 
+# Ledger positions follow the moving front gates, leaving the central entry free.
+func coop_ledger_position() -> Vector2:
+	return Vector2(9.25,12.0+1.55*float(coop_level-1))
+
 func pig_pen_position() -> Vector2:
-	return PIG_PEN_POSITION+Vector2(0,2.4*float(pig_pen_level-1))
+	return PIG_PEN_POSITION+Vector2(1.40,.85+2.4*float(pig_pen_level-1))
+
+func station_position(index: int) -> Vector2:
+	return coop_ledger_position() if index==3 else Vector2(STATIONS[index])
 
 func pig_feeder_capacity() -> int:
 	return pig_capacity()*PIG_RATION if pig_feeder_level==1 else int(PIG_FEED_CAPACITIES[pig_feeder_level-1])
@@ -2386,12 +2394,12 @@ func label_at(text: String,at: Vector2,size: float=14.0,color: Color=Color("#fff
 func draw_station_tag(label: String,at: Vector2,icon_key: String="") -> void:
 	var size := int(10*ui)
 	var extra := 17*ui if not icon_key.is_empty() else 0.0
-	var width := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x+14*ui+extra
+	var width := 28*ui if label.is_empty() else font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x+14*ui+extra
 	var rect := Rect2(Vector2(clampf(at.x-width*.5,4*ui,screen.x-width-4*ui),at.y-39*ui),Vector2(width,21*ui))
 	draw_rect(rect,Color(0.10,.19,.15,.93))
 	draw_rect(rect,Color("#bda77a"),false,1)
 	if not icon_key.is_empty():
-		icon_at(icon_key,rect.position+Vector2(12,10)*ui,16*ui)
+		icon_at(icon_key,rect.get_center() if label.is_empty() else rect.position+Vector2(12,10)*ui,19*ui if label.is_empty() else 16*ui)
 	draw_string(font,rect.position+Vector2(7*ui+extra,14*ui),label,HORIZONTAL_ALIGNMENT_LEFT,-1,size,Color("#fff2cf"))
 
 func draw_plot_target(index: int) -> void:
@@ -2465,15 +2473,16 @@ func _draw() -> void:
 
 	if is_instance_valid(scene_3d):
 		for i in range(STATIONS.size()):
-			var at: Vector2=scene_3d.grid_to_screen(STATIONS[i])
+			var at: Vector2=scene_3d.grid_to_screen(station_position(i))
 			if at.x>0 and at.x<screen.x and at.y>75*ui and at.y<screen.y-150*ui:
-				draw_station_tag(STATION_NAMES[i],at)
+				if i==3: draw_station_tag("",at,"hen")
+				else: draw_station_tag(STATION_NAMES[i],at)
 		var mill_at: Vector2=scene_3d.grid_to_screen(MILL_POSITION)
 		if mill_at.x>0 and mill_at.x<screen.x and mill_at.y>75*ui and mill_at.y<screen.y-150*ui:
 			draw_station_tag("Hand Quern",mill_at,"quern")
 		var pig_at: Vector2=scene_3d.grid_to_screen(pig_pen_position())
 		if pig_at.x>0 and pig_at.x<screen.x and pig_at.y>75*ui and pig_at.y<screen.y-150*ui:
-			draw_station_tag("Pig Pen",pig_at,"pig")
+			draw_station_tag("",pig_at,"pig")
 		for kind in range(4):
 			var records := animal_records(kind)
 			for k in range(records.size()):
