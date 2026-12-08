@@ -648,8 +648,9 @@ func animal_step(root: Node3D,target: Vector3,speed: float,delta: float,pig: boo
 	var cached_end: Vector2i=root.get_meta("nav_end",Vector2i(999,999))
 	var cached_nav: int=root.get_meta("nav_grid",0)
 	var path: Array=root.get_meta("nav_path",[])
-	if cached_end!=end or cached_nav!=nav.get_instance_id() or path.is_empty():
+	if cached_end!=end or cached_nav!=nav.get_instance_id():
 		path.assign(nav.get_id_path(start,end))
+		root.set_meta("nav_reachable",start==end or not path.is_empty())
 		root.set_meta("nav_end",end)
 		root.set_meta("nav_grid",nav.get_instance_id())
 	# Move to the first safe waypoint; drop waypoints only after arrival.
@@ -662,6 +663,7 @@ func animal_step(root: Node3D,target: Vector3,speed: float,delta: float,pig: boo
 		path.pop_front()
 	root.set_meta("nav_path",path)
 	# Exact interaction positions are retained if their nearest cell is usable.
+	if not bool(root.get_meta("nav_reachable",false)): return planar
 	var end_pos := Vector3(float(end.x)*NAV_STEP,0,float(end.y)*NAV_STEP)
 	var dest := target if target.distance_to(end_pos)<.23 else end_pos
 	return planar.move_toward(dest,speed*delta)
@@ -1694,6 +1696,7 @@ func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void
 		release_nest(bird)
 		if not bird.visible:
 			bird.position=entry
+			bird.remove_meta("nav_end")
 		bird.show()
 		bird.set_meta("behavior_day",int(farm.day))
 		set_bird_state(bird,"walk",4.0,yard_target(kind,index))
@@ -1843,6 +1846,7 @@ func update_bird_care(delta: float) -> void:
 		return
 	if not bird.visible:
 		bird.position=Vector3(8.1,0,8.48)
+		bird.remove_meta("nav_end")
 		bird.show()
 	release_nest(bird)
 	set_bird_state(bird,"idle",1.0)
