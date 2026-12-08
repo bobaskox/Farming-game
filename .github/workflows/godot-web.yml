@@ -670,6 +670,23 @@ jobs:
                   livestock.open_menu(m)
                   await process_frame
               livestock.queue_free()
+              await process_frame
+              var menu_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(menu_farm)
+              menu_farm.open_menu(menu_farm.PIG_PEN_MENU)
+              await process_frame
+              check(menu_farm.menu_ui>=.9 and menu_farm.menu_content_pages>=1,"Independent larger menu scale")
+              menu_farm.open_menu(6)
+              await process_frame
+              check(menu_farm.menu_content_pages>=1,"Inventory uses readable paginated cells")
+              menu_farm.menu_content_pages=3
+              menu_farm.menu_action(-5)
+              check(menu_farm.menu_content_page==1,"Menu next page")
+              menu_farm.menu_action(-4)
+              check(menu_farm.menu_content_page==0,"Menu previous page")
+              menu_farm.open_menu(0)
+              check(menu_farm.menu_content_page==0,"New menu resets content pagination")
+              menu_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
