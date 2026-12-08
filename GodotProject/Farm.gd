@@ -125,6 +125,16 @@ const SHIP_ADD_MENU := 217
 const SHIP_REMOVE_MENU := 218
 const SHIP_REMOVE_EGGS_MENU := 219
 const ORDER_CANCEL_MENU := 220
+const PIG_WATER_MENU := 221
+const ANIMAL_LIST_MENU := 222
+const ANIMAL_GROUP_MENU := 223
+const COOP_PRODUCTS_MENU := 224
+var animal_group := 0
+var animal_parent := 3
+var called_id := -1
+var call_until := 0.0
+var call_kind := -1
+var call_target := Vector2.ZERO
 const ORDER_NAMES := ["Carrot seeds","Wheat seeds","Feed","Hens","Chicks","Roosters","Piglets"]
 const ORDER_PRICES := [2,3,2,24,9,20,30]
 var merchant_day := 0
@@ -590,6 +600,13 @@ func resolve_use_target() -> Vector2i:
 			distance=d
 			nearest_station=ROOSTER_MENU_BASE+i
 			nearest_plot=-1
+	for station in [Vector2i(PIG_FEED_MENU,0),Vector2i(PIG_WATER_MENU,1)]:
+		var at: Vector2=scene_3d.pig_trough_position(station.y)
+		var d := player.distance_to(at)
+		if d<distance and d<1.10:
+			distance=d
+			nearest_station=station.x
+			nearest_plot=-1
 	var pen_distance := player.distance_to(pig_pen_position())
 	if pen_distance<distance and pen_distance<1.10:
 		distance=pen_distance
@@ -747,13 +764,13 @@ func upgrade_pig_feeder() -> void:
 
 func has_boar() -> bool:
 	for pig in pig_data:
-		if bool(pig.male) and int(pig.growth)>=PIG_GROWTH: return true
+		if not bool(pig.get("for_sale",false)) and bool(pig.male) and int(pig.growth)>=PIG_GROWTH: return true
 	return false
 
 func sow_ready(index: int) -> bool:
 	if index<0 or index>=pig_data.size(): return false
 	var pig: Dictionary=pig_data[index]
-	return not bool(pig.male) and int(pig.growth)>=PIG_GROWTH and int(pig.pregnancy)==0 and int(pig.recovery)==0 and has_boar() and pig_capacity()-pig_reserved_places()>=2
+	return not bool(pig.get("for_sale",false)) and not bool(pig.male) and int(pig.growth)>=PIG_GROWTH and int(pig.pregnancy)==0 and int(pig.recovery)==0 and has_boar() and pig_capacity()-pig_reserved_places()>=2
 
 func breed_pig(index: int) -> void:
 	if not sow_ready(index):
@@ -882,21 +899,113 @@ func update_pigs_at_dawn() -> void:
 
 func sell_pig(index: int) -> void:
 	if index<0 or index>=pig_data.size(): return
-	if bool(pig_data[index].get("protected",false)):
-		notice="Ania is part of the family."
+	toggle_animal_sale(3,index)
+
+func animal_records(kind: int) -> Array[Dictionary]:
+	match kind:
+		0: return hen_data
+		1: return chick_data
+		2: return rooster_data
+		3: return pig_data
+	return []
+
+func animal_sale_value() -> int:
+	var total := 0
+	for kind in range(4):
+		for record in animal_records(kind):
+			if bool(record.get("for_sale",false)): total+=int(record.get("sale_price",0))
+	return total
+
+func animal_sale_count() -> int:
+	var count := 0
+	for kind in range(4):
+		for record in animal_records(kind):
+			if bool(record.get("for_sale",false)): count+=1
+	return count
+
+func toggle_animal_sale(kind: int,index: int) -> void:
+	var record := bird_record(kind,index)
+	if record.is_empty(): return
+	if bool(record.get("for_sale",false)):
+		record.for_sale=false
+		record.sale_price=0
+		notice="%s stays on the farm." % record.name
 		return
-	if int(pig_data[index].pregnancy)>0:
-		notice="A pregnant sow cannot be sold."
+	if bool(record.get("protected",false)) or int(record.get("pregnancy",0))>0:
+		notice="This animal cannot be sold."
 		return
-	settle_pig_care()
-	var price := pig_sale_price(index)
-	var name: String=pig_data[index].name
-	pig_data.remove_at(index)
-	scene_3d.remove_pig(index)
+	var price := pig_sale_price(index) if kind==3 else int([16,CHICK_SELL_PRICE,12][kind])
+	record.for_sale=true
+	record.sale_price=price
+	notice="%s reserved for tomorrow | %d gold." % [record.name,price]
+
+func settle_animal_sales() -> void:
+	# Settle after daily feed and egg production, before growth and new arrivals.
+	for i in range(pig_data.size()-1,-1,-1):
+		if not bool(pig_data[i].get("for_sale",false)): continue
+		cash_due+=int(pig_data[i].sale_price)
+		pig_data.remove_at(i)
+		scene_3d.remove_pig(i)
+	for i in range(hen_data.size()-1,-1,-1):
+		if not bool(hen_data[i].get("for_sale",false)): continue
+		cash_due+=int(hen_data[i].sale_price)
+		if i<fed: fed-=1
+		if i<drunk_hens: drunk_hens-=1
+		hens-=1
+		hen_data.remove_at(i)
+		scene_3d.remove_hen(i)
+	for i in range(chick_data.size()-1,-1,-1):
+		if not bool(chick_data[i].get("for_sale",false)): continue
+		cash_due+=int(chick_data[i].sale_price)
+		if i<fed_chicks: fed_chicks-=1
+		if i<drunk_chicks: drunk_chicks-=1
+		chick_data.remove_at(i)
+		chick_ages.remove_at(i)
+		chick_male.remove_at(i)
+		scene_3d.remove_chick(i)
+	for i in range(rooster_data.size()-1,-1,-1):
+		if not bool(rooster_data[i].get("for_sale",false)): continue
+		cash_due+=int(rooster_data[i].sale_price)
+		if i<fed_roosters: fed_roosters-=1
+		if i<drunk_roosters: drunk_roosters-=1
+		rooster_count-=1
+		rooster_data.remove_at(i)
+		var model: Dictionary=scene_3d.rooster_models[i]
+		scene_3d.rooster_models.remove_at(i)
+		var bird: Node3D=model.root
+		bird.hide()
+		bird.queue_free()
+	called_id=-1
 	pet_fx=-1
-	gold+=price
-	sale_page=mini(sale_page,maxi(0,ceili(float(pig_data.size())/4.0)-1))
-	notice="Sold %s for %d gold." % [name,price]
+
+func animal_menu_id(kind: int,index: int) -> int:
+	return int([7,CHICK_MENU_BASE,ROOSTER_MENU_BASE,PIG_MENU_BASE][kind])+index
+
+func call_animal(kind: int,index: int) -> void:
+	var record := bird_record(kind,index)
+	if record.is_empty(): return
+	called_id=int(record.id)
+	call_kind=kind
+	call_until=clock+18.0
+	call_target=player
+	close_menu()
+	notice="Calling %s. Stay nearby to pet." % record.name
+
+func pet_animal(kind: int,index: int) -> void:
+	var record := bird_record(kind,index)
+	if record.is_empty() or bool(record.petted): return
+	var animal: Node3D=scene_3d.animal_node(kind,index)
+	if not is_instance_valid(animal) or not animal.visible or player.distance_to(Vector2(animal.position.x,animal.position.z))>1.3:
+		call_animal(kind,index)
+		return
+	record.petted=true
+	record.trust=mini(10,int(record.trust)+1)
+	pet_kind=kind
+	pet_fx=index
+	pet_until=clock+2
+	called_id=-1
+	notice="%s feels loved!" % record.name
+	close_menu()
 
 func daily_bird_update(record: Dictionary,cared: bool) -> void:
 	record.age=int(record.age)+1
@@ -1035,11 +1144,16 @@ func settle_pending_care() -> void:
 func hen_can_lay(index: int) -> bool:
 	return index>=0 and index<hens and index<fed and index<drunk_hens and int(hen_data[index].get("laid_day",0))!=day
 
+func has_available_rooster() -> bool:
+	for rooster in rooster_data:
+		if not bool(rooster.get("for_sale",false)): return true
+	return false
+
 func lay_hen_egg(index: int) -> bool:
 	if not hen_can_lay(index): return false
 	var record: Dictionary=hen_data[index]
 	var quality := egg_quality(int(record.trust),randf())
-	var fertile := rooster_count>0 and not fertile_laid_today
+	var fertile := not fertile_laid_today and not bool(record.get("for_sale",false)) and has_available_rooster()
 	nest_records.append({"quality":quality,"fertile":fertile})
 	nest_eggs+=1
 	record.lifetime_eggs=int(record.lifetime_eggs)+1
@@ -1059,7 +1173,7 @@ func next_day() -> void:
 		return
 	use_finger=NO_USE_FINGER
 	settle_pending_care()
-	update_pigs_at_dawn()
+	settle_pig_care()
 	if feeder_level==1:
 		# Basic bowl cannot hold overnight reserves; return unused grain.
 		feed+=stored_feed
@@ -1067,6 +1181,8 @@ func next_day() -> void:
 	# Resolve unfinished nest visits without delaying sleep.
 	for i in range(hens):
 		lay_hen_egg(i)
+	settle_animal_sales()
+	update_pigs_at_dawn()
 	day+=1
 	day_elapsed=0.0
 	fertile_laid_today=false
@@ -1180,43 +1296,8 @@ func sale_count() -> int:
 	return 0
 
 func sell_bird(index: int) -> void:
-	if index<0 or index>=sale_count():
-		return
-	# Finish only already requested feed before changing bird indexes.
-	settle_pending_care()
-	pet_fx=-1
-	match menu:
-		SELL_HENS:
-			if index<fed: fed-=1
-			if index<drunk_hens: drunk_hens-=1
-			hens-=1
-			hen_data.remove_at(index)
-			pet_fx=-1
-			scene_3d.remove_hen(index)
-			gold+=16
-			notice="Hen sold for 16 gold."
-		SELL_CHICKS:
-			if index<fed_chicks: fed_chicks-=1
-			if index<drunk_chicks: drunk_chicks-=1
-			chick_ages.remove_at(index)
-			chick_male.remove_at(index)
-			chick_data.remove_at(index)
-			scene_3d.remove_chick(index)
-			gold+=CHICK_SELL_PRICE
-			notice="Chick sold for 6 gold."
-		SELL_ROOSTERS:
-			if index<fed_roosters: fed_roosters-=1
-			if index<drunk_roosters: drunk_roosters-=1
-			rooster_count-=1
-			rooster_data.remove_at(index)
-			var model: Dictionary=scene_3d.rooster_models[index]
-			scene_3d.rooster_models.remove_at(index)
-			var bird: Node3D=model.root
-			bird.hide()
-			bird.queue_free()
-			gold+=12
-			notice="Rooster sold for 12 gold."
-	sale_page=mini(sale_page,maxi(0,ceili(float(sale_count())/4.0)-1))
+	if index<0 or index>=sale_count(): return
+	toggle_animal_sale(0 if menu==SELL_HENS else (1 if menu==SELL_CHICKS else 2),index)
 
 func pending_order_counts() -> Array[int]:
 	return [ordered_seeds,ordered_wheat_seeds,ordered_feed,ordered_hens,ordered_chicks,ordered_roosters,ordered_pigs]
@@ -1273,6 +1354,10 @@ func withdraw_shipment(kind: int,amount: int) -> void:
 	notice="Returned %d products to your bag." % count
 
 func menu_action(action: int) -> void:
+	if action>=190 and action<=193 and menu==ANIMAL_LIST_MENU:
+		var index := sale_page*4+action-190
+		if index<animal_records(animal_group).size(): open_menu(animal_menu_id(animal_group,index))
+		return
 	if action>=170 and action<=176 and menu==ORDER_CANCEL_MENU:
 		cancel_order(action-170,quantity)
 		queue_redraw()
@@ -1334,6 +1419,26 @@ func menu_action(action: int) -> void:
 			wheat-=count
 			shipping_wheat+=count
 			notice="Packed %d wheat." % count
+		150: open_menu(4)
+		151: open_menu(5)
+		152: open_menu(COOP_PRODUCTS_MENU)
+		153: open_menu(3)
+		154:
+			animal_parent=3
+			open_menu(ANIMAL_GROUP_MENU)
+		155:
+			animal_parent=PIG_PEN_MENU
+			animal_group=3
+			open_menu(ANIMAL_LIST_MENU)
+		156,157,158:
+			animal_group=action-156
+			open_menu(ANIMAL_LIST_MENU)
+		159: open_menu(animal_parent)
+		160: open_menu(ANIMAL_LIST_MENU if animal_parent==PIG_PEN_MENU else ANIMAL_GROUP_MENU)
+		161: call_animal(bird_kind(),bird_index())
+		162: open_menu(PIG_WATER_MENU)
+		163: open_menu(ANIMAL_LIST_MENU)
+		164: open_menu(ANIMAL_GROUP_MENU)
 		140: open_menu(ORDER_SEEDS_MENU)
 		141: open_menu(ORDER_SUPPLIES_MENU)
 		142: open_menu(ORDER_DELIVERIES_MENU)
@@ -1440,18 +1545,7 @@ func menu_action(action: int) -> void:
 				drunk_roosters=rooster_count
 				notice="Fresh water for the whole flock."
 				close_menu()
-		70:
-			var record := bird_record(bird_kind(),bird_index())
-			if not record.is_empty() and not bool(record.petted):
-				record.petted=true
-				record.trust=mini(10,int(record.trust)+1)
-				pet_kind=bird_kind()
-				pet_fx=bird_index()
-				pet_until=clock+2
-				notice="%s feels loved!" % record.name
-				close_menu()
-			else:
-				notice="Already petted today."
+		70: pet_animal(bird_kind(),bird_index())
 		73: open_rename()
 
 	queue_redraw()
@@ -1662,7 +1756,7 @@ func draw_menu() -> void:
 	elif bird_kind()==3:
 		title=str(bird_record(3,bird_index()).get("name","Pig"))
 	elif menu>=SELL_MENU:
-		title={PIG_PEN_MENU:"Pig Pen",SELL_PIGS_MENU:"Sell pigs",PIG_BREED_MENU:"Breed pigs",PIG_FEED_MENU:"Pig feed",PIG_PRODUCTS_MENU:"Pig products",SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order animals",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Hand Quern",SOW_MENU:"Choose seeds",ORDER_SEEDS_MENU:"Order seeds",ORDER_SUPPLIES_MENU:"Animal supplies",ORDER_DELIVERIES_MENU:"Deliveries",ORDER_SUMMARY_MENU:"Order summary",ORDER_CANCEL_MENU:"Cancel orders",SHIP_ADD_MENU:"Add products",SHIP_REMOVE_MENU:"Remove products",SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(menu,"Birds")
+		title={PIG_PEN_MENU:"Pig Pen",SELL_PIGS_MENU:"Sell pigs",PIG_BREED_MENU:"Breed pigs",PIG_FEED_MENU:"Pig feed",PIG_PRODUCTS_MENU:"Pig products",SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order animals",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Hand Quern",SOW_MENU:"Choose seeds",ORDER_SEEDS_MENU:"Order seeds",ORDER_SUPPLIES_MENU:"Animal supplies",ORDER_DELIVERIES_MENU:"Deliveries",ORDER_SUMMARY_MENU:"Order summary",ORDER_CANCEL_MENU:"Cancel orders",PIG_WATER_MENU:"Pig water",ANIMAL_LIST_MENU:"Animals",ANIMAL_GROUP_MENU:"Choose animals",COOP_PRODUCTS_MENU:"Eggs & incubation",SHIP_ADD_MENU:"Add products",SHIP_REMOVE_MENU:"Remove products",SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(menu,"Birds")
 	elif bird_kind()>=0:
 		title=str(bird_record(bird_kind(),bird_index()).get("name","Bird"))
 	var title_icon: String=MENU_ICONS[menu] if menu<7 else ("chick" if bird_kind()==1 else ("egg" if menu==SHIP_EGGS_MENU else ("quern" if menu==MILL_MENU else ("carrot_seed" if menu==SOW_MENU else "hen"))))
@@ -1683,7 +1777,7 @@ func draw_menu() -> void:
 			details=["Gold: %d | Orders arrive tomorrow" % gold,"Pending order value: %d gold" % pending_order_value(),"Deliveries ready: %d items" % (delivered_seeds+delivered_wheat_seeds+delivered_feed)]
 			rows=[{"text":"Seeds","id":140,"ok":true},{"text":"Animal supplies","id":141,"ok":true},{"text":"Animals","id":46,"ok":true},{"text":"Deliveries","id":142,"ok":true},{"text":"Order summary","id":143,"ok":true}]
 		ORDER_SEEDS_MENU:
-			details=["Gold: %d" % gold,"Carrot seeds: %d | Wheat seeds: %d" % [seeds,wheat_seeds]]
+			details=["Gold: %d" % gold,"Carrot seeds: %d | Ordered: %d" % [seeds,ordered_seeds],"Wheat seeds: %d | Ordered: %d" % [wheat_seeds,ordered_wheat_seeds]]
 			rows=[{"text":"Order carrot seeds - 2 gold","id":10,"ok":gold>=2},{"text":"Order wheat seeds - 3 gold","id":13,"ok":gold>=3},{"text":"Back","id":87,"ok":true}]
 		ORDER_SUPPLIES_MENU:
 			details=["Gold: %d | Feed in bag: %d" % [gold,feed],"Feed ordered: %d" % ordered_feed]
@@ -1706,7 +1800,7 @@ func draw_menu() -> void:
 			else: rows.append({"text":"Supply orders","id":86,"ok":true})
 			rows.append({"text":"Back to summary","id":149,"ok":true})
 		1:
-			details=["Today's shipment | %d gold" % shipment_value(),"Carrots: %d | Wheat: %d" % [shipping_carrots,shipping_wheat],"Eggs: %d | Truffles: %d" % [shipping_eggs,shipping_truffles],"Earnings ready: %d gold" % cash_due]
+			details=["Today's shipment | %d gold" % (shipment_value()+animal_sale_value()),"Carrots: %d | Wheat: %d" % [shipping_carrots,shipping_wheat],"Eggs: %d | Truffles: %d" % [shipping_eggs,shipping_truffles],"Animals: %d | %d gold" % [animal_sale_count(),animal_sale_value()],"Earnings ready: %d gold" % cash_due]
 			rows=[{"text":"Add products","id":145,"ok":true},{"text":"Remove products","id":146,"ok":shipment_value()>0},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
 		SHIP_ADD_MENU:
 			details=["Packed value: %d gold" % shipment_value(),"Choose products from your bag."]
@@ -1720,8 +1814,22 @@ func draw_menu() -> void:
 			rows.append({"text":"Back","id":146,"ok":true})
 		PIG_PEN_MENU:
 			details=["Level %d | Places: %d/%d" % [pig_pen_level,pig_reserved_places(),pig_capacity()],"Pigs: %d | Ordered: %d | Reserved births: %d" % [pig_data.size(),ordered_pigs,pig_reserved_places()-pig_data.size()-ordered_pigs],"Fed: %d/%d | Water: %s" % [pig_data.size()-hungry_pigs(),pig_data.size(),"Fresh" if pig_watered else "Empty"]]
-			rows=[{"text":"Feed & feeder upgrades","id":132,"ok":true},{"text":"Fill pig water trough","id":100,"ok":not pig_watered and not pig_data.is_empty()},{"text":"Breed pigs","id":130,"ok":true},{"text":"Sell pigs","id":101,"ok":not pig_data.is_empty()},{"text":"Collect fertilizer / truffles","id":135,"ok":true}]
+			rows=[{"text":"Feed & feeder upgrades","id":132,"ok":true},{"text":"Water trough","id":162,"ok":true},{"text":"Breed pigs","id":130,"ok":true},{"text":"Sell pigs","id":101,"ok":not pig_data.is_empty()},{"text":"Collect fertilizer / truffles","id":135,"ok":true},{"text":"Animals","id":155,"ok":true}]
 			if pig_pen_level<4: rows.append({"text":"Expand pen - %d gold" % PIG_PEN_PRICES[pig_pen_level-1],"id":131,"ok":gold>=PIG_PEN_PRICES[pig_pen_level-1]})
+		PIG_WATER_MENU:
+			details=["Water: %s" % ("Fresh" if pig_watered else "Empty"),"Pigs: %d" % pig_data.size()]
+			rows=[{"text":"Fill water trough","id":100,"ok":not pig_watered},{"text":"Back","id":102,"ok":true}]
+		ANIMAL_GROUP_MENU:
+			details=["Choose an animal group."]
+			rows=[{"text":"Hens (%d)" % hens,"id":156,"ok":hens>0},{"text":"Chicks (%d)" % chick_data.size(),"id":157,"ok":not chick_data.is_empty()},{"text":"Roosters (%d)" % rooster_count,"id":158,"ok":rooster_count>0},{"text":"Back","id":159,"ok":true}]
+		ANIMAL_LIST_MENU:
+			var records := animal_records(animal_group)
+			details=["Choose an animal to view or call.","Page %d/%d" % [sale_page+1,maxi(1,ceili(float(records.size())/4.0))]]
+			for k in range(sale_page*4,mini(records.size(),sale_page*4+4)):
+				rows.append({"text":"%s | Trust %d%s" % [records[k].name,records[k].trust," | For sale" if bool(records[k].get("for_sale",false)) else ""],"id":190+k%4,"ok":true})
+			if sale_page>0: rows.append({"text":"Previous","id":86,"ok":true})
+			if (sale_page+1)*4<records.size(): rows.append({"text":"Next","id":85,"ok":true})
+			rows.append({"text":"Back","id":159 if animal_group==3 else 164,"ok":true})
 		PIG_FEED_MENU:
 			details=["Feeder level %d | Stored %d/%d" % [pig_feeder_level,pig_feed_reserve,pig_feeder_capacity()],"Bag: %d feed | %d carrots" % [feed,carrots],"1 carrot = 2 feed portions"]
 			rows=[{"text":"Add %d feed" % pig_refill_amount(),"id":99,"ok":pig_refill_amount()>0},{"text":"Add %d carrots" % pig_carrot_amount(),"id":134,"ok":pig_carrot_amount()>0}]
@@ -1740,7 +1848,7 @@ func draw_menu() -> void:
 					var state := "Pregnant: %d days" % int(pig.pregnancy) if int(pig.pregnancy)>0 else ("Recovery: %d days" % int(pig.recovery) if int(pig.recovery)>0 else ("Boar" if bool(pig.male) else "Sow"))
 					rows.append({"text":"%s | %s" % [pig.name,state],"id":120+i%4,"ok":sow_ready(i)})
 				else:
-					rows.append({"text":"%s - Not for sale" % pig.name if locked else "%s - %d gold" % [pig.name,pig_sale_price(i)],"id":110+i%4,"ok":not locked})
+					rows.append({"text":"Cancel sale: %s" % pig.name if bool(pig.get("for_sale",false)) else ("%s - Not for sale" % pig.name if locked else "%s - %d gold" % [pig.name,pig_sale_price(i)]),"id":110+i%4,"ok":not locked})
 			if sale_page>0: rows.append({"text":"Previous","id":86,"ok":true})
 			if (sale_page+1)*4<pig_data.size(): rows.append({"text":"Next","id":85,"ok":true})
 			rows.append({"text":"Back","id":102,"ok":true})
@@ -1759,23 +1867,25 @@ func draw_menu() -> void:
 			details=["Day %d" % day,"Sleep to grow watered crops.","Orders, sales and eggs update at dawn."]
 			rows=[{"text":"Sleep until tomorrow","id":30,"ok":true}]
 		3:
-			details=["Hens: %d | Roosters: %d" % [hens,rooster_count],"Eggs: %d | Fertile: %d" % [nest_eggs,fertile_eggs],"Incubating: %d | Chicks: %d" % [incubating.size(),chick_ages.size()],"Level %d | Places: %d/%d" % [coop_level,reserved_places(),coop_capacity()],"Incubation slots: %d/%d" % [incubating.size(),incubation_capacity()]]
-			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":fertile_eggs>0 and reserved_places()<coop_capacity() and incubating.size()<incubation_capacity()},{"text":"Collect all remaining eggs","id":40,"ok":nest_eggs>0},{"text":"Sell birds","id":42,"ok":flock_size()>0}]
-			if coop_level<4:
-				rows.append({"text":"Upgrade coop - %d gold" % COOP_PRICES[coop_level-1],"id":52,"ok":gold>=COOP_PRICES[coop_level-1]})
+			details=["Level %d | Places: %d/%d" % [coop_level,reserved_places(),coop_capacity()],"Fed: %d/%d | Water: %d/%d" % [total_fed(),flock_size(),total_drunk(),flock_size()],"Eggs: %d | For sale: %d animals" % [nest_eggs,animal_sale_count()]]
+			rows=[{"text":"Feed & feeder upgrades","id":150,"ok":true},{"text":"Water trough","id":151,"ok":true},{"text":"Eggs & incubation","id":152,"ok":true},{"text":"Animals","id":154,"ok":true},{"text":"Sell birds","id":42,"ok":flock_size()>0}]
+			if coop_level<4: rows.append({"text":"Expand coop - %d gold" % COOP_PRICES[coop_level-1],"id":52,"ok":gold>=COOP_PRICES[coop_level-1]})
+		COOP_PRODUCTS_MENU:
+			details=["Eggs: %d | Fertile: %d" % [nest_eggs,fertile_eggs],"Incubation slots: %d/%d" % [incubating.size(),incubation_capacity()]]
+			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":fertile_eggs>0 and reserved_places()<coop_capacity() and incubating.size()<incubation_capacity()},{"text":"Collect all remaining eggs","id":40,"ok":nest_eggs>0},{"text":"Back","id":153,"ok":true}]
 		4:
 			details=["Level %d | Bag: %d portions" % [feeder_level,feed],"Fed today: %d/%d" % [total_fed(),flock_size()],"Stored: %d/%d portions" % [stored_feed,feeder_capacity()],"Daily refill only" if feeder_level==1 else "Auto feeds each morning"]
 			rows=[{"text":"Add %d portions" % refill_amount(),"id":50,"ok":refill_amount()>0}]
-			if feeder_level<3:
-				rows.append({"text":"Upgrade feeder - %d gold" % FEEDER_PRICES[feeder_level-1],"id":51,"ok":gold>=FEEDER_PRICES[feeder_level-1]})
+			if feeder_level<3: rows.append({"text":"Upgrade feeder - %d gold" % FEEDER_PRICES[feeder_level-1],"id":51,"ok":gold>=FEEDER_PRICES[feeder_level-1]})
+			rows.append({"text":"Back","id":153,"ok":true})
 		5:
 			details=["Water: "+("Fresh" if watered else "Empty"),"Drank today: %d/%d" % [total_drunk(),flock_size()],"Refill once every morning."]
-			rows=[{"text":"Fill water trough","id":60,"ok":not watered}]
+			rows=[{"text":"Fill water trough","id":60,"ok":not watered},{"text":"Back","id":153,"ok":true}]
 		6:
 			details=["Gold: %d" % gold,"Seeds: %d    Carrots: %d" % [seeds,carrots],"Feed: %d    Eggs: %d" % [feed,eggs],"Visit the mailbox to order supplies.","Visit the shipping crate to sell.","Sleep at the house to advance the day."]
 		ORDER_BIRDS:
 			details=["Gold: %d" % gold,"Reserved places: %d/%d" % [reserved_places(),coop_capacity()],"Pending: %d hens, %d chicks, %d roosters" % [ordered_hens,ordered_chicks,ordered_roosters],"Pig places: %d/%d (%d ordered)" % [pig_reserved_places(),pig_capacity(),ordered_pigs]]
-			rows=[{"text":"Order hen - 24 gold","id":44,"ok":gold>=24 and reserved_places()<coop_capacity()},{"text":"Order chick - 9 gold","id":45,"ok":gold>=9 and reserved_places()<coop_capacity()},{"text":"Order rooster - 20 gold","id":43,"ok":gold>=20 and reserved_places()<coop_capacity()},{"text":"Order piglet - 30 gold","id":98,"ok":gold>=PIGLET_PRICE and pig_reserved_places()<pig_capacity()},{"text":"Back to orders","id":87,"ok":true}]
+			rows=[{"text":"Order hen - 24 G (%d ordered)" % ordered_hens,"id":44,"ok":gold>=24 and reserved_places()<coop_capacity()},{"text":"Order chick - 9 G (%d ordered)" % ordered_chicks,"id":45,"ok":gold>=9 and reserved_places()<coop_capacity()},{"text":"Order rooster - 20 G (%d ordered)" % ordered_roosters,"id":43,"ok":gold>=20 and reserved_places()<coop_capacity()},{"text":"Order piglet - 30 G (%d ordered)" % ordered_pigs,"id":98,"ok":gold>=PIGLET_PRICE and pig_reserved_places()<pig_capacity()},{"text":"Back to orders","id":87,"ok":true}]
 		SELL_MENU:
 			details=["Select a bird type to sell."]
 			rows=[{"text":"Hens (%d)" % hens,"id":47,"ok":hens>0},{"text":"Chicks (%d)" % chick_ages.size(),"id":48,"ok":not chick_ages.is_empty()},{"text":"Roosters (%d)" % rooster_count,"id":49,"ok":rooster_count>0},{"text":"Back to coop","id":84,"ok":true}]
@@ -1791,7 +1901,7 @@ func draw_menu() -> void:
 				elif menu==SELL_CHICKS:
 					extra=" | %s, growth %d days" % ["M" if chick_male[i] else "F",chick_ages[i]]
 				var record := bird_record(0 if menu==SELL_HENS else (1 if menu==SELL_CHICKS else 2),i)
-				rows.append({"text":"Sell %s%s" % [record.name,extra],"id":80+i%4,"ok":true})
+				rows.append({"text":"Cancel sale: %s" % record.name if bool(record.get("for_sale",false)) else "Sell %s%s" % [record.name,extra],"id":80+i%4,"ok":true})
 			if sale_page>0:
 				rows.append({"text":"Previous page","id":86,"ok":true})
 			if (sale_page+1)*4<count:
@@ -1824,6 +1934,11 @@ func draw_menu() -> void:
 					details.append("Cared days: %d" % int(record.cared_days))
 				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)},{"text":"Rename","id":73,"ok":true}]
 
+	if bird_kind()>=0:
+		var record := bird_record(bird_kind(),bird_index())
+		if not record.is_empty():
+			if bool(record.get("for_sale",false)): details[0]+=" | For sale"
+			rows.append({"text":"Call to me","id":161,"ok":true})
 	var y := origin.y+51*ui
 	for i in range(details.size()):
 		icon_at(menu_detail_icon(i),Vector2(origin.x+22*ui,y-5*ui),19*ui)
@@ -1941,6 +2056,15 @@ func _draw() -> void:
 		var pig_at: Vector2=scene_3d.grid_to_screen(pig_pen_position())
 		if pig_at.x>0 and pig_at.x<screen.x and pig_at.y>75*ui and pig_at.y<screen.y-150*ui:
 			draw_station_tag("Pig Pen",pig_at,"pig")
+		for kind in range(4):
+			var records := animal_records(kind)
+			for k in range(records.size()):
+				if not bool(records[k].get("for_sale",false)): continue
+				var animal: Node3D=scene_3d.animal_node(kind,k)
+				if is_instance_valid(animal) and animal.visible:
+					var pos: Vector2=scene_3d.grid_to_screen(Vector2(animal.position.x,animal.position.z))
+					if pos.x>0 and pos.x<screen.x and pos.y>80*ui and pos.y<screen.y-100*ui:
+						draw_station_tag("For sale",pos,"coin")
 		var pet_bird: Node3D=null
 		if pet_fx>=0 and clock<pet_until:
 			if pet_kind==0 and pet_fx<scene_3d.chickens.size(): pet_bird=scene_3d.chickens[pet_fx]
