@@ -238,17 +238,105 @@ func setup(owner_node: Node) -> void:
 	build_farmer()
 	update_scene(0.0)
 
+# Continuous, hand-shaped dirt ribbons with soft grassy verges. Vertex colors
+# and a batched scatter mesh keep the paths inexpensive on mobile.
+func path_vertex(surface: SurfaceTool,point: Vector2,height: float,color: Color) -> void:
+	surface.set_normal(Vector3.UP)
+	surface.set_color(color)
+	surface.add_vertex(Vector3(point.x,height,point.y))
+
+func path_mesh(parent: Node3D,surface: SurfaceTool,node_name: String) -> void:
+	var instance := MeshInstance3D.new()
+	instance.name=node_name
+	instance.mesh=surface.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo=true
+	mat.roughness=1.0
+	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	instance.material_override=mat
+	instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
+
+func build_dirt_path(parent: Node3D,points: PackedVector2Array,width: float,height: float,seed_value: int,soil: Color,verge: Color) -> void:
+	if points.size()<2: return
+	var random := RandomNumberGenerator.new()
+	random.seed=seed_value
+	var samples := PackedVector2Array()
+	for i in range(points.size()-1):
+		var a: Vector2=points[maxi(0,i-1)]
+		var b: Vector2=points[i]
+		var c: Vector2=points[i+1]
+		var d: Vector2=points[mini(points.size()-1,i+2)]
+		var steps := maxi(2,ceili(b.distance_to(c)/.23))
+		for j in range(steps):
+			var t := float(j)/float(steps)
+			samples.append(b.cubic_interpolate(c,a,d,t))
+	samples.append(points[points.size()-1])
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var scatter := SurfaceTool.new()
+	scatter.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var previous := PackedVector2Array()
+	var previous_colors := PackedColorArray()
+	var flecks := 0
+	for i in range(samples.size()):
+		var center: Vector2=samples[i]
+		var tangent := (samples[mini(samples.size()-1,i+1)]-samples[maxi(0,i-1)]).normalized()
+		var lateral := Vector2(-tangent.y,tangent.x)
+		var half_width := width*.5*(1.0+.07*sin(float(i)*.83)+.045*sin(float(i)*2.1))
+		# Rounded ends, slightly irregular shoulders, worn golden center.
+		var end_scale := .42 if i==0 or i==samples.size()-1 else ( .85 if i==1 or i==samples.size()-2 else 1.0)
+		half_width*=end_scale
+		var row := PackedVector2Array()
+		var colors := PackedColorArray()
+		var tone := random.randf_range(-.035,.035)
+		for j in range(5):
+			var across := float(j-2)*.5
+			row.append(center+lateral*half_width*across)
+			var color := verge if j==0 or j==4 else soil.lightened(.045+tone) if j==2 else soil.darkened(.08-tone)
+			colors.append(color)
+		if i>0:
+			for j in range(4):
+				path_vertex(surface,previous[j],height,previous_colors[j])
+				path_vertex(surface,row[j],height,colors[j])
+				path_vertex(surface,row[j+1],height,colors[j+1])
+				path_vertex(surface,previous[j],height,previous_colors[j])
+				path_vertex(surface,row[j+1],height,colors[j+1])
+				path_vertex(surface,previous[j+1],height,previous_colors[j+1])
+		previous=row
+		previous_colors=colors
+		if i>1 and i<samples.size()-2 and i%2==0:
+			# Small irregular ochre and stone-colored flecks, all in one mesh.
+			var at := center+lateral*half_width*random.randf_range(-.78,.78)
+			var radius := random.randf_range(.022,.069)
+			var tint := soil.darkened(random.randf_range(.12,.25)) if i%4==0 else soil.lightened(random.randf_range(.12,.28))
+			for j in range(5):
+				var angle := float(j)*TAU/5.0
+				var next_angle := float(j+1)*TAU/5.0
+				path_vertex(scatter,at,height+.001,tint)
+				path_vertex(scatter,at+Vector2(cos(angle),sin(angle)*.65)*radius,height+.001,tint)
+				path_vertex(scatter,at+Vector2(cos(next_angle),sin(next_angle)*.65)*radius,height+.001,tint)
+			flecks+=1
+	path_mesh(parent,surface,"DirtRibbon")
+	if flecks>0: path_mesh(parent,scatter,"PathFlecks")
+
 func build_ground() -> void:
 	var extent: float=farm.MAP_SIZE
 	var center: float=(float(farm.MAP_MIN)+float(farm.MAP_MAX))*.5
 	box(self,Vector3(center,-.32,center),Vector3(extent+18,.55,extent+18),"#789f59")
 	box(self,Vector3(center,-.12,center),Vector3(extent,.22,extent),"#91b963")
-	# Expanded meadow and a path linking the pig enclosure to the farm.
-	for i in range(-4,5):
-		box(self,Vector3(float(i)+.5,.012,14.4),Vector3(1,.035,.86),"#cdb78c")
-	for i in range(7,15):
-		box(self,Vector3(4.5,.012,float(i)+.5),Vector3(.86,.035,1),"#cdb78c")
-	box(self,Vector3(-3.8,.013,13.85),Vector3(.94,.035,1.2),"#cdb78c")
+	var paths := group(self)
+	paths.name="FarmPaths"
+	var soil := Color("#c7aa7b")
+	var verge := Color("#91b963")
+	# Main road, connected from the home across the farm and into the orchard.
+	build_dirt_path(paths,PackedVector2Array([Vector2(.05,6.5),Vector2(2.4,6.55),Vector2(4.5,6.5),Vector2(7.5,6.55),Vector2(10.5,6.48),Vector2(12.5,6.5),Vector2(17,6.35),Vector2(22,6.63),Vector2(26,6.45),Vector2(29.8,6.5)]),1.22,.012,210,soil,verge)
+	build_dirt_path(paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.0,.016,211,soil,verge)
+	# Short branch to the round front door.
+	build_dirt_path(paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),.89,.019,212,soil,verge)
+	# Meadow walks remain narrow and softly winding.
+	build_dirt_path(paths,PackedVector2Array([Vector2(12.5,6.5),Vector2(12.45,10),Vector2(12.65,13.8),Vector2(12.5,17.5),Vector2(12.32,22),Vector2(12.6,26),Vector2(12.5,29.8)]),1.02,.022,213,soil,verge)
+	build_dirt_path(paths,PackedVector2Array([Vector2(12.5,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),.92,.025,214,soil,verge)
 	for i in range(60):
 		var x := rng.randf_range(-7.6,29.6)
 		var z := rng.randf_range(-7.6,29.6)
@@ -261,13 +349,7 @@ func build_ground() -> void:
 			ball(self,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
 	for at in [Vector3(-5.6,0,-4.8),Vector3(-2.8,0,-5.7),Vector3(7.5,0,-4.5),Vector3(23.7,0,3.8),Vector3(26.0,0,10.7),Vector3(25.0,0,23.5),Vector3(17.5,0,26.8),Vector3(5.0,0,27.0),Vector3(-4.9,0,23.0)]:
 		build_tree(at)
-	# Extra meadow with walking paths and a low orchard away from the hens.
-	for i in range(11,30):
-		box(self,Vector3(i+.5,.012,6.5),Vector3(1,.035,.86),"#cdb78c")
-	for i in range(7,30):
-		box(self,Vector3(12.5,.012,i+.5),Vector3(.86,.035,1),"#cdb78c")
-	for i in range(13,30):
-		box(self,Vector3(i+.5,.012,17.5),Vector3(1,.035,.86),"#cdb78c")
+	# Low orchard away from the hens.
 	for i in range(7):
 		build_tree(Vector3(13.5+float(i%4)*2.1,0,1.3+float(i/4)*2.0))
 	for i in range(45):
@@ -278,11 +360,18 @@ func build_ground() -> void:
 		ball(self,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
 		if i%3==0:
 			ball(self,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
-	# Warm winding paths, small edge stones and flower clusters.
-	for i in range(11):
-		box(self,Vector3(i+.5,.012,6.5),Vector3(1,.035,.86),"#cdb78c")
-	for i in range(6):
-		box(self,Vector3(4.5,.014,i+.5),Vector3(.80,.038,1),"#cdb78c")
+	# Small flowers and grass along the existing paths, clear of the crops.
+	for i in range(12):
+		var x := 3.1+float(i)*.63
+		var side := -1.0 if i%2==0 else 1.0
+		var z := 6.5+side*.78
+		if x>4.65 and side<0: continue
+		if x>6.0 and side>0: continue
+		var at := Vector3(x,.022,z)
+		ball(self,at+Vector3(0,.028,0),Vector3(.13,.065,.09),"#a69b83")
+		if i%3==0:
+			rod(self,at,at+Vector3(.12,.16,0),.014,"#4f813d")
+			ball(self,at+Vector3(.12,.17,0),Vector3(.105,.075,.105),"#f3d37e" if i%2==0 else "#e5a1b0")
 	for i in range(90):
 		var x := rng.randf_range(.15,10.8)
 		var z := rng.randf_range(.15,10.8)
@@ -600,9 +689,20 @@ func build_pig_pen() -> void:
 	build_pig_shelter(pen,Vector3(0,0,-depth+.95),3.0 if level==1 else 4.8,1.55)
 	for i in range(level-1):
 		build_pig_shelter(pen,Vector3(-2.05,0,14.1+float(i)*2.1-pig_pen_center.z),1.85,1.90)
-	# A visible path follows the relocated entrance.
-	for i in range(1,level):
-		box(pen,Vector3(0,.039,depth-.5-float(i)*.45),Vector3(1.0,.02,.46),"#ceb78a")
+	# Rebuild the access route with the pen so it never ends behind a moved fence.
+	var access := group(pen,-pig_pen_center)
+	access.name="PigAccessPath"
+	var gate_z := pig_pen_center.z+depth
+	var approach_z := gate_z+1.1
+	var access_points := PackedVector2Array([Vector2(.15,14.4)])
+	if level>1:
+		access_points.append(Vector2(.16,approach_z-1.0))
+	access_points.append(Vector2(-.45,approach_z))
+	access_points.append(Vector2(-2.2,approach_z+.04))
+	access_points.append(Vector2(-3.8,approach_z))
+	access_points.append(Vector2(-3.8,gate_z))
+	build_dirt_path(access,access_points,.95,.026,215,Color("#c7aa7b"),Color("#91b963"))
+	build_dirt_path(pen,PackedVector2Array([Vector2(0,depth+.03),Vector2(0,depth-.5),Vector2(.08,depth-1.25)]),.85,.042,216,Color("#c7aa7b"),Color("#b9a17c"))
 	# Feed and drinking troughs, distinct from the chicken stations.
 	var feeder := group(pen,PIG_FEED_AT-pig_pen_center)
 	var water := group(pen,PIG_WATER_AT-pig_pen_center)
