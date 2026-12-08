@@ -448,6 +448,7 @@ func start_new_session() -> void:
 	close_menu()
 	notice="Welcome to Greenhill Farm!"
 	save_progress()
+	print("FARM_SESSION_READY NEW")
 
 func continue_session() -> void:
 	var data := read_save(save_path)
@@ -460,6 +461,7 @@ func continue_session() -> void:
 		close_menu()
 		notice="Welcome back!"
 		save_progress()
+		print("FARM_SESSION_READY CONTINUE")
 
 func recovery_available() -> bool:
 	if gold>=2 or seeds>0 or wheat_seeds>0 or carrots>0 or wheat>0 or eggs>0 or truffles>0 or cash_due>0 or shipment_value()>0 or animal_sale_value()>0 or pending_order_value()>0 or delivered_seeds+delivered_wheat_seeds+delivered_feed>0 or relief_day==day: return false
@@ -576,6 +578,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
+			KEY_ENTER,KEY_KP_ENTER:
+				if menu==TITLE_MENU:
+					if session_active: close_menu()
+					elif save_available: continue_session()
+					else: start_new_session()
+				return
 			KEY_ESCAPE:
 				if not session_active and save_enabled:
 					open_menu(TITLE_MENU)
@@ -671,7 +679,7 @@ func _process(delta: float) -> void:
 		pending_station=-1
 	var travel := p(player)-p(before)
 	if travel.length()>.05 and work_index<0:
-		facing=travel.normalized()
+		facing=(player-before).normalized()
 		walk_phase+=travel.length()*.18
 	else:
 		walking=false
@@ -2094,6 +2102,7 @@ func draw_menu() -> void:
 	if menu==PIG_WATER_MENU: title_icon="water"
 	if menu==COOP_PRODUCTS_MENU: title_icon="egg"
 	if menu==ANIMAL_LIST_MENU and animal_group==3: title_icon="pig"
+	if menu in [TITLE_MENU,SETTINGS_MENU,NEW_GAME_MENU,HELP_MENU]: title_icon="bag"
 	icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
 	draw_string(font,origin+Vector2(49,32)*m,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*m,int(24*m),Color("#fff2cf"))
 	menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
