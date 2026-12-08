@@ -498,6 +498,60 @@ func rebuild_coop() -> void:
 	build_coop()
 	rebuild_nests()
 
+func animal_sign(parent: Node3D,at: Vector3,title: String) -> void:
+	var sign_root := group(parent,at)
+	box(sign_root,Vector3(0,.37,0),Vector3(.085,.74,.085),"#795639")
+	box(sign_root,Vector3(0,.69,0),Vector3(.64,.30,.10),"#94673d")
+	box(sign_root,Vector3(0,.69,.059),Vector3(.56,.23,.025),"#d8b98a")
+	var label := Label3D.new()
+	label.text=title
+	label.font_size=42
+	label.pixel_size=.0028
+	label.modulate=Color("#493523")
+	label.outline_size=0
+	label.position=Vector3(0,.69,.078)
+	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	sign_root.add_child(label)
+
+func animal_node(kind: int,index: int) -> Node3D:
+	if index<0: return null
+	match kind:
+		0:
+			if index<chickens.size(): return chickens[index]
+		1:
+			if index<chicks.size(): return chicks[index]
+		2:
+			if index<rooster_models.size(): return rooster_models[index].root
+		3:
+			if index<pigs.size(): return pigs[index].root
+	return null
+
+func pig_trough_position(kind: int) -> Vector2:
+	var at := PIG_FEED_AT if kind==0 else PIG_WATER_AT
+	return Vector2(at.x,at.z)
+
+func call_destination(kind: int) -> Vector3:
+	var at: Vector2=farm.player
+	if kind==3:
+		at.x=clampf(at.x,pig_pen_center.x-PIG_PEN_HALF_WIDTH+.50,pig_pen_center.x+PIG_PEN_HALF_WIDTH-.50)
+		at.y=clampf(at.y,pig_pen_center.z-pig_pen_depth+1.9,pig_pen_center.z+pig_pen_depth-.50)
+	else:
+		at.x=clampf(at.x,6.65,10.05+float(farm.coop_level-1)*1.12)
+		at.y=clampf(at.y,9.0,10.95+float(farm.coop_level-1)*1.55)
+	var toward: Vector2=farm.player-at
+	if toward.length()<.65:
+		at.y+=.62 if kind==3 and at.y<pig_pen_center.z+pig_pen_depth-1.2 else (-.62 if kind==3 else .62)
+	if kind==3:
+		at.y=clampf(at.y,pig_pen_center.z-pig_pen_depth+1.9,pig_pen_center.z+pig_pen_depth-.50)
+	else:
+		at.y=clampf(at.y,9.0,10.95+float(farm.coop_level-1)*1.55)
+	return Vector3(at.x,0,at.y)
+
+func is_called(kind: int,index: int) -> bool:
+	if int(farm.called_id)<0 or int(farm.call_kind)!=kind or float(farm.clock)>float(farm.call_until): return false
+	var record: Dictionary=farm.bird_record(kind,index)
+	return not record.is_empty() and int(record.id)==int(farm.called_id)
+
 func build_coop() -> void:
 	coop_root=group(self,Vector3(8.1,0,7.55))
 	var coop := coop_root
@@ -532,19 +586,30 @@ func build_coop() -> void:
 		box(coop,Vector3(x,.81,.60),Vector3(.27,.25,.04),"#dfbc77")
 		poultry_obstacle(Vector2(8.1+x,7.55),Vector2(.58,.55),coop_obstacles)
 	# Enlarged open-front yard; a clear walking route remains between stations.
-	var right := 1.4+float(int(farm.coop_level)-1)*1.12
-	var depth := 2.2+float(int(farm.coop_level)-1)*1.55
-	var width := right+1.4
+	var right := 2.4+float(int(farm.coop_level)-1)*1.12
+	var depth := 3.9+float(int(farm.coop_level)-1)*1.55
+	var left := -1.95
+	var width := right-left
 	for i in range(ceili(width/.65)+1):
-		var x := -1.4+width*float(i)/float(ceili(width/.65))
+		var x := left+width*float(i)/float(ceili(width/.65))
 		box(coop,Vector3(x,.27,-.8),Vector3(.09,.54,.09),"#997348")
 	for y in [.23,.42]:
-		box(coop,Vector3((right-1.4)*.5,y,-.8),Vector3(width,.085,.08),"#b58a54")
+		box(coop,Vector3((right+left)*.5,y,-.8),Vector3(width,.085,.08),"#b58a54")
 	for side in [-1,1]:
-		var x := -1.4 if side<0 else right
+		var x := left if side<0 else right
 		for i in range(ceili(depth/.7)+1):
 			box(coop,Vector3(x,.22,float(i)*depth/float(ceili(depth/.7))),Vector3(.09,.44,.09),"#997348")
 		box(coop,Vector3(x,.22,depth*.5),Vector3(.08,.08,depth),"#b58a54")
+	# Front rails with a broad entrance; leave the feeder and water inside.
+	for side in [-1,1]:
+		var outer := left if side<0 else right
+		var inner := -.75 if side<0 else .75
+		var length := absf(outer-inner)
+		for y in [.21,.40]:
+			box(coop,Vector3((outer+inner)*.5,y,depth),Vector3(length,.08,.08),"#b58a54")
+		for x in [outer,inner]:
+			box(coop,Vector3(x,.27,depth),Vector3(.10,.54,.10),"#997348")
+	animal_sign(coop,Vector3(-.72,0,1.30),"Coop")
 
 func rebuild_nests() -> void:
 	replace_group(nest_root)
@@ -884,6 +949,7 @@ func build_pig_pen() -> void:
 	access_points.append(Vector2(-3.8,gate_z))
 	build_dirt_path(access,access_points,.95,.026,215,Color("#c7aa7b"),Color("#91b963"))
 	build_dirt_path(pen,PackedVector2Array([Vector2(0,depth+.03),Vector2(0,depth-.5),Vector2(.08,depth-1.25)]),.85,.042,216,Color("#c7aa7b"),Color("#b9a17c"))
+	animal_sign(pen,Vector3(.74,0,depth-.22),"Pigs")
 	# Feed and drinking troughs, distinct from the chicken stations.
 	var feeder := group(pen,PIG_FEED_AT-pig_pen_center)
 	var water := group(pen,PIG_WATER_AT-pig_pen_center)
@@ -1054,6 +1120,9 @@ func update_pigs(delta: float) -> void:
 				if pig_eat_elapsed>=1.15:
 					farm.finish_pig_feed(i)
 					clear_pig_feed_visit()
+			continue
+		if is_called(3,i):
+			pig_walk(model,call_destination(3),1.65,delta)
 			continue
 		if float(farm.day_elapsed)>=float(farm.EVENING_AT):
 			var bed := pig_pen_center+Vector3(-1.7+float(i%4)*1.1,0,-pig_pen_depth+1.05)
@@ -1406,9 +1475,8 @@ func walk_bird(bird: Node3D,target: Vector3,speed: float,delta: float) -> bool:
 
 func yard_target(kind: int,index: int) -> Vector3:
 	var level: int=farm.coop_level
-	var x := behavior_rng.randf_range(7.0,9.45+float(level-1)*1.1)
-	var z := behavior_rng.randf_range(9.55,9.75+float(level-1)*1.55)
-	if level==1: z=behavior_rng.randf_range(9.6,10.45)
+	var x := behavior_rng.randf_range(6.7,10.05+float(level-1)*1.12)
+	var z := behavior_rng.randf_range(9.55,10.95+float(level-1)*1.55)
 	return Vector3(x,0,z)
 
 func select_behavior(bird: Node3D,kind: int,index: int) -> void:
@@ -1452,6 +1520,12 @@ func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void
 		set_bird_state(bird,"walk",4.0,yard_target(kind,index))
 		state="walk"
 		end=now+4.0
+	if is_called(kind,index):
+		release_nest(bird)
+		bird.show()
+		set_bird_state(bird,"idle",.4)
+		walk_bird(bird,call_destination(kind),1.85,delta)
+		return
 	if kind==2 and now<float(farm.crow_until):
 		bird.show()
 		body.position.y=.045
