@@ -168,6 +168,9 @@ var pending_station := -1
 var menu := -1
 var quantity := 1
 var menu_buttons: Array[Dictionary] = []
+var menu_content_page := 0
+var menu_content_pages := 1
+var menu_ui := 1.0
 var mode := 0
 var pending := -1
 var pending_mode := 0
@@ -640,6 +643,8 @@ func use_nearby() -> void:
 		notice="No suitable plot or object nearby."
 
 func open_menu(index: int) -> void:
+	menu_content_page=0
+	menu_content_pages=1
 	use_finger=NO_USE_FINGER
 	menu=index
 	sale_page=0
@@ -1361,6 +1366,10 @@ func withdraw_shipment(kind: int,amount: int) -> void:
 	notice="Returned %d products to your bag." % count
 
 func menu_action(action: int) -> void:
+	if action==-4 or action==-5:
+		menu_content_page=clampi(menu_content_page+(-1 if action==-4 else 1),0,maxi(0,menu_content_pages-1))
+		queue_redraw()
+		return
 	if action>=190 and action<=193 and menu==ANIMAL_LIST_MENU:
 		var index := sale_page*4+action-190
 		if index<animal_records(animal_group).size(): open_menu(animal_menu_id(animal_group,index))
@@ -1709,24 +1718,25 @@ func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> vo
 	draw_rect(rect,Color("#f3d19a") if enabled else Color("#778474"),false,1)
 	var color := Color("#392c1c") if enabled else Color("#b2b9a2")
 	var icon_key: String=ACTION_ICONS.get(action,"")
-	var inset := 9*ui
+	var inset := 9*menu_ui
 	if not icon_key.is_empty():
-		var icon_size := minf(29*ui,rect.size.y-6*ui)
-		icon_at(icon_key,rect.position+Vector2(7*ui+icon_size*.5,rect.size.y*.5),icon_size,not enabled)
-		inset=12*ui+icon_size
-	var text_size := int(clampf(rect.size.y*.40,11*ui,14*ui))
-	if action<0:
+		var icon_size := minf(29*menu_ui,rect.size.y-6*menu_ui)
+		icon_at(icon_key,rect.position+Vector2(7*menu_ui+icon_size*.5,rect.size.y*.5),icon_size,not enabled)
+		inset=12*menu_ui+icon_size
+	var text_size := maxi(15,int(19*menu_ui))
+	if action in [-1,-2,-3]:
 		var center := rect.get_center()
-		var radius := 6*ui
+		var radius := 6*menu_ui
 		if action==-1:
-			draw_line(center-Vector2.ONE*radius,center+Vector2.ONE*radius,color,2*ui,true)
-			draw_line(center+Vector2(-radius,radius),center+Vector2(radius,-radius),color,2*ui,true)
+			draw_line(center-Vector2.ONE*radius,center+Vector2.ONE*radius,color,2*menu_ui,true)
+			draw_line(center+Vector2(-radius,radius),center+Vector2(radius,-radius),color,2*menu_ui,true)
 		else:
-			draw_line(center-Vector2(radius,0),center+Vector2(radius,0),color,2*ui,true)
+			draw_line(center-Vector2(radius,0),center+Vector2(radius,0),color,2*menu_ui,true)
 			if action==-3:
-				draw_line(center-Vector2(0,radius),center+Vector2(0,radius),color,2*ui,true)
+				draw_line(center-Vector2(0,radius),center+Vector2(0,radius),color,2*menu_ui,true)
 	else:
-		draw_string(font,rect.position+Vector2(inset,rect.size.y*.5+text_size*.34),label,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-inset-5*ui,text_size,color)
+		var available := rect.size.x-inset-5*menu_ui
+		draw_string(font,rect.position+Vector2(inset,rect.size.y*.5+text_size*.34),label,HORIZONTAL_ALIGNMENT_LEFT,available,text_size,color)
 	if enabled:
 		menu_buttons.append({"rect":rect,"action":action})
 
@@ -1734,26 +1744,55 @@ func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
 	var keys := ["coin","carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg","egg","egg","manure","truffle"]
 	var labels := ["Gold","Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles"]
 	var values := [gold,seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles]
-	var cell_w := (w-34*ui)*.5
-	var cell_h := maxf(24*ui,minf(55*ui,(h-100*ui)/6.0))
-	for i in range(12):
-		var pos := origin+Vector2(12*ui+float(i%2)*(cell_w+10*ui),48*ui+floorf(float(i)/2.0)*(cell_h+5*ui))
+	var m := menu_ui
+	var cols := 2 if w>=350*m else 1
+	var cell_w := (w-24*m-float(cols-1)*8*m)/float(cols)
+	var cell_h := 57*m
+	var rows_per_page := maxi(1,floori((h-100*m)/(cell_h+5*m)))
+	var per_page := rows_per_page*cols
+	menu_content_pages=ceili(12.0/float(per_page))
+	menu_content_page=clampi(menu_content_page,0,menu_content_pages-1)
+	var first := menu_content_page*per_page
+	for i in range(first,mini(12,first+per_page)):
+		var local := i-first
+		var pos := origin+Vector2(12*m+float(local%cols)*(cell_w+8*m),50*m+floorf(float(local)/float(cols))*(cell_h+5*m))
 		var rect := Rect2(pos,Vector2(cell_w,cell_h))
 		draw_rect(rect,Color("#385443"))
 		draw_rect(rect,Color("#7b956d"),false,1)
-		var icon_size := minf(38*ui,cell_h-8*ui)
-		icon_at(keys[i],pos+Vector2(icon_size*.5+6*ui,cell_h*.5),icon_size*(float(EGG_SCALES[i-6])/1.45 if i>=6 and i<10 else 1.0))
-		draw_string(font,pos+Vector2(icon_size+11*ui,cell_h*.37),labels[i],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*ui,int(11*ui),Color("#fff2cf"))
-		label_at(str(values[i]),pos+Vector2(icon_size+11*ui,cell_h*.78),17,Color("#f5d894"))
-	var tip_y := origin.y+48*ui+6*(cell_h+5*ui)+11*ui
-	if tip_y<origin.y+h-14*ui:
-		draw_string(font,Vector2(origin.x+12*ui,tip_y),"Orders at mailbox / Sell at crate",HORIZONTAL_ALIGNMENT_LEFT,w-24*ui,int(11*ui),Color("#c4d2ae"))
+		var icon_size := 33*m
+		icon_at(keys[i],pos+Vector2(icon_size*.5+6*m,cell_h*.5),icon_size*(float(EGG_SCALES[i-6])/1.45 if i>=6 and i<10 else 1.0))
+		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.38),labels[i],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,int(16*m),Color("#fff2cf"))
+		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.82),str(values[i]),HORIZONTAL_ALIGNMENT_LEFT,-1,int(22*m),Color("#f5d894"))
+	draw_menu_pagination(origin,w,h)
+
+func draw_menu_pagination(origin: Vector2,w: float,h: float) -> void:
+	if menu_content_pages<=1: return
+	var m := menu_ui
+	var y := origin.y+h-41*m
+	menu_button(Rect2(Vector2(origin.x+12*m,y),Vector2(93*m,32*m)),"Previous",-4,menu_content_page>0)
+	menu_button(Rect2(Vector2(origin.x+w-105*m,y),Vector2(93*m,32*m)),"Next",-5,menu_content_page+1<menu_content_pages)
+	draw_string(font,Vector2(origin.x+110*m,y+22*m),"%d / %d" % [menu_content_page+1,menu_content_pages],HORIZONTAL_ALIGNMENT_CENTER,w-220*m,int(16*m),Color("#fff2cf"))
+
+func menu_wrap(value: String,width: float,size: int) -> Array[String]:
+	var lines: Array[String]=[]
+	var line := ""
+	for word in value.split(" "):
+		var candidate := word if line.is_empty() else line+" "+word
+		if not line.is_empty() and font.get_string_size(candidate,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>width:
+			lines.append(line)
+			line=word
+		else:
+			line=candidate
+	if not line.is_empty(): lines.append(line)
+	return lines
 
 func draw_menu() -> void:
 	menu_buttons.clear()
 	draw_rect(Rect2(Vector2.ZERO,screen),Color(0,0,0,.60))
-	var w := minf(screen.x-24*ui,440*ui)
-	var h := minf(screen.y-30*ui,390*ui)
+	menu_ui=clampf(minf(screen.x/420.0,screen.y/520.0),.9,1.5)
+	var m := menu_ui
+	var w := minf(screen.x-16*m,620*m)
+	var h := minf(screen.y-16*m,620*m)
 	var origin := (screen-Vector2(w,h))*.5
 	draw_rect(Rect2(origin,Vector2(w,h)),Color("#263f31"))
 	draw_rect(Rect2(origin,Vector2(w,h)),Color("#c6ae76"),false,2)
@@ -1773,9 +1812,9 @@ func draw_menu() -> void:
 	if menu==PIG_WATER_MENU: title_icon="water"
 	if menu==COOP_PRODUCTS_MENU: title_icon="egg"
 	if menu==ANIMAL_LIST_MENU and animal_group==3: title_icon="pig"
-	icon_at(title_icon,origin+Vector2(25,23)*ui,34*ui)
-	draw_string(font,origin+Vector2(49,30)*ui,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*ui,int(20*ui),Color("#fff2cf"))
-	menu_button(Rect2(origin+Vector2(w-45*ui,7*ui),Vector2(37,34)*ui),"X",-1)
+	icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
+	draw_string(font,origin+Vector2(49,32)*m,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*m,int(24*m),Color("#fff2cf"))
+	menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
 	if menu==6:
 		draw_bag_items(origin,w,h)
 		return
@@ -1949,28 +1988,65 @@ func draw_menu() -> void:
 		if not record.is_empty():
 			if bool(record.get("for_sale",false)): details[0]+=" | For sale"
 			rows.append({"text":"Call to me","id":161,"ok":true})
-	var y := origin.y+51*ui
-	for i in range(details.size()):
-		icon_at(menu_detail_icon(i),Vector2(origin.x+22*ui,y-5*ui),19*ui)
-		if bird_kind()==3 and i==2:
-			var trust: int=bird_record(3,bird_index()).get("trust",0)
-			draw_string(font,Vector2(origin.x+36*ui,y),"Trust: %d/10" % trust,HORIZONTAL_ALIGNMENT_LEFT,-1,int(13*ui),Color("#fff2cf"))
-			var heart_size := minf(14*ui,(w-137*ui)/10.0)
-			for j in range(10):
-				icon_at("heart",Vector2(origin.x+130*ui+float(j)*heart_size,y-5*ui),heart_size*.85,j>=trust)
-		else:
-			draw_string(font,Vector2(origin.x+36*ui,y),details[i],HORIZONTAL_ALIGNMENT_LEFT,w-48*ui,int(13*ui),Color("#fff2cf"))
-		y+=21*ui
+	# Build pages of readable blocks. Never compress buttons to fit a crowded menu.
+	var blocks: Array[Dictionary]=[]
+	var detail_size := maxi(15,int(18*m))
+	var line_h := 23*m
+	for k in range(details.size()):
+		var lines := menu_wrap(details[k],w-52*m,detail_size)
+		var hearts := bird_kind()==3 and k==2
+		blocks.append({"kind":"detail","lines":lines,"index":k,"hearts":hearts,"height":maxf(line_h,float(lines.size())*line_h)+(20*m if hearts else 0.0)})
 	if qty_needed:
-		menu_button(Rect2(Vector2(origin.x+12*ui,y),Vector2(42,33)*ui),"-",-2)
-		label_at("Qty: %d" % quantity,Vector2(origin.x+66*ui,y+22*ui),14)
-		menu_button(Rect2(Vector2(origin.x+w-54*ui,y),Vector2(42,33)*ui),"+",-3)
-		y+=40*ui
-	var row_height := minf(38*ui,(origin.y+h-y-34*ui)/maxi(1,rows.size()))
+		blocks.append({"kind":"qty","height":46*m})
 	for row in rows:
-		menu_button(Rect2(Vector2(origin.x+12*ui,y),Vector2(w-24*ui,maxf(22*ui,row_height-4*ui))),row.text,row.id,row.ok)
-		y+=row_height
-	draw_string(font,origin+Vector2(12*ui,h-12*ui),notice,HORIZONTAL_ALIGNMENT_LEFT,w-24*ui,int(10*ui),Color("#e5c992"))
+		var button_width := w-24*m
+		var inset := 44*m if ACTION_ICONS.has(int(row.id)) else 14*m
+		var lines := menu_wrap(str(row.text),button_width-inset-8*m,maxi(15,int(19*m)))
+		blocks.append({"kind":"button","row":row,"lines":lines,"height":maxf(44*m,float(lines.size())*24*m+12*m)})
+	var pages: Array[Array]=[[]]
+	var capacity := maxf(45*m,h-50*m-67*m)
+	var used := 0.0
+	for block in blocks:
+		var block_h: float=block.height
+		if used+block_h>capacity and not pages[-1].is_empty():
+			pages.append([])
+			used=0.0
+		pages[-1].append(block)
+		used+=block_h
+	menu_content_pages=pages.size()
+	menu_content_page=clampi(menu_content_page,0,menu_content_pages-1)
+	var y := origin.y+50*m
+	for block in pages[menu_content_page]:
+		var bh: float=block.height
+		match str(block.kind):
+			"detail":
+				icon_at(menu_detail_icon(int(block.index)),Vector2(origin.x+22*m,y+11*m),21*m)
+				var lines: Array=block.lines
+				for k in range(lines.size()):
+					draw_string(font,Vector2(origin.x+37*m,y+18*m+float(k)*line_h),str(lines[k]),HORIZONTAL_ALIGNMENT_LEFT,w-49*m,detail_size,Color("#fff2cf"))
+				if bool(block.hearts):
+					var trust: int=bird_record(3,bird_index()).get("trust",0)
+					for k in range(10):
+						icon_at("heart",Vector2(origin.x+45*m+float(k)*18*m,y+float(lines.size())*line_h+9*m),16*m,k>=trust)
+			"qty":
+				menu_button(Rect2(Vector2(origin.x+12*m,y+2*m),Vector2(48,39)*m),"-",-2)
+				draw_string(font,Vector2(origin.x+70*m,y+29*m),"Qty: %d" % quantity,HORIZONTAL_ALIGNMENT_LEFT,-1,int(20*m),Color("#fff2cf"))
+				menu_button(Rect2(Vector2(origin.x+w-60*m,y+2*m),Vector2(48,39)*m),"+",-3)
+			"button":
+				var row: Dictionary=block.row
+				var lines: Array=block.lines
+				var rect := Rect2(Vector2(origin.x+12*m,y),Vector2(w-24*m,bh-4*m))
+				if lines.size()<=1:
+					menu_button(rect,str(row.text),int(row.id),bool(row.ok))
+				else:
+					menu_button(rect,"",int(row.id),bool(row.ok))
+					var inset := 44*m if ACTION_ICONS.has(int(row.id)) else 9*m
+					var color := Color("#392c1c") if bool(row.ok) else Color("#b2b9a2")
+					for k in range(lines.size()):
+						draw_string(font,rect.position+Vector2(inset,22*m+float(k)*24*m),str(lines[k]),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-inset-5*m,maxi(15,int(19*m)),color)
+		y+=bh
+	draw_string(font,origin+Vector2(12*m,h-(48 if menu_content_pages>1 else 12)*m),notice,HORIZONTAL_ALIGNMENT_LEFT,w-24*m,int(14*m),Color("#e5c992"))
+	draw_menu_pagination(origin,w,h)
 
 func label_at(text: String,at: Vector2,size: float=14.0,color: Color=Color("#fff2cf")) -> void:
 	draw_string(font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,int(size*ui),color)
