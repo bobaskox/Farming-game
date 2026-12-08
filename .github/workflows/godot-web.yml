@@ -754,6 +754,32 @@ jobs:
               audit.apply_settings()
               check(audit.scene_3d.daylight.shadow_enabled,"Standard graphics restores shadows")
               audit.queue_free()
+              await process_frame
+              var ledger_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(ledger_farm)
+              ledger_farm.gold=10000
+              for level in range(1,5):
+                  var coop_book: Node3D=ledger_farm.scene_3d.coop_root.get_node("CoopLedger")
+                  var pig_book: Node3D=ledger_farm.scene_3d.pig_pen_root.get_node("PigLedger")
+                  check(coop_book.has_node("AnimalEmblem") and coop_book.find_child("OpenBook",true,false)!=null,"Chicken ledger with open book and emblem")
+                  check(pig_book.has_node("AnimalEmblem") and pig_book.find_child("OpenBook",true,false)!=null,"Pig ledger with open book and emblem")
+                  check(Vector2(coop_book.global_position.x,coop_book.global_position.z).distance_to(ledger_farm.coop_ledger_position())<.01,"Coop ledger matches interaction point")
+                  check(Vector2(pig_book.global_position.x,pig_book.global_position.z).distance_to(ledger_farm.pig_pen_position())<.01,"Pig ledger matches interaction point")
+                  ledger_farm.player=ledger_farm.coop_ledger_position()+Vector2(0,.58)
+                  ledger_farm.use_nearby()
+                  check(ledger_farm.menu==3,"Coop ledger opens management")
+                  ledger_farm.close_menu()
+                  ledger_farm.player=ledger_farm.pig_pen_position()+Vector2(0,.58)
+                  ledger_farm.use_nearby()
+                  check(ledger_farm.menu==ledger_farm.PIG_PEN_MENU,"Pig ledger opens management")
+                  ledger_farm.close_menu()
+                  var gate_z: float=11.45+1.55*float(level-1)
+                  var walk: Vector2=ledger_farm.scene_3d.move_on_ground(Vector2(8.1,gate_z+.9),Vector2(0,-1.7))
+                  check(walk.distance_to(Vector2(8.1,gate_z-.8))<.05,"Ledger does not block coop entrance")
+                  if level<4:
+                      ledger_farm.upgrade_coop()
+                      ledger_farm.upgrade_pig_pen()
+              ledger_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
