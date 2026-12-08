@@ -404,11 +404,11 @@ func build_ground() -> void:
 		build_tree(at)
 	# Low orchard away from the hens.
 	for i in range(7):
-		build_tree(Vector3(13.5+float(i%4)*2.1,0,1.3+float(i/4)*2.0))
+		build_tree(Vector3(16.2+float(i%4)*2.1,0,1.3+float(i/4)*2.0))
 	for i in range(45):
 		var x := rng.randf_range(11.3,21.7)
 		var z := rng.randf_range(8.0,21.7)
-		if absf(x-12.5)<.7 or absf(z-17.5)<.7:
+		if absf(x-14.55)<.7 or absf(z-17.5)<.7:
 			continue
 		ball(self,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
 		if i%3==0:
@@ -428,7 +428,7 @@ func build_ground() -> void:
 	for i in range(90):
 		var x := rng.randf_range(.15,10.8)
 		var z := rng.randf_range(.15,10.8)
-		if (x>4.65 and x<9.3 and z>2.65 and z<6.9) or (x>6 and z>7) or absf(z-6.5)<.65 or absf(x-4.5)<.6:
+		if (x>4.65 and x<14.3 and z>2.65 and z<6.9) or (x>6 and z>7) or absf(z-6.5)<.65 or absf(x-4.5)<.6:
 			continue
 		if Vector2(x,z).distance_to(Vector2(2.4,2.4))<2.1 or Vector2(x,z).distance_to(Vector2(2.2,7.3))<1.6:
 			continue
@@ -1541,11 +1541,12 @@ func sync_bed(i: int) -> void:
 	var age: int=data.age
 	var wet: bool=data.wet
 	var crop: String=str(data.get("crop","carrot"))
-	var key := str(age)+":"+str(wet)+":"+crop
+	var fertilized: bool=data.get("fertilized",false)
+	var key := str(age)+":"+str(wet)+":"+crop+":"+str(fertilized)
 	if key==bed_state[i]:
 		return
 	bed_state[i]=key
-	soil_materials[i].albedo_color=Color("#684b38") if wet else Color("#a37349")
+	soil_materials[i].albedo_color=Color("#684b38") if wet else (Color("#906745") if fertilized else Color("#a37349"))
 	var root: Node3D=plants[i]
 	for child in root.get_children():
 		root.remove_child(child)
@@ -1556,15 +1557,16 @@ func sync_bed(i: int) -> void:
 		for x in [-.30,0.0,.30]:
 			for z in [-.30,0.0,.30]:
 				var at := Vector3(x,0,z)
-				var h := .12+float(age)*.115
-				var stalk_color := "#c49b4c" if age>=3 else "#6c9b43"
+				var progress := clampf(float(age)/float(farm.WHEAT_GROWTH),0,1)
+				var h := .10+progress*.365
+				var stalk_color := "#c49b4c" if age>=farm.WHEAT_GROWTH else ("#9da451" if age>=7 else "#6c9b43")
 				rod(root,at,at+Vector3(0,h,0),.014,stalk_color)
 				for k in range(2):
 					var side := 1.0 if k==0 else -1.0
 					var leaf := ball(root,at+Vector3(side*.035,h*.43+float(k)*.04,0),Vector3(.045,h*.43,.027),stalk_color)
 					leaf.rotation_degrees.z=-side*45
-				if age>=2:
-					var head_color := "#e6b951" if age>=3 else "#a5ba55"
+				if age>=5:
+					var head_color := "#e6b951" if age>=farm.WHEAT_GROWTH else ("#cab65c" if age>=7 else "#a5ba55")
 					for k in range(3):
 						for side in [-1,1]:
 							var kernel := ball(root,at+Vector3(float(side)*.023,h-.045+float(k)*.038,0),Vector3(.044,.075,.045),head_color)
@@ -1574,14 +1576,16 @@ func sync_bed(i: int) -> void:
 	for x in [-.24,.24]:
 		for z in [-.24,.24]:
 			var at := Vector3(x,0,z)
-			var h := .10+age*.07
+			var progress := clampf(float(age)/float(farm.CARROT_GROWTH),0,1)
+			var h := .08+progress*.16
 			rod(root,at,at+Vector3(0,h,0),.025,"#467c42")
 			for k in range(3):
 				var a := k*TAU/3
 				var leaf := ball(root,at+Vector3(cos(a)*h*.38,h,sin(a)*h*.38),Vector3(.08,h*.95,.08),"#88b94f" if k%2==0 else "#5e9d45")
 				leaf.rotation_degrees=Vector3(sin(a)*35,0,-cos(a)*35)
-			if age==2:
-				cone(root,at+Vector3(0,.025,0),Vector3(.13,.21,.13),"#e98a3b").rotation_degrees.z=180
+			if age>=4:
+				var size := (.065+progress*.065)*(1.12 if fertilized else 1.0)
+				cone(root,at+Vector3(0,.025,0),Vector3(size,.17,size),"#e98a3b").rotation_degrees.z=180
 	batch_static(root,root.get_children())
 
 func build_farmer() -> void:
