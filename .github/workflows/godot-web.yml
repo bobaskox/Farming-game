@@ -343,9 +343,9 @@ jobs:
               for i in range(1,4):
                   check(not pig_farm.pig_data[i].special_ania and not pig_farm.scene_3d.pigs[i].head.has_node("AniaRibbon"), "Ordinary and purchased pigs never have bows")
               pig_farm.close_menu()
-              pig_farm.player=pig_farm.PIG_PEN_POSITION+Vector2(0,.7)
+              pig_farm.player=pig_farm.pig_pen_position()+Vector2(0,.58)
               pig_farm.use_nearby()
-              check(pig_farm.menu==pig_farm.PIG_PEN_MENU, "Pig pen reachable")
+              check(pig_farm.menu==pig_farm.PIG_PEN_MENU, "Pig pen management reachable at new ledger")
               check(pig_farm.MAP_SIZE==38 and pig_farm.MAP_MIN==-8 and pig_farm.MAP_MAX==30, "Expanded map dimensions")
               check(pig_farm.scene_3d.PIG_PEN_HALF_WIDTH==3.2 and pig_farm.scene_3d.PIG_PEN_HALF_DEPTH==2.8 and pig_farm.scene_3d.PIG_PEN_ORIGIN.x<0, "Larger pig enclosure on left")
               var gate_start: Vector2=pig_farm.PIG_PEN_POSITION+Vector2(0,1.0)
@@ -776,6 +776,13 @@ jobs:
                   var gate_z: float=11.45+1.55*float(level-1)
                   var walk: Vector2=ledger_farm.scene_3d.move_on_ground(Vector2(8.1,gate_z+.9),Vector2(0,-1.7))
                   check(walk.distance_to(Vector2(8.1,gate_z-.8))<.05,"Ledger does not block coop entrance")
+                  var pig_gate_z: float=13.3+2.4*float(level-1)
+                  var pig_walk: Vector2=ledger_farm.scene_3d.move_on_ground(Vector2(-3.8,pig_gate_z+.9),Vector2(0,-1.7))
+                  check(pig_walk.distance_to(Vector2(-3.8,pig_gate_z-.8))<.05,"Ledger does not block pig entrance")
+                  for at in [ledger_farm.coop_ledger_position(),ledger_farm.pig_pen_position()]:
+                      var approach: Vector2=at+Vector2(0,.58)
+                      var reached: Vector2=ledger_farm.scene_3d.move_on_ground(at+Vector2(0,1.58),Vector2(0,-1.0))
+                      check(reached.distance_to(approach)<.05,"Ledger reachable from outside enclosure")
                   if level<4:
                       ledger_farm.upgrade_coop()
                       ledger_farm.upgrade_pig_pen()
