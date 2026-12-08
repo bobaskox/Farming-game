@@ -195,6 +195,11 @@ var save_enabled := false
 var save_tick := 0.0
 var save_status := ""
 var husbandry_tab := 0
+var pet_call_parent := -1
+var menu_styles: Dictionary={}
+const PET_CALL_BASE := 500
+const PET_CALL_NEXT := 245
+const PET_LIST_TAB := 3
 var save_path := SAVE_PATH
 const PET_MODE := 4
 const BAG_SLOT := 5
@@ -466,6 +471,7 @@ func restore_state(data: Dictionary) -> bool:
 	work_tool=-1
 	work_applied=false
 	called_id=-1
+	pet_call_parent=-1
 	pet_fx=-1
 	crow_until=0.0
 	mill_until=0.0
@@ -567,6 +573,9 @@ func use_center() -> Vector2:
 func set_joy(pt: Vector2) -> void:
 	joy = ((pt-stick_center())/(37*ui)).limit_length(1.0)
 
+func call_next_rect() -> Rect2:
+	return Rect2(Vector2(screen.x-125*ui,screen.y-202*ui),Vector2(116,34)*ui)
+
 func press(pt: Vector2,id: int) -> void:
 	if menu>=0:
 		for button in menu_buttons:
@@ -574,6 +583,19 @@ func press(pt: Vector2,id: int) -> void:
 			if rect.has_point(pt):
 				menu_action(int(button.action))
 				return
+		return
+	# Bottom tools take priority over other controls on short viewports.
+	if pt.y>screen.y-56*ui and work_index<0:
+		var b := clampi(int(pt.x/(screen.x/TOOL_SLOTS)),0,TOOL_SLOTS-1)
+		if b==BAG_SLOT: open_menu(6)
+		elif b==0: open_menu(SOW_MENU)
+		else:
+			mode=b
+			use_finger=NO_USE_FINGER
+			notice="Pet: approach an animal and press PET." if mode==PET_MODE else ("Selected: Fertilizer" if mode==3 else "Selected: "+names[mode])
+		return
+	if mode==PET_MODE and pet_call_parent>=0 and work_index<0 and call_next_rect().has_point(pt):
+		call_next_animal(pet_call_parent)
 		return
 	if Rect2(Vector2(screen.x-116*ui,96*ui),Vector2(108,30)*ui).has_point(pt) and work_index<0:
 		open_menu(TITLE_MENU)
@@ -589,16 +611,6 @@ func press(pt: Vector2,id: int) -> void:
 			interact_or_pet()
 		return
 	if work_index >= 0:
-		return
-	if pt.y > screen.y-56*ui:
-		var b := clampi(int(pt.x/(screen.x/TOOL_SLOTS)),0,TOOL_SLOTS-1)
-		if b == BAG_SLOT:
-			open_menu(6)
-		elif b == 0:
-			open_menu(SOW_MENU)
-		else:
-			mode=b
-			notice="Pet: approach an animal and press PET." if mode==PET_MODE else ("Selected: Fertilizer" if mode==3 else "Selected: "+names[mode])
 		return
 	# Floating stick starts anywhere across the bottom third, outside HUD buttons.
 	if pt.y>=screen.y*2.0/3.0 and pt.y<=screen.y-56*ui and finger==-99:
@@ -644,6 +656,9 @@ func _input(event: InputEvent) -> void:
 				return
 			KEY_E,KEY_SPACE:
 				if menu<0: interact_or_pet()
+				return
+			KEY_N:
+				if menu<0 and mode==PET_MODE and pet_call_parent>=0 and work_index<0: call_next_animal(pet_call_parent)
 				return
 			KEY_I,KEY_B:
 				if menu<0 and work_index<0: open_menu(6)
@@ -1336,7 +1351,8 @@ func interact_or_pet() -> void:
 	if menu>=0 or work_index>=0: return
 	if mode==PET_MODE:
 		use_finger=NO_USE_FINGER
-		var pet := nearest_pet_target()
+		var called := called_pet_index()
+		var pet := Vector2i(call_kind,called) if called>=0 else nearest_pet_target()
 		if pet.x>=0:
 			pet_animal(pet.x,pet.y)
 		else:
@@ -1353,11 +1369,37 @@ func interact_or_pet() -> void:
 	if index>=0: pet_animal(call_kind,index)
 	else: use_nearby()
 
+func petting_entries(parent: int,already_petted: bool) -> Array[Vector2i]:
+	var result: Array[Vector2i]=[]
+	var kinds := [3] if parent==PIG_PEN_MENU else [0,1,2]
+	for kind in kinds:
+		var records := animal_records(int(kind))
+		for index in range(records.size()):
+			if bool(records[index].get("petted",false))==already_petted:
+				result.append(Vector2i(kind,index))
+	return result
+
+func call_next_animal(parent: int) -> void:
+	if parent not in [3,PIG_PEN_MENU] or work_index>=0: return
+	var entries := petting_entries(parent,false)
+	if entries.is_empty():
+		notice="All animals in this pen have been petted today."
+		return
+	var chosen: Vector2i=entries[0]
+	# Keep the outstanding call until that animal receives affection.
+	for entry in entries:
+		if int(bird_record(entry.x,entry.y).id)==called_id and clock<call_until:
+			chosen=entry
+			break
+	call_animal(chosen.x,chosen.y)
+
 func call_animal(kind: int,index: int) -> void:
 	var record := bird_record(kind,index)
 	if record.is_empty(): return
 	called_id=int(record.id)
 	call_kind=kind
+	mode=PET_MODE
+	pet_call_parent=PIG_PEN_MENU if kind==3 else 3
 	call_until=clock+40.0
 	call_target=player
 	close_menu()
@@ -1373,6 +1415,7 @@ func pet_animal(kind: int,index: int) -> void:
 	record.petted=true
 	record.trust=mini(10,int(record.trust)+1)
 	pet_kind=kind
+	pet_call_parent=PIG_PEN_MENU if kind==3 else 3
 	pet_fx=index
 	pet_until=clock+2
 	called_id=-1
@@ -1727,7 +1770,18 @@ func withdraw_shipment(kind: int,amount: int) -> void:
 	notice="Returned %d products to your bag." % count
 
 func menu_action(action: int) -> void:
-	if action in [241,242,243]:
+	if action==PET_CALL_NEXT:
+		if menu in [3,PIG_PEN_MENU] and husbandry_tab==PET_LIST_TAB: call_next_animal(menu)
+		return
+	if action>=PET_CALL_BASE and action<PET_CALL_BASE+256:
+		if menu not in [3,PIG_PEN_MENU] or husbandry_tab!=PET_LIST_TAB: return
+		var kind := (action-PET_CALL_BASE)/64
+		var index := (action-PET_CALL_BASE)%64
+		if (kind==3)!=(menu==PIG_PEN_MENU): return
+		var record := bird_record(kind,index)
+		if not record.is_empty() and not bool(record.petted): call_animal(kind,index)
+		return
+	if action in [241,242,243,244]:
 		husbandry_tab=action-241
 		menu_content_page=0
 		queue_redraw()
@@ -2102,11 +2156,49 @@ func menu_detail_icon(index: int) -> String:
 			5: icons=["water","hen","sun"]
 	return icons[clampi(index,0,icons.size()-1)]
 
+func rounded_panel(rect: Rect2,fill: Color,border: Color,radius: int=10,thickness: int=1) -> void:
+	var key := "%s:%s:%d:%d" % [fill.to_html(),border.to_html(),radius,thickness]
+	if not menu_styles.has(key):
+		var style := StyleBoxFlat.new()
+		style.bg_color=fill
+		style.border_color=border
+		style.set_border_width_all(thickness)
+		style.set_corner_radius_all(radius)
+		style.anti_aliasing=true
+		menu_styles[key]=style
+	draw_style_box(menu_styles[key],rect)
+
+func menu_action_icon(action: int) -> String:
+	if action==PET_CALL_NEXT or action>=PET_CALL_BASE: return "heart"
+	if action==-12: return "heart"
+	if action in [150,132,141]: return "grain"
+	if action in [151,162,100]: return "water"
+	if action in [152,135]: return "egg" if action==152 else "manure"
+	if action in [154,155,156,157,158,46]: return "hen" if action!=155 else "pig"
+	if action in [161,70]: return "heart"
+	if action in [233,235,236]: return "quern"
+	if action in [230,231,232,240]: return "bed"
+	if action in [239,238]: return "bag"
+	return ACTION_ICONS.get(action,"")
+
+func modern_button_color(enabled: bool,action: int) -> Color:
+	if action==-12: return Color("#c1ddb1")
+	return Color("#f6edd8") if enabled else Color("#87978e")
+
+func draw_modern_tab(rect: Rect2,label: String,action: int,active: bool) -> void:
+	var m := menu_ui
+	rounded_panel(rect,Color("#d5aa66") if active else Color("#344b40"),Color("#e2bf80") if active else Color("#4b6556"),int(8*m))
+	var size := mini(maxi(12,int(15*m)),maxi(10,int(rect.size.x/(float(label.length())*.58+1))))
+	draw_string(font,Vector2(rect.position.x,rect.get_center().y+float(size)*.34),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,size,Color("#302c21") if active else Color("#e6e9dc"))
+	menu_buttons.append({"rect":rect,"action":action})
+
 func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> void:
-	draw_rect(rect,Color("#d5aa66") if enabled else Color("#526454"))
-	draw_rect(rect,Color("#f3d19a") if enabled else Color("#778474"),false,1)
-	var color := Color("#392c1c") if enabled else Color("#b2b9a2")
-	var icon_key: String=ACTION_ICONS.get(action,"")
+	var primary := enabled and action in [30,230,232,240,PET_CALL_NEXT]
+	var fill := Color("#53784f") if primary else (Color("#3a5647") if enabled else (Color("#314c3b") if action==-12 else Color("#283c33")))
+	var edge := Color("#8ab478") if primary or action==-12 else (Color("#647b62") if enabled else Color("#40564a"))
+	rounded_panel(rect,fill,edge,int(9*menu_ui))
+	var color := modern_button_color(enabled,action)
+	var icon_key := menu_action_icon(action)
 	var inset := 9*menu_ui
 	if not icon_key.is_empty():
 		var icon_size := minf(29*menu_ui,rect.size.y-6*menu_ui)
@@ -2125,7 +2217,7 @@ func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> vo
 				draw_line(center-Vector2(0,radius),center+Vector2(0,radius),color,2*menu_ui,true)
 	else:
 		var available := rect.size.x-inset-5*menu_ui
-		draw_string(font,rect.position+Vector2(inset,rect.size.y*.5+text_size*.34),label,HORIZONTAL_ALIGNMENT_LEFT,available,text_size,color)
+		draw_string(font,rect.position+Vector2(inset,rect.size.y*.5+text_size*.34),label,HORIZONTAL_ALIGNMENT_CENTER if action in [-4,-5] else HORIZONTAL_ALIGNMENT_LEFT,available,text_size,color)
 	if enabled:
 		menu_buttons.append({"rect":rect,"action":action})
 
@@ -2146,11 +2238,11 @@ func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
 		var local := i-first
 		var pos := origin+Vector2(12*m+float(local%cols)*(cell_w+8*m),50*m+floorf(float(local)/float(cols))*(cell_h+5*m))
 		var rect := Rect2(pos,Vector2(cell_w,cell_h))
-		draw_rect(rect,Color("#385443"))
-		draw_rect(rect,Color("#7b956d"),false,1)
+		rounded_panel(rect,Color("#344c3e"),Color("#546e59"),int(9*m))
 		var icon_size := 33*m
 		icon_at(keys[i],pos+Vector2(icon_size*.5+6*m,cell_h*.5),icon_size*(float(EGG_SCALES[i-6])/1.45 if i>=6 and i<10 else 1.0))
-		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.38),labels[i],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,int(16*m),Color("#fff2cf"))
+		var label_size := mini(int(16*m),maxi(10,int((cell_w-icon_size-14*m)/maxf(1.0,float(labels[i].length())*.54))))
+		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.38),labels[i],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,label_size,Color("#d8e1d3"))
 		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.82),str(values[i]),HORIZONTAL_ALIGNMENT_LEFT,-1,int(22*m),Color("#f5d894"))
 	draw_menu_pagination(origin,w,h)
 
@@ -2183,8 +2275,9 @@ func draw_menu() -> void:
 	var w := minf(screen.x-16*m,620*m)
 	var h := minf(screen.y-16*m,620*m)
 	var origin := (screen-Vector2(w,h))*.5
-	draw_rect(Rect2(origin,Vector2(w,h)),Color("#263f31"))
-	draw_rect(Rect2(origin,Vector2(w,h)),Color("#c6ae76"),false,2)
+	rounded_panel(Rect2(origin+Vector2(0,4*m),Vector2(w,h)),Color(0,0,0,.24),Color.TRANSPARENT,int(16*m),0)
+	rounded_panel(Rect2(origin,Vector2(w,h)),Color("#23382e"),Color("#6b826a"),int(15*m))
+	rounded_panel(Rect2(origin+Vector2(5*m,5*m),Vector2(w-10*m,39*m)),Color("#314c3e"),Color.TRANSPARENT,int(11*m),0)
 	var title := "Backpack"
 	if menu<6:
 		title=STATION_NAMES[menu]
@@ -2203,7 +2296,8 @@ func draw_menu() -> void:
 	if menu==ANIMAL_LIST_MENU and animal_group==3: title_icon="pig"
 	if menu in [TITLE_MENU,SETTINGS_MENU,NEW_GAME_MENU,HELP_MENU]: title_icon="bag"
 	icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
-	draw_string(font,origin+Vector2(49,32)*m,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*m,int(24*m),Color("#fff2cf"))
+	var heading_size := mini(int(24*m),maxi(15,int((w-103*m)/maxf(1.0,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
+	draw_string(font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*m,heading_size,Color("#fff2cf"))
 	menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
 	if menu==6:
 		draw_bag_items(origin,w,h)
@@ -2227,7 +2321,7 @@ func draw_menu() -> void:
 			details=["Graphics: %s" % ("Standard" if graphics_quality==1 else "Low (no shadows)"),"Sound: %d%%" % sound_level]
 			rows=[{"text":"Toggle graphics quality","id":235,"ok":true},{"text":"Change sound volume","id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
 		HELP_MENU:
-			details=["Move: WASD / arrows or touch joystick","Interact / pet: E or Space / USE","1-5: tools (5: Pet) | B/I: backpack | V: camera","Escape: close menu / pause","Autosave: local browser storage"]
+			details=["Move: WASD / arrows or touch joystick","Interact / pet: E or Space / USE","1-5: tools (5: Pet) | B/I: backpack | V: camera","N: call next unpetted animal","Escape: close menu / pause","Autosave: local browser storage"]
 			rows=[{"text":"Back","id":234,"ok":true}]
 		0:
 			details=["Gold: %d | Orders arrive tomorrow" % gold,"Pending order value: %d gold" % pending_order_value(),"Deliveries ready: %d items" % (delivered_seeds+delivered_wheat_seeds+delivered_feed)]
@@ -2397,7 +2491,23 @@ func draw_menu() -> void:
 			if bool(record.get("for_sale",false)): details[0]+=" | For sale"
 			rows.append({"text":"Call to me","id":161,"ok":true})
 	# Persistent husbandry tabs reduce long lists while retaining existing actions.
-	if menu in [3,PIG_PEN_MENU]:
+	if menu in [3,PIG_PEN_MENU] and husbandry_tab==PET_LIST_TAB:
+		var remaining := petting_entries(menu,false)
+		var completed := petting_entries(menu,true)
+		var total := remaining.size()+completed.size()
+		details=[]
+		rows=[]
+		rows.append({"text":"Call next","id":PET_CALL_NEXT,"ok":not remaining.is_empty()})
+		rows.append({"text":"Not petted (%d)" % remaining.size(),"id":-10,"ok":false,"section":true})
+		for entry in remaining:
+			var record := bird_record(entry.x,entry.y)
+			rows.append({"text":"%s  |  Call" % record.name,"id":PET_CALL_BASE+entry.x*64+entry.y,"ok":true})
+		rows.append({"text":"Already petted (%d)" % completed.size(),"id":-11,"ok":false,"section":true})
+		for entry in completed:
+			var record := bird_record(entry.x,entry.y)
+			rows.append({"text":"%s  |  Petted" % record.name,"id":-12,"ok":false,"done":true})
+		if total==0: rows.append({"text":"No animals yet","id":-13,"ok":false})
+	elif menu in [3,PIG_PEN_MENU]:
 		var filtered: Array[Dictionary]=[]
 		var care_ids := [150,151,52,132,162,131]
 		var animal_ids := [154,42,155,101,130]
@@ -2405,11 +2515,11 @@ func draw_menu() -> void:
 		for row in rows:
 			if int(row.id) in [care_ids,animal_ids,product_ids][husbandry_tab]: filtered.append(row)
 		rows=filtered
-		var tab_w := (w-24*m)/3.0
-		for k in range(3):
-			var rect := Rect2(origin+Vector2(12*m+float(k)*tab_w,47*m),Vector2(tab_w-3*m,34*m))
-			menu_button(rect,["Care","Animals","Products"][k],241+k,true)
-			if k==husbandry_tab: draw_rect(rect,Color("#fff2cf"),false,2)
+	if menu in [3,PIG_PEN_MENU]:
+		var tab_w := (w-24*m)/4.0
+		for k in range(4):
+			var rect := Rect2(origin+Vector2(12*m+float(k)*tab_w,49*m),Vector2(tab_w-3*m,35*m))
+			draw_modern_tab(rect,["Care","Animals","Products","Petting"][k],241+k,k==husbandry_tab)
 	# Build pages of readable blocks. Never compress buttons to fit a crowded menu.
 	var blocks: Array[Dictionary]=[]
 	var detail_size := maxi(15,int(18*m))
@@ -2422,11 +2532,24 @@ func draw_menu() -> void:
 		pass
 	for row in rows:
 		var button_width := w-24*m
-		var inset := 44*m if ACTION_ICONS.has(int(row.id)) else 14*m
+		var inset := 44*m if not menu_action_icon(int(row.id)).is_empty() else 14*m
 		var lines := menu_wrap(str(row.text),button_width-inset-8*m,maxi(15,int(19*m)))
-		blocks.append({"kind":"button","row":row,"lines":lines,"height":maxf(44*m,float(lines.size())*24*m+12*m)})
+		var section: bool=row.get("section",false)
+		blocks.append({"kind":"section" if section else "button","row":row,"lines":lines,"height":29*m if section else maxf(44*m,float(lines.size())*24*m+12*m)})
 	var pages: Array[Array]=[[]]
 	var top := 88*m if menu in [3,PIG_PEN_MENU] else 50*m
+	if menu in [3,PIG_PEN_MENU] and husbandry_tab==PET_LIST_TAB:
+		var total := petting_entries(menu,true).size()+petting_entries(menu,false).size()
+		var done := petting_entries(menu,true).size()
+		var summary := Rect2(origin+Vector2(12*m,90*m),Vector2(w-24*m,42*m))
+		rounded_panel(summary,Color("#2d4939"),Color("#4d6853"),int(8*m))
+		draw_string(font,summary.position+Vector2(10*m,17*m),"Petted today   %d/%d" % [done,total],HORIZONTAL_ALIGNMENT_LEFT,summary.size.x-20*m,int(15*m),Color("#d8e8d0"))
+		var bar := Rect2(summary.position+Vector2(10*m,25*m),Vector2(summary.size.x-20*m,8*m))
+		rounded_panel(bar,Color("#172c24"),Color.TRANSPARENT,int(4*m),0)
+		if done>0 and total>0:
+			bar.size.x*=float(done)/float(total)
+			rounded_panel(bar,Color("#8cb878"),Color.TRANSPARENT,int(4*m),0)
+		top=138*m
 	var capacity := maxf(45*m,h-top-67*m-(46*m if qty_needed else 0.0))
 	var used := 0.0
 	for block in blocks:
@@ -2448,6 +2571,7 @@ func draw_menu() -> void:
 		var bh: float=block.height
 		match str(block.kind):
 			"detail":
+				rounded_panel(Rect2(Vector2(origin.x+12*m,y),Vector2(w-24*m,bh-2*m)),Color("#2e463a"),Color.TRANSPARENT,int(6*m),0)
 				icon_at(menu_detail_icon(int(block.index)),Vector2(origin.x+22*m,y+11*m),21*m)
 				var lines: Array=block.lines
 				for k in range(lines.size()):
@@ -2460,6 +2584,9 @@ func draw_menu() -> void:
 				menu_button(Rect2(Vector2(origin.x+12*m,y+2*m),Vector2(48,39)*m),"-",-2)
 				draw_string(font,Vector2(origin.x+70*m,y+29*m),"Qty: %d" % quantity,HORIZONTAL_ALIGNMENT_LEFT,-1,int(20*m),Color("#fff2cf"))
 				menu_button(Rect2(Vector2(origin.x+w-60*m,y+2*m),Vector2(48,39)*m),"+",-3)
+			"section":
+				var row: Dictionary=block.row
+				draw_string(font,Vector2(origin.x+15*m,y+20*m),str(row.text),HORIZONTAL_ALIGNMENT_LEFT,w-30*m,int(16*m),Color("#a8cc94") if int(row.id)==-11 else Color("#e2bf80"))
 			"button":
 				var row: Dictionary=block.row
 				var lines: Array=block.lines
@@ -2468,12 +2595,16 @@ func draw_menu() -> void:
 					menu_button(rect,str(row.text),int(row.id),bool(row.ok))
 				else:
 					menu_button(rect,"",int(row.id),bool(row.ok))
-					var inset := 44*m if ACTION_ICONS.has(int(row.id)) else 9*m
-					var color := Color("#392c1c") if bool(row.ok) else Color("#b2b9a2")
+					var inset := 44*m if not menu_action_icon(int(row.id)).is_empty() else 9*m
+					var color := modern_button_color(bool(row.ok),int(row.id))
 					for k in range(lines.size()):
 						draw_string(font,rect.position+Vector2(inset,22*m+float(k)*24*m),str(lines[k]),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-inset-5*m,maxi(15,int(19*m)),color)
 		y+=bh
-	draw_string(font,origin+Vector2(12*m,h-(48 if menu_content_pages>1 else 12)*m),notice,HORIZONTAL_ALIGNMENT_LEFT,w-24*m,int(14*m),Color("#e5c992"))
+	var footer_y := h-(48 if menu_content_pages>1 else 12)*m
+	var notice_lines := menu_wrap(notice,w-32*m,int(13*m))
+	if not notice_lines.is_empty():
+		rounded_panel(Rect2(origin+Vector2(10*m,footer_y-17*m),Vector2(w-20*m,22*m)),Color("#1b3027"),Color.TRANSPARENT,int(6*m),0)
+		draw_string(font,origin+Vector2(16*m,footer_y),notice_lines[0]+("..." if notice_lines.size()>1 else ""),HORIZONTAL_ALIGNMENT_LEFT,w-32*m,int(13*m),Color("#c3d3bd"))
 	draw_menu_pagination(origin,w,h)
 
 func label_at(text: String,at: Vector2,size: float=14.0,color: Color=Color("#fff2cf")) -> void:
@@ -2603,6 +2734,11 @@ func _draw() -> void:
 			draw_circle(center+Vector2(-4,-2)*ui,5*ui,Color("#e8788c"))
 			draw_circle(center+Vector2(4,-2)*ui,5*ui,Color("#e8788c"))
 			draw_colored_polygon(PackedVector2Array([center+Vector2(-8,0)*ui,center+Vector2(8,0)*ui,center+Vector2(0,10)*ui]),Color("#e8788c"))
+	if menu<0 and mode==PET_MODE and pet_call_parent>=0:
+		var rect := call_next_rect()
+		var remaining := petting_entries(pet_call_parent,false).size()
+		rounded_panel(rect,Color("#45694b") if remaining>0 else Color("#304e3a"),Color("#88aa74"),int(8*ui))
+		draw_string(font,Vector2(rect.position.x,rect.get_center().y+5*ui),"Call next (%d)" % remaining,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(13*ui),Color("#fff2cf"))
 	var pause_rect := Rect2(Vector2(screen.x-116*ui,96*ui),Vector2(108,30)*ui)
 	draw_rect(pause_rect,Color("#263f31"))
 	draw_rect(pause_rect,Color("#c6ae76"),false,1)
