@@ -19,14 +19,19 @@ var chick_sound: AudioStreamWAV
 var next_flock_sound := 5.0
 var gold := 20
 var seeds := 12
-var wheat_seeds := 0
+const START_WHEAT_SEEDS := 12
+const START_FEED := 100
+var wheat_seeds := START_WHEAT_SEEDS
 var wheat := 0
 var ordered_wheat_seeds := 0
 var delivered_wheat_seeds := 0
 var shipping_wheat := 0
 const WHEAT_SEED_PRICE := 3
-const WHEAT_GROWTH := 3
-const WHEAT_YIELD := 4
+const CARROT_GROWTH := 6
+const CARROT_YIELD := 3
+const FERTILIZED_CARROT_YIELD := 5
+const WHEAT_GROWTH := 8
+const WHEAT_YIELD := 8
 const WHEAT_PRICE := 2
 const FEED_PER_WHEAT := 2
 const MILL_POSITION := Vector2(4.0,8.85)
@@ -79,7 +84,7 @@ const STATIONS := [Vector2(3.8,4.2),Vector2(5.5,7.6),Vector2(2.3,4.25),Vector2(8
 const STATION_NAMES := ["Trading Post","Shipping Station","Home","Chicken Coop","Feed","Water"]
 var carrots := 0
 var eggs := 0
-var feed := 8
+var feed := START_FEED
 var ordered_seeds := 0
 var ordered_feed := 0
 var delivered_seeds := 0
@@ -176,7 +181,7 @@ const SETTINGS_MENU := 226
 const NEW_GAME_MENU := 227
 const HELP_MENU := 228
 const SAVE_PATH := "user://greenhill.save"
-const SAVE_SCHEMA := 1
+const SAVE_SCHEMA := 2
 const SAVE_FIELDS := ["day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop"]
 const SAVE_INT_FIELDS := ["day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level"]
 const SAVE_ARRAY_FIELDS := ["plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
@@ -281,9 +286,11 @@ func _ready() -> void:
 	rng.seed = 123
 	for i in range(650):
 		grass.append(Vector2(rng.randf()*11,rng.randf()*11))
-	for u in range(5,9):
-		for v in range(3,6):
-			plots.append({"uv":Vector2(u,v),"age":-1,"wet":false,"crop":""})
+	# Preserve the original twelve plot indexes for existing saves.
+	for start_x in [5,10]:
+		for u in range(start_x,start_x+4):
+			for v in range(3,6):
+				plots.append({"uv":Vector2(u,v),"age":-1,"wet":false,"crop":"","fertilized":false})
 	initial_state=snapshot_state()
 	save_enabled=DisplayServer.get_name()!="headless"
 	save_available=not read_save(save_path).is_empty()
@@ -315,7 +322,9 @@ func validate_state(data: Dictionary) -> bool:
 	for i in range(data.plots.size()):
 		var bed: Variant=data.plots[i]
 		if not bed is Dictionary or not bed.has_all(["uv","age","wet","crop"]): return false
-		if bed.uv!=initial_state.plots[i].uv or int(bed.age)<-1 or int(bed.age)>3 or str(bed.crop) not in ["","carrot","wheat"]: return false
+		if bed.uv!=initial_state.plots[i].uv or int(bed.age)<-1 or str(bed.crop) not in ["","carrot","wheat"]: return false
+		if int(bed.age)>crop_days(str(bed.crop)) or (int(bed.age)==-1)!=(str(bed.crop)==""): return false
+		if str(bed.crop)=="wheat" and (bool(bed.wet) or bool(bed.get("fertilized",false))): return false
 	for key in ["egg_stock","egg_shipping"]:
 		if data[key].size()!=4: return false
 		for amount in data[key]:
@@ -363,6 +372,42 @@ func validate_state(data: Dictionary) -> bool:
 	if fertile_count!=int(data.fertile_eggs): return false
 	return true
 
+# Migrate a 0.6.x save without moving its crops or erasing its economy.
+# Scale progress proportionally, keep ripe crops ripe, and extend the field.
+func migrate_legacy_state(old: Dictionary) -> Dictionary:
+	for key in SAVE_FIELDS:
+		if not old.has(key): return {}
+		if typeof(old[key])!=typeof(initial_state[key]): return {}
+	if old.plots.size()!=12: return {}
+	var data := old.duplicate(true)
+	var migrated: Array[Dictionary]=[]
+	var refunded_manure := 0
+	for i in range(12):
+		var bed: Variant=data.plots[i]
+		if not bed is Dictionary or not bed.has_all(["uv","age","wet","crop"]): return {}
+		if bed.uv!=initial_state.plots[i].uv or str(bed.crop) not in ["","carrot","wheat"]: return {}
+		var crop: String=bed.crop
+		var age: int=bed.age
+		var previous_days := 3 if crop=="wheat" else 2
+		if age< -1 or age>previous_days: return {}
+		if age>=0:
+			bed.age=mini(crop_days(crop),floori(float(age)*float(crop_days(crop))/float(previous_days)))
+		if crop=="wheat":
+			if bool(bed.get("fertilized",false)): refunded_manure+=1
+			bed.wet=false
+			bed.fertilized=false
+		else:
+			bed.fertilized=bool(bed.get("fertilized",false)) and age>=0
+		migrated.append(bed)
+	for i in range(12,initial_state.plots.size()):
+		migrated.append(initial_state.plots[i].duplicate(true))
+	data.plots=migrated
+	# One-time transition supplies, equivalent to the increase for new farms.
+	data.feed=int(data.feed)+START_FEED-8
+	data.wheat_seeds=int(data.wheat_seeds)+START_WHEAT_SEEDS
+	data.manure=int(data.manure)+refunded_manure
+	return data
+
 func read_save(path: String) -> Dictionary:
 	for candidate in [path,path+".bak"]:
 		if not FileAccess.file_exists(candidate): continue
@@ -370,9 +415,11 @@ func read_save(path: String) -> Dictionary:
 		if file==null or file.get_length()>2000000: continue
 		var payload: Variant=file.get_var(false)
 		file.close()
-		if payload is Dictionary and int(payload.get("schema",0))==SAVE_SCHEMA and payload.get("state") is Dictionary:
+		if payload is Dictionary and payload.get("state") is Dictionary:
+			var schema := int(payload.get("schema",0))
 			var data: Dictionary=payload.state
-			if validate_state(data): return data
+			if schema==1: data=migrate_legacy_state(data)
+			if schema in [1,SAVE_SCHEMA] and validate_state(data): return data
 	return {}
 
 func write_save(path: String) -> bool:
@@ -687,7 +734,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func crop_days(crop: String) -> int:
-	return WHEAT_GROWTH if crop=="wheat" else 2
+	return WHEAT_GROWTH if crop=="wheat" else CARROT_GROWTH
 
 func crop_seed_count(crop: String) -> int:
 	return wheat_seeds if crop=="wheat" else seeds
@@ -695,12 +742,12 @@ func crop_seed_count(crop: String) -> int:
 func fertilize_plot(index: int) -> void:
 	if index<0 or index>=plots.size() or manure<=0: return
 	var bed: Dictionary=plots[index]
-	if int(bed.age)<0 or int(bed.age)>=crop_days(str(bed.crop)) or bool(bed.get("fertilized",false)):
-		notice="Choose an unfertilized growing crop."
+	if str(bed.crop)!="carrot" or int(bed.age)<0 or int(bed.age)>=crop_days(str(bed.crop)) or bool(bed.get("fertilized",false)):
+		notice="Fertilizer is only for growing carrots, once per crop."
 		return
 	manure-=1
 	bed.fertilized=true
-	notice="Fertilized. Extra growth on the next watered day."
+	notice="Fertilized. Harvest will yield 5 carrots."
 
 func start_work(index: int,tool: int) -> void:
 	if tool==3:
@@ -715,8 +762,8 @@ func start_work(index: int,tool: int) -> void:
 	if tool==0 and (bed.age>=0 or crop_seed_count(crop)<=0):
 		notice="Already planted or no %s seeds." % crop
 		return
-	if tool==1 and (bed.age<0 or bed.age>=maturity or bed.wet):
-		notice="Choose an unwatered growing crop."
+	if tool==1 and (crop!="carrot" or bed.age<0 or bed.age>=maturity or bed.wet):
+		notice="Only growing carrots need watering."
 		return
 	if tool==2 and bed.age<maturity:
 		notice="Not ready for harvest."
@@ -746,12 +793,14 @@ func apply_tool(index: int,tool: int) -> void:
 				return
 			bed.age=0
 			bed.crop=crop
+			bed.wet=false
+			bed.fertilized=false
 			if crop=="wheat": wheat_seeds-=1
 			else: seeds-=1
-			notice="%s planted. Water them." % ("Wheat" if crop=="wheat" else "Carrots")
+			notice="Wheat planted. Grows in 8 days without watering." if crop=="wheat" else "Carrots planted. Water for 6 growing days."
 		1:
-			if bed.age<0 or bed.age>=crop_days(str(bed.crop)) or bed.wet:
-				notice="Choose an unwatered growing crop."
+			if str(bed.crop)!="carrot" or bed.age<0 or bed.age>=crop_days(str(bed.crop)) or bed.wet:
+				notice="Only growing carrots need watering."
 				return
 			bed.wet=true
 			notice="Watered. Advance the day."
@@ -763,8 +812,9 @@ func apply_tool(index: int,tool: int) -> void:
 				wheat+=WHEAT_YIELD
 				harvest_feedback="+%d wheat" % WHEAT_YIELD
 			else:
-				carrots+=3
-				harvest_feedback="+3 carrots"
+				var amount := FERTILIZED_CARROT_YIELD if bool(bed.get("fertilized",false)) else CARROT_YIELD
+				carrots+=amount
+				harvest_feedback="+%d carrots" % amount
 			bed.age=-1
 			bed.wet=false
 			bed.crop=""
@@ -789,9 +839,9 @@ func plot_can_use(index: int,tool: int) -> bool:
 	var maturity := crop_days(str(bed.crop))
 	match tool:
 		0: return age<0 and crop_seed_count(selected_crop)>0
-		1: return age>=0 and age<maturity and not bool(bed.wet)
+		1: return str(bed.crop)=="carrot" and age>=0 and age<maturity and not bool(bed.wet)
 		2: return age>=maturity
-		3: return manure>0 and age>=0 and age<maturity and not bool(bed.get("fertilized",false))
+		3: return manure>0 and str(bed.crop)=="carrot" and age>=0 and age<maturity and not bool(bed.get("fertilized",false))
 	return false
 
 func nearest_work_plot() -> int:
@@ -1471,9 +1521,8 @@ func next_day() -> void:
 	day_elapsed=0.0
 	fertile_laid_today=false
 	for bed in plots:
-		if bed.wet and bed.age>=0:
-			bed.age=mini(crop_days(str(bed.crop)),bed.age+1+(1 if bool(bed.get("fertilized",false)) else 0))
-			bed.fertilized=false
+		if bed.age>=0 and (str(bed.crop)=="wheat" or bool(bed.wet)):
+			bed.age=mini(crop_days(str(bed.crop)),bed.age+1)
 		bed.wet=false
 	delivered_wheat_seeds+=ordered_wheat_seeds
 	ordered_wheat_seeds=0
@@ -2225,7 +2274,7 @@ func draw_menu() -> void:
 			details=["Wheat in bag: %d" % wheat,"Feed in bag: %d" % feed,"1 wheat = 2 feed | Free grinding"]
 			rows=[{"text":"Grind %d wheat into %d feed" % [mini(wheat,quantity),mini(wheat,quantity)*FEED_PER_WHEAT],"id":95,"ok":wheat>0}]
 		SOW_MENU:
-			details=["Choose what to plant on empty beds.","Carrots: 2 watered days, yield 3","Wheat: 3 watered days, yield 4"]
+			details=["Choose what to plant on empty beds.","Carrots: 6 watered days, yield 3 (5 fertilized)","Wheat: 8 days, yield 8, no water or fertilizer"]
 			rows=[{"text":"Carrot seeds (%d)" % seeds,"id":96,"ok":true},{"text":"Wheat seeds (%d)" % wheat_seeds,"id":97,"ok":true}]
 		SHIP_EGGS_MENU:
 			details=["Packed eggs value: %d gold" % egg_value(egg_shipping)]
