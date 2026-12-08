@@ -276,11 +276,12 @@ func setup(owner_node: Node) -> void:
 	build_pond()
 	build_coop()
 	build_economy_stations()
-	build_grain_mill()
+	if farm.mill_built: build_grain_mill()
 	build_pig_pen()
-	ball(self,Vector3(7.5,.015,10.45),Vector3(.94,.025,.69),"#c8af83")
+	if farm.coop_built: ball(self,Vector3(7.5,.015,10.45),Vector3(.94,.025,.69),"#c8af83")
 	# No tall vegetation in or in front of the chicken yard.
 	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2),Vector2(.35,5.1)]:
+		if int(farm.house_level)>1 and uv.x<1.8 and uv.y<2.0: continue
 		build_tree(Vector3(uv.x,0,uv.y))
 	for i in range(int(farm.hens)):
 		build_chicken(i)
@@ -448,6 +449,7 @@ func build_ground() -> void:
 
 func build_house() -> void:
 	var home := group(self,Vector3(2.3,0,2.2))
+	home.name="HobbitBurrow"
 	obstacle_ellipse(Vector2(2.3,2.2),Vector2(1.86,1.61))
 	obstacle_ellipse(Vector2(2.3,3.55),Vector2(1.40,.43))
 	ball(home,Vector3(0,.62,0),Vector3(3.9,2.5,3.4),"#719648")
@@ -486,6 +488,38 @@ func build_house() -> void:
 		var x := -1.35+i*.21
 		var log := cylinder(home,Vector3(x,.12,.95),Vector3(.17,.55,.17),"#986944")
 		log.rotation_degrees.x=90
+	# The same round front door stays in place. New rooms extend west and back
+	# beneath a continuous grassy hillside instead of adding floors.
+	for k in range(1,int(farm.house_level)):
+		var x := -1.55-float(k)*1.32
+		var wing := group(home,Vector3(x,0,-.18))
+		wing.name="BurrowWing%d" % k
+		obstacle_ellipse(Vector2(2.3+x,2.02),Vector2(1.25,1.58))
+		ball(wing,Vector3(.38,.63,-.17),Vector3(3.0,2.35,3.55),"#719648")
+		ball(wing,Vector3(.38,.83,-.25),Vector3(2.94,2.11,3.45),"#a3c16b")
+		ball(wing,Vector3(.24,.74,1.17),Vector3(1.89,1.46,.65),"#b38758")
+		ball(wing,Vector3(.24,.74,1.40),Vector3(1.73,1.31,.32),"#e3bf89")
+		var rim := cylinder(wing,Vector3(.24,.79,1.57),Vector3(.75,.13,.75),"#795136")
+		rim.rotation_degrees.x=90
+		var pane := cylinder(wing,Vector3(.24,.79,1.65),Vector3(.60,.07,.60),"#ffd58c")
+		pane.rotation_degrees.x=90
+		box(wing,Vector3(.24,.79,1.70),Vector3(.56,.035,.035),"#98663f")
+		box(wing,Vector3(.24,.79,1.70),Vector3(.035,.56,.035),"#98663f")
+		box(wing,Vector3(.24,.36,1.57),Vector3(.83,.20,.31),"#a27447")
+		for j in range(5):
+			ball(wing,Vector3(-.09+j*.16,.58,1.58),Vector3(.16,.18,.15),"#7eaa55")
+			ball(wing,Vector3(-.09+j*.16,.67,1.58),Vector3(.12,.10,.10),"#e79aa4" if j%2==0 else "#f2cd72")
+		for j in range(4):
+			ball(wing,Vector3(-.38+j*.43,.045,2.04),Vector3(.38,.07,.27),"#c9b797")
+		if k>=2:
+			box(wing,Vector3(.75,1.70,-.35),Vector3(.32,.85,.35),"#a79680")
+			box(wing,Vector3(.75,2.15,-.35),Vector3(.44,.12,.43),"#d0bea5")
+		if k==3:
+			for j in range(5):
+				box(wing,Vector3(-.7+j*.32,.24,2.48),Vector3(.07,.46,.07),"#997348")
+			box(wing,Vector3(-.06,.22,2.48),Vector3(1.42,.09,.08),"#b58a54")
+			box(wing,Vector3(-.06,.42,2.48),Vector3(1.42,.09,.08),"#b58a54")
+			obstacle_box(Vector2(2.3+x-.06,2.02+2.48),Vector2(.71,.05))
 
 func build_pond() -> void:
 	var pond := group(self,Vector3(2.1,0,8.0))
@@ -730,6 +764,7 @@ func build_coop() -> void:
 	chicken_nav_dirty=true
 	coop_root=group(self,Vector3(8.1,0,7.55))
 	var coop := coop_root
+	if not farm.coop_built: return
 	poultry_obstacle(Vector2(8.1,7.55),Vector2(.65,.55),coop_obstacles)
 	poultry_obstacle(Vector2(8.1,8.51),Vector2(.24,.43),coop_obstacles)
 	for x in [-.46,.46]:
@@ -813,6 +848,7 @@ func rebuild_feeder() -> void:
 	remove_poultry_obstacles(feeder_obstacles)
 	feeder_root=group(self,Vector3(7,0,9.25))
 	var feeder := feeder_root
+	feeder.visible=bool(farm.coop_built)
 	cylinder(feeder,Vector3(0,.08,0),Vector3(.52,.16,.52),"#ad7446")
 	cylinder(feeder,Vector3(0,.17,0),Vector3(.42,.035,.42),"#72502f")
 	grain_display=group(feeder,Vector3(0,.20,0))
@@ -939,6 +975,7 @@ func build_economy_stations() -> void:
 	rebuild_nests()
 	rebuild_feeder()
 	var trough := group(self,Vector3(9.8,0,9.25))
+	trough.visible=bool(farm.coop_built)
 	box(trough,Vector3(0,.12,0),Vector3(.73,.24,.43),"#9b7954")
 	box(trough,Vector3(0,.245,0),Vector3(.61,.025,.32),"#624d37")
 	water_surface=box(trough,Vector3(0,.27,0),Vector3(.60,.026,.32),"#77c0d0")
@@ -1134,7 +1171,7 @@ func build_pig_pen() -> void:
 		box(pen,Vector3(0,y,-depth),Vector3(width*2,.12,.095),"#b48a58")
 	obstacle_box(Vector2(pig_pen_center.x,pig_pen_center.z-depth),Vector2(width,.065))
 	# Additional open shelters extend down the western edge as the yard expands.
-	build_pig_shelter(pen,Vector3(0,0,-depth+.95),3.0 if level==1 else 4.8,1.55)
+	build_pig_shelter(pen,Vector3(0,0,-depth+.95), (3.0 if level==1 else 4.8) if farm.pen_built else 1.65,1.55 if farm.pen_built else 1.05)
 	for i in range(level-1):
 		build_pig_shelter(pen,Vector3(-2.05,0,14.1+float(i)*2.1-pig_pen_center.z),1.85,1.90)
 	# Rebuild the access route with the pen so it never ends behind a moved fence.
@@ -1176,11 +1213,13 @@ func build_pig_pen() -> void:
 		box(hopper,Vector3(0,tall*.52,.32),Vector3(.37,tall*.75,.04),"#5d482e")
 		pig_hopper_fill=box(hopper,Vector3(0,tall*.15,.35),Vector3(.29,tall*.60,.035),"#e0be76")
 	pig_mud_at=PIG_MUD_AT+Vector3(0,0,1.1*float(level-1))
-	ball(pen,pig_mud_at-pig_pen_center+Vector3(0,.034,0),Vector3(1.85+.22*level,.045,1.42+.2*level),"#74513c")
-	ball(pen,pig_mud_at-pig_pen_center+Vector3(.12,.060,.08),Vector3(1.10,.021,.85),"#906b4d")
+	if farm.pen_built:
+		ball(pen,pig_mud_at-pig_pen_center+Vector3(0,.034,0),Vector3(1.85+.22*level,.045,1.42+.2*level),"#74513c")
+		ball(pen,pig_mud_at-pig_pen_center+Vector3(.12,.060,.08),Vector3(1.10,.021,.85),"#906b4d")
 	# Low oak-root foraging patch (kept inside the pen).
 	pig_search_at=pig_pen_center+Vector3(1.8,0,-.55)
 	var forage := group(pen,pig_search_at-pig_pen_center)
+	forage.visible=bool(farm.pen_built)
 	pig_wall_blocks.append(Rect2(Vector2(pig_search_at.x-.13,pig_search_at.z-.48),Vector2(.26,.26)))
 	ball(forage,Vector3(0,.02,0),Vector3(1.18,.04,.95),"#89724f")
 	cylinder(forage,Vector3(0,.21,-.35),Vector3(.26,.42,.26),"#906748")
@@ -1542,16 +1581,32 @@ func sync_bed(i: int) -> void:
 	var wet: bool=data.wet
 	var crop: String=str(data.get("crop","carrot"))
 	var fertilized: bool=data.get("fertilized",false)
-	var key := str(age)+":"+str(wet)+":"+crop+":"+str(fertilized)
+	var owned: bool=not farm.progression or i<int(farm.LAND_COUNTS[farm.land_level])
+	beds[i].visible=owned
+	if not owned: return
+	var prepared: bool=not farm.progression or bool(data.get("prepared",false))
+	var debris: int=int(data.get("debris",0)) if farm.progression else 0
+	var key := str(age)+":"+str(wet)+":"+crop+":"+str(fertilized)+":"+str(prepared)+":"+str(debris)
 	if key==bed_state[i]:
 		return
 	bed_state[i]=key
-	soil_materials[i].albedo_color=Color("#684b38") if wet else (Color("#906745") if fertilized else Color("#a37349"))
+	soil_materials[i].albedo_color=Color("#684b38") if wet else (Color("#906745") if fertilized else (Color("#a37349") if prepared else Color("#829b53")))
+	for j in range(1,4):
+		beds[i].get_child(j).visible=prepared
 	var root: Node3D=plants[i]
 	for child in root.get_children():
 		root.remove_child(child)
 		child.queue_free()
 	if age<0:
+		match debris:
+			1:
+				for k in range(5):
+					rod(root,Vector3(-.25+k*.11,0,0),Vector3(-.23+k*.11,.23,.09),.025,"#547d3f")
+			2:
+				rod(root,Vector3(-.3,.04,-.2),Vector3(.31,.10,.26),.075,"#80613e")
+				rod(root,Vector3(.03,.07,.05),Vector3(.17,.18,-.21),.045,"#9c7951")
+			3:
+				ball(root,Vector3(.06,.12,0),Vector3(.43,.29,.37),"#858b80")
 		return
 	if crop=="wheat":
 		for x in [-.30,0.0,.30]:
@@ -1644,6 +1699,16 @@ func build_farmer() -> void:
 	for i in range(3):
 		rod(carrot,Vector3(0,.03,0),Vector3((i-1)*.07,.15,0),.018,"#6fa449")
 	tools.append(carrot)
+	# Indices 3/4 are fertilizer and pet, which have no work animation.
+	tools.append(group(hand))
+	tools.append(group(hand))
+	for k in range(3):
+		var tool := group(hand,Vector3(0,-.19,.15))
+		rod(tool,Vector3(0,.14,0),Vector3(0,-.55,0),.026,"#936b42")
+		if k==0: box(tool,Vector3(0,-.55,.09),Vector3(.22,.055,.23),"#77827b")
+		elif k==1: box(tool,Vector3(.08,-.51,0),Vector3(.23,.18,.045),"#77827b")
+		else: rod(tool,Vector3(-.23,-.52,0),Vector3(.23,-.52,0),.039,"#77827b")
+		tools.append(tool)
 	for tool in tools:
 		tool.hide()
 	for i in range(12):

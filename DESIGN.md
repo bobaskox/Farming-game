@@ -14,3 +14,16 @@ Use distinct proportions rather than uniformly scaling one model. Future charact
 
 ## Trade
 Orders and shipping are separate physical stations. Orders have categories, deliveries and refundable pending orders. Shipping shows packed goods, value and withdrawals before dawn. A hobbit merchant travels with a low, stocky pony and an OPEN wooden cart (no canopy), delivering and collecting at dawn. Animation is cosmetic and must never block access to deliveries or earnings. Preserve the existing daily economy.
+
+
+## New farm — approved 20 decisions plus home (Alpha 0.8.0)
+New sessions: no prescribed backstory, no tutorial, no stamina, no season system or obligatory goal. One young protected pig Ania (three care days until adult), provisional enclosure, six plots, 20 gold, six carrot seeds and six wheat seeds, 20 feed portions (ten days for Ania). All basic tools available. Each planting needs hoed soil; harvested beds must be prepared again. Buy six additional beds for 60 G, then twelve for 180 G; remove weeds with hoe, branches with axe, stones with pickaxe. Tool kit tiers 1/2/3: costs 90/250 G, increased work speed and up to 2/3 adjacent eligible beds per action, stronger clearing. Fixed building sites, one construction at a time: initial coop 60 G / 2 days, full pig pen 100 G / 2 days, hand quern 45 G / 1 day. Animals purchased separately. Existing upgrades take days in new sessions. Current trade station, day/night and fixed prices retained. Quern takes seconds, incubation already takes days; future processing recipes can use seconds or days.
+
+Home is a hobbit burrow, preserving round front door and grassy hillside. Expand sideways into hill, no new floors:
+1. Little burrow — starter, sleeping.
+2. Cozy burrow — 120 G / 2 days, extra round window, pantry 100 items.
+3. Spacious burrow — 350 G / 3 days, more frontage, chimney, pantry 250.
+4. Hillside estate — 850 G / 5 days, garden fence, extra wing, pantry 500.
+Actual navigable interiors, cooking, furniture, additional advanced processing and races are future work. Prices/durations/three land stages/one construction slot/shared tool tiers are provisional design choices. Old schema 1/2 saves keep existing assets and legacy mechanics; new sessions use progression.
+
+Later ideas, not implemented now: optional materials reducing construction cost, free building placement, village and shops, NPC schedules, possible dynamic economy and optional story/quests/achievements. No commitment yet to seasons or energy.
