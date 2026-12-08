@@ -125,6 +125,13 @@ var coop_obstacles: Array[Dictionary] = []
 var feeder_obstacles: Array[Dictionary] = []
 var delivery_display: Node3D
 var shipment_display: Node3D
+var delivery_flag: Node3D
+var delivery_groups: Array[Node3D]=[]
+var shipment_groups: Array[Node3D]=[]
+var merchant_cart: Node3D
+var merchant_wheels: Array[Node3D]=[]
+var pony_legs: Array[Node3D]=[]
+var pony_head: Node3D
 
 func material(hex: String) -> StandardMaterial3D:
 	if materials.has(hex):
@@ -578,8 +585,51 @@ func rebuild_feeder() -> void:
 		poultry_obstacle(Vector2(7,8.82),Vector2(width*.5,.21),feeder_obstacles)
 
 
+func trade_crate(parent: Node3D,at: Vector3,size: Vector3) -> Node3D:
+	var crate := group(parent,at)
+	box(crate,Vector3(0,size.y*.18,0),Vector3(size.x,size.y*.35,size.z),"#b78c59")
+	for side in [-1,1]:
+		var k := float(side)
+		box(crate,Vector3(k*size.x*.46,size.y*.62,0),Vector3(.045,size.y*.8,size.z),"#a47748")
+		box(crate,Vector3(0,size.y*.62,k*size.z*.46),Vector3(size.x,size.y*.8,.045),"#c39a63")
+		for x in [-.34,.34]:
+			box(crate,Vector3(size.x*x,size.y*.62,k*size.z*.49),Vector3(.04,size.y*.92,.035),"#825837")
+	return crate
+
+func trade_goods(parent: Node3D,kind: int) -> void:
+	if kind==2:
+		ball(parent,Vector3(0,.15,0),Vector3(.31,.30,.34),"#d5b883")
+		ball(parent,Vector3(0,.31,0),Vector3(.12,.09,.13),"#c4a06d")
+		rod(parent,Vector3(-.065,.27,0),Vector3(.065,.27,0),.018,"#8c6841")
+		ball(parent,Vector3(0,.18,.165),Vector3(.14,.11,.025),"#e8c66f")
+		return
+	var crate := trade_crate(parent,Vector3.ZERO,Vector3(.36,.20,.36))
+	for i in range(4):
+		var x := -.085+float(i%2)*.17
+		var z := -.075+float(i/2)*.15
+		if kind==0:
+			var carrot := cone(crate,Vector3(x,.23,z),Vector3(.085,.20,.085),"#e89139")
+			carrot.rotation_degrees.x=75
+			ball(crate,Vector3(x,.27,z+.055),Vector3(.075,.075,.075),"#639744")
+		elif kind==1:
+			ball(crate,Vector3(x,.235,z),Vector3(.12,.16,.12),"#f3e5c4")
+		else:
+			ball(crate,Vector3(x,.22,z),Vector3(.115,.10,.10),"#70523e")
+
+func trade_parcel(parent: Node3D,kind: int) -> void:
+	if kind==2:
+		ball(parent,Vector3(0,.20,0),Vector3(.32,.40,.34),"#c9b081")
+		ball(parent,Vector3(0,.40,0),Vector3(.12,.07,.14),"#b89b6d")
+		rod(parent,Vector3(-.07,.35,0),Vector3(.07,.35,0),.018,"#755236")
+	else:
+		box(parent,Vector3(0,.13,0),Vector3(.29,.26,.29),"#d8b27b")
+		box(parent,Vector3(0,.14,0),Vector3(.055,.28,.30),"#906b48")
+		box(parent,Vector3(0,.13,.151),Vector3(.13,.10,.013),"#e9d8b3")
+		ball(parent,Vector3(0,.14,.164),Vector3(.065,.065,.016),"#e28d3b" if kind==0 else "#bd9b42")
+
 func build_economy_stations() -> void:
 	var mail := group(self,Vector3(3.8,0,4.2))
+	mail.name="TradingPost"
 	obstacle_box(Vector2(3.8,4.2),Vector2(.29,.20))
 	obstacle_box(Vector2(4.19,4.26),Vector2(.15,.15),true)
 	box(mail,Vector3(0,.41,0),Vector3(.16,.82,.16),"#8e653e")
@@ -589,21 +639,54 @@ func build_economy_stations() -> void:
 	var roof_b := box(mail,Vector3(.14,1.03,0),Vector3(.36,.09,.46),"#925734")
 	roof_b.rotation_degrees.z=-28
 	box(mail,Vector3(0,.88,.197),Vector3(.32,.045,.02),"#303e31")
-	delivery_display=group(mail,Vector3(.39,.13,.06))
-	box(delivery_display,Vector3.ZERO,Vector3(.30,.26,.30),"#d8b27b")
-	box(delivery_display,Vector3(0,.02,0),Vector3(.07,.28,.31),"#8f6945")
+	# Flag is raised only while supplies are waiting.
+	delivery_flag=group(mail,Vector3(.30,.83,0))
+	box(delivery_flag,Vector3(0,.16,0),Vector3(.045,.32,.045),"#81583d")
+	box(delivery_flag,Vector3(.10,.29,0),Vector3(.20,.13,.035),"#bc5844")
+	# Compact notice board, with pinned parchment under a wooden roof.
+	var board := group(mail,Vector3(-.60,0,-.18))
+	box(board,Vector3(0,.42,0),Vector3(.09,.84,.09),"#8a603e")
+	box(board,Vector3(0,.71,0),Vector3(.43,.39,.09),"#96673e")
+	box(board,Vector3(0,.71,.055),Vector3(.35,.30,.02),"#d9b98b")
+	for i in range(2):
+		box(board,Vector3(-.075+i*.15,.72,.071),Vector3(.11,.20,.01),"#f2dfb6")
+		box(board,Vector3(-.075+i*.15,.75,.079),Vector3(.07,.015,.008),"#a48b61")
+	box(board,Vector3(0,.94,0),Vector3(.54,.075,.21),"#92603d")
+	# Supply platform and item-specific parcels.
+	box(mail,Vector3(.39,.045,.12),Vector3(.66,.09,.46),"#b18c60")
+	delivery_display=group(mail,Vector3(.39,.09,.12))
+	for k in range(3):
+		var category := group(delivery_display)
+		delivery_groups.append(category)
+		for j in range(3):
+			var parcel := group(category,Vector3(-.20+float(k)*.20,float(j/2)*.24,-.11+float(j%2)*.22))
+			parcel.scale=Vector3.ONE*.72
+			trade_parcel(parcel,k)
 	var shipping := group(self,Vector3(5.5,0,7.6))
-	obstacle_box(Vector2(5.5,7.6),Vector2(.38,.34))
-	box(shipping,Vector3(0,.14,0),Vector3(.71,.28,.62),"#b88d5a")
+	shipping.name="ShippingStation"
+	obstacle_box(Vector2(5.5,7.6),Vector2(.58,.42))
+	box(shipping,Vector3(0,.075,0),Vector3(1.38,.15,.87),"#ae8556")
 	for side in [-1,1]:
 		var k := float(side)
-		box(shipping,Vector3(k*.34,.33,0),Vector3(.08,.38,.65),"#a87b4c")
-		box(shipping,Vector3(0,.33,k*.30),Vector3(.70,.38,.07),"#c39a63")
-	shipment_display=group(shipping,Vector3(0,.42,0))
-	for i in range(3):
-		var carrot := cone(shipment_display,Vector3(-.18+i*.18,0,0),Vector3(.12,.29,.12),"#eb8b39")
-		carrot.rotation_degrees.x=90
-		ball(shipment_display,Vector3(-.18+i*.18,0,.15),Vector3(.11,.12,.12),"#689d44")
+		box(shipping,Vector3(k*.62,.58,-.34),Vector3(.10,1.12,.10),"#795435")
+		box(shipping,Vector3(k*.62,.58,.34),Vector3(.10,1.12,.10),"#795435")
+		var roof := box(shipping,Vector3(0,1.23,k*.26),Vector3(1.54,.12,.62),"#b47a4c" if side<0 else "#97613d")
+		roof.rotation_degrees.x=k*18
+	box(shipping,Vector3(0,1.34,0),Vector3(1.60,.09,.10),"#795033")
+	# Merchant's sign on the front and a low loading shelf.
+	box(shipping,Vector3(0,.98,.44),Vector3(.50,.21,.08),"#8c603c")
+	box(shipping,Vector3(0,.98,.487),Vector3(.38,.12,.015),"#d8b986")
+	for k in range(3):
+		box(shipping,Vector3(-.12+.12*k,.98,.50),Vector3(.07,.065,.015),"#8c603c")
+	shipment_display=group(shipping,Vector3(0,.15,0))
+	for k in range(4):
+		var category := group(shipment_display,Vector3(-.46+float(k)*.30,0,.03))
+		shipment_groups.append(category)
+		for j in range(3):
+			var pack := group(category,Vector3(0,float(j/2)*.22,-.18+float(j%2)*.37))
+			pack.scale=Vector3.ONE*.77
+			trade_goods(pack,k)
+	build_merchant()
 	rebuild_nests()
 	rebuild_feeder()
 	var trough := group(self,Vector3(9.8,0,9.25))
@@ -614,6 +697,104 @@ func build_economy_stations() -> void:
 	shipment_display.hide()
 	grain_display.hide()
 	water_surface.hide()
+
+func build_merchant() -> void:
+	merchant_cart=group(self)
+	merchant_cart.name="MorningMerchant"
+	# Low, open, four-wheeled wooden cart; no canopy.
+	var wagon := group(merchant_cart,Vector3(0,0,-.88))
+	box(wagon,Vector3(0,.37,0),Vector3(1.02,.12,1.36),"#9e7148")
+	for side in [-1,1]:
+		var k := float(side)
+		box(wagon,Vector3(k*.48,.56,0),Vector3(.085,.30,1.36),"#b38858")
+		for z in [-.46,.46]:
+			var wheel := group(wagon,Vector3(k*.57,.28,z))
+			merchant_wheels.append(wheel)
+			var tire := cylinder(wheel,Vector3.ZERO,Vector3(.54,.10,.54),"#604736")
+			tire.rotation_degrees.z=90
+			var disc := cylinder(wheel,Vector3(k*.055,0,0),Vector3(.43,.025,.43),"#b38655")
+			disc.rotation_degrees.z=90
+			for i in range(4):
+				var angle := float(i)*TAU/4
+				rod(wheel,Vector3(k*.076,0,0),Vector3(k*.076,sin(angle)*.20,cos(angle)*.20),.022,"#795638")
+		rod(merchant_cart,Vector3(k*.39,.42,-.33),Vector3(k*.34,.40,.71),.038,"#875e3a")
+	box(wagon,Vector3(0,.55,-.65),Vector3(.99,.31,.08),"#a87a4d")
+	box(wagon,Vector3(0,.65,.38),Vector3(.90,.10,.28),"#a97949")
+	for i in range(3):
+		var cargo := group(wagon,Vector3(-.30+i*.30,.44,-.30))
+		trade_parcel(cargo,i)
+	# Hobbit driver, same short broad proportions as the current farmer.
+	var driver := group(wagon,Vector3(0,.70,.38))
+	driver.name="HobbitMerchant"
+	ball(driver,Vector3(0,.26,0),Vector3(.43,.43,.32),"#9b6946")
+	ball(driver,Vector3(0,.64,.04),Vector3(.58,.55,.53),"#e9ba8c")
+	ball(driver,Vector3(0,.77,-.06),Vector3(.59,.32,.51),"#795039")
+	for side in [-1,1]:
+		var k := float(side)
+		ball(driver,Vector3(k*.28,.63,.03),Vector3(.14,.11,.13),"#e2af83")
+		ball(driver,Vector3(k*.11,.65,.29),Vector3(.07,.09,.035),"#49362b")
+		ball(driver,Vector3(k*.13,.09,.19),Vector3(.18,.17,.27),"#76563f")
+		ball(driver,Vector3(k*.14,.02,.36),Vector3(.22,.11,.27),"#e1b186")
+		rod(driver,Vector3(k*.21,.34,.0),Vector3(k*.25,.22,.33),.065,"#e1c49c")
+		rod(merchant_cart,Vector3(k*.25,.92,-.10),Vector3(k*.20,.72,1.0),.012,"#684b35")
+	ball(driver,Vector3(0,.84,.02),Vector3(.69,.10,.60),"#777e49")
+	ball(driver,Vector3(0,.91,.02),Vector3(.42,.18,.37),"#777e49")
+	# Stocky little pony, approximately hobbit shoulder height, with short legs.
+	var pony := group(merchant_cart,Vector3(0,0,.87))
+	pony.name="MiniaturePony"
+	ball(pony,Vector3(0,.55,0),Vector3(.59,.60,.91),"#a67950")
+	ball(pony,Vector3(0,.73,.28),Vector3(.36,.54,.39),"#b88d61")
+	pony_head=group(pony,Vector3(0,.93,.43))
+	ball(pony_head,Vector3(0,0,0),Vector3(.37,.39,.49),"#b68a60")
+	ball(pony_head,Vector3(0,-.13,.19),Vector3(.32,.22,.28),"#ddc1a0")
+	for side in [-1,1]:
+		var k := float(side)
+		var ear := cone(pony_head,Vector3(k*.12,.21,-.035),Vector3(.095,.22,.09),"#a47750")
+		ear.rotation_degrees.z=-k*16
+		ball(pony_head,Vector3(k*.158,.045,.10),Vector3(.045,.06,.04),"#43332a")
+		for z in [-.29,.29]:
+			var leg := group(pony,Vector3(k*.19,.39,z))
+			pony_legs.append(leg)
+			box(leg,Vector3(0,-.16,0),Vector3(.14,.33,.15),"#98704b")
+			box(leg,Vector3(0,-.32,.025),Vector3(.16,.10,.18),"#604636")
+	for i in range(5):
+		ball(pony,Vector3(0,.97-float(i)*.07,.10-float(i)*.068),Vector3(.17,.18,.20),"#735039")
+	ball(pony,Vector3(0,.38,-.50),Vector3(.17,.45,.20),"#735039")
+	box(pony,Vector3(0,.63,.26),Vector3(.62,.10,.09),"#71513a")
+	merchant_cart.hide()
+
+func update_merchant() -> void:
+	if not is_instance_valid(merchant_cart): return
+	# Daily trade settles immediately at dawn. The visit is purely visual.
+	var elapsed: float=farm.day_elapsed
+	merchant_cart.visible=int(farm.merchant_day)==int(farm.day) and elapsed<20.0
+	if not merchant_cart.visible: return
+	var moving := elapsed<8.0 or elapsed>12.0
+	var x := lerpf(23.0,8.0,clampf(elapsed/8.0,0,1)) if elapsed<12.0 else lerpf(8.0,23.0,clampf((elapsed-12.0)/8.0,0,1))
+	merchant_cart.position=Vector3(x,0,6.5)
+	merchant_cart.rotation.y=-PI*.5 if elapsed<12.0 else PI*.5
+	var walk := elapsed*12.0
+	for i in range(pony_legs.size()):
+		pony_legs[i].rotation.x=sin(walk+float(i%2)*PI+float(i/2)*PI)*.38 if moving else 0.0
+	pony_head.rotation.x=sin(walk*.5)*.045 if moving else .025
+	for wheel in merchant_wheels:
+		wheel.rotation.x=elapsed*5.0 if moving else 40.0
+
+func update_trade_displays() -> void:
+	var deliveries := [int(farm.delivered_seeds),int(farm.delivered_wheat_seeds),int(farm.delivered_feed)]
+	var shipments := [int(farm.shipping_carrots),int(farm.shipping_eggs),int(farm.shipping_wheat),int(farm.shipping_truffles)]
+	delivery_display.visible=deliveries[0]+deliveries[1]+deliveries[2]>0
+	delivery_flag.rotation.z=0 if delivery_display.visible else -PI*.5
+	shipment_display.visible=shipments[0]+shipments[1]+shipments[2]+shipments[3]>0
+	for i in range(delivery_groups.size()):
+		var count := mini(3,ceili(float(deliveries[i])/6.0))
+		for j in range(delivery_groups[i].get_child_count()):
+			delivery_groups[i].get_child(j).visible=j<count
+	for i in range(shipment_groups.size()):
+		var count := mini(3,ceili(float(shipments[i])/6.0))
+		for j in range(shipment_groups[i].get_child_count()):
+			shipment_groups[i].get_child(j).visible=j<count
+	update_merchant()
 
 func build_grain_mill() -> void:
 	# Starter hand quern: two exposed stone discs and one wooden handle.
@@ -1552,8 +1733,7 @@ func update_scene(delta: float) -> void:
 		var height := .68 if int(farm.feeder_level)==2 else 1.02
 		reserve_grain.scale.y=height*.56*fill
 		reserve_grain.position.y=height*.22+height*.28*fill
-	delivery_display.visible=int(farm.delivered_seeds)+int(farm.delivered_feed)+int(farm.delivered_wheat_seeds)>0
-	shipment_display.visible=int(farm.shipping_carrots)+int(farm.shipping_eggs)+int(farm.shipping_wheat)+int(farm.shipping_truffles)>0
+	update_trade_displays()
 	if is_instance_valid(mill_wheel) and float(farm.clock)<float(farm.mill_until):
 		mill_wheel.rotate_y(delta*5.0)
 	for i in range(tree_crowns.size()):
