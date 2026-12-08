@@ -545,20 +545,54 @@ func rebuild_coop() -> void:
 	build_coop()
 	rebuild_nests()
 
-func animal_sign(parent: Node3D,at: Vector3,title: String) -> void:
-	var sign_root := group(parent,at)
-	box(sign_root,Vector3(0,.37,0),Vector3(.085,.74,.085),"#795639")
-	box(sign_root,Vector3(0,.69,0),Vector3(.64,.30,.10),"#94673d")
-	box(sign_root,Vector3(0,.69,.059),Vector3(.56,.23,.025),"#d8b98a")
-	var label := Label3D.new()
-	label.text=title
-	label.font_size=42
-	label.pixel_size=.0028
-	label.modulate=Color("#493523")
-	label.outline_size=0
-	label.position=Vector3(0,.69,.078)
-	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	sign_root.add_child(label)
+# A low hobbit-sized management lectern with an open farm ledger.
+func management_ledger(parent: Node3D,at: Vector3,pig: bool) -> Node3D:
+	var stand := group(parent,at)
+	stand.name="PigLedger" if pig else "CoopLedger"
+	var wood := "#936c43" if pig else "#ad8051"
+	var dark := "#715035"
+	box(stand,Vector3(0,.045,0),Vector3(.52,.09,.43),dark)
+	for x in [-.17,.17]:
+		box(stand,Vector3(x,.34,0),Vector3(.095,.60,.115),wood)
+		box(stand,Vector3(x,.12,.02),Vector3(.16,.10,.31),dark)
+	box(stand,Vector3(0,.27,0),Vector3(.38,.09,.10),dark)
+	var desk := group(stand,Vector3(0,.67,0))
+	desk.rotation_degrees.x=18
+	box(desk,Vector3.ZERO,Vector3(.64,.095,.47),wood)
+	box(desk,Vector3(0,.057,.218),Vector3(.65,.045,.045),dark)
+	var book := group(desk,Vector3(0,.065,-.015))
+	book.name="OpenBook"
+	box(book,Vector3(0,.007,0),Vector3(.49,.042,.32),"#654c37" if pig else "#526c48")
+	for side in [-1,1]:
+		var k := float(side)
+		var page := group(book,Vector3(k*.117,.045,0))
+		page.rotation_degrees.z=-k*7
+		box(page,Vector3.ZERO,Vector3(.229,.035,.287),"#f2dfb6")
+		box(page,Vector3(0,.021,0),Vector3(.224,.007,.277),"#fff0ce")
+		for line in range(5):
+			var length := .150 if line<4 else .095
+			box(page,Vector3(-.018,.027,-.085+float(line)*.040),Vector3(length,.003,.008),"#a99372")
+		for line in range(3):
+			box(page,Vector3(.116,-.005,-.075+float(line)*.07),Vector3(.004,.012,.06),"#c9b18a")
+	box(book,Vector3(0,.045,0),Vector3(.018,.026,.29),"#cfb58c")
+	box(book,Vector3(.017,.041,.148),Vector3(.024,.012,.10),"#ad5849")
+	# Small inkwell and quill beside the ledger.
+	cylinder(desk,Vector3(.265,.088,-.13),Vector3(.072,.065,.072),"#48564c")
+	rod(desk,Vector3(.265,.10,-.13),Vector3(.295,.26,-.17),.009,"#ac8c63")
+	var feather := ball(desk,Vector3(.295,.242,-.17),Vector3(.050,.13,.025),"#e5d4ad")
+	feather.rotation_degrees.z=-12
+	# Wooden plaque with the actual animal icon; no "Coop" lettering.
+	box(stand,Vector3(0,.42,.09),Vector3(.39,.30,.055),dark)
+	box(stand,Vector3(0,.42,.125),Vector3(.32,.23,.018),"#d8b98a")
+	var emblem := Sprite3D.new()
+	emblem.name="AnimalEmblem"
+	emblem.texture=farm.icon_textures.get("pig" if pig else "hen")
+	emblem.pixel_size=.0035
+	emblem.position=Vector3(0,.42,.139)
+	emblem.shaded=false
+	stand.add_child(emblem)
+	batch_static(stand,stand.get_children())
+	return stand
 
 func animal_node(kind: int,index: int) -> Node3D:
 	if index<0: return null
@@ -755,7 +789,9 @@ func build_coop() -> void:
 			box(coop,Vector3((outer+inner)*.5,y,depth),Vector3(length,.08,.08),"#b58a54")
 		for x in [outer,inner]:
 			box(coop,Vector3(x,.27,depth),Vector3(.10,.54,.10),"#997348")
-	animal_sign(coop,Vector3(-.72,0,1.30),"Coop")
+	var ledger_at: Vector2=farm.coop_ledger_position()
+	management_ledger(coop,Vector3(ledger_at.x-8.1,0,ledger_at.y-7.55),false)
+	poultry_obstacle(ledger_at,Vector2(.27,.23),coop_fence_obstacles)
 	batch_static(coop,coop.get_children())
 
 func rebuild_nests() -> void:
@@ -1115,7 +1151,9 @@ func build_pig_pen() -> void:
 	access_points.append(Vector2(-3.8,gate_z))
 	build_dirt_path(access,access_points,.95,.026,215,Color("#c7aa7b"),Color("#91b963"))
 	build_dirt_path(pen,PackedVector2Array([Vector2(0,depth+.03),Vector2(0,depth-.5),Vector2(.08,depth-1.25)]),.85,.042,216,Color("#c7aa7b"),Color("#b9a17c"))
-	animal_sign(pen,Vector3(.74,0,depth-.22),"Pigs")
+	var ledger_at: Vector2=farm.pig_pen_position()
+	management_ledger(pen,Vector3(ledger_at.x-pig_pen_center.x,0,ledger_at.y-pig_pen_center.z),true)
+	obstacle_box(ledger_at,Vector2(.27,.23))
 	# Feed and drinking troughs, distinct from the chicken stations.
 	var feeder := group(pen,PIG_FEED_AT-pig_pen_center)
 	var water := group(pen,PIG_WATER_AT-pig_pen_center)
