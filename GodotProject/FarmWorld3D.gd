@@ -1,6 +1,26 @@
 extends Node3D
 # Low-poly storybook assets built from reusable Godot meshes and materials.
 var materials: Dictionary = {}
+var grass_texture: ImageTexture
+var wood_texture: ImageTexture
+var earth_texture: ImageTexture
+var roof_texture: ImageTexture
+var window_material: StandardMaterial3D
+var pond_ripples: Array[Node3D]=[]
+const COZY_PALETTE := {
+	"#789f59":"#7ba64c","#91b963":"#9cc960","#719648":"#729a43","#a3c16b":"#9dc95b",
+	"#598a43":"#568c41","#72a14c":"#77ad44","#9bbf65":"#a8cd5d",
+	"#e3bf89":"#efd3a1","#b38758":"#b77c48","#557d4b":"#568a47",
+	"#41623e":"#365c35","#805637":"#86532e","#b48a58":"#c89a64",
+	"#a45d40":"#bd6346","#854830":"#a94e37","#c79a65":"#e0ad70",
+	"#b9a17c":"#cbb088","#c8bea5":"#d6c9aa","#69b2b5":"#64bbc9",
+	"#e7aaa5":"#efa6a8","#efbbb3":"#f8c3b9","#d78d91":"#e98d98",
+	"#f0e2cc":"#fff0d6","#f6ead1":"#fff4dd","#f4ca64":"#ffcf68",
+	"#ffe18a":"#ffe898","#54764a":"#68924e","#527748":"#6c9854","#42643d":"#537b44"
+}
+const WOOD_COLORS := ["#805637","#916943","#b38758","#795136","#b48a58","#815b3b","#997348","#785135","#c79a65","#af8050","#a48153","#bd9b68","#a88857","#c1a06d","#94683e","#b18c60","#b47749","#925734","#ae8556","#795435","#b88754","#a27447","#8c603c","#b88d5a","#8a603e","#b48a58"]
+const ROOF_COLORS := ["#a45d40","#854830","#9c6443","#b47a4c","#97613d"]
+
 var farmer: Node3D
 var torso: Node3D
 var legs: Array[Node3D] = []
@@ -143,12 +163,52 @@ var merchant_wheels: Array[Node3D]=[]
 var pony_legs: Array[Node3D]=[]
 var pony_head: Node3D
 
+# Small repeating, deterministic textures. They keep the warm illustrated
+# surface detail without importing large image files or using heavy shaders.
+func cozy_texture(kind: int) -> ImageTexture:
+	var image := Image.create_empty(64,64,false,Image.FORMAT_RGBA8)
+	var random := RandomNumberGenerator.new()
+	random.seed=17411+kind*211
+	for y in range(64):
+		for x in range(64):
+			var u := float(x)/64.0*TAU
+			var v := float(y)/64.0*TAU
+			var shade := .94
+			match kind:
+				0: shade=.94+.027*sin(u*3.0+cos(v*2.0))+.025*cos(v*5.0+sin(u*2.0))+.022*random.randf()
+				1: shade=.94+.035*sin(u*7.0+sin(v*2.0)*.8)+.02*sin(u*14.0+cos(v))+.014*random.randf()
+				2: shade=.91+.045*sin(u*5.0+cos(v*6.0))+.035*random.randf()
+				3: shade=.94+.035*cos(v*4.0)+.025*random.randf()
+			shade=clampf(shade,.75,1.0)
+			image.set_pixel(x,y,Color(shade,shade,shade,1.0))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
 func material(hex: String) -> StandardMaterial3D:
 	if materials.has(hex):
 		return materials[hex]
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color=Color(hex)
-	mat.roughness=.88
+	mat.albedo_color=Color(str(COZY_PALETTE.get(hex,hex)))
+	mat.roughness=.92
+	mat.specular_mode=BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	mat.metallic_specular=.20
+	if hex=="#91b963":
+		mat.albedo_texture=grass_texture
+		mat.uv1_scale=Vector3(22,22,22)
+	elif hex in WOOD_COLORS:
+		mat.albedo_texture=wood_texture
+		mat.uv1_scale=Vector3(2,1,1)
+	elif hex in ROOF_COLORS:
+		mat.albedo_texture=roof_texture
+		mat.uv1_scale=Vector3(2,3,1)
+	elif hex in ["#719648","#a3c16b"]:
+		mat.albedo_texture=grass_texture
+		mat.uv1_scale=Vector3(6,4,1)
+	elif hex=="#ffd58c":
+		mat.emission_enabled=true
+		mat.emission=Color("#ffc76f")
+		mat.emission_energy_multiplier=.12
+		window_material=mat
 	materials[hex]=mat
 	return mat
 
@@ -198,7 +258,7 @@ func batch_static(parent: Node3D,nodes: Array) -> void:
 	for item in nodes:
 		if not item is MeshInstance3D: continue
 		var node: MeshInstance3D=item
-		if node.mesh==null or node.material_override==null: continue
+		if node.mesh==null or node.material_override==null or node.get_child_count()>0: continue
 		var key := "%d:%d" % [node.mesh.get_instance_id(),node.material_override.get_instance_id()]
 		if not batches.has(key): batches[key]=[]
 		batches[key].append(node)
@@ -226,18 +286,22 @@ func setup(owner_node: Node) -> void:
 	farm=owner_node
 	rng.seed=123
 	behavior_rng.randomize()
+	grass_texture=cozy_texture(0)
+	wood_texture=cozy_texture(1)
+	earth_texture=cozy_texture(2)
+	roof_texture=cozy_texture(3)
 	sphere_mesh=SphereMesh.new()
 	sphere_mesh.radius=.5
 	sphere_mesh.height=1
-	sphere_mesh.radial_segments=12
-	sphere_mesh.rings=7
+	sphere_mesh.radial_segments=16
+	sphere_mesh.rings=9
 	box_mesh=BoxMesh.new()
 	box_mesh.size=Vector3.ONE
 	cylinder_mesh=CylinderMesh.new()
 	cylinder_mesh.top_radius=.5
 	cylinder_mesh.bottom_radius=.5
 	cylinder_mesh.height=1
-	cylinder_mesh.radial_segments=12
+	cylinder_mesh.radial_segments=20
 	cylinder_mesh.rings=1
 	cone_mesh=CylinderMesh.new()
 	cone_mesh.top_radius=.04
@@ -248,22 +312,23 @@ func setup(owner_node: Node) -> void:
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode=Environment.BG_COLOR
-	environment.background_color=Color("#b7d5c2")
+	environment.background_color=Color("#b4dce7")
 	environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color=Color("#fff0d6")
-	environment.ambient_light_energy=.75
+	environment.ambient_light_color=Color("#fff1df")
+	environment.ambient_light_energy=.78
 	env.environment=environment
 	farm_environment=environment
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	daylight=sun
 	add_child(sun)
-	sun.rotation_degrees=Vector3(-56,-36,0)
-	sun.light_color=Color("#fff0ce")
-	sun.light_energy=1.05
+	sun.rotation_degrees=Vector3(-52,-42,0)
+	sun.light_color=Color("#fff1d2")
+	sun.light_energy=1.12
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=36
-	sun.shadow_bias=.1
+	sun.shadow_bias=.065
+	sun.shadow_normal_bias=.55
 	camera=Camera3D.new()
 	add_child(camera)
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
@@ -384,8 +449,8 @@ func build_ground() -> void:
 	box(self,Vector3(center,-.12,center),Vector3(extent,.22,extent),"#91b963")
 	var paths := group(self)
 	paths.name="FarmPaths"
-	var soil := Color("#c7aa7b")
-	var verge := Color("#91b963")
+	var soil := Color("#d6ad75")
+	var verge := Color("#95bf5c")
 	# Main road, connected from the home across the farm and into the orchard.
 	build_dirt_path(paths,PackedVector2Array([Vector2(.05,6.5),Vector2(2.4,6.55),Vector2(4.5,6.5),Vector2(7.5,6.55),Vector2(10.5,6.48),Vector2(12.5,6.5),Vector2(17,6.35),Vector2(22,6.63),Vector2(26,6.45),Vector2(29.8,6.5)]),1.22,.012,210,soil,verge)
 	build_dirt_path(paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.0,.016,211,soil,verge)
@@ -442,6 +507,9 @@ func build_ground() -> void:
 			ball(self,at+Vector3(.03,.19,0),Vector3(.15,.09,.15),"#f3d37e" if i%2==0 else "#e5a1b0")
 		else:
 			ball(self,at,Vector3(.18,.09,.11),"#759e4f")
+	# Curated low flower clumps away from roads, buildings and crop beds.
+	for at in [Vector3(.45,.02,3.8),Vector3(.40,.02,4.2),Vector3(1.15,.02,5.45),Vector3(3.24,.02,5.85),Vector3(1.12,.02,9.20),Vector3(2.10,.02,10.6),Vector3(4.0,.02,1.6),Vector3(5.15,.02,2.25),Vector3(14.05,.02,2.2),Vector3(15.85,.02,5.1),Vector3(-.8,.02,5.6),Vector3(-1.55,.02,7.0)]:
+		flower_patch(self,at,3,int(absf(at.x*101.0+at.z*97.0)))
 	# Distant, low hills are behind the farm, never above the chickens.
 	for i in range(15):
 		var x := -10.0+i*2.7
@@ -449,6 +517,78 @@ func build_ground() -> void:
 	for i in range(15):
 		var z := -10.0+i*2.7
 		ball(self,Vector3(-11.1,-.55,z),Vector3(4,2.3,4),"#8eb473")
+
+# A tiny daisy cluster with sculpted petals; no separate physics or scripts.
+func meadow_flower(parent: Node3D,at: Vector3,tone: String,height: float=.20) -> void:
+	rod(parent,at,at+Vector3(.025,height,0),.014,"#538744")
+	ball(parent,at+Vector3(-.055,height*.42,0),Vector3(.13,.045,.065),"#7cad49").rotation_degrees.z=-30
+	var center := at+Vector3(.025,height,0)
+	for k in range(5):
+		var angle := float(k)*TAU/5.0
+		ball(parent,center+Vector3(cos(angle)*.052,0,sin(angle)*.052),Vector3(.085,.045,.085),tone)
+	ball(parent,center+Vector3(0,.026,0),Vector3(.074,.05,.074),"#efc45c")
+
+func flower_patch(parent: Node3D,at: Vector3,count: int,seed_value: int) -> void:
+	var patch := group(parent,at)
+	patch.name="Wildflowers"
+	var random := RandomNumberGenerator.new()
+	random.seed=seed_value
+	for k in range(count):
+		var pos := Vector3(random.randf_range(-.24,.24),0,random.randf_range(-.17,.17))
+		var tone: String=["#fff0d6","#f2bbd4","#c1a0e3"][k%3]
+		meadow_flower(patch,pos,tone,random.randf_range(.13,.25))
+	batch_static(patch,patch.get_children())
+
+func lantern(parent: Node3D,at: Vector3) -> void:
+	var lamp := group(parent,at)
+	lamp.name="HobbitLantern"
+	rod(lamp,Vector3(0,.19,-.12),Vector3(0,.19,0),.018,"#765439")
+	rod(lamp,Vector3(0,.19,0),Vector3(0,.08,0),.016,"#765439")
+	box(lamp,Vector3(0,-.045,0),Vector3(.17,.23,.17),"#ffd58c")
+	for x in [-.09,.09]:
+		for z in [-.09,.09]:
+			box(lamp,Vector3(x,-.045,z),Vector3(.024,.27,.024),"#795136")
+	box(lamp,Vector3(0,-.18,0),Vector3(.22,.04,.22),"#795136")
+	cone(lamp,Vector3(0,.10,0),Vector3(.27,.12,.27),"#795136")
+	batch_static(lamp,lamp.get_children())
+
+func decorate_burrow(home: Node3D) -> void:
+	var trim := group(home)
+	trim.name="CarvedDoorArch"
+	# Individually colored stone blocks following the curve of the round entrance.
+	for k in range(11):
+		var a := PI*float(k)/10.0
+		var stone := box(trim,Vector3(cos(a)*.59,.58+sin(a)*.59,1.74),Vector3(.17,.17,.15),["#c9ac85","#d8bd95","#bba07b"][k%3])
+		stone.rotation.z=a-PI*.5
+	for side in [-1,1]:
+		var x := float(side)*.60
+		for k in range(2):
+			box(trim,Vector3(x,.23+float(k)*.17,1.72),Vector3(.15,.16,.13),"#c9ac85")
+	lantern(home,Vector3(-1.43,.88,1.52))
+	lantern(home,Vector3(1.43,.88,1.52))
+	# Roof vegetation hugs the hill; leaves and flowers are static batched detail.
+	var roof := group(home)
+	roof.name="LivingRoof"
+	for k in range(18):
+		var a := float(k)*2.39996
+		var radius := .25+float(k%5)*.11
+		var x := cos(a)*1.80*radius
+		var z := sin(a)*1.60*radius-.08
+		var y := .80+1.125*sqrt(maxf(.04,1.0-pow(x/1.85,2)-pow((z+.08)/1.675,2)))
+		for j in range(3):
+			var leaf := ball(roof,Vector3(x+float(j-1)*.075,y+.025,z),Vector3(.12,.09,.19),["#81b64f","#a6cf63","#6c9f43"][j])
+			leaf.rotation.y=a+float(j)*.7
+		if k%4==0: meadow_flower(roof,Vector3(x,y,z),"#fff0d6",.11)
+	batch_static(roof,roof.get_children())
+	batch_static(trim,trim.get_children())
+	# Low pots stay alongside the facade, not in the approach to the door.
+	for side in [-1,1]:
+		var planter := group(home,Vector3(float(side)*1.40,0,1.43))
+		cylinder(planter,Vector3(0,.10,0),Vector3(.29,.20,.29),"#b8754e")
+		cylinder(planter,Vector3(0,.20,0),Vector3(.31,.06,.31),"#d69d68")
+		for k in range(3):
+			meadow_flower(planter,Vector3(float(k-1)*.07,.22,0),"#c1a0e3",.16+float(k%2)*.07)
+		batch_static(planter,planter.get_children())
 
 func build_house() -> void:
 	var home := group(self,Vector3(2.3,0,2.2))
@@ -491,6 +631,7 @@ func build_house() -> void:
 		var x := -1.35+i*.21
 		var log := cylinder(home,Vector3(x,.12,.95),Vector3(.17,.55,.17),"#986944")
 		log.rotation_degrees.x=90
+	decorate_burrow(home)
 	# The same round front door stays in place. New rooms extend west and back
 	# beneath a continuous grassy hillside instead of adding floors.
 	for k in range(1,int(farm.house_level)):
@@ -514,6 +655,8 @@ func build_house() -> void:
 			ball(wing,Vector3(-.09+j*.16,.67,1.58),Vector3(.12,.10,.10),"#e79aa4" if j%2==0 else "#f2cd72")
 		for j in range(4):
 			ball(wing,Vector3(-.38+j*.43,.045,2.04),Vector3(.38,.07,.27),"#c9b797")
+		lantern(wing,Vector3(.86,.95,1.40))
+		flower_patch(wing,Vector3(-.43,.03,1.75),3,610+k)
 		if k>=2:
 			box(wing,Vector3(.75,1.70,-.35),Vector3(.32,.85,.35),"#a79680")
 			box(wing,Vector3(.75,2.15,-.35),Vector3(.44,.12,.43),"#d0bea5")
@@ -530,8 +673,9 @@ func build_pond() -> void:
 	ball(pond,Vector3(0,.035,0),Vector3(2.65,.18,2.05),"#a9b191")
 	pond_surface=ball(pond,Vector3(0,.10,0),Vector3(2.45,.12,1.86),"#69b2b5")
 	var water := material("#69b2b5")
-	water.roughness=.34
-	water.metallic=.06
+	water.roughness=.38
+	water.metallic=.02
+	water.metallic_specular=.45
 	for i in range(12):
 		var a := i*TAU/12
 		ball(pond,Vector3(cos(a)*1.25,.12,sin(a)*.95),Vector3(.32,.23,.27),"#c8bea5")
@@ -541,6 +685,22 @@ func build_pond() -> void:
 		ball(pond,Vector3(x,.18,z),Vector3(.34,.035,.27),"#78a94e")
 		if i%2==0:
 			ball(pond,Vector3(x,.24,z),Vector3(.15,.13,.15),"#edb0c9")
+	# Delicate pink and ivory water lilies with a small, animated surface ripple.
+	for point in [Vector3(-.48,.182,-.22),Vector3(.52,.182,.26)]:
+		for k in range(6):
+			var angle := float(k)*TAU/6.0
+			var petal := ball(pond,point+Vector3(cos(angle)*.078,.045,sin(angle)*.078),Vector3(.13,.065,.09),"#fff0e3" if k%2==0 else "#efb0c9")
+			petal.rotation.y=-angle
+		ball(pond,point+Vector3(0,.083,0),Vector3(.10,.055,.10),"#f3d37e")
+	var ripple_mesh := TorusMesh.new()
+	ripple_mesh.inner_radius=.43
+	ripple_mesh.outer_radius=.48
+	ripple_mesh.rings=16
+	ripple_mesh.ring_segments=6
+	for i in range(2):
+		var ripple := mesh(pond,ripple_mesh,Vector3(.28-float(i)*.55,.169,-.12+float(i)*.25),Vector3(.72,.035,.72),"#99d6d4")
+		ripple.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pond_ripples.append(ripple)
 	for i in range(6):
 		var at := Vector3(-1.05+i*.13,.09,-.68)
 		rod(pond,at,at+Vector3(.05,.4,0),.025,"#668b45")
@@ -555,9 +715,18 @@ func build_tree(at: Vector3) -> void:
 	ball(crown,Vector3(-.37,.10,0),Vector3(1.35,1.30,1.35),"#598a43")
 	ball(crown,Vector3(.38,.14,.12),Vector3(1.35,1.34,1.27),"#72a14c")
 	ball(crown,Vector3(0,.57,-.15),Vector3(1.40,1.35,1.35),"#9bbf65")
+	ball(crown,Vector3(.08,.14,.42),Vector3(1.21,.97,1.05),"#77ad44")
+	ball(crown,Vector3(-.12,.37,-.48),Vector3(1.10,1.18,1.15),"#77ad44")
 	for i in range(5):
-		var a := i*2.4
-		ball(crown,Vector3(cos(a)*.62,.24+sin(i)*.15,sin(a)*.54),Vector3(.15,.15,.15),"#cf5e40")
+		var a := float(i)*2.4
+		var tuft := ball(crown,Vector3(cos(a)*.54,.48+sin(a*2.0)*.15,sin(a)*.54),Vector3(.47,.32,.49),"#a8cd5d" if i%2==0 else "#77ad44")
+		tuft.rotation.y=a
+		if at.x>=16.0 and at.x<24.0 and at.z<5.0:
+			ball(crown,Vector3(cos(a)*.73,.19+sin(a)*.17,sin(a)*.67),Vector3(.17,.16,.17),"#d96543")
+	for k in range(3):
+		var a := float(k)*TAU/3.0
+		rod(root,Vector3(0,.14,0),Vector3(cos(a)*.31,.04,sin(a)*.31),.075,"#916943")
+	batch_static(crown,crown.get_children())
 	tree_crowns.append(crown)
 
 func poultry_obstacle(at: Vector2,half: Vector2,owned: Array[Dictionary]) -> void:
@@ -763,6 +932,15 @@ func is_called(kind: int,index: int) -> bool:
 	var record: Dictionary=farm.bird_record(kind,index)
 	return not record.is_empty() and int(record.id)==int(farm.called_id)
 
+# Tile courses are children of the sloped roof mesh and inherit its angle.
+func cozy_roof_tiles(roof: MeshInstance3D) -> void:
+	for k in range(4):
+		var z := -.375+float(k)*.25
+		box(roof,Vector3(0,.60,z),Vector3(.98,.24,.055),"#d4895f")
+	for side in [-1,1]:
+		box(roof,Vector3(float(side)*.47,.56,0),Vector3(.06,.32,1.02),"#8c4c35")
+	batch_static(roof,roof.get_children())
+
 func build_coop() -> void:
 	chicken_nav_dirty=true
 	coop_root=group(self,Vector3(8.1,0,7.55))
@@ -779,6 +957,7 @@ func build_coop() -> void:
 	for side in [-1,1]:
 		var roof := box(coop,Vector3(float(side)*.35,1.37,0),Vector3(.91,.13,1.29),"#a45d40" if side<0 else "#854830")
 		roof.rotation_degrees.z=-float(side)*29
+		cozy_roof_tiles(roof)
 	box(coop,Vector3(0,1.59,0),Vector3(.12,.12,1.32),"#78432e")
 	ball(coop,Vector3(0,.65,.55),Vector3(.48,.60,.05),"#503b2a")
 	var ramp := box(coop,Vector3(0,.22,.96),Vector3(.47,.08,.89),"#bd965f")
@@ -794,6 +973,7 @@ func build_coop() -> void:
 		for side in [-1,1]:
 			var roof := box(coop,Vector3(x+float(side)*.30,1.37,0),Vector3(.78,.13,1.29),"#a45d40" if side<0 else "#854830")
 			roof.rotation_degrees.z=-float(side)*29
+			cozy_roof_tiles(roof)
 		box(coop,Vector3(x,1.59,0),Vector3(.12,.12,1.32),"#78432e")
 		box(coop,Vector3(x,.81,.56),Vector3(.36,.34,.06),"#795136")
 		box(coop,Vector3(x,.81,.60),Vector3(.27,.25,.04),"#dfbc77")
@@ -1202,8 +1382,8 @@ func build_pig_pen() -> void:
 	access_points.append(Vector2(-2.2,approach_z+.04))
 	access_points.append(Vector2(-3.8,approach_z))
 	access_points.append(Vector2(-3.8,gate_z))
-	build_dirt_path(access,access_points,.95,.026,215,Color("#c7aa7b"),Color("#91b963"))
-	build_dirt_path(pen,PackedVector2Array([Vector2(0,depth+.03),Vector2(0,depth-.5),Vector2(.08,depth-1.25)]),.85,.042,216,Color("#c7aa7b"),Color("#b9a17c"))
+	build_dirt_path(access,access_points,.95,.026,215,Color("#d6ad75"),Color("#95bf5c"))
+	build_dirt_path(pen,PackedVector2Array([Vector2(0,depth+.03),Vector2(0,depth-.5),Vector2(.08,depth-1.25)]),.85,.042,216,Color("#d6ad75"),Color("#cbb088"))
 	var ledger_at: Vector2=farm.pig_pen_position()
 	management_ledger(pen,Vector3(ledger_at.x-pig_pen_center.x,0,ledger_at.y-pig_pen_center.z),true)
 	obstacle_box(ledger_at,Vector2(.27,.23))
@@ -1304,18 +1484,20 @@ func build_pig(index: int) -> Dictionary:
 	var coat: int=farm.pig_data[index].coat
 	var base_color: String=["#e7aaa5","#e2bea1","#8d7773","#dab6aa"][coat]
 	var highlight_color: String=["#efbbb3","#ebd0b4","#ad9590","#e8c6b8"][coat]
-	ball(body,Vector3(0,.04,-.04),Vector3(.58,.58,.86),base_color)
+	ball(body,Vector3(0,.04,-.04),Vector3(.62,.60,.84),base_color)
 	ball(body,Vector3(0,.12,-.20),Vector3(.52,.46,.54),highlight_color)
 	if coat==3:
 		ball(body,Vector3(.23,.13,-.13),Vector3(.13,.25,.30),"#715c55")
 		ball(body,Vector3(-.19,.18,.11),Vector3(.17,.18,.23),"#715c55")
 	var head := group(body,Vector3(0,.06,.36))
 	ball(head,Vector3(0,.02,0),Vector3(.44,.44,.44),highlight_color)
-	ball(head,Vector3(0,-.045,.22),Vector3(.29,.20,.18),"#d78d91")
+	ball(head,Vector3(0,-.045,.22),Vector3(.32,.23,.19),"#d78d91")
 	for side in [-1,1]:
 		var k := float(side)
 		ball(head,Vector3(k*.066,-.04,.302),Vector3(.037,.045,.018),"#905761")
-		ball(head,Vector3(k*.16,.10,.138),Vector3(.043,.047,.03),"#50372e")
+		ball(head,Vector3(k*.16,.10,.138),Vector3(.063,.071,.036),"#50372e")
+		ball(head,Vector3(k*.16-.010,.12,.157),Vector3(.018,.021,.014),"#fff3df")
+		ball(head,Vector3(k*.185,.018,.145),Vector3(.082,.045,.023),"#ed999c")
 		var ear := cone(head,Vector3(k*.14,.25,-.035),Vector3(.14,.28,.13),"#db969b")
 		ear.rotation_degrees.z=-k*28
 	# The bow belongs to this animal's identity, never to its name or list index.
@@ -1513,7 +1695,8 @@ func build_chicken(i: int) -> void:
 	beak.rotation_degrees.x=90
 	for side in [-1,1]:
 		var k := float(side)
-		ball(head,Vector3(k*.108,.03,.06),Vector3(.045,.045,.045),"#49362b")
+		ball(head,Vector3(k*.108,.03,.06),Vector3(.055,.058,.050),"#49362b")
+		ball(head,Vector3(k*.123,.045,.078),Vector3(.016,.017,.015),"#fff4dc")
 		var wing := group(body,Vector3(k*.14,.25,.04))
 		ball(wing,Vector3(k*.03,-.02,-.06),Vector3(.11,.24,.31),wing_color)
 		wings.append(wing)
@@ -1552,7 +1735,8 @@ func build_rooster() -> void:
 	lower.rotation_degrees.x=90
 	for side in [-1,1]:
 		var k := float(side)
-		ball(rooster_head,Vector3(k*.116,.035,.063),Vector3(.043,.043,.045),"#3f3026")
+		ball(rooster_head,Vector3(k*.116,.035,.063),Vector3(.054,.055,.045),"#3f3026")
+		ball(rooster_head,Vector3(k*.126,.048,.081),Vector3(.015,.016,.012),"#fff4dc")
 		var wing := group(rooster_body,Vector3(k*.15,.35,.04))
 		ball(wing,Vector3(k*.04,-.035,-.04),Vector3(.13,.25,.34),"#b56e39")
 		ball(wing,Vector3(k*.065,-.075,-.14),Vector3(.075,.17,.23),"#425949")
@@ -1593,7 +1777,8 @@ func build_chick() -> Node3D:
 	beak.rotation_degrees.x=90
 	for side in [-1,1]:
 		var k := float(side)
-		ball(head,Vector3(k*.085,.03,.065),Vector3(.035,.035,.03),"#4c382a")
+		ball(head,Vector3(k*.085,.03,.065),Vector3(.046,.048,.036),"#4c382a")
+		ball(head,Vector3(k*.095,.043,.080),Vector3(.013,.014,.010),"#fff4dc")
 		var wing := group(body,Vector3(k*.08,.14,.015))
 		ball(wing,Vector3(k*.02,-.01,-.035),Vector3(.065,.10,.15),"#edb94e")
 		wings.append(wing)
@@ -1607,12 +1792,14 @@ func build_bed(uv: Vector2) -> void:
 	var bed := group(self,Vector3(uv.x+.5,.025,uv.y+.5))
 	var soil := box(bed,Vector3(0,.055,0),Vector3(.94,.14,.94),"#a37349")
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color=Color("#a37349")
+	mat.albedo_color=Color("#b17c4d")
+	mat.albedo_texture=earth_texture
+	mat.uv1_scale=Vector3(2,2,1)
 	mat.roughness=1
 	soil.material_override=mat
 	soil_materials.append(mat)
 	for k in range(3):
-		box(bed,Vector3(-.29+k*.29,.14,0),Vector3(.09,.025,.84),"#8b5e3a")
+		ball(bed,Vector3(-.29+k*.29,.131,0),Vector3(.21,.105,.87),"#8b5e3a")
 	beds.append(bed)
 	plants.append(group(bed,Vector3(0,.14,0)))
 	bed_state.append("")
@@ -1632,7 +1819,7 @@ func sync_bed(i: int) -> void:
 	if key==bed_state[i]:
 		return
 	bed_state[i]=key
-	soil_materials[i].albedo_color=Color("#684b38") if wet else (Color("#906745") if fertilized else (Color("#a37349") if prepared else Color("#829b53")))
+	soil_materials[i].albedo_color=Color("#75513b") if wet else (Color("#9a6942") if fertilized else (Color("#b17c4d") if prepared else Color("#9abb60")))
 	for j in range(1,4):
 		beds[i].get_child(j).visible=prepared
 	var root: Node3D=plants[i]
@@ -1655,7 +1842,7 @@ func sync_bed(i: int) -> void:
 			for z in [-.30,0.0,.30]:
 				var at := Vector3(x,0,z)
 				var progress := clampf(float(age)/float(farm.WHEAT_GROWTH),0,1)
-				var h := .10+progress*.365
+				var h := .11+progress*.43
 				var stalk_color := "#c49b4c" if age>=farm.WHEAT_GROWTH else ("#9da451" if age>=7 else "#6c9b43")
 				rod(root,at,at+Vector3(0,h,0),.014,stalk_color)
 				for k in range(2):
@@ -1666,7 +1853,7 @@ func sync_bed(i: int) -> void:
 					var head_color := "#e6b951" if age>=farm.WHEAT_GROWTH else ("#cab65c" if age>=7 else "#a5ba55")
 					for k in range(3):
 						for side in [-1,1]:
-							var kernel := ball(root,at+Vector3(float(side)*.023,h-.045+float(k)*.038,0),Vector3(.044,.075,.045),head_color)
+							var kernel := ball(root,at+Vector3(float(side)*.023,h-.045+float(k)*.038,0),Vector3(.052,.085,.054),head_color)
 							kernel.rotation_degrees.z=-float(side)*28
 		batch_static(root,root.get_children())
 		return
@@ -1674,15 +1861,15 @@ func sync_bed(i: int) -> void:
 		for z in [-.24,.24]:
 			var at := Vector3(x,0,z)
 			var progress := clampf(float(age)/float(farm.CARROT_GROWTH),0,1)
-			var h := .08+progress*.16
+			var h := .09+progress*.21
 			rod(root,at,at+Vector3(0,h,0),.025,"#467c42")
 			for k in range(3):
 				var a := k*TAU/3
-				var leaf := ball(root,at+Vector3(cos(a)*h*.38,h,sin(a)*h*.38),Vector3(.08,h*.95,.08),"#88b94f" if k%2==0 else "#5e9d45")
+				var leaf := ball(root,at+Vector3(cos(a)*h*.38,h,sin(a)*h*.38),Vector3(.12,h*1.03,.095),"#a0cc4f" if k%2==0 else "#68a943")
 				leaf.rotation_degrees=Vector3(sin(a)*35,0,-cos(a)*35)
 			if age>=4:
-				var size := (.065+progress*.065)*(1.12 if fertilized else 1.0)
-				cone(root,at+Vector3(0,.025,0),Vector3(size,.17,size),"#e98a3b").rotation_degrees.z=180
+				var size := (.072+progress*.080)*(1.12 if fertilized else 1.0)
+				cone(root,at+Vector3(0,.025,0),Vector3(size,.19,size),"#f3983c").rotation_degrees.z=180
 	batch_static(root,root.get_children())
 
 func build_farmer() -> void:
@@ -1713,6 +1900,15 @@ func build_farmer() -> void:
 		ball(head,Vector3(k*.19,-.095,.252),Vector3(.11,.065,.028),"#e5a08c")
 	ball(head,Vector3(0,-.075,.288),Vector3(.082,.066,.075),"#e3a97a")
 	ball(head,Vector3(0,-.15,.266),Vector3(.10,.028,.024),"#a2674c")
+	# Straw hat, green band and small feather: a recognizable farming silhouette.
+	var hat := group(head,Vector3(0,.27,-.015))
+	hat.name="StrawHat"
+	hat.rotation_degrees.z=-7
+	cylinder(hat,Vector3(0,0,0),Vector3(.88,.065,.76),"#d9b36b")
+	ball(hat,Vector3(0,.105,0),Vector3(.57,.30,.52),"#e9c779")
+	cylinder(hat,Vector3(0,.075,0),Vector3(.59,.072,.55),"#587f46")
+	ball(hat,Vector3(.27,.11,.08),Vector3(.10,.095,.07),"#efdd9d")
+	box(torso,Vector3(0,.60,.16),Vector3(.30,.09,.08),"#d6a858")
 	for side in [-1,1]:
 		var k := float(side)
 		var leg := group(farmer,Vector3(k*.12,.31,0))
@@ -2121,11 +2317,16 @@ func update_scene(delta: float) -> void:
 	update_pigs(delta)
 	# Cosmetic dusk, without a deadline or automatic day advancement.
 	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
-	daylight.light_energy=lerpf(1.05,.13,dusk)
-	daylight.light_color=Color("#fff0ce").lerp(Color("#8daae9"),dusk)
-	farm_environment.ambient_light_energy=lerpf(.75,.40,dusk)
-	farm_environment.ambient_light_color=Color("#fff0d6").lerp(Color("#a6bee7"),dusk)
-	farm_environment.background_color=Color("#b7d5c2").lerp(Color("#283e61"),dusk)
+	daylight.light_energy=lerpf(1.12,.16,dusk)
+	daylight.light_color=Color("#fff1d2").lerp(Color("#9eb6e9"),dusk)
+	farm_environment.ambient_light_energy=lerpf(.78,.44,dusk)
+	farm_environment.ambient_light_color=Color("#fff1df").lerp(Color("#abc2ee"),dusk)
+	farm_environment.background_color=Color("#b4dce7").lerp(Color("#354d75"),dusk)
+	if is_instance_valid(window_material):
+		window_material.emission_energy_multiplier=lerpf(.12,.85,dusk)
+	for i in range(pond_ripples.size()):
+		var wave := .70+.13*sin(float(farm.clock)*1.25+float(i)*PI)
+		pond_ripples[i].scale=Vector3(wave,.035,wave)
 	for i in range(eggs_display.size()):
 		eggs_display[i].visible=i<int(farm.nest_eggs)+farm.incubating.size()
 		if eggs_display[i].visible:

@@ -228,6 +228,12 @@ var save_status := ""
 var husbandry_tab := 0
 var pet_call_parent := -1
 var menu_styles: Dictionary={}
+const COZY_CREAM := Color("#f5e2b9")
+const COZY_INK := Color("#533a28")
+const COZY_WOOD := Color("#9b633c")
+const COZY_EDGE := Color("#bc8d56")
+const COZY_LIGHT := Color("#fff1d2")
+const COZY_GREEN := Color("#a8c987")
 const PET_CALL_BASE := 500
 const PET_CALL_NEXT := 245
 const PET_LIST_TAB := 3
@@ -2420,6 +2426,7 @@ func rounded_panel(rect: Rect2,fill: Color,border: Color,radius: int=10,thicknes
 		style.set_border_width_all(thickness)
 		style.set_corner_radius_all(radius)
 		style.anti_aliasing=true
+		style.border_blend=true
 		menu_styles[key]=style
 	draw_style_box(menu_styles[key],rect)
 
@@ -2439,22 +2446,23 @@ func menu_action_icon(action: int) -> String:
 	return str(keys.get(action,ACTION_ICONS.get(action,"book")))
 
 func modern_button_color(enabled: bool,action: int) -> Color:
-	if action==-12: return Color("#c1ddb1")
-	return Color("#f6edd8") if enabled else Color("#87978e")
+	if action==-12: return Color("#416b36")
+	return COZY_INK if enabled else Color("#927f63")
 
 func draw_modern_tab(rect: Rect2,label: String,action: int,active: bool) -> void:
 	var m := menu_ui
-	rounded_panel(rect,Color("#d5aa66") if active else Color("#344b40"),Color("#e2bf80") if active else Color("#4b6556"),int(8*m))
+	rounded_panel(rect,Color("#bbd795") if active else Color("#e7c99b"),Color("#779f58") if active else COZY_EDGE,int(8*m),1)
 	var size := mini(maxi(10,int(12*m)),maxi(9,int(rect.size.x/(float(label.length())*.62+1))))
 	icon_at(menu_action_icon(action),rect.position+Vector2(rect.size.x*.5,10*m),18*m)
-	draw_string(font,Vector2(rect.position.x,rect.position.y+30*m),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,size,Color("#302c21") if active else Color("#e6e9dc"))
+	draw_string(font,Vector2(rect.position.x,rect.position.y+30*m),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,size,Color("#334d2d") if active else COZY_INK)
 	menu_buttons.append({"rect":rect,"action":action})
 
 func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> void:
 	var primary := enabled and action in [30,230,232,240,PET_CALL_NEXT]
-	var fill := Color("#53784f") if primary else (Color("#3a5647") if enabled else (Color("#314c3b") if action==-12 else Color("#283c33")))
-	var edge := Color("#8ab478") if primary or action==-12 else (Color("#647b62") if enabled else Color("#40564a"))
-	rounded_panel(rect,fill,edge,int(9*menu_ui))
+	var fill := Color("#b7d495") if primary else (Color("#fae9c5") if enabled else (Color("#e2ebc6") if action==-12 else Color("#e4d1ad")))
+	var edge := Color("#759d55") if primary or action==-12 else (COZY_EDGE if enabled else Color("#c6ae88"))
+	rounded_panel(Rect2(rect.position+Vector2(0,2*menu_ui),rect.size),Color(0.35,.20,.10,.18),Color.TRANSPARENT,int(9*menu_ui),0)
+	rounded_panel(rect,fill,edge,int(9*menu_ui),1)
 	var color := modern_button_color(enabled,action)
 	var icon_key := menu_action_icon(action)
 	var inset := 9*menu_ui
@@ -2496,12 +2504,12 @@ func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
 		var local := i-first
 		var pos := origin+Vector2(12*m+float(local%cols)*(cell_w+8*m),50*m+floorf(float(local)/float(cols))*(cell_h+5*m))
 		var rect := Rect2(pos,Vector2(cell_w,cell_h))
-		rounded_panel(rect,Color("#344c3e"),Color("#546e59"),int(9*m))
+		rounded_panel(rect,Color("#fff0cf"),Color("#cfaa72"),int(9*m))
 		var icon_size := 33*m
 		icon_at(keys[i],pos+Vector2(icon_size*.5+6*m,cell_h*.5),icon_size*(float(EGG_SCALES[i-6])/1.45 if i>=6 and i<10 else 1.0))
 		var label_size := mini(int(16*m),maxi(10,int((cell_w-icon_size-14*m)/maxf(1.0,float(labels[i].length())*.54))))
-		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.38),labels[i],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,label_size,Color("#d8e1d3"))
-		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.82),str(values[i]),HORIZONTAL_ALIGNMENT_LEFT,-1,int(22*m),Color("#f5d894"))
+		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.38),labels[i],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,label_size,Color("#805c3a"))
+		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.82),str(values[i]),HORIZONTAL_ALIGNMENT_LEFT,-1,int(22*m),Color("#52713d"))
 	draw_menu_pagination(origin,w,h)
 
 func draw_menu_pagination(origin: Vector2,w: float,h: float) -> void:
@@ -2510,7 +2518,7 @@ func draw_menu_pagination(origin: Vector2,w: float,h: float) -> void:
 	var y := origin.y+h-41*m
 	menu_button(Rect2(Vector2(origin.x+12*m,y),Vector2(93*m,32*m)),"Previous",-4,menu_content_page>0)
 	menu_button(Rect2(Vector2(origin.x+w-105*m,y),Vector2(93*m,32*m)),"Next",-5,menu_content_page+1<menu_content_pages)
-	draw_string(font,Vector2(origin.x+110*m,y+22*m),"%d / %d" % [menu_content_page+1,menu_content_pages],HORIZONTAL_ALIGNMENT_CENTER,w-220*m,int(16*m),Color("#fff2cf"))
+	draw_string(font,Vector2(origin.x+110*m,y+22*m),"%d / %d" % [menu_content_page+1,menu_content_pages],HORIZONTAL_ALIGNMENT_CENTER,w-220*m,int(16*m),COZY_INK)
 
 func menu_wrap(value: String,width: float,size: int) -> Array[String]:
 	var lines: Array[String]=[]
@@ -2527,15 +2535,16 @@ func menu_wrap(value: String,width: float,size: int) -> Array[String]:
 
 func draw_menu() -> void:
 	menu_buttons.clear()
-	draw_rect(Rect2(Vector2.ZERO,screen),Color(0,0,0,.60))
+	draw_rect(Rect2(Vector2.ZERO,screen),Color(.14,.20,.10,.44))
 	menu_ui=clampf(minf(screen.x/420.0,screen.y/520.0),.9,1.5)
 	var m := menu_ui
 	var w := minf(screen.x-16*m,620*m)
 	var h := minf(screen.y-16*m,620*m)
 	var origin := (screen-Vector2(w,h))*.5
 	rounded_panel(Rect2(origin+Vector2(0,4*m),Vector2(w,h)),Color(0,0,0,.24),Color.TRANSPARENT,int(16*m),0)
-	rounded_panel(Rect2(origin,Vector2(w,h)),Color("#23382e"),Color("#6b826a"),int(15*m))
-	rounded_panel(Rect2(origin+Vector2(5*m,5*m),Vector2(w-10*m,39*m)),Color("#314c3e"),Color.TRANSPARENT,int(11*m),0)
+	rounded_panel(Rect2(origin,Vector2(w,h)),COZY_WOOD,Color("#64432d"),int(15*m),2)
+	rounded_panel(Rect2(origin+Vector2(5*m,5*m),Vector2(w-10*m,h-10*m)),COZY_CREAM,Color("#d3a76a"),int(11*m),1)
+	rounded_panel(Rect2(origin+Vector2(5*m,5*m),Vector2(w-10*m,39*m)),COZY_WOOD,Color("#c39259"),int(11*m),1)
 	var title := "Backpack"
 	if menu<6:
 		title=STATION_NAMES[menu]
@@ -2560,7 +2569,7 @@ func draw_menu() -> void:
 	title_icon=str(special_icons.get(menu,title_icon))
 	icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
 	var heading_size := mini(int(24*m),maxi(15,int((w-103*m)/maxf(1.0,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
-	draw_string(font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*m,heading_size,Color("#fff2cf"))
+	draw_string(font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*m,heading_size,COZY_LIGHT)
 	menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
 	if menu==6:
 		draw_bag_items(origin,w,h)
@@ -2833,13 +2842,13 @@ func draw_menu() -> void:
 		var total := petting_entries(menu,true).size()+petting_entries(menu,false).size()
 		var done := petting_entries(menu,true).size()
 		var summary := Rect2(origin+Vector2(12*m,90*m),Vector2(w-24*m,42*m))
-		rounded_panel(summary,Color("#2d4939"),Color("#4d6853"),int(8*m))
-		draw_string(font,summary.position+Vector2(10*m,17*m),"Petted today   %d/%d" % [done,total],HORIZONTAL_ALIGNMENT_LEFT,summary.size.x-20*m,int(15*m),Color("#d8e8d0"))
+		rounded_panel(summary,Color("#f9e9c5"),COZY_EDGE,int(8*m))
+		draw_string(font,summary.position+Vector2(10*m,17*m),"Petted today   %d/%d" % [done,total],HORIZONTAL_ALIGNMENT_LEFT,summary.size.x-20*m,int(15*m),COZY_INK)
 		var bar := Rect2(summary.position+Vector2(10*m,25*m),Vector2(summary.size.x-20*m,8*m))
-		rounded_panel(bar,Color("#172c24"),Color.TRANSPARENT,int(4*m),0)
+		rounded_panel(bar,Color("#d1ba8a"),Color.TRANSPARENT,int(4*m),0)
 		if done>0 and total>0:
 			bar.size.x*=float(done)/float(total)
-			rounded_panel(bar,Color("#8cb878"),Color.TRANSPARENT,int(4*m),0)
+			rounded_panel(bar,Color("#7fa75c"),Color.TRANSPARENT,int(4*m),0)
 		top=138*m
 	var capacity := maxf(45*m,h-top-67*m-(46*m if qty_needed else 0.0))
 	var used := 0.0
@@ -2855,29 +2864,29 @@ func draw_menu() -> void:
 	var y := origin.y+top
 	if qty_needed:
 		menu_button(Rect2(Vector2(origin.x+12*m,y+2*m),Vector2(48,39)*m),"-",-2)
-		draw_string(font,Vector2(origin.x+70*m,y+29*m),"Qty: %d" % quantity,HORIZONTAL_ALIGNMENT_LEFT,-1,int(20*m),Color("#fff2cf"))
+		draw_string(font,Vector2(origin.x+70*m,y+29*m),"Qty: %d" % quantity,HORIZONTAL_ALIGNMENT_LEFT,-1,int(20*m),COZY_INK)
 		menu_button(Rect2(Vector2(origin.x+w-60*m,y+2*m),Vector2(48,39)*m),"+",-3)
 		y+=46*m
 	for block in pages[menu_content_page]:
 		var bh: float=block.height
 		match str(block.kind):
 			"detail":
-				rounded_panel(Rect2(Vector2(origin.x+12*m,y),Vector2(w-24*m,bh-2*m)),Color("#2e463a"),Color.TRANSPARENT,int(6*m),0)
+				rounded_panel(Rect2(Vector2(origin.x+12*m,y),Vector2(w-24*m,bh-2*m)),Color("#efdbb3"),Color.TRANSPARENT,int(6*m),0)
 				icon_at(menu_detail_icon(int(block.index)),Vector2(origin.x+22*m,y+11*m),21*m)
 				var lines: Array=block.lines
 				for k in range(lines.size()):
-					draw_string(font,Vector2(origin.x+37*m,y+18*m+float(k)*line_h),str(lines[k]),HORIZONTAL_ALIGNMENT_LEFT,w-49*m,detail_size,Color("#fff2cf"))
+					draw_string(font,Vector2(origin.x+37*m,y+18*m+float(k)*line_h),str(lines[k]),HORIZONTAL_ALIGNMENT_LEFT,w-49*m,detail_size,COZY_INK)
 				if bool(block.hearts):
 					var trust: int=bird_record(3,bird_index()).get("trust",0)
 					for k in range(10):
 						icon_at("heart",Vector2(origin.x+45*m+float(k)*18*m,y+float(lines.size())*line_h+9*m),16*m,k>=trust)
 			"qty":
 				menu_button(Rect2(Vector2(origin.x+12*m,y+2*m),Vector2(48,39)*m),"-",-2)
-				draw_string(font,Vector2(origin.x+70*m,y+29*m),"Qty: %d" % quantity,HORIZONTAL_ALIGNMENT_LEFT,-1,int(20*m),Color("#fff2cf"))
+				draw_string(font,Vector2(origin.x+70*m,y+29*m),"Qty: %d" % quantity,HORIZONTAL_ALIGNMENT_LEFT,-1,int(20*m),COZY_INK)
 				menu_button(Rect2(Vector2(origin.x+w-60*m,y+2*m),Vector2(48,39)*m),"+",-3)
 			"section":
 				var row: Dictionary=block.row
-				draw_string(font,Vector2(origin.x+15*m,y+20*m),str(row.text),HORIZONTAL_ALIGNMENT_LEFT,w-30*m,int(16*m),Color("#a8cc94") if int(row.id)==-11 else Color("#e2bf80"))
+				draw_string(font,Vector2(origin.x+15*m,y+20*m),str(row.text),HORIZONTAL_ALIGNMENT_LEFT,w-30*m,int(16*m),Color("#4e7339") if int(row.id)==-11 else Color("#986638"))
 			"button":
 				var row: Dictionary=block.row
 				var lines: Array=block.lines
@@ -2894,8 +2903,8 @@ func draw_menu() -> void:
 	var footer_y := h-(48 if menu_content_pages>1 else 12)*m
 	var notice_lines := menu_wrap(notice,w-32*m,int(13*m))
 	if not notice_lines.is_empty():
-		rounded_panel(Rect2(origin+Vector2(10*m,footer_y-17*m),Vector2(w-20*m,22*m)),Color("#1b3027"),Color.TRANSPARENT,int(6*m),0)
-		draw_string(font,origin+Vector2(16*m,footer_y),notice_lines[0]+("..." if notice_lines.size()>1 else ""),HORIZONTAL_ALIGNMENT_LEFT,w-32*m,int(13*m),Color("#c3d3bd"))
+		rounded_panel(Rect2(origin+Vector2(10*m,footer_y-17*m),Vector2(w-20*m,22*m)),Color("#e3c79b"),Color.TRANSPARENT,int(6*m),0)
+		draw_string(font,origin+Vector2(16*m,footer_y),notice_lines[0]+("..." if notice_lines.size()>1 else ""),HORIZONTAL_ALIGNMENT_LEFT,w-32*m,int(13*m),COZY_INK)
 	draw_menu_pagination(origin,w,h)
 
 func label_at(text: String,at: Vector2,size: float=14.0,color: Color=Color("#fff2cf")) -> void:
@@ -2906,11 +2915,10 @@ func draw_station_tag(label: String,at: Vector2,icon_key: String="") -> void:
 	var extra := 17*ui if not icon_key.is_empty() else 0.0
 	var width := 28*ui if label.is_empty() else font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x+14*ui+extra
 	var rect := Rect2(Vector2(clampf(at.x-width*.5,4*ui,screen.x-width-4*ui),at.y-39*ui),Vector2(width,21*ui))
-	draw_rect(rect,Color(0.10,.19,.15,.93))
-	draw_rect(rect,Color("#bda77a"),false,1)
+	rounded_panel(rect,Color(.98,.89,.73,.96),COZY_EDGE,int(6*ui),1)
 	if not icon_key.is_empty():
 		icon_at(icon_key,rect.get_center() if label.is_empty() else rect.position+Vector2(12,10)*ui,19*ui if label.is_empty() else 16*ui)
-	draw_string(font,rect.position+Vector2(7*ui+extra,14*ui),label,HORIZONTAL_ALIGNMENT_LEFT,-1,size,Color("#fff2cf"))
+	draw_string(font,rect.position+Vector2(7*ui+extra,14*ui),label,HORIZONTAL_ALIGNMENT_LEFT,-1,size,COZY_INK)
 
 func draw_plot_target(index: int) -> void:
 	if index<0 or index>=plots.size() or not is_instance_valid(scene_3d): return
@@ -2937,23 +2945,22 @@ func _draw() -> void:
 		var point: Vector2=scene_3d.grid_to_screen(uv)
 		label_at(harvest_feedback,point-Vector2(22,44+(work_elapsed/work_duration)*22),14,Color("#fff0a0"))
 	draw_set_transform(Vector2.ZERO)
-	draw_rect(Rect2(0,0,screen.x,54*ui),Color("#243e2f"))
-	label_at("GREENHILL FARM",Vector2(10,18)*ui,14)
+	rounded_panel(Rect2(Vector2(3,2)*ui,Vector2(screen.x-6*ui,53*ui)),Color("#805133"),Color("#c9995d"),int(10*ui),1)
+	label_at("GREENHILL FARM",Vector2(11,18)*ui,14,COZY_LIGHT)
 	var phase := day_phase()
 	var phase_icon := "moon" if phase=="Night" else ("sunset" if phase=="Evening" else "sun")
 	var phase_color := Color("#b5c9f3") if phase=="Night" else Color("#f0c77e")
 	var phase_rect := Rect2(Vector2(screen.x-111*ui,3*ui),Vector2(103,22)*ui)
-	draw_rect(phase_rect,Color("#293b56") if phase=="Night" else Color("#47533b"))
+	rounded_panel(phase_rect,Color("#48536d") if phase=="Night" else Color("#648049"),Color("#bb9b67"),int(8*ui),1)
 	icon_at(phase_icon,phase_rect.position+Vector2(12,11)*ui,19*ui)
 	draw_string(font,phase_rect.position+Vector2(25,15)*ui,phase,HORIZONTAL_ALIGNMENT_LEFT,73*ui,int(12*ui),phase_color)
 	var release_label := "Alpha "+str(ProjectSettings.get_setting("application/config/version","0.4.0"))
-	draw_string(font,Vector2(screen.x-111*ui,37*ui),release_label,HORIZONTAL_ALIGNMENT_RIGHT,103*ui,int(10*ui),Color("#c8d6ba"))
+	draw_string(font,Vector2(screen.x-111*ui,37*ui),release_label,HORIZONTAL_ALIGNMENT_RIGHT,103*ui,int(10*ui),Color("#edce9f"))
 	if menu<0 and ((day_elapsed>=EVENING_AT and day_elapsed<EVENING_AT+5.0) or (day_elapsed>=NIGHT_AT and day_elapsed<NIGHT_AT+5.0)):
 		var banner := "Evening - the farm grows quiet" if phase=="Evening" else "Night - the farm is resting"
 		var banner_w := minf(screen.x-20*ui,320*ui)
 		var banner_rect := Rect2(Vector2((screen.x-banner_w)*.5,99*ui),Vector2(banner_w,34*ui))
-		draw_rect(banner_rect,Color("#27384e"))
-		draw_rect(banner_rect,phase_color,false,1)
+		rounded_panel(banner_rect,Color("#715a43") if phase=="Evening" else Color("#48536d"),phase_color,int(10*ui),1)
 		icon_at(phase_icon,banner_rect.position+Vector2(17,17)*ui,23*ui)
 		draw_string(font,banner_rect.position+Vector2(34,22)*ui,banner,HORIZONTAL_ALIGNMENT_LEFT,banner_w-40*ui,int(12*ui),Color("#fff2cf"))
 	var hud_x := 10*ui
@@ -2966,22 +2973,26 @@ func _draw() -> void:
 		hud_x+=font.get_string_size(hud_values[i],HORIZONTAL_ALIGNMENT_LEFT,-1,int(13*ui)).x+35*ui
 	label_at(notice,Vector2(10,50)*ui,10)
 	if finger!=-99 and menu<0:
-		draw_circle(stick_center(),55*ui,Color(0.13,.22,.15,.58))
-		draw_arc(stick_center(),55*ui,0,TAU,48,Color("#c7d4a0"),2,true)
-		draw_circle(stick_center()+joy*37*ui,24*ui,Color("#d5aa66"))
-	draw_circle(use_center(),36*ui,Color("#d5aa66"))
+		draw_circle(stick_center(),55*ui,Color(.39,.27,.15,.48))
+		draw_arc(stick_center(),55*ui,0,TAU,48,COZY_LIGHT,2,true)
+		draw_circle(stick_center()+joy*37*ui,24*ui,Color("#efd6a4"))
+	draw_circle(use_center()+Vector2(0,3*ui),38*ui,Color(.31,.18,.09,.38))
+	draw_circle(use_center(),38*ui,COZY_WOOD)
+	draw_circle(use_center(),35*ui,Color("#f9e1aa"))
+	draw_arc(use_center(),34*ui,0,TAU,48,Color("#fff4d8"),2*ui,true)
 	icon_at("hand",use_center()+Vector2(0,-8*ui),29*ui,work_index>=0)
 	label_at("..." if work_index>=0 else ("PET" if mode==PET_MODE or called_pet_index()>=0 else "USE"),use_center()+Vector2(-13,23)*ui,11,Color("#382a1a"))
 	for i in range(TOOL_SLOTS):
 		var width := screen.x/TOOL_SLOTS
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
-		draw_rect(rect,Color("#d5aa66") if i==(0 if mode>=HOE_MODE else mode) else Color("#304e3a"))
+		var selected := i==(0 if mode>=HOE_MODE else mode)
+		rounded_panel(rect,Color("#f4cd76") if selected else COZY_CREAM,Color("#9a6936") if selected else COZY_EDGE,int(8*ui),2 if selected else 1)
 		var tool_keys := ["wheat_seed" if selected_crop=="wheat" else "carrot_seed","can","sickle","manure","heart","bag"]
 		if mode>=HOE_MODE: tool_keys[0]=["hoe","axe","pickaxe"][mode-HOE_MODE]
 		icon_at(tool_keys[i],rect.get_center()-Vector2(0,8*ui),27*ui)
 		var label: String=("Sow wheat" if selected_crop=="wheat" else "Sow carrot") if i==0 else (names[i] if i<3 else ("Fertilize" if i==3 else ("Pet" if i==PET_MODE else "Bag")))
 		if i==0 and mode>=HOE_MODE: label=["Hoe","Axe","Pickaxe"][mode-HOE_MODE]
-		draw_string(font,Vector2(rect.position.x,rect.position.y+44*ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*ui),Color("#382a1a") if i==mode else Color("#fff2cf"))
+		draw_string(font,Vector2(rect.position.x,rect.position.y+44*ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*ui),COZY_INK)
 
 	if is_instance_valid(scene_3d):
 		for i in range(STATIONS.size()):
@@ -3031,20 +3042,18 @@ func _draw() -> void:
 	if menu<0 and mode==PET_MODE and pet_call_parent>=0:
 		var rect := call_next_rect()
 		var remaining := petting_entries(pet_call_parent,false).size()
-		rounded_panel(rect,Color("#45694b") if remaining>0 else Color("#304e3a"),Color("#88aa74"),int(8*ui))
-		draw_string(font,Vector2(rect.position.x,rect.get_center().y+5*ui),"Call next (%d)" % remaining,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(13*ui),Color("#fff2cf"))
+		rounded_panel(rect,COZY_GREEN if remaining>0 else COZY_CREAM,COZY_EDGE,int(8*ui))
+		draw_string(font,Vector2(rect.position.x,rect.get_center().y+5*ui),"Call next (%d)" % remaining,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(13*ui),COZY_INK)
 	var pause_rect := Rect2(Vector2(screen.x-116*ui,96*ui),Vector2(108,30)*ui)
-	draw_rect(pause_rect,Color("#263f31"))
-	draw_rect(pause_rect,Color("#c6ae76"),false,1)
-	draw_string(font,pause_rect.position+Vector2(12,21)*ui,"MENU",HORIZONTAL_ALIGNMENT_CENTER,84*ui,int(13*ui),Color("#fff2cf"))
+	rounded_panel(pause_rect,COZY_CREAM,COZY_EDGE,int(8*ui),1)
+	draw_string(font,pause_rect.position+Vector2(12,21)*ui,"MENU",HORIZONTAL_ALIGNMENT_CENTER,84*ui,int(13*ui),COZY_INK)
 	var view_rect := camera_button_rect()
-	draw_rect(view_rect,Color("#263f31"))
-	draw_rect(view_rect,Color("#c6ae76"),false,1)
+	rounded_panel(view_rect,COZY_CREAM,COZY_EDGE,int(8*ui),1)
 	var camera_center := view_rect.position+Vector2(17,17)*ui
-	draw_rect(Rect2(camera_center-Vector2(9,6)*ui,Vector2(18,12)*ui),Color("#e5c992"),false,2)
-	draw_circle(camera_center,3.8*ui,Color("#e5c992"),false,1.5)
-	draw_rect(Rect2(camera_center+Vector2(-5,-9)*ui,Vector2(7,3)*ui),Color("#e5c992"))
-	draw_string(font,view_rect.position+Vector2(32,13)*ui,"VIEW",HORIZONTAL_ALIGNMENT_LEFT,70*ui,int(9*ui),Color("#d1cfb1"))
-	draw_string(font,view_rect.position+Vector2(32,27)*ui,CAMERA_NAMES[camera_mode],HORIZONTAL_ALIGNMENT_LEFT,70*ui,int(13*ui),Color("#fff2cf"))
+	draw_rect(Rect2(camera_center-Vector2(9,6)*ui,Vector2(18,12)*ui),COZY_WOOD,false,2)
+	draw_circle(camera_center,3.8*ui,COZY_WOOD,false,1.5)
+	draw_rect(Rect2(camera_center+Vector2(-5,-9)*ui,Vector2(7,3)*ui),COZY_WOOD)
+	draw_string(font,view_rect.position+Vector2(32,13)*ui,"VIEW",HORIZONTAL_ALIGNMENT_LEFT,70*ui,int(9*ui),COZY_WOOD)
+	draw_string(font,view_rect.position+Vector2(32,27)*ui,CAMERA_NAMES[camera_mode],HORIZONTAL_ALIGNMENT_LEFT,70*ui,int(13*ui),COZY_INK)
 	if menu>=0:
 		draw_menu()

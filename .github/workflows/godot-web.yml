@@ -780,6 +780,11 @@ jobs:
               check(audit.day==1 and audit.gold==20 and audit.seeds==6 and audit.wheat_seeds==6 and audit.feed==20 and audit.pig_data.size()==1 and audit.pig_data[0].name=="Ania" and audit.pig_data[0].growth==3 and audit.flock_size()==0,"New session starts with only young Ania and six of each seed")
               check(audit.progression and not audit.coop_built and not audit.pen_built and not audit.mill_built and audit.land_level==0 and audit.house_level==1 and audit.mode==audit.HOE_MODE,"New farm has no purchased buildings or extra land")
               check(audit.validate_state(audit.snapshot_state()),"Fresh progression save validates")
+              check(audit.scene_3d.grass_texture.get_width()==64 and audit.scene_3d.wood_texture.get_width()==64 and audit.scene_3d.earth_texture.get_width()==64 and audit.scene_3d.roof_texture.get_width()==64,"Cozy procedural surface textures initialized")
+              check(audit.scene_3d.find_child("CarvedDoorArch",true,false)!=null and audit.scene_3d.find_child("LivingRoof",true,false)!=null and audit.scene_3d.find_child("HobbitLantern",true,false)!=null,"Burrow retains round entrance with cozy decor")
+              check(audit.scene_3d.farmer.find_child("StrawHat",true,false)!=null and audit.scene_3d.pigs[0].root.find_child("AniaRibbon",true,false)!=null,"Farmer straw hat and Ania bow")
+              check(audit.scene_3d.pond_ripples.size()==2 and is_instance_valid(audit.scene_3d.window_material),"Pond ripples and warm windows")
+              check(audit.scene_3d.sphere_mesh.radial_segments==16,"Soft stylized meshes initialized")
               check(audit.scene_3d.pig_pen_root.name=="TemporaryAniaPen" and audit.scene_3d.pig_pen_root.has_node("AniaLeanTo"),"New farm has improvised lean-to")
               check(audit.scene_3d.pig_pen_width==1.75 and audit.scene_3d.pig_pen_depth==2.0,"Temporary enclosure is physically smaller")
               var starter_gate: Vector2=audit.scene_3d.move_on_ground(Vector2(-3.8,13.4),Vector2(0,-1.7))
@@ -1036,6 +1041,11 @@ jobs:
               for (let i=0; i<20 && !session && !errors.length; i++) await page.waitForTimeout(500);
               if (!session.includes('NEW')) throw new Error('New game did not start: '+session);
               await page.waitForTimeout(5000);
+              await page.screenshot({path:'/tmp/farm-browser/cozy-farm-portrait.png'});
+              await page.keyboard.press('Escape');
+              await page.waitForTimeout(600);
+              await page.screenshot({path:'/tmp/farm-browser/cozy-menu-portrait.png'});
+              await page.keyboard.press('Escape');
               ready=false; session='';
               await page.reload({waitUntil:'domcontentloaded'});
               for (let i=0; i<90 && !ready && !errors.length; i++) await page.waitForTimeout(1000);
@@ -1052,6 +1062,10 @@ jobs:
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
           node /tmp/farm-browser/check.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cozy-farm-visual-check
+          path: /tmp/farm-browser/cozy-*-portrait.png
       - uses: actions/upload-artifact@v4
         with:
           name: godot-web
