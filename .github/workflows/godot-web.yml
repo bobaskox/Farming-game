@@ -271,7 +271,7 @@ jobs:
                   crop_farm.apply_tool(2,1)
                   crop_farm.next_day()
               check(crop_farm.plots[0].age==5 and crop_farm.plots[1].age==5 and crop_farm.plots[2].age==5,"Five nights, no accelerated carrot growth")
-              crop_farm.apply_tool(1,2)
+              crop_farm.apply_tool(1,crop_farm.HARVEST_MODE)
               crop_farm.apply_tool(0,2)
               check(crop_farm.carrots==0 and crop_farm.wheat==0,"Immature harvest rejected")
               crop_farm.next_day()
@@ -280,9 +280,9 @@ jobs:
               crop_farm.apply_tool(2,1)
               crop_farm.next_day()
               check(crop_farm.plots[0].age==7 and crop_farm.plots[1].age==6 and crop_farm.plots[2].age==6,"Carrots mature after six watered nights")
-              crop_farm.apply_tool(1,2)
+              crop_farm.apply_tool(1,crop_farm.HARVEST_MODE)
               check(crop_farm.carrots==5 and crop_farm.plots[1].age==-1 and not crop_farm.plots[1].fertilized,"Fertilized harvest yields five and clears flag")
-              crop_farm.apply_tool(2,2)
+              crop_farm.apply_tool(2,crop_farm.HARVEST_MODE)
               check(crop_farm.carrots==8,"Unfertilized carrot harvest yields three")
               crop_farm.next_day()
               crop_farm.scene_3d.update_scene(.05)
@@ -569,7 +569,7 @@ jobs:
               for bed in field_farm.plots:
                   if bed.wet: wet_count+=1
               check(wet_count==3 and field_farm.nearest_work_plot()==-1, "Hold USE waters each growing bed once")
-              field_farm.mode=2
+              field_farm.mode=field_farm.HARVEST_MODE
               check(field_farm.nearest_work_plot()==-1, "Immature crops not selected for harvest")
               for bed in field_farm.plots:
                   if bed.age>=0: bed.age=field_farm.CARROT_GROWTH
@@ -839,8 +839,29 @@ jobs:
               audit.apply_tool(0,0)
               check(audit.plots[0].age==0 and audit.seeds==5,"Hoe then sow")
               audit.plots[0].age=6
+              check(not audit.plot_can_use(0,2) and audit.plot_can_use(0,audit.HARVEST_MODE),"Sickle rejects carrots, Harvest accepts mature carrots")
               audit.apply_tool(0,2)
+              check(audit.plots[0].age==6,"Sickle cannot pull carrots")
+              audit.press(Vector2(175,775),-1)
+              audit.menu_action(788)
+              check(audit.mode==audit.HARVEST_MODE and audit.menu==-1,"Harvest selected from tool menu")
+              check(audit.validate_state(audit.snapshot_state()),"Harvest tool mode saves")
+              audit.apply_tool(0,audit.HARVEST_MODE)
               check(audit.plots[0].age==-1 and not audit.plots[0].prepared and not audit.plot_can_use(0,0),"Harvest requires hoe again before sowing")
+              audit.scene_3d.sync_bed(0)
+              check(audit.scene_3d.soil_materials[0].albedo_color==Color("#b49a72") and audit.scene_3d.beds[0].get_node("UnpreparedSoil").visible,"Unprepared soil distinct from grass")
+              audit.apply_tool(0,audit.HOE_MODE)
+              audit.scene_3d.sync_bed(0)
+              check(not audit.scene_3d.beds[0].get_node("UnpreparedSoil").visible,"Hoe removes rough soil clods")
+              audit.selected_crop="wheat"
+              audit.apply_tool(0,0)
+              audit.plots[0].age=audit.WHEAT_GROWTH
+              check(audit.plot_can_use(0,2) and not audit.plot_can_use(0,audit.HARVEST_MODE),"Wheat requires Sickle")
+              audit.apply_tool(0,audit.HARVEST_MODE)
+              check(audit.plots[0].age==audit.WHEAT_GROWTH,"Harvest cannot cut wheat")
+              audit.apply_tool(0,2)
+              check(audit.plots[0].age==-1,"Sickle cuts wheat")
+              audit.selected_crop="carrot"
               audit.gold=2000
               audit.buy_land()
               check(audit.land_level==1 and audit.gold==1940 and audit.plots[6].debris==1,"Buy six dirty beds")

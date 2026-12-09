@@ -194,6 +194,7 @@ const FIELD_TOOLS_MENU := 250
 const HOE_MODE := 5
 const AXE_MODE := 6
 const PICK_MODE := 7
+const HARVEST_MODE := 8
 const BUILD_NAMES := ["","Chicken coop","Pig enclosure","Hand quern","Home expansion","Coop expansion","Pen expansion","Chicken feeder","Pig feeder"]
 const HOUSE_NAMES := ["Little burrow","Cozy burrow","Spacious burrow","Hillside estate"]
 const HOUSE_PRICES := [120,350,850]
@@ -394,7 +395,7 @@ func validate_state(data: Dictionary) -> bool:
 		if typeof(data[key])!=typeof(initial_state[key]): return false
 	for key in SAVE_INT_FIELDS:
 		if int(data[key])<0: return false
-	if int(data.day)<1 or int(data.camera_mode)>=CAMERA_NAMES.size() or int(data.mode)>PICK_MODE: return false
+	if int(data.day)<1 or int(data.camera_mode)>=CAMERA_NAMES.size() or int(data.mode)>HARVEST_MODE: return false
 	if int(data.coop_level)<1 or int(data.coop_level)>4 or int(data.pig_pen_level)<1 or int(data.pig_pen_level)>4: return false
 	if int(data.feeder_level)<1 or int(data.feeder_level)>3 or int(data.pig_feeder_level)<1 or int(data.pig_feeder_level)>3: return false
 	if int(data.graphics_quality)>1 or int(data.sound_level)>100 or float(data.day_elapsed)<0 or not is_finite(float(data.day_elapsed)): return false
@@ -911,14 +912,14 @@ func start_work(index: int,tool: int) -> void:
 	if tool==1 and (crop!="carrot" or bed.age<0 or bed.age>=maturity or bed.wet):
 		notice="Only growing carrots need watering."
 		return
-	if tool==2 and bed.age<maturity:
+	if tool in [2,HARVEST_MODE] and bed.age<maturity:
 		notice="Not ready for harvest."
 		return
 	work_index=index
 	work_tool=tool
 	work_crop=crop
 	work_elapsed=0.0
-	work_duration=([.95,1.35,1.15][tool] if tool<3 else 1.2)/float(tool_level)
+	work_duration=([.95,1.35,1.15][tool] if tool<3 else (1.15 if tool==HARVEST_MODE else 1.2))/float(tool_level)
 	work_applied=false
 	work_position=p(Vector2(bed.uv)+Vector2(.5,.5))
 	var direction := Vector2(bed.uv)+Vector2(.5,.5)-player
@@ -927,11 +928,11 @@ func start_work(index: int,tool: int) -> void:
 	target=player
 	pending=-1
 	walking=false
-	notice=(["Sowing %s..." % crop,"Watering crops...","Harvesting %s..." % crop][tool] if tool<3 else ("Preparing soil..." if tool==HOE_MODE else "Clearing land..."))
+	notice=("Pulling carrots..." if tool==HARVEST_MODE else (["Sowing %s..." % crop,"Watering crops...","Cutting wheat..."][tool] if tool<3 else ("Preparing soil..." if tool==HOE_MODE else "Clearing land...")))
 
 func apply_tool(index: int,tool: int) -> void:
 	if index<0 or index>=plots.size(): return
-	if progression and not plot_can_use(index,tool): return
+	if (progression or tool in [2,HARVEST_MODE]) and not plot_can_use(index,tool): return
 	var bed: Dictionary=plots[index]
 	match tool:
 		HOE_MODE:
@@ -962,7 +963,7 @@ func apply_tool(index: int,tool: int) -> void:
 				return
 			bed.wet=true
 			notice="Watered. Advance the day."
-		2:
+		2,HARVEST_MODE:
 			if bed.age<crop_days(str(bed.crop)):
 				notice="Not ready for harvest."
 				return
@@ -1022,7 +1023,8 @@ func plot_can_use(index: int,tool: int) -> bool:
 	match tool:
 		0: return age<0 and crop_seed_count(selected_crop)>0
 		1: return str(bed.crop)=="carrot" and age>=0 and age<maturity and not bool(bed.wet)
-		2: return age>=maturity
+		2: return str(bed.crop)=="wheat" and age>=maturity
+		HARVEST_MODE: return str(bed.crop)=="carrot" and age>=maturity
 		3: return manure>0 and str(bed.crop)=="carrot" and age>=0 and age<maturity and not bool(bed.get("fertilized",false))
 	return false
 
@@ -2080,7 +2082,11 @@ func menu_action(action: int) -> void:
 				close_menu()
 		779:
 			mode=2
-			notice="Selected: Sickle"
+			notice="Selected: Sickle (wheat)"
+			close_menu()
+		788:
+			mode=HARVEST_MODE
+			notice="Selected: Harvest (carrots)"
 			close_menu()
 		777: open_menu(PANTRY_MENU)
 		778: open_menu(2)
@@ -2453,7 +2459,7 @@ func menu_action_icon(action: int) -> String:
 	if action>=183 and action<=186: return ["egg","egg_good","egg_high","egg_excellent"][action-183]
 	if action>=190 and action<=193: return ["hen","chick","rooster","pig"][clampi(animal_group,0,3)]
 	if action>=80 and action<=83: return "rooster" if menu==SELL_ROOSTERS else ("chick" if menu==SELL_CHICKS else "hen")
-	var keys := {-4:"back",-5:"forward",-10:"heart",-11:"check",-12:"check",-13:"animals",30:"bed",43:"rooster",46:"animals",49:"rooster",50:"feeder",51:"upgrade",52:"coop",60:"trough",73:"rename",84:"back",85:"forward",86:"back",87:"back",94:"back",98:"pig",100:"trough",101:"pig",102:"back",131:"pen" if pen_built else "starter_pen",132:"feeder",133:"upgrade",135:"manure",140:"seed",143:"book",144:"cancel",148:"back",149:"back",150:"feeder",151:"trough",152:"egg",153:"back",154:"animals",155:"pig",156:"hen",157:"chick",158:"rooster",159:"back",160:"back",161:"call",162:"trough",163:"animals",164:"back",230:"home",231:"home",232:"home",233:"settings",234:"back",235:"graphics",236:"sound",237:"carrot_seed",238:"book",239:"save",240:"home",241:"feeder",242:"animals",243:"crate",244:"heart",769:"hammer",770:"land",771:"land",772:"toolkit",773:"upgrade",774:"hoe",775:"axe",776:"pickaxe",777:"pantry",778:"back",779:"sickle"}
+	var keys := {-4:"back",-5:"forward",-10:"heart",-11:"check",-12:"check",-13:"animals",30:"bed",43:"rooster",46:"animals",49:"rooster",50:"feeder",51:"upgrade",52:"coop",60:"trough",73:"rename",84:"back",85:"forward",86:"back",87:"back",94:"back",98:"pig",100:"trough",101:"pig",102:"back",131:"pen" if pen_built else "starter_pen",132:"feeder",133:"upgrade",135:"manure",140:"seed",143:"book",144:"cancel",148:"back",149:"back",150:"feeder",151:"trough",152:"egg",153:"back",154:"animals",155:"pig",156:"hen",157:"chick",158:"rooster",159:"back",160:"back",161:"call",162:"trough",163:"animals",164:"back",230:"home",231:"home",232:"home",233:"settings",234:"back",235:"graphics",236:"sound",237:"carrot_seed",238:"book",239:"save",240:"home",241:"feeder",242:"animals",243:"crate",244:"heart",769:"hammer",770:"land",771:"land",772:"toolkit",773:"upgrade",774:"hoe",775:"axe",776:"pickaxe",777:"pantry",778:"back",779:"sickle",788:"carrot"}
 	return str(keys.get(action,ACTION_ICONS.get(action,"book")))
 
 func modern_button_color(enabled: bool,action: int) -> Color:
@@ -2698,7 +2704,7 @@ func draw_menu() -> void:
 			if land_level<2: rows.append({"text":"Buy %d beds | %d G" % [LAND_COUNTS[land_level+1]-LAND_COUNTS[land_level],LAND_PRICES[land_level]],"id":771,"ok":gold>=LAND_PRICES[land_level]})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		FIELD_TOOLS_MENU:
-			rows=[{"text":"Sickle","id":779,"ok":true}]
+			rows=[{"text":"Sickle","id":779,"ok":true},{"text":"Harvest","id":788,"ok":true}]
 			if progression:
 				rows.append({"text":"Hoe","id":774,"ok":true})
 				rows.append({"text":"Axe","id":775,"ok":true})
@@ -2956,7 +2962,7 @@ func _draw() -> void:
 	if menu<0 and is_instance_valid(scene_3d):
 		var highlighted: int=work_index if work_index>=0 else resolve_use_target().y
 		draw_plot_target(highlighted)
-	if work_index>=0 and work_tool==2 and work_applied:
+	if work_index>=0 and work_tool in [2,HARVEST_MODE] and work_applied:
 		var uv: Vector2=plots[work_index].uv+Vector2(.5,.5)
 		var point: Vector2=scene_3d.grid_to_screen(uv)
 		label_at(harvest_feedback,point-Vector2(22,44+(work_elapsed/work_duration)*22),14,Color("#fff0a0"))
@@ -3004,10 +3010,10 @@ func _draw() -> void:
 		var selected := i==(2 if mode>=HOE_MODE else mode)
 		rounded_panel(rect,Color("#f4cd76") if selected else COZY_CREAM,Color("#9a6936") if selected else COZY_EDGE,int(8*ui),2 if selected else 1)
 		var tool_keys := ["wheat_seed" if selected_crop=="wheat" else "carrot_seed","can","sickle","manure","heart","bag"]
-		if mode>=HOE_MODE: tool_keys[2]=["hoe","axe","pickaxe"][mode-HOE_MODE]
+		if mode>=HOE_MODE: tool_keys[2]=["hoe","axe","pickaxe","carrot"][mode-HOE_MODE]
 		icon_at(tool_keys[i],rect.get_center()-Vector2(0,8*ui),27*ui)
 		var label: String=("Sow wheat" if selected_crop=="wheat" else "Sow carrot") if i==0 else (names[i] if i<3 else ("Fertilize" if i==3 else ("Pet" if i==PET_MODE else "Bag")))
-		if i==2 and mode>=HOE_MODE: label=["Hoe","Axe","Pickaxe"][mode-HOE_MODE]
+		if i==2 and mode>=HOE_MODE: label=["Hoe","Axe","Pickaxe","Harvest"][mode-HOE_MODE]
 		draw_string(font,Vector2(rect.position.x,rect.position.y+44*ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*ui),COZY_INK)
 
 	if is_instance_valid(scene_3d):

@@ -1803,6 +1803,13 @@ func build_bed(uv: Vector2) -> void:
 	beds.append(bed)
 	plants.append(group(bed,Vector3(0,.14,0)))
 	bed_state.append("")
+	var rough := group(bed)
+	rough.name="UnpreparedSoil"
+	for k in range(7):
+		var angle := float(k)*2.39996
+		var pos := Vector3(cos(angle)*.31,.124,sin(angle)*.31)
+		ball(rough,pos,Vector3(.18,.065,.13),"#927650" if k%2==0 else "#c5ac83")
+	batch_static(rough,rough.get_children())
 
 func sync_bed(i: int) -> void:
 	var data: Dictionary=farm.plots[i]
@@ -1819,9 +1826,10 @@ func sync_bed(i: int) -> void:
 	if key==bed_state[i]:
 		return
 	bed_state[i]=key
-	soil_materials[i].albedo_color=Color("#75513b") if wet else (Color("#9a6942") if fertilized else (Color("#b17c4d") if prepared else Color("#9abb60")))
+	soil_materials[i].albedo_color=Color("#75513b") if wet else (Color("#9a6942") if fertilized else (Color("#b17c4d") if prepared else Color("#b49a72")))
 	for j in range(1,4):
 		beds[i].get_child(j).visible=prepared
+	beds[i].get_node("UnpreparedSoil").visible=not prepared
 	var root: Node3D=plants[i]
 	for child in root.get_children():
 		root.remove_child(child)
@@ -1936,7 +1944,13 @@ func build_farmer() -> void:
 	cone(carrot,Vector3(0,-.08,0),Vector3(.13,.26,.13),"#ed913e").rotation_degrees.z=180
 	for i in range(3):
 		rod(carrot,Vector3(0,.03,0),Vector3((i-1)*.07,.15,0),.018,"#6fa449")
-	tools.append(carrot)
+	var sickle := group(hand,Vector3(0,-.22,.13))
+	rod(sickle,Vector3(0,.08,0),Vector3(0,-.24,0),.035,"#936b42")
+	for k in range(7):
+		var a := -PI*.5+float(k)*PI/7.0
+		var b := -PI*.5+float(k+1)*PI/7.0
+		rod(sickle,Vector3(cos(a)*.16,-.25+sin(a)*.16,.025),Vector3(cos(b)*.16,-.25+sin(b)*.16,.025),.038,"#b5c3bb")
+	tools.append(sickle)
 	# Indices 3/4 are fertilizer and pet, which have no work animation.
 	tools.append(group(hand))
 	tools.append(group(hand))
@@ -1947,6 +1961,7 @@ func build_farmer() -> void:
 		elif k==1: box(tool,Vector3(.08,-.51,0),Vector3(.23,.18,.045),"#77827b")
 		else: rod(tool,Vector3(-.23,-.52,0),Vector3(.23,-.52,0),.039,"#77827b")
 		tools.append(tool)
+	tools.append(carrot)
 	for tool in tools:
 		tool.hide()
 	for i in range(12):
@@ -2265,8 +2280,12 @@ func update_scene(delta: float) -> void:
 		arms[0].rotation.x=-bend*.36
 		if work==2:
 			arms[1].rotation.x=-sin(progress*PI)*1.6
+			arms[1].rotation.z=.12+.65*sin(progress*TAU)
+		elif work==farm.HARVEST_MODE:
+			arms[1].rotation.x=-bend*1.65
+			arms[0].rotation.x=-bend*.9
 	for i in range(tools.size()):
-		tools[i].visible=active and work==i and (i!=2 or progress>.42)
+		tools[i].visible=active and work==i and (i!=farm.HARVEST_MODE or progress>.62)
 	var bed_at := farmer.position
 	if active:
 		var bed_uv: Vector2=farm.plots[farm.work_index].uv
