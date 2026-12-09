@@ -1355,6 +1355,48 @@ jobs:
               ration_farm.refill_pigs()
               check(ration_farm.pig_feed_reserve==1 and ration_farm.finish_pig_feed(0) and ration_farm.pig_data[0].fed,"Single portion feeds one piglet")
               ration_farm.queue_free()
+              await process_frame
+              var cow_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(cow_farm)
+              cow_farm.start_new_session()
+              cow_farm.gold=6000
+              check(cow_farm.cow_capacity()==0 and not cow_farm.can_order_cow(2),"Cattle require cowshed")
+              cow_farm.begin_build(10)
+              check(cow_farm.gold==4500,"Cowshed price")
+              for i in range(4): advance_day(cow_farm)
+              check(cow_farm.cow_capacity()==4,"Cowshed three full work days")
+              cow_farm.order_cow(2)
+              cow_farm.order_cow(3)
+              advance_day(cow_farm)
+              check(cow_farm.cow_data.size()==2 and cow_farm.cow_data[0].trust==0,"Cattle arrive with zero trust")
+              cow_farm.feed=10
+              cow_farm.cow_refill()
+              cow_farm.cow_watered=true
+              check(cow_farm.feed==6 and cow_farm.cow_breed_ready(0),"Cared cow and bull")
+              advance_day(cow_farm)
+              check(cow_farm.cow_data[0].milk_ready==1 and cow_farm.cow_manure_ready==4,"Milk and common fertilizer")
+              cow_farm.collect_cow_milk(0)
+              check(cow_farm.milk==0,"Pail required")
+              cow_farm.open_menu(cow_farm.TOOLS_MENU)
+              cow_farm.menu_action(1333)
+              cow_farm.collect_cow_milk(0)
+              check(cow_farm.milk_pail and cow_farm.milk==1 and cow_farm.cow_data[0].milk_ready==0,"Reusable pail")
+              cow_farm.cow_data[0].trust=10
+              cow_farm.feed=20
+              cow_farm.cow_refill()
+              cow_farm.cow_watered=true
+              cow_farm.breed_cow(0)
+              check(cow_farm.cow_reserved_places()==3 and cow_farm.cow_data[0].pregnancy==10,"Reserve calf")
+              cow_farm.cow_refill()
+              advance_day(cow_farm)
+              check(cow_farm.cow_data[0].pregnancy==9 and cow_farm.cow_data[0].milk_ready==3,"Fed pregnant cow produces milk")
+              advance_day(cow_farm)
+              check(cow_farm.cow_data[0].pregnancy==9 and cow_farm.cow_data[0].milk_ready==0,"Hunger pauses pregnancy and clears stale milk")
+              var cow_save: Dictionary=cow_farm.snapshot_state()
+              check(cow_farm.validate_state(cow_save) and cow_farm.restore_state(cow_save),"Cattle save roundtrip")
+              cow_farm.scene_3d.update_scene(.05)
+              check(is_instance_valid(cow_farm.scene_3d.animal_node(4,0)),"Cattle model available")
+              cow_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD

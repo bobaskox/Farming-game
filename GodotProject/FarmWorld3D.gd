@@ -159,6 +159,7 @@ var delivery_flag: Node3D
 var delivery_groups: Array[Node3D]=[]
 var shipment_groups: Array[Node3D]=[]
 var construction_sites: Dictionary={}
+var cow_models: Dictionary={}
 var merchant_cart: Node3D
 var merchant_wave_arm: Node3D
 var merchant_wheels: Array[Node3D]=[]
@@ -349,6 +350,7 @@ func setup(owner_node: Node) -> void:
 	build_economy_stations()
 	if farm.mill_built: build_grain_mill()
 	build_pig_pen()
+	if int(farm.cow_level)>0: build_cowshed()
 	if farm.coop_built: ball(self,Vector3(7.5,.015,10.45),Vector3(.94,.025,.69),"#c8af83")
 	# No tall vegetation in or in front of the chicken yard.
 	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2),Vector2(.35,5.1)]:
@@ -837,6 +839,10 @@ func animal_node(kind: int,index: int) -> Node3D:
 			if index<rooster_models.size(): return rooster_models[index].root
 		3:
 			if index<pigs.size(): return pigs[index].root
+		4:
+			if index<farm.cow_data.size():
+				var id: int=farm.cow_data[index].id
+				if cow_models.has(id): return cow_models[id].root
 	return null
 
 func pig_trough_position(kind: int) -> Vector2:
@@ -2318,6 +2324,7 @@ func construction_position(kind: int) -> Vector3:
 		7: return Vector3(6.2,0,8.35)
 		8: return pig_feed_at+Vector3(-.4,0,-.8)
 		9: return Vector3(farm.CELLAR_POSITION.x,0,farm.CELLAR_POSITION.y-1.10)
+		10,11: return Vector3(farm.COW_SITE.x-2,0,farm.COW_SITE.y-2)
 	return Vector3.ZERO
 
 func build_dwarf(parent: Node3D,index: int) -> Dictionary:
@@ -2498,6 +2505,7 @@ func update_scene(delta: float) -> void:
 		if not care_owns(1,i):
 			update_natural_bird(chicks[i],1,i,delta)
 	update_pigs(delta)
+	update_cow_models(delta)
 	# Gentle morning light, then normal daylight and cosmetic dusk.
 	var morning := smoothstep(0.0,25.0,float(farm.day_elapsed))
 	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
@@ -2575,3 +2583,103 @@ func screen_to_grid(pt: Vector2) -> Vector2:
 
 func grid_to_screen(uv: Vector2) -> Vector2:
 	return camera.unproject_position(Vector3(uv.x,.15,uv.y))
+
+func build_cowshed() -> void:
+	var at: Vector2=farm.COW_SITE
+	var barn := group(self,Vector3(at.x,0,at.y))
+	barn.name="Cowshed"
+	var width := 5.8+float(farm.cow_level-1)*1.0
+	box(barn,Vector3(0,.035,0),Vector3(width,.07,6.6),"#b9a778")
+	box(barn,Vector3(0,.83,-2.15),Vector3(width-.3,1.66,1.9),"#bb9469")
+	box(barn,Vector3(0,.8,-1.17),Vector3(width-.45,1.55,.14),"#8c6544")
+	for x in [-1.6,1.6]:
+		box(barn,Vector3(x,.75,-1.06),Vector3(.8,1.15,.12),"#533f2e")
+	box(barn,Vector3(0,1.93,-2.15),Vector3(width+.1,.30,2.38),"#78935b")
+	for k in range(8):
+		var x := -width*.5+float(k)*width/7.0
+		rod(barn,Vector3(x,0,3.2),Vector3(x,.75,3.2),.075,"#89613f")
+	for side in [-1,1]:
+		var x := float(side)*width*.5
+		for k in range(5):
+			var z := -3.2+float(k)*1.6
+			rod(barn,Vector3(x,0,z),Vector3(x,.72,z),.075,"#89613f")
+		for height in [.25,.60]:
+			rod(barn,Vector3(x,height,-3.2),Vector3(x,height,3.2),.05,"#a77e51")
+			rod(barn,Vector3(x,height,3.2),Vector3(float(side)*.8,height,3.2),.05,"#a77e51")
+		obstacle_box(at+Vector2(x,0),Vector2(.10,3.2))
+		obstacle_box(at+Vector2(float(side)*(width*.25+.4),3.2),Vector2(width*.25-.4,.10))
+	obstacle_box(at+Vector2(0,-2.15),Vector2(width*.5,1.05))
+	management_ledger(self,Vector3(farm.COW_LEDGER_AT.x,0,farm.COW_LEDGER_AT.y),true)
+	box(barn,Vector3(-width*.5+.65,.23,1.9),Vector3(.9,.42,1.0),"#9c7248")
+	box(barn,Vector3(width*.5-.65,.23,1.9),Vector3(.9,.42,1.0),"#8c8f89")
+	lantern(barn,Vector3(0,1.38,-1.05))
+
+func build_cow_model(record: Dictionary) -> Dictionary:
+	var root := group(self)
+	root.name="Cattle%d" % int(record.id)
+	var body := group(root)
+	ball(body,Vector3(0,.94,0),Vector3(1.05,.92,1.62),"#f3e6cf")
+	ball(body,Vector3(-.44,1.03,-.20),Vector3(.29,.64,.65),"#79533b")
+	ball(body,Vector3(.43,.88,.40),Vector3(.25,.55,.57),"#79533b")
+	var legs: Array[Node3D]=[]
+	for x in [-.35,.35]:
+		for z in [-.55,.55]:
+			var leg := group(body,Vector3(x,.68,z))
+			rod(leg,Vector3.ZERO,Vector3(0,-.55,0),.095,"#b58e6b")
+			box(leg,Vector3(0,-.60,.025),Vector3(.22,.15,.25),"#493b30")
+			legs.append(leg)
+	var head := group(body,Vector3(0,1.17,.77))
+	ball(head,Vector3.ZERO,Vector3(.65,.62,.62),"#eadbc2")
+	ball(head,Vector3(0,-.17,.29),Vector3(.59,.32,.32),"#d5a28d")
+	for side in [-1,1]:
+		var s := float(side)
+		ball(head,Vector3(s*.36,.13,0),Vector3(.32,.16,.22),"#926445")
+		ball(head,Vector3(s*.24,.06,.22),Vector3(.12,.13,.06),"#392d24")
+		ball(head,Vector3(s*.13,-.17,.43),Vector3(.08,.07,.04),"#81574c")
+		if bool(record.male):
+			rod(head,Vector3(s*.21,.22,-.04),Vector3(s*.43,.49,-.05),.06,"#dac49b")
+			rod(head,Vector3(s*.43,.49,-.05),Vector3(s*.49,.56,.05),.038,"#ebd9b3")
+	var udder := ball(body,Vector3(0,.54,-.48),Vector3(.46,.29,.45),"#d5a08c")
+	udder.visible=false
+	var tail := group(body,Vector3(0,1.02,-.79))
+	rod(tail,Vector3.ZERO,Vector3(0,-.56,-.11),.04,"#b69270")
+	ball(tail,Vector3(0,-.57,-.11),Vector3(.13,.21,.15),"#79533b")
+	return {"root":root,"body":body,"legs":legs,"head":head,"udder":udder,"tail":tail}
+
+func update_cow_models(delta: float) -> void:
+	var active := {}
+	for i in range(farm.cow_data.size()):
+		var record: Dictionary=farm.cow_data[i]
+		var id: int=record.id
+		active[id]=true
+		var at: Vector2=farm.COW_SITE
+		var center := Vector3(at.x,0,at.y)
+		if not cow_models.has(id):
+			cow_models[id]=build_cow_model(record)
+			var new_root: Node3D=cow_models[id].root
+			new_root.position=center+Vector3(-1.5+float(i%4),0,-.3+float(i/4)*1.0)
+		var model: Dictionary=cow_models[id]
+		var root: Node3D=model.root
+		var grown: bool=int(record.growth)>=8
+		root.scale=Vector3.ONE*lerpf(.53,1.0,float(record.growth)/8.0)*(1.12 if grown and bool(record.male) else 1.0)
+		model.udder.visible=grown and not bool(record.male)
+		var phase := float(farm.clock)*.38+float(id)*2.399
+		var target := center+Vector3(cos(phase)*1.9,0,1.1+sin(phase)*1.6)
+		if is_called(4,i):
+			var call: Vector2=farm.call_target
+			target=Vector3(clampf(call.x,at.x-2.2,at.x+2.2),0,clampf(call.y,at.y-.8,at.y+3.0))
+		var motion := target-root.position
+		var moving := motion.length()>.12 and float(farm.day_elapsed)<float(farm.EVENING_AT)
+		if moving:
+			root.position=root.position.move_toward(target,delta*(.32 if bool(record.get("sick",false)) else .66))
+			root.rotation.y=lerp_angle(root.rotation.y,atan2(motion.x,motion.z),minf(1.0,delta*4.0))
+		for j in range(4):
+			model.legs[j].rotation.x=sin(float(farm.clock)*6.0+float(j%2)*PI)*.21 if moving else 0.0
+		model.head.rotation.x=.12*sin(phase*2.0)
+		model.tail.rotation.z=.23*sin(float(farm.clock)*2.5+float(id))
+	for id in cow_models.keys():
+		if not active.has(id):
+			var root: Node3D=cow_models[id].root
+			root.hide()
+			root.queue_free()
+			cow_models.erase(id)

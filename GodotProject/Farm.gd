@@ -149,8 +149,8 @@ var called_id := -1
 var call_until := 0.0
 var call_kind := -1
 var call_target := Vector2.ZERO
-const ORDER_NAMES := ["Carrot seeds","Wheat seeds","Feed","Hens","Female chicks","Roosters","Female piglets","Male chicks","Male piglets","Sows","Boars","Pig medicine","Poultry medicine","Carrots","Wheat"]
-const ORDER_PRICES := [2,3,2,24,9,20,30,9,30,120,120,30,15,7,4]
+const ORDER_NAMES := ["Carrot seeds","Wheat seeds","Feed","Hens","Female chicks","Roosters","Female piglets","Male chicks","Male piglets","Sows","Boars","Pig medicine","Poultry medicine","Carrots","Wheat","Female calf","Male calf","Cow","Bull","Cow medicine"]
+const ORDER_PRICES := [2,3,2,24,9,20,30,9,30,120,120,30,15,7,4,250,250,500,450,50]
 var merchant_day := 0
 var merchant_pending := false
 const MERCHANT_ARRIVAL := 8.0
@@ -209,10 +209,10 @@ const SETTINGS_MENU := 226
 const NEW_GAME_MENU := 227
 const HELP_MENU := 228
 const SAVE_PATH := "user://greenhill.save"
-const SAVE_SCHEMA := 10
-const SAVE_FIELDS := ["construction_jobs","merchant_pending","mill_queue","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","daily_care_unlocked","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","incubating_hen_ids","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop"]
-const SAVE_INT_FIELDS := ["flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level"]
-const SAVE_ARRAY_FIELDS := ["construction_jobs","mill_queue","incubating_hen_ids","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
+const SAVE_SCHEMA := 11
+const SAVE_FIELDS := ["cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","cow_watered","milk_pail","cow_data","construction_jobs","merchant_pending","mill_queue","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","daily_care_unlocked","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","incubating_hen_ids","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop"]
+const SAVE_INT_FIELDS := ["cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level"]
+const SAVE_ARRAY_FIELDS := ["cow_data","construction_jobs","mill_queue","incubating_hen_ids","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
 # New-farm progression. Existing saves retain their purchased infrastructure.
 const BUILD_MENU := 246
 const TOOLS_MENU := 247
@@ -222,6 +222,30 @@ const FIELD_TOOLS_MENU := 250
 const CELLAR_MENU := 251
 const BAG_UPGRADE_MENU := 252
 const DAILY_CARE_MENU := 253
+const COW_KIND := 4
+const COW_LEDGER := 256
+const COW_MENU_BASE := 400
+const COW_SITE := Vector2(20,12)
+const COW_LEDGER_AT := Vector2(20,15.7)
+const COW_FEED_PRICES := [150,350]
+const COW_FEED_CAPS := [0,48,112]
+var cow_level := 0
+var cow_feeder_level := 1
+var cow_feed_reserve := 0
+var cow_manure_ready := 0
+var milk := 0
+var shipping_milk := 0
+var cow_medicine := 0
+var ordered_cow_medicine := 0
+var delivered_cow_medicine := 0
+var ordered_female_calves := 0
+var ordered_male_calves := 0
+var ordered_cows := 0
+var ordered_bulls := 0
+var cow_watered := false
+var milk_pail := false
+var cow_data: Array[Dictionary]=[]
+var cow_news := ""
 const DAILY_CARE_PRICE := 100
 const PIG_MEDICINE_PRICE := 30
 const POULTRY_MEDICINE_PRICE := 15
@@ -250,7 +274,7 @@ const HOE_MODE := 5
 const AXE_MODE := 6
 const PICK_MODE := 7
 const HARVEST_MODE := 8
-const BUILD_NAMES := ["","Chicken coop","Pig enclosure","Hand quern","Home expansion","Coop expansion","Pen expansion","Chicken feeder","Pig feeder","Root cellar"]
+const BUILD_NAMES := ["","Chicken coop","Pig enclosure","Hand quern","Home expansion","Coop expansion","Pen expansion","Chicken feeder","Pig feeder","Root cellar","Cowshed","Cow feeder"]
 const HOUSE_NAMES := ["Little burrow","Cozy burrow","Spacious burrow","Hillside estate"]
 const HOUSE_PRICES := [120,350,850]
 const HOUSE_DAYS := [2,3,5]
@@ -342,6 +366,9 @@ var ui := 1.0
 var font: Font
 var icon_textures: Dictionary = {}
 const ICON_ART := {
+	"cow": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M7 10L3 5L2 12M25 10L29 5L30 12\" fill=\"#c6a674\" stroke=\"#634c37\"/><ellipse cx=\"16\" cy=\"17\" rx=\"11\" ry=\"12\" fill=\"#f3e5c7\" stroke=\"#795b41\"/><path d=\"M6 12Q8 5 15 7L13 18L6 19Z\" fill=\"#815639\"/><circle cx=\"11\" cy=\"15\" r=\"1.5\" fill=\"#33291f\"/><circle cx=\"21\" cy=\"15\" r=\"1.5\" fill=\"#33291f\"/><ellipse cx=\"16\" cy=\"24\" rx=\"9\" ry=\"5\" fill=\"#d5a28d\"/><circle cx=\"12\" cy=\"24\" r=\"1\" fill=\"#805d50\"/><circle cx=\"20\" cy=\"24\" r=\"1\" fill=\"#805d50\"/></svg>",
+	"milk": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M12 3h8v6l4 5v13q0 3-3 3H11q-3 0-3-3V14l4-5Z\" fill=\"#f5eee0\" stroke=\"#849ba1\"/><rect x=\"11\" y=\"3\" width=\"10\" height=\"5\" rx=\"1\" fill=\"#739eaa\"/><path d=\"M9 17h14v8H9Z\" fill=\"#b9d1d1\"/></svg>",
+	"milk_pail": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M7 12Q7 -1 16 2Q25 -1 25 12\" fill=\"none\" stroke=\"#746651\" stroke-width=\"2\"/><path d=\"M5 11h22l-3 18H8Z\" fill=\"#9ea8a3\" stroke=\"#667671\"/><ellipse cx=\"16\" cy=\"11\" rx=\"11\" ry=\"4\" fill=\"#edf1e8\" stroke=\"#667671\"/><path d=\"M10 15l2 11\" stroke=\"#e5e8dc\" stroke-width=\"2\"/></svg>",
 	"flour": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 4h12l-3 6q9 6 9 15 0 4-5 4H9q-5 0-5-4 0-9 9-15Z\" fill=\"#efe0b8\" stroke=\"#997c51\"/><path d=\"M11 10h10\" stroke=\"#a58048\" stroke-width=\"2\"/><path d=\"M16 15v10m0-7-4-3m4 6 4-3\" stroke=\"#bc9b54\" stroke-width=\"1.5\" fill=\"none\"/></svg>",
 	"medicine": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"7\" y=\"9\" width=\"18\" height=\"20\" rx=\"4\" fill=\"#e1d3ac\" stroke=\"#75553c\"/><rect x=\"9\" y=\"3\" width=\"14\" height=\"7\" rx=\"2\" fill=\"#946d4d\" stroke=\"#67472f\"/><rect x=\"9\" y=\"14\" width=\"14\" height=\"11\" rx=\"2\" fill=\"#fff5df\"/><path d=\"M16 16v7m-3.5-3.5h7\" stroke=\"#bb514b\" stroke-width=\"2.8\" stroke-linecap=\"round\"/></svg>",
 	"sick": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"14\" fill=\"#fff0d6\" stroke=\"#a44d43\" stroke-width=\"2\"/><path d=\"M14 7a2 2 0 0 1 4 0v12a5 5 0 1 1-4 0Z\" fill=\"#f3b4a1\" stroke=\"#a44d43\" stroke-width=\"1.5\"/><path d=\"M16 12v11\" stroke=\"#b94f45\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>",
@@ -489,7 +516,7 @@ func validate_state(data: Dictionary) -> bool:
 	for job in data.construction_jobs:
 		if not job is Dictionary or not job.has_all(["kind","remaining","start_day"]): return false
 		if not job.kind is int or not job.remaining is int or not job.start_day is int: return false
-		if job.kind<1 or job.kind>9 or job.remaining<1 or job.remaining>5 or job.start_day<1 or job.start_day>int(data.day)+1: return false
+		if job.kind<1 or job.kind>11 or job.remaining<1 or job.remaining>5 or job.start_day<1 or job.start_day>int(data.day)+1: return false
 		var site := construction_site(int(job.kind))
 		if occupied_sites.has(site): return false
 		occupied_sites[site]=true
@@ -512,6 +539,10 @@ func validate_state(data: Dictionary) -> bool:
 				if not bool(data.pen_built) or int(data.pig_feeder_level)>=3: return false
 			9:
 				if bool(data.cellar_built): return false
+			10:
+				if int(data.cow_level)>=3: return false
+			11:
+				if int(data.cow_level)==0 or int(data.cow_feeder_level)>=3: return false
 	if data.construction_jobs.is_empty():
 		if int(data.construction_kind)!=0 or int(data.construction_days)!=0: return false
 	elif int(data.construction_kind)!=int(data.construction_jobs[0].kind) or int(data.construction_days)!=int(data.construction_jobs[0].remaining): return false
@@ -553,7 +584,7 @@ func validate_state(data: Dictionary) -> bool:
 	var seen := {}
 	var protected_count := 0
 	var litter_count := 0
-	for key in ["hen_data","chick_data","rooster_data","pig_data"]:
+	for key in ["hen_data","chick_data","rooster_data","pig_data","cow_data"]:
 		for record in data[key]:
 			if not record is Dictionary or not record.has_all(["id","name","age","trust","petted","custom_name","lifetime_eggs","cared_days"]): return false
 			if int(record.id)<1 or int(record.id)>=int(data.next_bird_id) or seen.has(record.id) or int(record.trust)<0 or int(record.trust)>10: return false
@@ -570,6 +601,21 @@ func validate_state(data: Dictionary) -> bool:
 				if bool(record.protected):
 					protected_count+=1
 					if bool(record.get("for_sale",false)): return false
+	if int(data.cow_level)>3 or int(data.cow_feeder_level)<1 or int(data.cow_feeder_level)>3: return false
+	var cow_cap := 0 if int(data.cow_level)==0 else int(LivestockRules.SPECIES.cow.capacity[int(data.cow_level)-1])
+	var reserved_cows := int(data.ordered_female_calves)+int(data.ordered_male_calves)+int(data.ordered_cows)+int(data.ordered_bulls)
+	reserved_cows+=LivestockRules.reserved_places(data.cow_data,0)
+	if reserved_cows>cow_cap: return false
+	for cow in data.cow_data:
+		if not cow.has_all(["male","growth","fed","pregnancy","litter","recovery","milk_ready"]): return false
+		if not cow.male is bool or not cow.fed is bool: return false
+		for field in ["growth","pregnancy","litter","recovery","milk_ready"]:
+			if not cow[field] is int or int(cow[field])<0: return false
+		if int(cow.growth)>8 or int(cow.pregnancy)>10 or int(cow.recovery)>5 or int(cow.milk_ready)>3: return false
+		if int(cow.litter)!=(1 if int(cow.pregnancy)>0 else 0): return false
+		if bool(cow.male) and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
+		if int(cow.growth)<8 and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
+		if int(cow.pregnancy)>0 and bool(cow.get("for_sale",false)): return false
 	if protected_count!=1 or data.pig_data.size()+data.ordered_pigs+data.ordered_male_piglets+data.ordered_sows+data.ordered_boars+litter_count>PIG_CAPACITIES[data.pig_pen_level-1]: return false
 	if int(data.fed)>int(data.hens) or int(data.drunk_hens)>int(data.hens) or int(data.fed_roosters)>int(data.rooster_count) or int(data.drunk_roosters)>int(data.rooster_count) or int(data.fed_chicks)>data.chick_ages.size() or int(data.drunk_chicks)>data.chick_ages.size(): return false
 	for age in data.chick_ages:
@@ -603,6 +649,8 @@ func add_progression_defaults(old: Dictionary) -> Dictionary:
 		if not data.has(key): data[key]=int(data.tool_level)
 	if not data.has("daily_care_unlocked"): data.daily_care_unlocked=false
 	if not data.has("merchant_pending"): data.merchant_pending=false
+	for key in ["cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","cow_watered","milk_pail","cow_data"]:
+		if not data.has(key): data[key]=initial_state[key].duplicate(true) if initial_state[key] is Array else initial_state[key]
 	if not data.has("construction_jobs"):
 		var jobs: Array[Dictionary]=[]
 		if int(data.construction_kind)>0 and int(data.construction_days)>0:
@@ -685,9 +733,9 @@ func read_save(path: String) -> Dictionary:
 			var schema := int(payload.get("schema",0))
 			var data: Dictionary=payload.state
 			if schema==1: data=migrate_legacy_state(data)
-			if schema in [2,3,4,5,6,7,8,9]: data=add_progression_defaults(data)
+			if schema in [2,3,4,5,6,7,8,9,10]: data=add_progression_defaults(data)
 			if schema in [1,2,3,4] and validate_state(data): data=migrate_field_access(data)
-			if schema in [1,2,3,4,5,6,7,8,9,SAVE_SCHEMA] and validate_state(data): return data
+			if schema in [1,2,3,4,5,6,7,8,9,10,SAVE_SCHEMA] and validate_state(data): return data
 	return {}
 
 func write_save(path: String) -> bool:
@@ -1359,6 +1407,21 @@ func resolve_use_target() -> Vector2i:
 			distance=d
 			nearest_station=PIG_MENU_BASE+i
 			nearest_plot=-1
+	if cow_level>0:
+		var ledger_distance := player.distance_to(COW_LEDGER_AT)
+		if ledger_distance<.78: return Vector2i(COW_LEDGER,-1)
+		if ledger_distance<distance and ledger_distance<1.10:
+			distance=ledger_distance
+			nearest_station=COW_LEDGER
+			nearest_plot=-1
+		for i in range(cow_data.size()):
+			var cow_node: Node3D=scene_3d.animal_node(COW_KIND,i)
+			if not is_instance_valid(cow_node): continue
+			var d := player.distance_to(Vector2(cow_node.position.x,cow_node.position.z))
+			if d<distance and d<1.1:
+				distance=d
+				nearest_station=COW_MENU_BASE+i
+				nearest_plot=-1
 	# A sign or trough remains usable even with animals gathering nearby.
 	for station in [3,4,5]:
 		if coop_built and player.distance_to(station_position(station))<.48: return Vector2i(station,-1)
@@ -1409,6 +1472,7 @@ func new_bird(kind: String,age: int) -> Dictionary:
 	return {"id":id,"name":"%s %d" % [kind,id],"custom_name":false,"age":age,"trust":0,"petted":false,"lifetime_eggs":0,"cared_days":0,"sick":false,"treatment_days":0}
 
 func bird_kind() -> int:
+	if menu>=COW_MENU_BASE and menu<COW_MENU_BASE+12: return COW_KIND
 	if menu>=PIG_MENU_BASE and menu<PIG_MENU_BASE+PIG_CAPACITY: return 3
 	if menu>=ROOSTER_MENU_BASE and menu<SELL_MENU: return 2
 	if menu>=CHICK_MENU_BASE and menu<ROOSTER_MENU_BASE: return 1
@@ -1421,6 +1485,7 @@ func bird_index() -> int:
 		1: return menu-CHICK_MENU_BASE
 		2: return menu-ROOSTER_MENU_BASE
 		3: return menu-PIG_MENU_BASE
+		4: return menu-COW_MENU_BASE
 	return -1
 
 func bird_record(kind: int,index: int) -> Dictionary:
@@ -1428,6 +1493,7 @@ func bird_record(kind: int,index: int) -> Dictionary:
 	if kind==1: records=chick_data
 	elif kind==2: records=rooster_data
 	elif kind==3: records=pig_data
+	elif kind==COW_KIND: records=cow_data
 	elif kind!=0: return {}
 	if index<0 or index>=records.size(): return {}
 	return records[index]
@@ -1692,18 +1758,19 @@ func animal_records(kind: int) -> Array[Dictionary]:
 		1: return chick_data
 		2: return rooster_data
 		3: return pig_data
+		4: return cow_data
 	return []
 
 func animal_sale_value() -> int:
 	var total := 0
-	for kind in range(4):
+	for kind in range(5):
 		for record in animal_records(kind):
 			if bool(record.get("for_sale",false)): total+=int(record.get("sale_price",0))
 	return total
 
 func animal_sale_count() -> int:
 	var count := 0
-	for kind in range(4):
+	for kind in range(5):
 		for record in animal_records(kind):
 			if bool(record.get("for_sale",false)): count+=1
 	return count
@@ -1722,12 +1789,16 @@ func toggle_animal_sale(kind: int,index: int) -> void:
 	if bool(record.get("protected",false)) or int(record.get("pregnancy",0))>0 or (kind==0 and hen_brooding_slot(index)>=0):
 		notice="This animal cannot be sold."
 		return
-	var price := pig_sale_price(index) if kind==3 else int([16,CHICK_SELL_PRICE,12][kind])
+	var price := LivestockRules.sale_price("cow",record) if kind==COW_KIND else (pig_sale_price(index) if kind==3 else int([16,CHICK_SELL_PRICE,12][kind]))
 	record.for_sale=true
 	record.sale_price=price
 	notice="%s reserved for tomorrow | %d gold." % [record.name,price]
 
 func settle_animal_sales() -> void:
+	for i in range(cow_data.size()-1,-1,-1):
+		if bool(cow_data[i].get("for_sale",false)):
+			cash_due+=int(cow_data[i].sale_price)
+			cow_data.remove_at(i)
 	# Settle after daily feed and egg production, before growth and new arrivals.
 	for i in range(pig_data.size()-1,-1,-1):
 		if not bool(pig_data[i].get("for_sale",false)): continue
@@ -1768,7 +1839,7 @@ func settle_animal_sales() -> void:
 	pet_fx=-1
 
 func animal_menu_id(kind: int,index: int) -> int:
-	return int([7,CHICK_MENU_BASE,ROOSTER_MENU_BASE,PIG_MENU_BASE][kind])+index
+	return int([7,CHICK_MENU_BASE,ROOSTER_MENU_BASE,PIG_MENU_BASE,COW_MENU_BASE][kind])+index
 
 func called_pet_index() -> int:
 	if called_id<0 or clock>call_until: return -1
@@ -1785,7 +1856,7 @@ func nearest_pet_target(only_unpetted: bool=true) -> Vector2i:
 	var result := Vector2i(-1,-1)
 	if not is_instance_valid(scene_3d): return result
 	var best := PET_RANGE+.0001
-	for kind in range(4):
+	for kind in range(5):
 		var records := animal_records(kind)
 		for index in range(records.size()):
 			if only_unpetted and bool(records[index].get("petted",false)): continue
@@ -1853,7 +1924,7 @@ func call_animal(kind: int,index: int) -> void:
 	called_id=int(record.id)
 	call_kind=kind
 	mode=PET_MODE
-	pet_call_parent=PIG_PEN_MENU if kind==3 else 3
+	pet_call_parent=COW_LEDGER if kind==COW_KIND else (PIG_PEN_MENU if kind==3 else 3)
 	call_until=clock+40.0
 	call_target=player
 	close_menu()
@@ -1868,7 +1939,7 @@ func pet_animal(kind: int,index: int) -> void:
 		return
 	LivestockRules.pet(record)
 	pet_kind=kind
-	pet_call_parent=PIG_PEN_MENU if kind==3 else 3
+	pet_call_parent=COW_LEDGER if kind==COW_KIND else (PIG_PEN_MENU if kind==3 else 3)
 	pet_fx=index
 	pet_until=clock+2
 	called_id=-1
@@ -1889,7 +1960,7 @@ func advance_health(record: Dictionary,immune: bool,roll: float=-1.0) -> void:
 	LivestockRules.health_step(record,immune,roll)
 
 func medicine_key(kind: int) -> String:
-	return "pig_medicine" if kind==3 else "poultry_medicine"
+	return "cow_medicine" if kind==COW_KIND else ("pig_medicine" if kind==3 else "poultry_medicine")
 
 func treat_animal(kind: int,index: int) -> bool:
 	var record := bird_record(kind,index)
@@ -1907,7 +1978,7 @@ func treat_animal(kind: int,index: int) -> bool:
 func order_medicine(kind: int) -> void:
 	if merchant_pending: return
 	var key := "ordered_"+medicine_key(kind)
-	var price := PIG_MEDICINE_PRICE if kind==3 else POULTRY_MEDICINE_PRICE
+	var price := 50 if kind==COW_KIND else (PIG_MEDICINE_PRICE if kind==3 else POULTRY_MEDICINE_PRICE)
 	var count := mini(quantity,gold/price)
 	if count<=0:
 		notice="Not enough gold."
@@ -1918,14 +1989,14 @@ func order_medicine(kind: int) -> void:
 
 func care_line(kind: int,index: int) -> String:
 	var record := bird_record(kind,index)
-	var has_food: bool=bool(record.get("fed",false)) if kind==3 else [index<fed,index<fed_chicks,index<fed_roosters][kind]
-	var has_water: bool=pig_watered if kind==3 else [index<drunk_hens,index<drunk_chicks,index<drunk_roosters][kind]
-	return "Fed: %s | Water: %s | Pet: %s | %s" % ["Yes" if has_food else "No","Yes" if has_water else "No","Yes" if bool(record.petted) else "No",health_status(record)]
+	var has_food: bool=bool(record.get("fed",false)) if kind>=3 else [index<fed,index<fed_chicks,index<fed_roosters][kind]
+	var has_water: bool=cow_watered if kind==COW_KIND else (pig_watered if kind==3 else [index<drunk_hens,index<drunk_chicks,index<drunk_roosters][kind])
+	return "Fed: %s | Water: %s | Pet: %s | %s" % ["Yes" if has_food else "No","Yes" if has_water else "No","Yes" if bool(record.petted) else "No",health_status(record)]+(" | Milk: %d" % int(record.milk_ready) if kind==COW_KIND and LivestockRules.adult("cow",record) and not bool(record.male) else "")
 
 func sick_count(pigs_only: bool=false) -> int:
 	var total := 0
-	for kind in range(4):
-		if pigs_only!=(kind==3): continue
+	for kind in range(5):
+		if kind==COW_KIND or pigs_only!=(kind==3): continue
 		for record in animal_records(kind):
 			if animal_is_sick(record): total+=1
 	return total
@@ -2154,7 +2225,9 @@ func next_day() -> void:
 		lay_hen_egg(i)
 	var trade_today := pending_order_value()>0 or shipment_value()>0 or animal_sale_value()>0
 	update_pigs_at_dawn()
+	update_cows_at_dawn()
 	day+=1
+	feed_cows_from_reserve()
 	day_elapsed=0.0
 	while mill_pending>0: finish_mill()
 	var completed_build := advance_construction()
@@ -2220,6 +2293,7 @@ func next_day() -> void:
 	if stalled:
 		notice="Some chicks need feed and water to grow."
 	if not pig_birth_notice.is_empty(): notice=pig_birth_notice
+	if not cow_news.is_empty(): notice=cow_news
 	# New arrivals are counted before the daily automatic feeder queue starts.
 	feeding_requested=stored_feed>0 and flock_size()>0
 	if rooster_count>0:
@@ -2237,6 +2311,9 @@ func settle_merchant_arrival() -> void:
 	merchant_pending=false
 	settle_animal_sales()
 	deliver_pigs()
+	deliver_cows()
+	delivered_cow_medicine+=ordered_cow_medicine
+	ordered_cow_medicine=0
 	delivered_wheat_seeds+=ordered_wheat_seeds
 	ordered_wheat_seeds=0
 	delivered_seeds+=ordered_seeds
@@ -2253,6 +2330,7 @@ func settle_merchant_arrival() -> void:
 	ordered_feed=0
 	cash_due+=shipment_value()
 	shipping_flour=0
+	shipping_milk=0
 	shipping_truffles=0
 	shipping_wheat=0
 	egg_shipping.fill(0)
@@ -2320,7 +2398,7 @@ func order_produce(kind: int) -> void:
 	notice="Ordered %d produce. Arrives tomorrow." % count
 
 func pending_order_counts() -> Array[int]:
-	return [ordered_seeds,ordered_wheat_seeds,ordered_feed,ordered_hens,ordered_chicks,ordered_roosters,ordered_pigs,ordered_male_chicks,ordered_male_piglets,ordered_sows,ordered_boars,ordered_pig_medicine,ordered_poultry_medicine,ordered_carrots,ordered_wheat]
+	return [ordered_seeds,ordered_wheat_seeds,ordered_feed,ordered_hens,ordered_chicks,ordered_roosters,ordered_pigs,ordered_male_chicks,ordered_male_piglets,ordered_sows,ordered_boars,ordered_pig_medicine,ordered_poultry_medicine,ordered_carrots,ordered_wheat,ordered_female_calves,ordered_male_calves,ordered_cows,ordered_bulls,ordered_cow_medicine]
 
 func pending_order_value() -> int:
 	var counts := pending_order_counts()
@@ -2350,12 +2428,17 @@ func cancel_order(kind: int,amount: int) -> void:
 		12: ordered_poultry_medicine-=count
 		13: ordered_carrots-=count
 		14: ordered_wheat-=count
+		15: ordered_female_calves-=count
+		16: ordered_male_calves-=count
+		17: ordered_cows-=count
+		18: ordered_bulls-=count
+		19: ordered_cow_medicine-=count
 	var refund := count*int(ORDER_PRICES[kind])
 	gold+=refund
 	notice="Cancelled %d | Refunded %d gold." % [count,refund]
 
 func shipment_value() -> int:
-	return shipping_carrots*5+shipping_wheat*WHEAT_PRICE+egg_value(egg_shipping)+shipping_truffles*TRUFFLE_PRICE+shipping_flour*FLOUR_PRICE
+	return shipping_carrots*5+shipping_wheat*WHEAT_PRICE+egg_value(egg_shipping)+shipping_truffles*TRUFFLE_PRICE+shipping_flour*FLOUR_PRICE+shipping_milk*20
 
 func withdraw_shipment(kind: int,amount: int) -> void:
 	if merchant_pending: return
@@ -2373,6 +2456,10 @@ func withdraw_shipment(kind: int,amount: int) -> void:
 			count=mini(count,mini(shipping_truffles,bag_room("truffles")))
 			shipping_truffles-=count
 			truffles+=count
+		8:
+			count=mini(count,mini(shipping_milk,bag_room("milk")))
+			shipping_milk-=count
+			milk+=count
 		7:
 			count=mini(count,mini(shipping_flour,bag_room("flour")))
 			shipping_flour-=count
@@ -2398,12 +2485,15 @@ func build_quote(kind: int) -> Vector2i:
 		7: return Vector2i(FEEDER_PRICES[feeder_level-1],1) if coop_built and feeder_level<3 else Vector2i.ZERO
 		8: return Vector2i(PIG_FEED_PRICES[pig_feeder_level-1],1) if pen_built and pig_feeder_level<3 else Vector2i.ZERO
 		9: return Vector2i(90,2) if not cellar_built else Vector2i.ZERO
+		10: return Vector2i(int(LivestockRules.SPECIES.cow.build_prices[cow_level]),int(LivestockRules.SPECIES.cow.build_days[cow_level])) if cow_level<3 else Vector2i.ZERO
+		11: return Vector2i(COW_FEED_PRICES[cow_feeder_level-1],1) if cow_level>0 and cow_feeder_level<3 else Vector2i.ZERO
 	return Vector2i.ZERO
 
 func construction_site(kind: int) -> int:
 	match kind:
 		1,5,7: return 1
 		2,6,8: return 2
+		10,11: return 10
 	return kind
 
 func can_begin_build(kind: int) -> bool:
@@ -2442,6 +2532,8 @@ func complete_build(kind: int) -> void:
 		7: feeder_level+=1
 		8: pig_feeder_level+=1
 		9: cellar_built=true
+		10: cow_level+=1
+		11: cow_feeder_level+=1
 
 func advance_construction() -> bool:
 	var completed := false
@@ -2478,7 +2570,7 @@ func bag_count(key: String) -> int:
 	return int(get(key))
 
 func bag_keys() -> Array[String]:
-	return ["seeds","wheat_seeds","carrots","wheat","feed","manure","truffles","egg_0","egg_1","egg_2","egg_3","wood","stone","fiber","pig_medicine","poultry_medicine","flour"]
+	return ["seeds","wheat_seeds","carrots","wheat","feed","manure","truffles","egg_0","egg_1","egg_2","egg_3","wood","stone","fiber","pig_medicine","poultry_medicine","flour","milk","cow_medicine"]
 
 func stack_slots(count: int) -> int:
 	return ceili(float(maxi(0,count))/float(STACK_SIZE))
@@ -2503,11 +2595,11 @@ func upgrade_bag() -> void:
 	save_progress()
 
 func delivery_item_count() -> int:
-	return delivered_seeds+delivered_wheat_seeds+delivered_feed+delivered_pig_medicine+delivered_poultry_medicine+delivered_carrots+delivered_wheat
+	return delivered_seeds+delivered_wheat_seeds+delivered_feed+delivered_pig_medicine+delivered_poultry_medicine+delivered_carrots+delivered_wheat+delivered_cow_medicine
 
 func collect_delivery() -> void:
 	var moved := 0
-	for pair in [["seeds","delivered_seeds"],["wheat_seeds","delivered_wheat_seeds"],["feed","delivered_feed"],["pig_medicine","delivered_pig_medicine"],["poultry_medicine","delivered_poultry_medicine"],["carrots","delivered_carrots"],["wheat","delivered_wheat"]]:
+	for pair in [["seeds","delivered_seeds"],["wheat_seeds","delivered_wheat_seeds"],["feed","delivered_feed"],["pig_medicine","delivered_pig_medicine"],["poultry_medicine","delivered_poultry_medicine"],["carrots","delivered_carrots"],["wheat","delivered_wheat"],["cow_medicine","delivered_cow_medicine"]]:
 		var key: String=pair[0]
 		var source: String=pair[1]
 		var count := mini(int(get(source)),bag_room(key))
@@ -2574,7 +2666,12 @@ func sale_amount(stock: int) -> int:
 	return stock if quantity_all and menu in [SHIP_ADD_MENU,SHIP_EGGS_MENU] else mini(stock,quantity)
 
 func menu_action(action: int) -> void:
-	if action>=CANCEL_ANIMAL_SALE_BASE and action<CANCEL_ANIMAL_SALE_BASE+256:
+	if menu==DAILY_CARE_MENU and action not in [-1,-4,-5]: return
+	if action>=1300 and action<1400:
+		cow_menu_action(action)
+		queue_redraw()
+		return
+	if action>=CANCEL_ANIMAL_SALE_BASE and action<CANCEL_ANIMAL_SALE_BASE+320:
 		if menu==SHIP_SUMMARY_MENU and not merchant_pending:
 			var kind := (action-CANCEL_ANIMAL_SALE_BASE)/64
 			var index := (action-CANCEL_ANIMAL_SALE_BASE)%64
@@ -3056,7 +3153,14 @@ func rounded_panel(rect: Rect2,fill: Color,border: Color,radius: int=10,thicknes
 	draw_style_box(menu_styles[key],rect)
 
 func menu_action_icon(action: int) -> String:
-	if action>=CANCEL_ANIMAL_SALE_BASE and action<CANCEL_ANIMAL_SALE_BASE+256: return "cancel"
+	if action in [1320,1321,1322,1323]: return "cow"
+	if action==1324: return "medicine"
+	if action in [1330,1331,1332,1333]: return ["feeder","trough","manure","milk_pail"][action-1330]
+	if action in [1334,1335,1336]: return "milk"
+	if action in [1310,1311]: return "hammer"
+	if action>=1350 and action<1362: return "cow"
+	if action in [1337,1338]: return "cow"
+	if action>=CANCEL_ANIMAL_SALE_BASE and action<CANCEL_ANIMAL_SALE_BASE+320: return "cancel"
 	if action in [815,816,817,818]: return "flour"
 	if action in [812,813]: return "carrot"
 	if action==814: return "wheat"
@@ -3072,7 +3176,7 @@ func menu_action_icon(action: int) -> String:
 	if action>=PET_CALL_BASE and action<PET_CALL_BASE+256: return "call"
 	if action>=761 and action<=768: return ["coop","pen","quern","home","coop","pen","feeder","feeder"][action-761]
 	if action>=780 and action<=787: return ["carrot","wheat","feed_sack","carrot_seed"][(action-780)%4]
-	if menu==ORDER_CANCEL_MENU and action>=170 and action<170+ORDER_NAMES.size(): return ["carrot_seed","wheat_seed","feed_sack","hen","chick","rooster","pig","chick","pig","pig","pig","medicine","medicine","carrot","wheat"][action-170]
+	if menu==ORDER_CANCEL_MENU and action>=170 and action<170+ORDER_NAMES.size(): return ["carrot_seed","wheat_seed","feed_sack","hen","chick","rooster","pig","chick","pig","pig","pig","medicine","medicine","carrot","wheat","cow","cow","cow","cow","medicine"][action-170]
 	if action in [90,91,92,93]: return ["egg","egg_good","egg_high","egg_excellent"][action-90]
 	if action>=183 and action<=186: return ["egg","egg_good","egg_high","egg_excellent"][action-183]
 	if action>=190 and action<=193: return ["hen","chick","rooster","pig"][clampi(animal_group,0,3)]
@@ -3123,9 +3227,9 @@ func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> vo
 		menu_buttons.append({"rect":rect,"action":action})
 
 func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
-	var keys := ["carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg_good","egg_high","egg_excellent","manure","truffle","wood","stone","fiber","medicine","medicine","flour"]
-	var labels := ["Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles","Wood","Stone","Plant fiber","Pig medicine","Poultry medicine","Flour"]
-	var values := [seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles,wood,stone,fiber,pig_medicine,poultry_medicine,flour]
+	var keys := ["carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg_good","egg_high","egg_excellent","manure","truffle","wood","stone","fiber","medicine","medicine","flour","milk","medicine"]
+	var labels := ["Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles","Wood","Stone","Plant fiber","Pig medicine","Poultry medicine","Flour","Milk","Cow medicine"]
+	var values := [seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles,wood,stone,fiber,pig_medicine,poultry_medicine,flour,milk,cow_medicine]
 	var m := menu_ui
 	var cols := 2 if w>=350*m else 1
 	var cell_w := (w-24*m-float(cols-1)*8*m)/float(cols)
@@ -3186,6 +3290,9 @@ func draw_menu() -> void:
 	var title := "Backpack"
 	if menu<6:
 		title=STATION_NAMES[menu]
+	elif bird_kind()==COW_KIND:
+		title=str(bird_record(COW_KIND,bird_index()).get("name","Cattle"))
+	elif menu==COW_LEDGER: title="Cowshed"
 	elif bird_kind()==3:
 		title=str(bird_record(3,bird_index()).get("name","Pig"))
 	elif menu>=SELL_MENU:
@@ -3200,6 +3307,7 @@ func draw_menu() -> void:
 	if menu==COOP_PRODUCTS_MENU: title_icon="egg"
 	if menu==ANIMAL_LIST_MENU and animal_group==3: title_icon="pig"
 	if bird_kind()==2: title_icon="rooster"
+	if bird_kind()==COW_KIND or menu==COW_LEDGER: title_icon="cow"
 	if menu==PIG_PEN_MENU:
 		title_icon="pen" if pen_built else "starter_pen"
 		if not pen_built: title="Ania's temporary pen"
@@ -3221,12 +3329,23 @@ func draw_menu() -> void:
 	match menu:
 		DAILY_CARE_MENU:
 			if daily_care_unlocked:
-				details=["Day %d | Read-only overview" % day,"Sick animals: %d" % (sick_count()+sick_count(true))]
-				for kind in range(4):
+				details=["Day %d | Read-only overview" % day,"Sick animals: %d" % (sick_count()+sick_count(true)+cow_sick_count())]
+				for kind in range(5):
 					var records := animal_records(kind)
 					for i in range(records.size()):
-						details.append("%s (%s)\n%s" % [records[i].name,["Hen","Chick","Rooster","Pig"][kind],care_line(kind,i)])
+						details.append("%s (%s)\n%s" % [records[i].name,["Hen","Chick","Rooster","Pig","Cattle"][kind],care_line(kind,i)])
 			else: details=["Purchase Daily Care at home first."]
+		COW_LEDGER:
+			details=["Level %d | Places %d/%d" % [cow_level,cow_reserved_places(),cow_capacity()],"Feed: %d/%d | Water: %s" % [cow_feed_reserve,cow_feeder_capacity(),"Fresh" if cow_watered else "Empty"],"Sick: %d | Fertilizer ready: %d" % [cow_sick_count(),cow_manure_ready],"Feed in bag: %d" % feed]
+			for job in construction_jobs:
+				if construction_site(int(job.kind))==10: details.append(build_status(job))
+			rows=[{"text":"Add feed (%d)" % cow_refill_amount(),"id":1330,"ok":cow_refill_amount()>0},{"text":"Fill water trough","id":1331,"ok":not cow_watered},{"text":"Collect fertilizer (%d)" % cow_manure_ready,"id":1332,"ok":cow_manure_ready>0 and bag_room("manure")>0}]
+			for i in range(cow_data.size()):
+				var cow: Dictionary=cow_data[i]
+				rows.append({"text":"%s | %s" % [cow.name,care_line(COW_KIND,i)],"id":1350+i,"ok":true})
+			for k in [10,11]:
+				var quote := build_quote(k)
+				if quote.x>0: rows.append({"text":"Upgrade %s | %d G | %d days" % [BUILD_NAMES[k],quote.x,quote.y],"id":1300+k,"ok":can_begin_build(k)})
 		TITLE_MENU:
 			details=[save_status if not save_status.is_empty() else ("Local save available" if save_available else "Welcome to Greenhill Farm")]
 			if session_active: rows.append({"text":"Resume farm","id":240,"ok":true})
@@ -3256,9 +3375,9 @@ func draw_menu() -> void:
 			rows=[{"text":"Order carrot seeds - 2 gold","id":10,"ok":gold>=2},{"text":"Order wheat seeds - 3 gold","id":13,"ok":gold>=3},{"text":"Back","id":87,"ok":true}]
 		ORDER_SUPPLIES_MENU:
 			details=["Gold: %d | Feed in bag: %d" % [gold,feed],"Feed ordered: %d" % ordered_feed,"Pig medicine: %d in bag, %d ordered" % [pig_medicine,ordered_pig_medicine],"Poultry medicine: %d in bag, %d ordered" % [poultry_medicine,ordered_poultry_medicine]]
-			rows=[{"text":"Order feed - 2 gold each","id":11,"ok":gold>=2},{"text":"Pig medicine - 30 G each","id":809,"ok":gold>=30},{"text":"Poultry medicine - 15 G each","id":810,"ok":gold>=15},{"text":"Back","id":87,"ok":true}]
+			rows=[{"text":"Order feed - 2 gold each","id":11,"ok":gold>=2},{"text":"Pig medicine - 30 G each","id":809,"ok":gold>=30},{"text":"Poultry medicine - 15 G each","id":810,"ok":gold>=15},{"text":"Cow medicine - 50 G","id":1324,"ok":gold>=50 and not merchant_pending},{"text":"Back","id":87,"ok":true}]
 		ORDER_DELIVERIES_MENU:
-			details=["Carrot seeds: %d" % delivered_seeds,"Wheat seeds: %d" % delivered_wheat_seeds,"Feed portions: %d" % delivered_feed,"Pig medicine: %d" % delivered_pig_medicine,"Poultry medicine: %d" % delivered_poultry_medicine,"Carrots: %d | Wheat: %d" % [delivered_carrots,delivered_wheat],"Animals arrive at their pens when the cart stops."]
+			details=["Carrot seeds: %d" % delivered_seeds,"Wheat seeds: %d" % delivered_wheat_seeds,"Feed portions: %d" % delivered_feed,"Pig medicine: %d" % delivered_pig_medicine,"Poultry medicine: %d" % delivered_poultry_medicine,"Carrots: %d | Wheat: %d" % [delivered_carrots,delivered_wheat],"Cow medicine: %d" % delivered_cow_medicine,"Animals arrive at their pens when the cart stops."]
 			rows=[{"text":"Collect delivery","id":12,"ok":delivery_item_count()>0},{"text":"Back","id":87,"ok":true}]
 		ORDER_SUMMARY_MENU:
 			var counts := pending_order_counts()
@@ -3278,11 +3397,11 @@ func draw_menu() -> void:
 			details=["Gold: %d" % gold,"Pending shipment: %d gold" % (shipment_value()+animal_sale_value()),"Earnings ready: %d gold" % cash_due,"Merchant: "+("On the way" if merchant_pending else "Orders depart tomorrow") ]
 			rows=[{"text":"Add products","id":145,"ok":not merchant_pending},{"text":"Shipment summary","id":819,"ok":true},{"text":"Remove products","id":146,"ok":shipment_value()>0 and not merchant_pending},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
 		SHIP_SUMMARY_MENU:
-			details=["Shipment total: %d G" % (shipment_value()+animal_sale_value()),"Carrots: %d | %d G" % [shipping_carrots,shipping_carrots*5],"Wheat: %d | %d G" % [shipping_wheat,shipping_wheat*WHEAT_PRICE],"Flour: %d | %d G" % [shipping_flour,shipping_flour*FLOUR_PRICE],"Truffles: %d | %d G" % [shipping_truffles,shipping_truffles*TRUFFLE_PRICE]]
+			details=["Shipment total: %d G" % (shipment_value()+animal_sale_value()),"Carrots: %d | %d G" % [shipping_carrots,shipping_carrots*5],"Wheat: %d | %d G" % [shipping_wheat,shipping_wheat*WHEAT_PRICE],"Flour: %d | %d G" % [shipping_flour,shipping_flour*FLOUR_PRICE],"Truffles: %d | %d G" % [shipping_truffles,shipping_truffles*TRUFFLE_PRICE],"Milk: %d | %d G" % [shipping_milk,shipping_milk*20]]
 			for i in range(4):
 				if egg_shipping[i]>0: details.append("%s eggs: %d | %d G" % [EGG_NAMES[i],egg_shipping[i],egg_shipping[i]*EGG_PRICES[i]])
 			rows=[{"text":"Remove products","id":146,"ok":shipment_value()>0 and not merchant_pending}]
-			for kind in range(4):
+			for kind in range(5):
 				var records := animal_records(kind)
 				for index in range(records.size()):
 					var record: Dictionary=records[index]
@@ -3291,10 +3410,10 @@ func draw_menu() -> void:
 			rows.append({"text":"Back","id":148,"ok":true})
 		SHIP_ADD_MENU:
 			details=["Packed value: %d gold" % shipment_value(),"Choose products from your bag."]
-			rows=[{"text":"Carrots (%d) - 5 gold" % carrots,"id":20,"ok":carrots>0},{"text":"Wheat (%d) - 2 gold" % wheat,"id":23,"ok":wheat>0},{"text":"Eggs (%d) - choose grade" % eggs,"id":21,"ok":eggs>0},{"text":"Truffles (%d) - 20 gold" % truffles,"id":138,"ok":truffles>0},{"text":"Flour (%d) - 3 G" % flour,"id":817,"ok":flour>0},{"text":"Back","id":148,"ok":true}]
+			rows=[{"text":"Carrots (%d) - 5 gold" % carrots,"id":20,"ok":carrots>0},{"text":"Wheat (%d) - 2 gold" % wheat,"id":23,"ok":wheat>0},{"text":"Eggs (%d) - choose grade" % eggs,"id":21,"ok":eggs>0},{"text":"Truffles (%d) - 20 gold" % truffles,"id":138,"ok":truffles>0},{"text":"Flour (%d) - 3 G" % flour,"id":817,"ok":flour>0},{"text":"Milk (%d) - 20 G" % milk,"id":1335,"ok":milk>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
 		SHIP_REMOVE_MENU:
 			details=["Return packed products to your bag."]
-			rows=[{"text":"Return carrots (%d)" % shipping_carrots,"id":180,"ok":shipping_carrots>0},{"text":"Return wheat (%d)" % shipping_wheat,"id":181,"ok":shipping_wheat>0},{"text":"Return truffles (%d)" % shipping_truffles,"id":182,"ok":shipping_truffles>0},{"text":"Return eggs (%d)" % shipping_eggs,"id":147,"ok":shipping_eggs>0},{"text":"Return flour (%d)" % shipping_flour,"id":818,"ok":shipping_flour>0},{"text":"Back","id":148,"ok":true}]
+			rows=[{"text":"Return carrots (%d)" % shipping_carrots,"id":180,"ok":shipping_carrots>0},{"text":"Return wheat (%d)" % shipping_wheat,"id":181,"ok":shipping_wheat>0},{"text":"Return truffles (%d)" % shipping_truffles,"id":182,"ok":shipping_truffles>0},{"text":"Return eggs (%d)" % shipping_eggs,"id":147,"ok":shipping_eggs>0},{"text":"Return flour (%d)" % shipping_flour,"id":818,"ok":shipping_flour>0},{"text":"Return milk (%d)" % shipping_milk,"id":1336,"ok":shipping_milk>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
 		SHIP_REMOVE_EGGS_MENU:
 			details=["Choose egg grade to return."]
 			for k in range(4): rows.append({"text":"%s (%d)" % [EGG_NAMES[k],egg_shipping[k]],"id":183+k,"ok":egg_shipping[k]>0})
@@ -3343,9 +3462,9 @@ func draw_menu() -> void:
 		BUILD_MENU:
 			details=["Gold: %d | Crews: %d/%d" % [gold,construction_jobs.size(),MAX_BUILDS],"Work begins tomorrow. Existing buildings remain usable."]
 			for job in construction_jobs: details.append("%s | %s" % [BUILD_NAMES[int(job.kind)],build_status(job)])
-			for k in range(1,10):
+			for k in range(1,12):
 				var quote := build_quote(k)
-				if quote.x>0: rows.append({"text":"%s | %d G | %d days" % [BUILD_NAMES[k],quote.x,quote.y],"id":789 if k==9 else 760+k,"ok":can_begin_build(k)})
+				if quote.x>0: rows.append({"text":"%s | %d G | %d days" % [BUILD_NAMES[k],quote.x,quote.y],"id":789 if k==9 else (1300+k if k>=10 else 760+k),"ok":can_begin_build(k)})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		LAND_MENU:
 			details=["All %d beds belong to your farm." % plots.size(),"Clear weeds, branches and stones with the right tools.","Stronger obstacles require higher tool tiers."]
@@ -3365,6 +3484,7 @@ func draw_menu() -> void:
 					var price: int=TOOL_PRICES[k][tier-1]
 					rows.append({"text":title_text+" | Upgrade %d G" % price,"id":TOOL_UPGRADE_BASE+k,"ok":gold>=price})
 				else: rows.append({"text":title_text+" | MAX","id":TOOL_UPGRADE_BASE+k,"ok":false})
+			rows.append({"text":"Milk Pail | Owned" if milk_pail else "Buy Milk Pail | 150 G","id":1333,"ok":not milk_pail and gold>=150})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		CELLAR_MENU:
 			details=["Stored %d / %d items" % [cellar_total(),CELLAR_CAP],"Stored produce is protected from sales and animal feeding.","Choose quantity to store or take."]
@@ -3432,6 +3552,10 @@ func draw_menu() -> void:
 			elif reserved_places()>=coop_capacity(): details.append("Poultry locked: coop is full.")
 			if not pen_built: details.append("Pigs locked: build a pig enclosure.")
 			elif pig_reserved_places()>=pig_capacity(): details.append("Pigs locked: enclosure is full.")
+			if cow_level==0: details.append("Cattle locked: build a cowshed.")
+			elif cow_reserved_places()>=cow_capacity(): details.append("Cattle locked: cowshed is full.")
+			for k in range(4):
+				rows.insert(rows.size()-1,{"text":"%s | %d G" % [ORDER_NAMES[15+k],ORDER_PRICES[15+k]],"id":1320+k,"ok":can_order_cow(k)})
 		SELL_MENU:
 			details=["Select a bird type to sell."]
 			rows=[{"text":"Hens (%d)" % hens,"id":47,"ok":hens>0},{"text":"Chicks (%d)" % chick_ages.size(),"id":48,"ok":not chick_ages.is_empty()},{"text":"Roosters (%d)" % rooster_count,"id":49,"ok":rooster_count>0},{"text":"Back to coop","id":84,"ok":true}]
@@ -3457,7 +3581,16 @@ func draw_menu() -> void:
 			var kind := bird_kind()
 			var i := bird_index()
 			var record := bird_record(kind,i)
-			if not record.is_empty() and kind==3:
+			if not record.is_empty() and kind==COW_KIND:
+				var adult := LivestockRules.adult("cow",record)
+				details=["%s | %s" % [("Bull" if bool(record.male) else "Cow") if adult else "Calf","Male" if bool(record.male) else "Female"],"Trust: %d/10" % int(record.trust),care_line(kind,i),"Growth: %d/8 cared days" % int(record.growth),"Sale price: %d G" % LivestockRules.sale_price("cow",record)]
+				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)},{"text":"Rename","id":73,"ok":true},{"text":"Cancel sale" if bool(record.get("for_sale",false)) else "Sell","id":1338,"ok":not merchant_pending and int(record.pregnancy)==0}]
+				if adult and not bool(record.male):
+					details.append("Pregnancy: %d days | Recovery: %d days" % [int(record.pregnancy),int(record.recovery)])
+					details.append("Milk ready: %d | %s" % [int(record.milk_ready),"Pail owned" if milk_pail else "Buy Milk Pail in Tools"])
+					rows.append({"text":"Collect Milk (%d)" % int(record.milk_ready),"id":1334,"ok":milk_pail and not animal_is_sick(record) and int(record.milk_ready)>0 and bag_room("milk")>0})
+					rows.append({"text":"Breed","id":1337,"ok":cow_breed_ready(i)})
+			elif not record.is_empty() and kind==3:
 				details=["%s | %s" % [("Boar" if bool(record.male) else "Sow") if int(record.growth)>=PIG_GROWTH else "Piglet","Male" if bool(record.male) else "Female"],"Age: %d days" % int(record.age),"Trust: %d/10" % int(record.trust),"Fed: %s | Water: %s" % ["Yes" if bool(record.fed) else "No","Yes" if pig_watered else "No"],"Petted today: %s" % ("Yes" if bool(record.petted) else "No"),"Growth: %d/%d cared days" % [mini(PIG_GROWTH,int(record.growth)),PIG_GROWTH]]
 				if int(record.growth)>=PIG_GROWTH:
 					details[5]="Sale: %d gold" % pig_sale_price(i) if not bool(record.protected) else "Part of the family"
@@ -3727,7 +3860,10 @@ func _draw() -> void:
 		var pig_at: Vector2=scene_3d.grid_to_screen(pig_pen_position())
 		if pig_at.x>0 and pig_at.x<screen.x and pig_at.y>75*ui and pig_at.y<screen.y-150*ui:
 			draw_station_tag("",pig_at,"pen" if pen_built else "starter_pen")
-		for kind in range(4):
+		if cow_level>0:
+			var at: Vector2=scene_3d.grid_to_screen(COW_LEDGER_AT)
+			if at.x>0 and at.x<screen.x and at.y>75*ui and at.y<screen.y-150*ui: draw_station_tag("",at,"cow")
+		for kind in range(5):
 			var records := animal_records(kind)
 			for k in range(records.size()):
 				var sick := animal_is_sick(records[k])
@@ -3754,6 +3890,7 @@ func _draw() -> void:
 			elif pet_kind==1 and pet_fx<scene_3d.chicks.size(): pet_bird=scene_3d.chicks[pet_fx]
 			elif pet_kind==2 and pet_fx<scene_3d.rooster_models.size(): pet_bird=scene_3d.rooster_models[pet_fx].root
 			elif pet_kind==3 and pet_fx<scene_3d.pigs.size(): pet_bird=scene_3d.pigs[pet_fx].root
+			elif pet_kind==COW_KIND: pet_bird=scene_3d.animal_node(COW_KIND,pet_fx)
 		if is_instance_valid(pet_bird):
 			var at: Vector2=scene_3d.grid_to_screen(Vector2(pet_bird.position.x,pet_bird.position.z))
 			var center := at-Vector2(0,40+(2-(pet_until-clock))*14)*ui
@@ -3783,3 +3920,171 @@ func _draw() -> void:
 	draw_string(font,view_rect.position+Vector2(32,27)*ui,CAMERA_NAMES[camera_mode],HORIZONTAL_ALIGNMENT_LEFT,70*ui,int(13*ui),COZY_INK)
 	if menu>=0:
 		draw_menu()
+
+# Cattle use shared livestock rules and the same gold, feed, manure, care and merchant systems.
+func cow_capacity() -> int:
+	return 0 if cow_level==0 else int(LivestockRules.SPECIES.cow.capacity[cow_level-1])
+
+func cow_pending() -> int:
+	return ordered_female_calves+ordered_male_calves+ordered_cows+ordered_bulls
+
+func cow_reserved_places() -> int:
+	return LivestockRules.reserved_places(cow_data,cow_pending())
+
+func cow_sick_count() -> int:
+	var total := 0
+	for cow in cow_data:
+		if animal_is_sick(cow): total+=1
+	return total
+
+func cow_type(cow: Dictionary) -> String:
+	return ("Bull" if bool(cow.male) else "Cow") if LivestockRules.adult("cow",cow) else "Calf"
+
+func new_cow(male: bool,adult: bool) -> Dictionary:
+	var record := new_bird("Bull" if male and adult else ("Cow" if adult else "Calf"),8 if adult else 0)
+	record.merge({"male":male,"growth":8 if adult else 0,"fed":false,"pregnancy":0,"litter":0,"recovery":0,"milk_ready":0,"feed_credit":0},true)
+	return record
+
+func can_order_cow(kind: int) -> bool:
+	return kind>=0 and kind<4 and not merchant_pending and cow_reserved_places()<cow_capacity() and gold>=int(ORDER_PRICES[15+kind])
+
+func order_cow(kind: int) -> void:
+	if not can_order_cow(kind):
+		notice="Build a cowshed, reserve space and check gold."
+		return
+	gold-=int(ORDER_PRICES[15+kind])
+	var key: String=["ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls"][kind]
+	set(key,int(get(key))+1)
+	notice="Cattle ordered. Arrives tomorrow."
+
+func deliver_cows() -> void:
+	for kind in range(4):
+		var key: String=["ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls"][kind]
+		for i in range(int(get(key))): cow_data.append(new_cow(kind%2==1,kind>=2))
+		set(key,0)
+	feed_cows_from_reserve()
+
+func cow_hungry_portions() -> int:
+	var total := 0
+	for cow in cow_data:
+		if not bool(cow.fed): total+=LivestockRules.ration("cow",cow)
+	return total
+
+func cow_feeder_capacity() -> int:
+	return cow_capacity()*4 if cow_feeder_level==1 else int(COW_FEED_CAPS[cow_feeder_level-1])
+
+func cow_refill_amount() -> int:
+	var room := maxi(0,cow_feeder_capacity()-cow_feed_reserve)
+	if cow_feeder_level==1: room=mini(room,maxi(0,cow_hungry_portions()-cow_feed_reserve))
+	return mini(room,feed)
+
+func feed_cows_from_reserve() -> void:
+	for cow in cow_data:
+		if bool(cow.fed): continue
+		var ration := LivestockRules.ration("cow",cow)
+		if cow_feed_reserve<ration: continue
+		cow_feed_reserve-=ration
+		cow.fed=true
+		cow.feed_credit=0
+
+func cow_refill() -> void:
+	var count := cow_refill_amount()
+	feed-=count
+	cow_feed_reserve+=count
+	feed_cows_from_reserve()
+	notice="Added %d feed portions." % count
+
+func cow_breed_ready(index: int) -> bool:
+	if index<0 or index>=cow_data.size() or cow_reserved_places()>=cow_capacity(): return false
+	var cow: Dictionary=cow_data[index]
+	if bool(cow.male) or not LivestockRules.adult("cow",cow) or animal_is_sick(cow) or not bool(cow.fed) or bool(cow.get("for_sale",false)) or int(cow.pregnancy)>0 or int(cow.recovery)>0: return false
+	for bull in cow_data:
+		if bool(bull.male) and LivestockRules.adult("cow",bull) and bool(bull.fed) and not animal_is_sick(bull) and not bool(bull.get("for_sale",false)): return true
+	return false
+
+func breed_cow(index: int) -> void:
+	if not cow_breed_ready(index):
+		notice="Need a fed healthy adult cow and bull, recovery and a free place."
+		return
+	var cow: Dictionary=cow_data[index]
+	cow.pregnancy=10
+	cow.litter=1
+	cow.fed=false
+	cow.feed_credit=2
+	feed_cows_from_reserve()
+	notice="%s is expecting a calf." % cow.name
+
+func update_cows_at_dawn() -> void:
+	cow_news=""
+	feed_cows_from_reserve()
+	if cow_feeder_level==1:
+		return_feed(cow_feed_reserve)
+		cow_feed_reserve=0
+	var babies: Array[Dictionary]=[]
+	for cow in cow_data:
+		var cared := LivestockRules.cared_today(bool(cow.fed),cow_watered)
+		var was_sick := animal_is_sick(cow)
+		cow.milk_ready=0
+		if LivestockRules.production_allowed("cow",cow,cow_watered):
+			cow_manure_ready+=2
+			if not bool(cow.male): cow.milk_ready=LivestockRules.yield_for_trust(int(cow.trust))
+		var grown := LivestockRules.adult("cow",cow)
+		daily_bird_update(cow,cared)
+		cow.growth=LivestockRules.growth_after_day("cow",cow,cared)
+		if not grown and LivestockRules.adult("cow",cow):
+			if not bool(cow.custom_name): cow.name="%s %d" % [cow_type(cow),int(cow.id)]
+			cow_news="%s grew up!" % cow.name
+		advance_health(cow,int(cow.pregnancy)>0)
+		if animal_is_sick(cow): cow.milk_ready=0
+		elif was_sick: cow_news="%s recovered." % cow.name
+		if int(cow.recovery)>0: cow.recovery=int(cow.recovery)-1
+		if int(cow.pregnancy)>0 and bool(cow.fed):
+			cow.pregnancy=int(cow.pregnancy)-1
+			if int(cow.pregnancy)==0:
+				babies.append(new_cow(randf()<.5,false))
+				cow.litter=0
+				cow.recovery=5
+				cow_news="A calf was born!"
+		cow.fed=false
+		cow.feed_credit=0
+	cow_data.append_array(babies)
+	cow_watered=false
+
+func collect_cow_milk(index: int) -> void:
+	if index<0 or index>=cow_data.size(): return
+	if not milk_pail:
+		notice="Buy a Milk Pail in Tools first."
+		return
+	var cow: Dictionary=cow_data[index]
+	if animal_is_sick(cow) or bool(cow.male) or not LivestockRules.adult("cow",cow): return
+	var count := mini(int(cow.milk_ready),bag_room("milk"))
+	milk+=count
+	cow.milk_ready=int(cow.milk_ready)-count
+	notice="Collected %d milk." % count
+
+func cow_menu_action(action: int) -> void:
+	if action in [1310,1311] and menu in [BUILD_MENU,COW_LEDGER]: begin_build(action-1300)
+	elif action>=1320 and action<=1323 and menu==ORDER_BIRDS: order_cow(action-1320)
+	elif action==1324 and menu==ORDER_SUPPLIES_MENU: order_medicine(COW_KIND)
+	elif action==1330 and menu==COW_LEDGER: cow_refill()
+	elif action==1331 and menu==COW_LEDGER:
+		cow_watered=true
+		notice="Water trough filled."
+	elif action==1332 and menu==COW_LEDGER:
+		var count := mini(cow_manure_ready,bag_room("manure"))
+		manure+=count
+		cow_manure_ready-=count
+	elif action==1333 and menu==TOOLS_MENU and not milk_pail and gold>=150:
+		gold-=150
+		milk_pail=true
+		notice="Milk Pail purchased."
+	elif action==1334 and bird_kind()==COW_KIND: collect_cow_milk(bird_index())
+	elif action==1335 and menu==SHIP_ADD_MENU and not merchant_pending:
+		var count := sale_amount(milk)
+		milk-=count
+		shipping_milk+=count
+	elif action==1336 and menu==SHIP_REMOVE_MENU: withdraw_shipment(8,quantity)
+	elif action==1337 and bird_kind()==COW_KIND: breed_cow(bird_index())
+	elif action==1338 and bird_kind()==COW_KIND: toggle_animal_sale(COW_KIND,bird_index())
+	elif action>=1350 and action<1362 and menu==COW_LEDGER and action-1350<cow_data.size(): open_menu(COW_MENU_BASE+action-1350)
+	save_progress()
