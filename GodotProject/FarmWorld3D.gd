@@ -160,6 +160,7 @@ var delivery_groups: Array[Node3D]=[]
 var shipment_groups: Array[Node3D]=[]
 var construction_sites: Dictionary={}
 var cow_models: Dictionary={}
+var sheep_models: Dictionary={}
 var merchant_cart: Node3D
 var merchant_wave_arm: Node3D
 var merchant_wheels: Array[Node3D]=[]
@@ -351,6 +352,7 @@ func setup(owner_node: Node) -> void:
 	if farm.mill_built: build_grain_mill()
 	build_pig_pen()
 	if int(farm.cow_level)>0: build_cowshed()
+	if int(farm.sheep_level)>0: build_sheep_barn()
 	if farm.coop_built: ball(self,Vector3(7.5,.015,10.45),Vector3(.94,.025,.69),"#c8af83")
 	# No tall vegetation in or in front of the chicken yard.
 	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2),Vector2(.35,5.1)]:
@@ -843,6 +845,10 @@ func animal_node(kind: int,index: int) -> Node3D:
 			if index<farm.cow_data.size():
 				var id: int=farm.cow_data[index].id
 				if cow_models.has(id): return cow_models[id].root
+		5:
+			if index<farm.sheep_data.size():
+				var id: int=farm.sheep_data[index].id
+				if sheep_models.has(id): return sheep_models[id].root
 	return null
 
 func pig_trough_position(kind: int) -> Vector2:
@@ -1309,8 +1315,8 @@ func update_merchant() -> void:
 		wheel.rotation.x=distance/.27
 
 func update_trade_displays() -> void:
-	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)+int(farm.delivered_cow_medicine)]
-	var shipments := [int(farm.shipping_carrots),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour)+int(farm.shipping_milk),int(farm.shipping_truffles)]
+	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)+int(farm.delivered_cow_medicine)+int(farm.delivered_sheep_medicine)]
+	var shipments := [int(farm.shipping_carrots),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour)+int(farm.shipping_milk)+int(farm.shipping_wool),int(farm.shipping_truffles)]
 	delivery_display.visible=deliveries[0]+deliveries[1]+deliveries[2]>0
 	delivery_flag.rotation.z=0 if delivery_display.visible else -PI*.5
 	shipment_display.visible=shipments[0]+shipments[1]+shipments[2]+shipments[3]>0
@@ -2325,6 +2331,7 @@ func construction_position(kind: int) -> Vector3:
 		8: return pig_feed_at+Vector3(-.4,0,-.8)
 		9: return Vector3(farm.CELLAR_POSITION.x,0,farm.CELLAR_POSITION.y-1.10)
 		10,11: return Vector3(farm.COW_SITE.x-2,0,farm.COW_SITE.y-2)
+		12,13: return Vector3(farm.SHEEP_SITE.x-2,0,farm.SHEEP_SITE.y-2)
 	return Vector3.ZERO
 
 func build_dwarf(parent: Node3D,index: int) -> Dictionary:
@@ -2506,6 +2513,7 @@ func update_scene(delta: float) -> void:
 			update_natural_bird(chicks[i],1,i,delta)
 	update_pigs(delta)
 	update_cow_models(delta)
+	update_sheep_models(delta)
 	# Gentle morning light, then normal daylight and cosmetic dusk.
 	var morning := smoothstep(0.0,25.0,float(farm.day_elapsed))
 	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
@@ -2684,3 +2692,110 @@ func update_cow_models(delta: float) -> void:
 			root.hide()
 			root.queue_free()
 			cow_models.erase(id)
+
+func build_sheep_barn() -> void:
+	var at: Vector2=farm.SHEEP_SITE
+	var barn := group(self,Vector3(at.x,0,at.y))
+	barn.name="SheepBarn"
+	var width := 6.4+float(farm.sheep_level-1)*1.0
+	box(barn,Vector3(0,.035,0),Vector3(width,.07,6.6),"#b9a778")
+	box(barn,Vector3(0,.83,-2.15),Vector3(width-.3,1.66,1.9),"#bb9469")
+	box(barn,Vector3(0,.8,-1.17),Vector3(width-.45,1.55,.14),"#8c6544")
+	for x in [-1.6,1.6]:
+		box(barn,Vector3(x,.75,-1.06),Vector3(.8,1.15,.12),"#533f2e")
+	box(barn,Vector3(0,1.93,-2.15),Vector3(width+.1,.30,2.38),"#8b744f")
+	for k in range(8):
+		var x := -width*.5+float(k)*width/7.0
+		if absf(x)<.8: continue
+		rod(barn,Vector3(x,0,3.2),Vector3(x,.75,3.2),.075,"#89613f")
+	for side in [-1,1]:
+		var x := float(side)*width*.5
+		for k in range(5):
+			var z := -3.2+float(k)*1.6
+			rod(barn,Vector3(x,0,z),Vector3(x,.72,z),.075,"#89613f")
+		for height in [.25,.60]:
+			rod(barn,Vector3(x,height,-3.2),Vector3(x,height,3.2),.05,"#a77e51")
+			rod(barn,Vector3(x,height,3.2),Vector3(float(side)*.8,height,3.2),.05,"#a77e51")
+		obstacle_box(at+Vector2(x,0),Vector2(.10,3.2))
+		obstacle_box(at+Vector2(float(side)*(width*.25+.4),3.2),Vector2(width*.25-.4,.10))
+	obstacle_box(at+Vector2(0,-2.15),Vector2(width*.5,1.05))
+	management_ledger(self,Vector3(farm.SHEEP_LEDGER_AT.x,0,farm.SHEEP_LEDGER_AT.y),true)
+	box(barn,Vector3(-width*.5+.65,.23,1.9),Vector3(.9,.42,1.0),"#9c7248")
+	box(barn,Vector3(width*.5-.65,.23,1.9),Vector3(.9,.42,1.0),"#8c8f89")
+	lantern(barn,Vector3(0,1.38,-1.05))
+
+func build_sheep_model(record: Dictionary) -> Dictionary:
+	var root := group(self)
+	root.name="Sheep%d" % int(record.id)
+	var body := group(root)
+	ball(body,Vector3(0,.66,0),Vector3(.65,.63,1.05),"#c3b39a")
+	var fleece := group(body,Vector3(0,.72,0))
+	for x in [-.24,0.0,.24]:
+		for z in [-.36,0.0,.36]:
+			ball(fleece,Vector3(x,.08,z),Vector3(.48,.52,.52),"#efe4cf" if x==0.0 else "#ded0b7")
+	ball(fleece,Vector3(0,.29,0),Vector3(.70,.40,.96),"#f3ead7")
+	var legs: Array[Node3D]=[]
+	for x in [-.23,.23]:
+		for z in [-.34,.34]:
+			var leg := group(body,Vector3(x,.45,z))
+			rod(leg,Vector3.ZERO,Vector3(0,-.35,0),.057,"#a9947a")
+			box(leg,Vector3(0,-.38,.02),Vector3(.15,.10,.17),"#52473b")
+			legs.append(leg)
+	var head := group(body,Vector3(0,.85,.53))
+	ball(head,Vector3.ZERO,Vector3(.43,.48,.42),"#9c8970")
+	ball(head,Vector3(0,.18,-.03),Vector3(.43,.26,.38),"#ede1c9")
+	ball(head,Vector3(0,-.12,.16),Vector3(.34,.24,.25),"#ae9a80")
+	for side in [-1,1]:
+		var s := float(side)
+		ball(head,Vector3(s*.23,.08,0),Vector3(.29,.11,.14),"#aa9478")
+		ball(head,Vector3(s*.16,.04,.16),Vector3(.08,.09,.04),"#342d26")
+		if bool(record.male):
+			var previous := Vector3(s*.16,.19,-.03)
+			for k in range(1,9):
+				var angle := float(k)*TAU/9.0
+				var radius := .18*(1.0-float(k)*.065)
+				var point := Vector3(s*(.29+radius*sin(angle)),.18+radius*cos(angle),-.03)
+				rod(head,previous,point,.045,"#b29160")
+				previous=point
+	var tail := ball(body,Vector3(0,.60,-.54),Vector3(.19,.21,.23),"#ded0b7")
+	return {"root":root,"body":body,"legs":legs,"head":head,"fleece":fleece,"tail":tail}
+
+func update_sheep_models(delta: float) -> void:
+	var active := {}
+	for i in range(farm.sheep_data.size()):
+		var record: Dictionary=farm.sheep_data[i]
+		var id: int=record.id
+		active[id]=true
+		var at: Vector2=farm.SHEEP_SITE
+		var center := Vector3(at.x,0,at.y)
+		if not sheep_models.has(id):
+			sheep_models[id]=build_sheep_model(record)
+			var new_root: Node3D=sheep_models[id].root
+			new_root.position=center+Vector3(-1.9+float(i%5)*.8,0,-.2+float(i/5)*.65)
+		var model: Dictionary=sheep_models[id]
+		var root: Node3D=model.root
+		var grown: bool=int(record.growth)>=6
+		root.scale=Vector3.ONE*lerpf(.52,1.0,float(record.growth)/6.0)*(1.08 if grown and bool(record.male) else 1.0)
+		var stage: int=int(record.wool_days)
+		model.fleece.visible=stage>0
+		model.fleece.scale=Vector3.ONE*[.40,.63,.82,1.0][stage]
+		var phase := float(farm.clock)*.42+float(id)*2.399
+		var target := center+Vector3(cos(phase)*2.2,0,1.15+sin(phase)*1.5)
+		if is_called(5,i):
+			var call: Vector2=farm.call_target
+			target=Vector3(clampf(call.x,at.x-2.4,at.x+2.4),0,clampf(call.y,at.y-.8,at.y+3.0))
+		var motion := target-root.position
+		var moving := motion.length()>.12 and float(farm.day_elapsed)<float(farm.EVENING_AT)
+		if moving:
+			root.position=root.position.move_toward(target,delta*(.32 if bool(record.get("sick",false)) else .72))
+			root.rotation.y=lerp_angle(root.rotation.y,atan2(motion.x,motion.z),minf(1.0,delta*4.0))
+		for j in range(4):
+			model.legs[j].rotation.x=sin(float(farm.clock)*7.0+float(j%2)*PI)*.24 if moving else 0.0
+		model.head.rotation.x=.15*sin(phase*2.0)
+		model.tail.rotation.z=.20*sin(float(farm.clock)*3.0+float(id))
+	for id in sheep_models.keys():
+		if not active.has(id):
+			var root: Node3D=sheep_models[id].root
+			root.hide()
+			root.queue_free()
+			sheep_models.erase(id)

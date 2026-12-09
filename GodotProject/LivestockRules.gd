@@ -1,6 +1,6 @@
 extends RefCounted
 # Shared, deterministic mammal rules. The farm owns stock, transactions and save data.
-# Cow and sheep definitions are staged; no purchase/build action is enabled until their release.
+# Cow and sheep share these rules with the pig system.
 const SPECIES := {
 	"pig":{"growth":6,"gestation":5,"recovery":3,"young_ration":1,"adult_ration":2,"pregnant_ration":4,"young_buy":30,"female_buy":120,"male_buy":120,"young_sell":18,"female_sell":75,"male_sell":75,"manure":1,"medicine_price":30,"capacity":[4,8,12,20]},
 	"cow":{"growth":8,"gestation":10,"recovery":5,"young_ration":1,"adult_ration":2,"pregnant_ration":4,"young_buy":250,"female_buy":500,"male_buy":450,"young_sell":150,"female_sell":350,"male_sell":300,"manure":2,"medicine_price":50,"capacity":[4,8,12],"build_prices":[1500,2500,4000],"build_days":[3,4,5],"birth_reserve":1,"product":"milk","product_price":20,"tool_price":150,"site":Vector2(20,12)},

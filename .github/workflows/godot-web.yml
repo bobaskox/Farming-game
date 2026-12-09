@@ -1431,6 +1431,65 @@ jobs:
               advance_day(cow_farm)
               check(cow_farm.cash_due==360 and cow_farm.cow_data.size()==2 and cow_farm.shipping_milk==0,"Merchant settles milk and bull once")
               cow_farm.queue_free()
+              await process_frame
+              var sheep_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(sheep_farm)
+              sheep_farm.start_new_session()
+              sheep_farm.gold=6000
+              check(not sheep_farm.can_order_sheep(2),"Sheep require barn")
+              sheep_farm.begin_build(12)
+              check(sheep_farm.gold==5000,"Barn price")
+              for i in range(4): advance_day(sheep_farm)
+              check(sheep_farm.sheep_capacity()==6,"Barn full working days")
+              sheep_farm.order_sheep(2)
+              sheep_farm.order_sheep(3)
+              advance_day(sheep_farm)
+              check(sheep_farm.sheep_data.size()==2 and sheep_farm.sheep_data[0].wool_days==3 and sheep_farm.sheep_data[1].wool_days==3,"Adult sheep and ram arrive with fleece")
+              sheep_farm.shear_sheep(0)
+              check(sheep_farm.wool==0,"Shears required")
+              sheep_farm.open_menu(sheep_farm.TOOLS_MENU)
+              sheep_farm.menu_action(1433)
+              sheep_farm.shear_sheep(0)
+              sheep_farm.shear_sheep(0)
+              check(sheep_farm.wool==1 and sheep_farm.sheep_data[0].wool_days==0,"Shear once")
+              for i in range(3):
+                  sheep_farm.feed=10
+                  sheep_farm.sheep_refill()
+                  sheep_farm.sheep_watered=true
+                  advance_day(sheep_farm)
+                  check(sheep_farm.sheep_data[0].wool_days==i+1,"Fleece grows with daily care")
+              sheep_farm.sheep_data[0].trust=10
+              sheep_farm.advance_health(sheep_farm.sheep_data[0],false,0.0)
+              sheep_farm.shear_sheep(0)
+              check(sheep_farm.wool==1 and sheep_farm.sheep_data[0].wool_days==3,"Sick sheep cannot be shorn")
+              sheep_farm.sheep_medicine=1
+              check(sheep_farm.treat_animal(5,0),"Species treatment")
+              for i in range(2): advance_day(sheep_farm)
+              sheep_farm.sheep_data[0].trust=10
+              sheep_farm.shear_sheep(0)
+              check(sheep_farm.wool==4,"Full trust yields three wool")
+              sheep_farm.feed=10
+              sheep_farm.sheep_refill()
+              sheep_farm.sheep_watered=true
+              sheep_farm.breed_sheep(0)
+              check(sheep_farm.sheep_data[0].pregnancy==8 and sheep_farm.sheep_data[0].litter in [1,2],"Pregnancy and litter reserved")
+              sheep_farm.sheep_data[0].litter=2
+              sheep_farm.sheep_data[0].pregnancy=1
+              sheep_farm.sheep_refill()
+              var sheep_save: Dictionary=sheep_farm.snapshot_state()
+              check(sheep_farm.validate_state(sheep_save) and sheep_farm.restore_state(sheep_save),"Sheep save roundtrip")
+              advance_day(sheep_farm)
+              check(sheep_farm.sheep_data.size()==4 and sheep_farm.sheep_data[0].recovery==3,"Twins and recovery")
+              sheep_farm.scene_3d.update_scene(.05)
+              check(is_instance_valid(sheep_farm.scene_3d.animal_node(5,0)),"Sheep scene model")
+              sheep_farm.open_menu(sheep_farm.SHIP_ADD_MENU)
+              sheep_farm.quantity_all=true
+              sheep_farm.menu_action(1435)
+              sheep_farm.toggle_animal_sale(5,1)
+              check(sheep_farm.shipment_value()==120 and sheep_farm.animal_sale_value()==180,"Wool and ram sale")
+              advance_day(sheep_farm)
+              check(sheep_farm.cash_due==300 and sheep_farm.sheep_data.size()==3,"Merchant settles sheep and wool")
+              sheep_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
