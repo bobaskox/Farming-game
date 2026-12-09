@@ -315,7 +315,7 @@ func setup(owner_node: Node) -> void:
 	environment.background_color=Color("#b4dce7")
 	environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color=Color("#fff1df")
-	environment.ambient_light_energy=.78
+	environment.ambient_light_energy=.50
 	env.environment=environment
 	farm_environment=environment
 	add_child(env)
@@ -324,7 +324,7 @@ func setup(owner_node: Node) -> void:
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-52,-42,0)
 	sun.light_color=Color("#fff1d2")
-	sun.light_energy=1.12
+	sun.light_energy=.72
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=36
 	sun.shadow_bias=.065
@@ -2358,11 +2358,12 @@ func update_scene(delta: float) -> void:
 		if not care_owns(1,i):
 			update_natural_bird(chicks[i],1,i,delta)
 	update_pigs(delta)
-	# Cosmetic dusk, without a deadline or automatic day advancement.
+	# Gentle morning light, then normal daylight and cosmetic dusk.
+	var morning := smoothstep(0.0,25.0,float(farm.day_elapsed))
 	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
-	daylight.light_energy=lerpf(1.12,.16,dusk)
+	daylight.light_energy=lerpf(lerpf(.72,1.12,morning),.16,dusk)
 	daylight.light_color=Color("#fff1d2").lerp(Color("#9eb6e9"),dusk)
-	farm_environment.ambient_light_energy=lerpf(.78,.44,dusk)
+	farm_environment.ambient_light_energy=lerpf(lerpf(.50,.78,morning),.44,dusk)
 	farm_environment.ambient_light_color=Color("#fff1df").lerp(Color("#abc2ee"),dusk)
 	farm_environment.background_color=Color("#b4dce7").lerp(Color("#354d75"),dusk)
 	if is_instance_valid(window_material):
