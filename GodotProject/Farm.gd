@@ -1552,7 +1552,7 @@ func use_nearby() -> void:
 
 func open_menu(index: int) -> void:
 	if index==ORDER_BIRDS: order_animal_group=-1
-	if index in [3,PIG_PEN_MENU]: husbandry_tab=0
+	if index in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER]: husbandry_tab=0
 	menu_content_page=0
 	menu_content_pages=1
 	use_finger=NO_USE_FINGER
@@ -1742,6 +1742,7 @@ func order_pig(male: bool=false,adult: bool=false) -> void:
 	elif male: ordered_male_piglets+=1
 	else: ordered_pigs+=1
 	notice="Pig ordered. Arrives tomorrow."
+	save_progress()
 
 func purchased_pig(male: bool,adult: bool) -> Dictionary:
 	var pig := new_pig()
@@ -2122,6 +2123,7 @@ func order_medicine(kind: int) -> void:
 	gold-=count*price
 	set(key,int(get(key))+count)
 	notice="Ordered %d medicine. Arrives tomorrow." % count
+	save_progress()
 
 func care_line(kind: int,index: int) -> String:
 	var record := bird_record(kind,index)
@@ -2564,6 +2566,7 @@ func order_produce(kind: int) -> void:
 	if kind==0: ordered_carrots+=count
 	else: ordered_wheat+=count
 	notice="Ordered %d produce. Arrives tomorrow." % count
+	save_progress()
 
 func pending_order_counts() -> Array[int]:
 	return [ordered_seeds,ordered_wheat_seeds,ordered_feed,ordered_hens,ordered_chicks,ordered_roosters,ordered_pigs,ordered_male_chicks,ordered_male_piglets,ordered_sows,ordered_boars,ordered_pig_medicine,ordered_poultry_medicine,ordered_carrots,ordered_wheat,ordered_female_calves,ordered_male_calves,ordered_cows,ordered_bulls,ordered_cow_medicine,ordered_female_lambs,ordered_male_lambs,ordered_ewes,ordered_rams,ordered_sheep_medicine]
@@ -2609,6 +2612,7 @@ func cancel_order(kind: int,amount: int) -> void:
 	var refund := count*int(ORDER_PRICES[kind])
 	gold+=refund
 	notice="Cancelled %d | Refunded %d gold." % [count,refund]
+	save_progress()
 
 func shipment_value() -> int:
 	return shipping_carrots*5+shipping_wheat*WHEAT_PRICE+egg_value(egg_shipping)+shipping_truffles*TRUFFLE_PRICE+shipping_flour*FLOUR_PRICE+shipping_milk*20+shipping_wool*30
@@ -2650,6 +2654,7 @@ func withdraw_shipment(kind: int,amount: int) -> void:
 			eggs+=count
 		_: return
 	notice="Returned %d products to your bag." % count
+	save_progress()
 
 func build_quote(kind: int) -> Vector2i:
 	match kind:
@@ -2858,6 +2863,16 @@ func menu_action(action: int) -> void:
 		if menu==RESOURCE_CHEST_MENU: resource_chest_move((action-1510)%8,action<1518)
 		queue_redraw()
 		return
+	if action>=1540 and action<1578:
+		var kind := COW_KIND if action<1560 else SHEEP_KIND
+		var index := action-(1540 if kind==COW_KIND else 1560)
+		if menu==(COW_LEDGER if kind==COW_KIND else SHEEP_LEDGER) and husbandry_tab==PET_LIST_TAB:
+			var record := bird_record(kind,index)
+			if not record.is_empty() and not bool(record.petted): call_animal(kind,index)
+		return
+	if action==1580 and bird_kind() in [COW_KIND,SHEEP_KIND]:
+		open_menu(COW_LEDGER if bird_kind()==COW_KIND else SHEEP_LEDGER)
+		return
 	if action>=1530 and action<=1534:
 		if menu==ORDER_BIRDS:
 			order_animal_group=action-1530 if action<1534 else -1
@@ -2940,7 +2955,7 @@ func menu_action(action: int) -> void:
 		pantry_move((action-780)%4,action<784)
 		return
 	if action==PET_CALL_NEXT:
-		if menu in [3,PIG_PEN_MENU] and husbandry_tab==PET_LIST_TAB: call_next_animal(menu)
+		if menu in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER] and husbandry_tab==PET_LIST_TAB: call_next_animal(menu)
 		return
 	if action>=PET_CALL_BASE and action<PET_CALL_BASE+256:
 		if menu not in [3,PIG_PEN_MENU] or husbandry_tab!=PET_LIST_TAB: return
@@ -3359,6 +3374,8 @@ func rounded_panel(rect: Rect2,fill: Color,border: Color,radius: int=10,thicknes
 
 func menu_action_icon(action: int) -> String:
 	if action==1500: return "crate"
+	if action>=1540 and action<1578: return "call"
+	if action==1580: return "back"
 	if action>=1510 and action<1526: return RESOURCE_ICONS[(action-1510)%8]
 	if action>=1530 and action<=1534: return ["hen","pig","cow","sheep","back"][action-1530]
 	if action in [1420,1421,1422,1423,1437,1438] or action>=1450 and action<1468: return "sheep"
@@ -3892,6 +3909,7 @@ func draw_menu() -> void:
 				var medicine := medicine_key(bird_kind())
 				if int(record.get("treatment_days",0))==0: rows.append({"text":"Give medicine (%d available)" % int(get(medicine)),"id":811,"ok":int(get(medicine))>0})
 			rows.append({"text":"Call to me","id":161,"ok":true})
+			if bird_kind() in [COW_KIND,SHEEP_KIND]: rows.append({"text":"Back to barn","id":1580,"ok":true})
 	# Persistent husbandry tabs reduce long lists while retaining existing actions.
 	if menu in [0,1,ORDER_PRODUCE_MENU,ORDER_SEEDS_MENU,ORDER_SUPPLIES_MENU,ORDER_BIRDS,ORDER_DELIVERIES_MENU,ORDER_SUMMARY_MENU,ORDER_CANCEL_MENU,SHIP_SUMMARY_MENU,SHIP_ADD_MENU,SHIP_REMOVE_MENU,SHIP_EGGS_MENU,SHIP_REMOVE_EGGS_MENU] and merchant_pending:
 		details.push_front("Merchant on the way. New trade unlocks on arrival.")
@@ -3902,7 +3920,7 @@ func draw_menu() -> void:
 		var site := 2 if menu in [PIG_PEN_MENU,PIG_FEED_MENU] else 1
 		for job in construction_jobs:
 			if construction_site(int(job.kind))==site: details.append("%s | %s" % [BUILD_NAMES[int(job.kind)],build_status(job)])
-	if menu in [3,PIG_PEN_MENU] and husbandry_tab==PET_LIST_TAB:
+	if menu in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER] and husbandry_tab==PET_LIST_TAB:
 		var remaining := petting_entries(menu,false)
 		var completed := petting_entries(menu,true)
 		var total := remaining.size()+completed.size()
@@ -3912,7 +3930,7 @@ func draw_menu() -> void:
 		rows.append({"text":"Not petted (%d)" % remaining.size(),"id":-10,"ok":false,"section":true})
 		for entry in remaining:
 			var record := bird_record(entry.x,entry.y)
-			rows.append({"text":"%s | %s" % [record.name,care_line(entry.x,entry.y)],"id":PET_CALL_BASE+entry.x*64+entry.y,"ok":true})
+			rows.append({"text":"%s | %s" % [record.name,care_line(entry.x,entry.y)],"id":1540+(entry.x-4)*20+entry.y if entry.x>=4 else PET_CALL_BASE+entry.x*64+entry.y,"ok":true})
 		rows.append({"text":"Already petted (%d)" % completed.size(),"id":-11,"ok":false,"section":true})
 		for entry in completed:
 			var record := bird_record(entry.x,entry.y)
@@ -3927,7 +3945,32 @@ func draw_menu() -> void:
 		for row in rows:
 			if int(row.id) in [care_ids,animal_ids,product_ids][husbandry_tab]: filtered.append(row)
 		rows=filtered
-	if menu in [3,PIG_PEN_MENU]:
+	elif menu in [COW_LEDGER,SHEEP_LEDGER]:
+		var is_cow := menu==COW_LEDGER
+		var records := animal_records(COW_KIND if is_cow else SHEEP_KIND)
+		var base := 1350 if is_cow else 1450
+		var care_actions := [1330,1331,1310,1311] if is_cow else [1430,1431,1412,1413]
+		var manure_action := 1332 if is_cow else 1432
+		var filtered: Array[Dictionary]=[]
+		if husbandry_tab==0:
+			for row in rows:
+				if int(row.id) in care_actions: filtered.append(row)
+		elif husbandry_tab==1:
+			details=["Animals: %d | Sick: %d" % [records.size(),cow_sick_count() if is_cow else sheep_sick_count()]]
+			for row in rows:
+				if int(row.id)>=base and int(row.id)<base+records.size(): filtered.append(row)
+		elif husbandry_tab==2:
+			details=["Collect fertilizer here. Select an animal to collect %s." % ("milk" if is_cow else "wool")]
+			for row in rows:
+				if int(row.id)==manure_action: filtered.append(row)
+			for i in range(records.size()):
+				var record: Dictionary=records[i]
+				var amount := int(record.milk_ready) if is_cow else (LivestockRules.yield_for_trust(int(record.trust)) if int(record.wool_days)==3 else 0)
+				if amount>0:
+					filtered.append({"text":"%s | %d %s" % [record.name,amount,"milk" if is_cow else "wool"],"id":base+i,"ok":not animal_is_sick(record)})
+			if filtered.size()<=1: details.append("No milk or wool ready.")
+		rows=filtered
+	if menu in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER]:
 		var tab_w := (w-24*m)/4.0
 		for k in range(4):
 			var rect := Rect2(origin+Vector2(12*m+float(k)*tab_w,49*m),Vector2(tab_w-3*m,35*m))
@@ -3949,8 +3992,8 @@ func draw_menu() -> void:
 		var section: bool=row.get("section",false)
 		blocks.append({"kind":"section" if section else "button","row":row,"lines":lines,"height":29*m if section else maxf(44*m,float(lines.size())*24*m+12*m)})
 	var pages: Array[Array]=[[]]
-	var top := 88*m if menu in [3,PIG_PEN_MENU] else 50*m
-	if menu in [3,PIG_PEN_MENU] and husbandry_tab==PET_LIST_TAB:
+	var top := 88*m if menu in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER] else 50*m
+	if menu in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER] and husbandry_tab==PET_LIST_TAB:
 		var total := petting_entries(menu,true).size()+petting_entries(menu,false).size()
 		var done := petting_entries(menu,true).size()
 		var summary := Rect2(origin+Vector2(12*m,90*m),Vector2(w-24*m,42*m))
@@ -4228,6 +4271,7 @@ func order_cow(kind: int) -> void:
 	var key: String=["ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls"][kind]
 	set(key,int(get(key))+1)
 	notice="Cattle ordered. Arrives tomorrow."
+	save_progress()
 
 func deliver_cows() -> void:
 	for kind in range(4):
@@ -4399,6 +4443,7 @@ func order_sheep(kind: int) -> void:
 	var key: String=["ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams"][kind]
 	set(key,int(get(key))+1)
 	notice="Sheep ordered. Arrives tomorrow."
+	save_progress()
 
 func deliver_sheep() -> void:
 	for kind in range(4):

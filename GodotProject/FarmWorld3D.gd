@@ -29,7 +29,9 @@ var chickens: Array[Node3D] = []
 var beds: Array[Node3D] = []
 var plants: Array[Node3D] = []
 var soil_materials: Array[StandardMaterial3D] = []
-var bed_state: Array[String] = []
+var bed_state: Array[int] = []
+var trade_display_state: Array[int]=[]
+var cosmetic_frame := 0
 var tree_crowns: Array[Node3D] = []
 var tools: Array[Node3D] = []
 var droplets: Array[Node3D] = []
@@ -1317,17 +1319,21 @@ func update_merchant() -> void:
 func update_trade_displays() -> void:
 	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)+int(farm.delivered_cow_medicine)+int(farm.delivered_sheep_medicine)]
 	var shipments := [int(farm.shipping_carrots),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour)+int(farm.shipping_milk)+int(farm.shipping_wool),int(farm.shipping_truffles)]
-	delivery_display.visible=deliveries[0]+deliveries[1]+deliveries[2]>0
-	delivery_flag.rotation.z=0 if delivery_display.visible else -PI*.5
-	shipment_display.visible=shipments[0]+shipments[1]+shipments[2]+shipments[3]>0
-	for i in range(delivery_groups.size()):
-		var count := mini(3,ceili(float(deliveries[i])/6.0))
-		for j in range(delivery_groups[i].get_child_count()):
-			delivery_groups[i].get_child(j).visible=j<count
-	for i in range(shipment_groups.size()):
-		var count := mini(3,ceili(float(shipments[i])/6.0))
-		for j in range(shipment_groups[i].get_child_count()):
-			shipment_groups[i].get_child(j).visible=j<count
+	var visual_state: Array[int]=[]
+	for amount in deliveries+shipments: visual_state.append(mini(3,ceili(float(amount)/6.0)))
+	if visual_state!=trade_display_state:
+		trade_display_state=visual_state
+		delivery_display.visible=deliveries[0]+deliveries[1]+deliveries[2]>0
+		delivery_flag.rotation.z=0 if delivery_display.visible else -PI*.5
+		shipment_display.visible=shipments[0]+shipments[1]+shipments[2]+shipments[3]>0
+		for i in range(delivery_groups.size()):
+			var count := mini(3,ceili(float(deliveries[i])/6.0))
+			for j in range(delivery_groups[i].get_child_count()):
+				delivery_groups[i].get_child(j).visible=j<count
+		for i in range(shipment_groups.size()):
+			var count := mini(3,ceili(float(shipments[i])/6.0))
+			for j in range(shipment_groups[i].get_child_count()):
+				shipment_groups[i].get_child(j).visible=j<count
 	update_merchant()
 
 func build_grain_mill() -> void:
@@ -1852,7 +1858,7 @@ func build_bed(uv: Vector2) -> void:
 		ball(bed,Vector3(-.29+k*.29,.131,0),Vector3(.21,.105,.87),"#8b5e3a")
 	beds.append(bed)
 	plants.append(group(bed,Vector3(0,.14,0)))
-	bed_state.append("")
+	bed_state.append(-1)
 	var rough := group(bed)
 	rough.name="UnpreparedSoil"
 	for k in range(7):
@@ -1867,14 +1873,15 @@ func sync_bed(i: int) -> void:
 	var wet: bool=data.wet
 	var crop: String=str(data.get("crop","carrot"))
 	var fertilized: bool=data.get("fertilized",false)
-	beds[i].visible=true
 	var prepared: bool=not farm.progression or bool(data.get("prepared",false))
 	var debris: int=int(data.get("debris",0)) if farm.progression else 0
 	var hardness: int=int(data.get("hardness",1))
-	var key := str(age)+":"+str(wet)+":"+crop+":"+str(fertilized)+":"+str(prepared)+":"+str(debris)+":"+str(hardness)
+	var crop_code := 2 if crop=="wheat" else (1 if crop=="carrot" else 0)
+	var key := (age+1) | (int(wet)<<4) | (crop_code<<5) | (int(fertilized)<<7) | (int(prepared)<<8) | (debris<<9) | (hardness<<11)
 	if key==bed_state[i]:
 		return
 	bed_state[i]=key
+	beds[i].visible=true
 	soil_materials[i].albedo_color=Color("#483024" if fertilized else "#61422d") if wet else (Color("#986b44") if fertilized else (Color("#b98a57") if prepared else Color("#b49a72")))
 	for j in range(1,4):
 		beds[i].get_child(j).visible=prepared
@@ -2428,6 +2435,7 @@ func update_construction_crews() -> void:
 func update_scene(delta: float) -> void:
 	if not is_instance_valid(farmer):
 		return
+	cosmetic_frame=(cosmetic_frame+1)%4
 	var uv: Vector2=farm.player
 	farmer.position=Vector3(uv.x,0,uv.y)
 	var face: Vector2=farm.facing
@@ -2693,10 +2701,12 @@ func update_cow_models(delta: float) -> void:
 		if moving:
 			root.position=root.position.move_toward(target,delta*(.32 if bool(record.get("sick",false)) else .66))
 			root.rotation.y=lerp_angle(root.rotation.y,atan2(motion.x,motion.z),minf(1.0,delta*4.0))
-		for j in range(4):
-			model.legs[j].rotation.x=sin(float(farm.clock)*6.0+float(j%2)*PI)*.21 if moving else 0.0
-		model.head.rotation.x=.12*sin(phase*2.0)
-		model.tail.rotation.z=.23*sin(float(farm.clock)*2.5+float(id))
+		# Distant animals retain movement and interaction; only limb/head/tail cosmetics update less often.
+		if root.position.distance_squared_to(farmer.position)<196.0 or cosmetic_frame==id%4:
+			for j in range(4):
+				model.legs[j].rotation.x=sin(float(farm.clock)*6.0+float(j%2)*PI)*.21 if moving else 0.0
+			model.head.rotation.x=.12*sin(phase*2.0)
+			model.tail.rotation.z=.23*sin(float(farm.clock)*2.5+float(id))
 	for id in cow_models.keys():
 		if not active.has(id):
 			var root: Node3D=cow_models[id].root
@@ -2804,10 +2814,12 @@ func update_sheep_models(delta: float) -> void:
 		if moving:
 			root.position=root.position.move_toward(target,delta*(.32 if bool(record.get("sick",false)) else .72))
 			root.rotation.y=lerp_angle(root.rotation.y,atan2(motion.x,motion.z),minf(1.0,delta*4.0))
-		for j in range(4):
-			model.legs[j].rotation.x=sin(float(farm.clock)*7.0+float(j%2)*PI)*.24 if moving else 0.0
-		model.head.rotation.x=.15*sin(phase*2.0)
-		model.tail.rotation.z=.20*sin(float(farm.clock)*3.0+float(id))
+		# Distant animals retain movement and interaction; only limb/head/tail cosmetics update less often.
+		if root.position.distance_squared_to(farmer.position)<196.0 or cosmetic_frame==id%4:
+			for j in range(4):
+				model.legs[j].rotation.x=sin(float(farm.clock)*7.0+float(j%2)*PI)*.24 if moving else 0.0
+			model.head.rotation.x=.15*sin(phase*2.0)
+			model.tail.rotation.z=.20*sin(float(farm.clock)*3.0+float(id))
 	for id in sheep_models.keys():
 		if not active.has(id):
 			var root: Node3D=sheep_models[id].root
