@@ -45,7 +45,7 @@ var cylinder_mesh: CylinderMesh
 var cone_mesh: CylinderMesh
 var camera_initialized := false
 const CAMERA_OFFSETS := [Vector3(13,15,13),Vector3(0,15,18.384776),Vector3(14,7.5,14),Vector3(5,22,5)]
-const CAMERA_ZOOMS := [1.0,1.0,.76,1.18]
+const CAMERA_ZOOMS := [1.0,.90,.76,1.18]
 var active_camera_offset := Vector3(13,15,13)
 var daylight: DirectionalLight3D
 var farm_environment: Environment
@@ -1850,7 +1850,7 @@ func sync_bed(i: int) -> void:
 	if key==bed_state[i]:
 		return
 	bed_state[i]=key
-	soil_materials[i].albedo_color=Color("#75513b") if wet else (Color("#9a6942") if fertilized else (Color("#b17c4d") if prepared else Color("#b49a72")))
+	soil_materials[i].albedo_color=Color("#483024" if fertilized else "#61422d") if wet else (Color("#986b44") if fertilized else (Color("#b98a57") if prepared else Color("#b49a72")))
 	for j in range(1,4):
 		beds[i].get_child(j).visible=prepared
 	beds[i].get_node("UnpreparedSoil").visible=not prepared
@@ -1893,15 +1893,16 @@ func sync_bed(i: int) -> void:
 		for z in [-.24,.24]:
 			var at := Vector3(x,0,z)
 			var progress := clampf(float(age)/float(farm.CARROT_GROWTH),0,1)
-			var h := .09+progress*.21
+			var vigor := 1.32 if fertilized else 1.0
+			var h := (.09+progress*.21)*vigor
 			rod(root,at,at+Vector3(0,h,0),.025,"#467c42")
 			for k in range(3):
 				var a := k*TAU/3
-				var leaf := ball(root,at+Vector3(cos(a)*h*.38,h,sin(a)*h*.38),Vector3(.12,h*1.03,.095),"#a0cc4f" if k%2==0 else "#68a943")
+				var leaf := ball(root,at+Vector3(cos(a)*h*.38,h,sin(a)*h*.38),Vector3(.12*vigor,h*1.03,.095*vigor),"#a0cc4f" if k%2==0 else "#68a943")
 				leaf.rotation_degrees=Vector3(sin(a)*35,0,-cos(a)*35)
 			if age>=4:
-				var size := (.072+progress*.080)*(1.12 if fertilized else 1.0)
-				cone(root,at+Vector3(0,.025,0),Vector3(size,.19,size),"#f3983c").rotation_degrees.z=180
+				var size := (.072+progress*.080)*vigor
+				cone(root,at+Vector3(0,.025,0),Vector3(size,.19*vigor,size),"#f3983c").rotation_degrees.z=180
 	batch_static(root,root.get_children())
 
 func build_farmer() -> void:

@@ -39,3 +39,6 @@ Approved: no decay, no freshness penalties, no root clamps. Root cellar protects
 
 ## Alpha 0.10.1
 Player approved uniform 20 items per stack for all items and egg grades. Same bag levels/prices, same cellar and pantry capacity. Preserve all old inventory, even above the new limit; free space or upgrade before adding more. UI reads STACK_SIZE directly.
+
+## Alpha 0.11.0 — Interface and readability
+Approved: Tools has a permanent Back-to-home action; Straight camera orthographic size is 90% of Classic, other views unchanged. Shipping quantity All applies to the selected product or egg grade even above 99; numeric controls and other menus remain unchanged. Backpack no longer lists gold; gold remains on the HUD. Clear chicken/pig Animals icon and feed portion icon. Station labels are icon-only; animal sale status remains visible. Harvest feedback is black with cream outline, displayed for 1.6 seconds and kept inside the usable screen. Wet soil darker; fertilized wet soil distinct; fertilized carrot foliage and roots 32% larger. No economy, crop yield, save schema or tool progression changes. Physical phone playtest pending.

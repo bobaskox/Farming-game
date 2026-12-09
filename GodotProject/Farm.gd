@@ -40,6 +40,8 @@ const SOW_MENU := 207
 var selected_crop := "carrot"
 var work_crop := "carrot"
 var harvest_feedback := ""
+var harvest_feedback_plot := -1
+var harvest_feedback_until := 0.0
 var mill_until := 0.0
 const PIG_PEN_MENU := 208
 const SELL_PIGS_MENU := 209
@@ -172,6 +174,7 @@ var drunk_roosters := 0
 var pending_station := -1
 var menu := -1
 var quantity := 1
+var quantity_all := false
 var menu_buttons: Array[Dictionary] = []
 var menu_content_page := 0
 var menu_content_pages := 1
@@ -310,7 +313,7 @@ const ICON_ART := {
 	"check": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#79a96a\" stroke=\"#416a40\" stroke-width=\"1.5\"/><path d=\"M8 16L13 21L24 10\" stroke=\"#eff4ce\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/></svg>",
 	"rename": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M4 22L22 4L28 10L10 28L3 29Z\" fill=\"#e3b976\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M22 4L25 1L31 7L28 10Z\" fill=\"#e2978a\" stroke=\"#60452f\"/><path d=\"M4 22L10 28L3 29Z\" fill=\"#f5deb3\"/></svg>",
 	"call": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M3 13H9L23 5V27L9 19H3Z\" fill=\"#e5b967\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M11 19L14 29H8L6 19\" fill=\"#a8794b\" stroke=\"#60452f\"/><path d=\"M26 10Q31 16 26 22\" stroke=\"#f4dfb2\" stroke-width=\"2\" fill=\"none\"/></svg>",
-	"animals": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><ellipse cx=\"10\" cy=\"19\" rx=\"8\" ry=\"8\" fill=\"#f2d29a\" stroke=\"#60452f\"/><circle cx=\"12\" cy=\"10\" r=\"5\" fill=\"#f8e6bf\" stroke=\"#60452f\"/><ellipse cx=\"23\" cy=\"20\" rx=\"8\" ry=\"8\" fill=\"#efb2ae\" stroke=\"#92575c\"/><ellipse cx=\"24\" cy=\"23\" rx=\"5\" ry=\"3\" fill=\"#d98b91\"/><circle cx=\"21\" cy=\"18\" r=\"1\" fill=\"#60452f\"/><circle cx=\"27\" cy=\"18\" r=\"1\" fill=\"#60452f\"/></svg>",
+	"animals": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><ellipse cx=\"8\" cy=\"21\" rx=\"6.5\" ry=\"7\" fill=\"#f3d9a1\" stroke=\"#67472f\"/><circle cx=\"10\" cy=\"12\" r=\"5\" fill=\"#fff1d2\" stroke=\"#67472f\"/><path d=\"M7 8Q5 3 8 4L10 7Q11 2 13 5L13 9Z\" fill=\"#d66a55\"/><path d=\"M14 11L17 13L14 15Z\" fill=\"#dc9b3d\" stroke=\"#9e6d32\"/><circle cx=\"11\" cy=\"11\" r=\"1\" fill=\"#49352c\"/><path d=\"M6 27v3m5-3v3\" stroke=\"#ba8037\" stroke-width=\"1.5\"/><path d=\"M18 15L17 8Q23 8 24 13M27 13L30 8Q32 13 29 17\" fill=\"#eba7ab\" stroke=\"#92575c\"/><ellipse cx=\"24\" cy=\"21\" rx=\"7.5\" ry=\"8\" fill=\"#efb2ae\" stroke=\"#92575c\"/><ellipse cx=\"24\" cy=\"24\" rx=\"5\" ry=\"3\" fill=\"#d98b91\" stroke=\"#92575c\"/><circle cx=\"22\" cy=\"19\" r=\"1\" fill=\"#49352c\"/><circle cx=\"27\" cy=\"19\" r=\"1\" fill=\"#49352c\"/><circle cx=\"22.5\" cy=\"24\" r=\".7\" fill=\"#92575c\"/><circle cx=\"25.5\" cy=\"24\" r=\".7\" fill=\"#92575c\"/></svg>",
 	"egg_good": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 3C10 3 5 13 5 20C5 27 10 30 16 30C23 30 27 26 27 20C27 12 21 3 16 3Z\" fill=\"#ebcf96\" stroke=\"#8e6335\" stroke-width=\"1.6\"/><path d=\"M9 19L13 23L21 14\" stroke=\"#8b6538\" stroke-width=\"2\" fill=\"none\"/></svg>",
 	"egg_high": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 3C10 3 5 13 5 20C5 27 10 30 16 30C23 30 27 26 27 20C27 12 21 3 16 3Z\" fill=\"#edc26c\" stroke=\"#8e6335\" stroke-width=\"1.6\"/><path d=\"M16 10L18 16L24 16L19 20L21 26L16 22L11 26L13 20L8 16L14 16Z\" fill=\"#fff2b0\" stroke=\"#b48338\"/></svg>",
 	"egg_excellent": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 3C10 3 5 13 5 20C5 27 10 30 16 30C23 30 27 26 27 20C27 12 21 3 16 3Z\" fill=\"#f4d57c\" stroke=\"#996b2e\" stroke-width=\"1.6\"/><path d=\"M16 9L18 16L25 19L18 21L16 28L14 21L7 19L14 16Z\" fill=\"#fff8d8\" stroke=\"#c58e39\"/><path d=\"M27 2L28 5L31 6L28 7L27 10L26 7L23 6L26 5Z\" fill=\"#fff8d8\"/></svg>",
@@ -574,6 +577,8 @@ func restore_state(data: Dictionary) -> bool:
 	work_index=-1
 	work_tool=-1
 	work_applied=false
+	harvest_feedback_plot=-1
+	harvest_feedback_until=0.0
 	called_id=-1
 	pet_call_parent=-1
 	pet_fx=-1
@@ -997,6 +1002,8 @@ func apply_tool(index: int,tool: int) -> void:
 			bed.crop=""
 			bed.fertilized=false
 			bed.prepared=false
+			harvest_feedback_plot=index
+			harvest_feedback_until=clock+1.6
 			notice="Harvested! %s in your bag." % harvest_feedback
 	plots[index]=bed
 
@@ -1163,6 +1170,7 @@ func open_menu(index: int) -> void:
 	menu=index
 	sale_page=0
 	quantity=1
+	quantity_all=false
 	target=player
 	joy=Vector2.ZERO
 	finger=-99
@@ -2132,6 +2140,9 @@ func pantry_move(index: int,deposit: bool) -> void:
 	set(stored,int(get(stored))+(n if deposit else -n))
 	save_progress()
 
+func sale_amount(stock: int) -> int:
+	return stock if quantity_all and menu in [SHIP_ADD_MENU,SHIP_EGGS_MENU] else mini(stock,quantity)
+
 func menu_action(action: int) -> void:
 	if action==789:
 		begin_build(9)
@@ -2239,8 +2250,14 @@ func menu_action(action: int) -> void:
 			save_progress()
 			notice=save_status
 		240: close_menu()
-		-2: quantity=maxi(1,quantity-1)
-		-3: quantity=mini(99,quantity+1)
+		-2:
+			quantity_all=false
+			quantity=maxi(1,quantity-1)
+		-3:
+			quantity_all=false
+			quantity=mini(99,quantity+1)
+		-6:
+			if menu in [SHIP_ADD_MENU,SHIP_EGGS_MENU]: quantity_all=not quantity_all
 		10,11:
 			var count := mini(quantity,gold/2)
 			if count<=0:
@@ -2262,12 +2279,12 @@ func menu_action(action: int) -> void:
 				notice="Not enough gold."
 		12: collect_delivery()
 		20:
-			var count := mini(carrots,quantity)
+			var count := sale_amount(carrots)
 			carrots-=count
 			shipping_carrots+=count
 			notice="Packed %d carrots." % count
 		23:
-			var count := mini(wheat,quantity)
+			var count := sale_amount(wheat)
 			wheat-=count
 			shipping_wheat+=count
 			notice="Packed %d wheat." % count
@@ -2326,7 +2343,7 @@ func menu_action(action: int) -> void:
 			truffles_ready-=count
 			notice="Collected %d truffles." % count
 		138:
-			var count := mini(quantity,truffles)
+			var count := sale_amount(truffles)
 			truffles-=count
 			shipping_truffles+=count
 			notice="Packed %d truffles." % count
@@ -2338,7 +2355,7 @@ func menu_action(action: int) -> void:
 			close_menu()
 		90,91,92,93:
 			var quality := action-90
-			var count := mini(egg_stock[quality],quantity)
+			var count := sale_amount(egg_stock[quality])
 			egg_stock[quality]-=count
 			egg_shipping[quality]+=count
 			eggs-=count
@@ -2530,7 +2547,8 @@ func menu_detail_icon(index: int) -> String:
 	elif menu==SETTINGS_MENU: icons=["graphics","sound"]
 	elif bird_kind()>=0:
 		icons=["pig" if bird_kind()==3 else "hen","sun","heart","grain","water","egg","clock"]
-	elif menu in [PIG_PEN_MENU,SELL_PIGS_MENU,PIG_BREED_MENU,PIG_FEED_MENU,PIG_PRODUCTS_MENU]:
+	elif menu==PIG_FEED_MENU: icons=["feeder","grain","feed_sack"]
+	elif menu in [PIG_PEN_MENU,SELL_PIGS_MENU,PIG_BREED_MENU,PIG_PRODUCTS_MENU]:
 		icons=["pig","grain","water","coin","clock"]
 	elif menu in [SHIP_EGGS_MENU,SHIP_REMOVE_EGGS_MENU]:
 		icons=["egg"]
@@ -2567,7 +2585,7 @@ func rounded_panel(rect: Rect2,fill: Color,border: Color,radius: int=10,thicknes
 
 func menu_action_icon(action: int) -> String:
 	# Utility actions have their own glyphs; resource icons match inventory.
-	if action in [-1,-2,-3]: return ""
+	if action in [-1,-2,-3,-6]: return ""
 	if action==PET_CALL_NEXT: return "call"
 	if action>=PET_CALL_BASE and action<PET_CALL_BASE+256: return "call"
 	if action>=761 and action<=768: return ["coop","pen","quern","home","coop","pen","feeder","feeder"][action-761]
@@ -2593,7 +2611,7 @@ func draw_modern_tab(rect: Rect2,label: String,action: int,active: bool) -> void
 	menu_buttons.append({"rect":rect,"action":action})
 
 func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> void:
-	var primary := enabled and action in [30,230,232,240,PET_CALL_NEXT]
+	var primary := enabled and (action in [30,230,232,240,PET_CALL_NEXT] or (action==-6 and quantity_all))
 	var fill := Color("#b7d495") if primary else (Color("#fae9c5") if enabled else (Color("#e2ebc6") if action==-12 else Color("#e4d1ad")))
 	var edge := Color("#759d55") if primary or action==-12 else (COZY_EDGE if enabled else Color("#c6ae88"))
 	rounded_panel(Rect2(rect.position+Vector2(0,2*menu_ui),rect.size),Color(0.35,.20,.10,.18),Color.TRANSPARENT,int(9*menu_ui),0)
@@ -2618,14 +2636,14 @@ func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> vo
 				draw_line(center-Vector2(0,radius),center+Vector2(0,radius),color,2*menu_ui,true)
 	else:
 		var available := rect.size.x-inset-5*menu_ui
-		draw_string(font,rect.position+Vector2(inset,rect.size.y*.5+text_size*.34),label,HORIZONTAL_ALIGNMENT_CENTER if action in [-4,-5] else HORIZONTAL_ALIGNMENT_LEFT,available,text_size,color)
+		draw_string(font,rect.position+Vector2(inset,rect.size.y*.5+text_size*.34),label,HORIZONTAL_ALIGNMENT_CENTER if action in [-4,-5,-6] else HORIZONTAL_ALIGNMENT_LEFT,available,text_size,color)
 	if enabled:
 		menu_buttons.append({"rect":rect,"action":action})
 
 func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
-	var keys := ["coin","carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg_good","egg_high","egg_excellent","manure","truffle"]
-	var labels := ["Gold","Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles"]
-	var values := [gold,seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles]
+	var keys := ["carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg_good","egg_high","egg_excellent","manure","truffle"]
+	var labels := ["Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles"]
+	var values := [seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles]
 	var m := menu_ui
 	var cols := 2 if w>=350*m else 1
 	var cell_w := (w-24*m-float(cols-1)*8*m)/float(cols)
@@ -2635,19 +2653,19 @@ func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
 	draw_string(font,origin+Vector2(12*m,64*m),"%d / %d slots | %d per stack" % [bag_used(),bag_capacity(),STACK_SIZE],HORIZONTAL_ALIGNMENT_LEFT,w-24*m,int(15*m),cap_color)
 	menu_button(Rect2(origin+Vector2(12*m,73*m),Vector2(w-24*m,32*m)),"Backpack upgrades",795)
 	var per_page := rows_per_page*cols
-	menu_content_pages=ceili(12.0/float(per_page))
+	menu_content_pages=ceili(float(keys.size())/float(per_page))
 	menu_content_page=clampi(menu_content_page,0,menu_content_pages-1)
 	var first := menu_content_page*per_page
-	for i in range(first,mini(12,first+per_page)):
+	for i in range(first,mini(keys.size(),first+per_page)):
 		var local := i-first
 		var pos := origin+Vector2(12*m+float(local%cols)*(cell_w+8*m),110*m+floorf(float(local)/float(cols))*(cell_h+5*m))
 		var rect := Rect2(pos,Vector2(cell_w,cell_h))
 		rounded_panel(rect,Color("#fff0cf"),Color("#cfaa72"),int(9*m))
 		var icon_size := 33*m
-		icon_at(keys[i],pos+Vector2(icon_size*.5+6*m,cell_h*.5),icon_size*(float(EGG_SCALES[i-6])/1.45 if i>=6 and i<10 else 1.0))
+		icon_at(keys[i],pos+Vector2(icon_size*.5+6*m,cell_h*.5),icon_size*(float(EGG_SCALES[i-5])/1.45 if i>=5 and i<9 else 1.0))
 		var label_size := mini(int(16*m),maxi(10,int((cell_w-icon_size-14*m)/maxf(1.0,float(labels[i].length())*.54))))
 		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.38),labels[i],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,label_size,Color("#805c3a"))
-		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.82),(str(values[i]) if i==0 else "%d (%d slots)" % [values[i],stack_slots(int(values[i]))]),HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,int(15*m),Color("#52713d"))
+		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.82),"%d (%d slots)" % [values[i],stack_slots(int(values[i]))],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,int(15*m),Color("#52713d"))
 	draw_menu_pagination(origin,w,h)
 
 func draw_menu_pagination(origin: Vector2,w: float,h: float) -> void:
@@ -2706,8 +2724,11 @@ func draw_menu() -> void:
 	var special_icons := {BUILD_MENU:"hammer",LAND_MENU:"land",TOOLS_MENU:"toolkit",FIELD_TOOLS_MENU:"toolkit",PANTRY_MENU:"pantry",CELLAR_MENU:"cellar",BAG_UPGRADE_MENU:"bag",TITLE_MENU:"home",SETTINGS_MENU:"settings",NEW_GAME_MENU:"home",HELP_MENU:"book",ORDER_BIRDS:"animals",SELL_HENS:"hen",SELL_CHICKS:"chick",SELL_ROOSTERS:"rooster",SELL_MENU:"animals",ANIMAL_GROUP_MENU:"animals",PIG_FEED_MENU:"feeder",PIG_WATER_MENU:"trough",ORDER_SEEDS_MENU:"seed",ORDER_SUPPLIES_MENU:"feed_sack",ORDER_DELIVERIES_MENU:"parcel",ORDER_SUMMARY_MENU:"book",ORDER_CANCEL_MENU:"cancel"}
 	title_icon=str(special_icons.get(menu,title_icon))
 	icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
-	var heading_size := mini(int(24*m),maxi(15,int((w-103*m)/maxf(1.0,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
-	draw_string(font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*m,heading_size,COZY_LIGHT)
+	var heading_width := w-(145*m if menu==TOOLS_MENU else 103*m)
+	var heading_size := mini(int(24*m),maxi(15,int(heading_width/maxf(1.0,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
+	draw_string(font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,heading_width,heading_size,COZY_LIGHT)
+	if menu==TOOLS_MENU:
+		menu_button(Rect2(origin+Vector2(w-88*m,7*m),Vector2(37,34)*m),"",778)
 	menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
 	if menu==6:
 		draw_bag_items(origin,w,h)
@@ -2842,7 +2863,7 @@ func draw_menu() -> void:
 				rows.append({"text":"Take %s (%d)" % [key,int(get("cellar_"+key))],"id":792+k,"ok":int(get("cellar_"+key))>0 and bag_room(key)>0})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		BAG_UPGRADE_MENU:
-			details=["Backpack: %d / %d slots" % [bag_used(),bag_capacity()],"%d items per stack. Gold and tools do not use slots." % STACK_SIZE,"Gold: %d" % gold]
+			details=["Backpack: %d / %d slots" % [bag_used(),bag_capacity()],"%d items per stack. Tools do not use slots." % STACK_SIZE]
 			if bag_level<4: rows.append({"text":"Upgrade to %d slots | %d G" % [BAG_CAPS[bag_level],BAG_PRICES[bag_level-1]],"id":796,"ok":gold>=BAG_PRICES[bag_level-1]})
 			rows.append({"text":"Back to backpack","id":798,"ok":true})
 		PANTRY_MENU:
@@ -3020,7 +3041,9 @@ func draw_menu() -> void:
 	var y := origin.y+top
 	if qty_needed:
 		menu_button(Rect2(Vector2(origin.x+12*m,y+2*m),Vector2(48,39)*m),"-",-2)
-		draw_string(font,Vector2(origin.x+70*m,y+29*m),"Qty: %d" % quantity,HORIZONTAL_ALIGNMENT_LEFT,-1,int(20*m),COZY_INK)
+		draw_string(font,Vector2(origin.x+70*m,y+29*m),"Qty: All" if quantity_all else "Qty: %d" % quantity,HORIZONTAL_ALIGNMENT_LEFT,w-200*m if menu in [SHIP_ADD_MENU,SHIP_EGGS_MENU] else w-135*m,int(20*m),COZY_INK)
+		if menu in [SHIP_ADD_MENU,SHIP_EGGS_MENU]:
+			menu_button(Rect2(Vector2(origin.x+w-125*m,y+2*m),Vector2(58,39)*m),"All",-6)
 		menu_button(Rect2(Vector2(origin.x+w-60*m,y+2*m),Vector2(48,39)*m),"+",-3)
 		y+=46*m
 	for block in pages[menu_content_page]:
@@ -3096,10 +3119,15 @@ func _draw() -> void:
 	if menu<0 and is_instance_valid(scene_3d):
 		var highlighted: int=work_index if work_index>=0 else resolve_use_target().y
 		draw_plot_target(highlighted)
-	if work_index>=0 and work_tool in [2,HARVEST_MODE] and work_applied:
-		var uv: Vector2=plots[work_index].uv+Vector2(.5,.5)
+	if menu<0 and is_instance_valid(scene_3d) and harvest_feedback_plot>=0 and harvest_feedback_plot<plots.size() and clock<harvest_feedback_until:
+		var uv: Vector2=plots[harvest_feedback_plot].uv+Vector2(.5,.5)
 		var point: Vector2=scene_3d.grid_to_screen(uv)
-		label_at(harvest_feedback,point-Vector2(22,44+(work_elapsed/work_duration)*22),14,Color("#fff0a0"))
+		var feedback_size := maxi(15,int(17*ui))
+		var feedback_width := font.get_string_size(harvest_feedback,HORIZONTAL_ALIGNMENT_LEFT,-1,feedback_size).x
+		var lift := (1.6-(harvest_feedback_until-clock))*14.0
+		var at := Vector2(clampf(point.x-feedback_width*.5,4*ui,maxf(4*ui,screen.x-feedback_width-4*ui)),clampf(point.y-(44.0+lift)*ui,75*ui,maxf(75*ui,screen.y-100*ui)))
+		draw_string_outline(font,at,harvest_feedback,HORIZONTAL_ALIGNMENT_LEFT,-1,feedback_size,maxi(3,int(4*ui)),Color("#fff4d8"))
+		draw_string(font,at,harvest_feedback,HORIZONTAL_ALIGNMENT_LEFT,-1,feedback_size,Color("#15120e"))
 	draw_set_transform(Vector2.ZERO)
 	rounded_panel(Rect2(Vector2(3,2)*ui,Vector2(screen.x-6*ui,53*ui)),Color("#805133"),Color("#c9995d"),int(10*ui),1)
 	label_at("GREENHILL FARM",Vector2(11,18)*ui,14,COZY_LIGHT)
@@ -3155,14 +3183,13 @@ func _draw() -> void:
 			if i>=3 and not coop_built: continue
 			var at: Vector2=scene_3d.grid_to_screen(station_position(i))
 			if at.x>0 and at.x<screen.x and at.y>75*ui and at.y<screen.y-150*ui:
-				if i==3: draw_station_tag("",at,"hen")
-				else: draw_station_tag(STATION_NAMES[i],at,MENU_ICONS[i])
+				draw_station_tag("",at,"hen" if i==3 else MENU_ICONS[i])
 		var cellar_at: Vector2=scene_3d.grid_to_screen(CELLAR_POSITION)
 		if cellar_built and cellar_at.x>0 and cellar_at.x<screen.x and cellar_at.y>75*ui and cellar_at.y<screen.y-150*ui:
-			draw_station_tag("Root Cellar",cellar_at,"cellar")
+			draw_station_tag("",cellar_at,"cellar")
 		var mill_at: Vector2=scene_3d.grid_to_screen(MILL_POSITION)
 		if mill_built and mill_at.x>0 and mill_at.x<screen.x and mill_at.y>75*ui and mill_at.y<screen.y-150*ui:
-			draw_station_tag("Hand Quern",mill_at,"quern")
+			draw_station_tag("",mill_at,"quern")
 		var pig_at: Vector2=scene_3d.grid_to_screen(pig_pen_position())
 		if pig_at.x>0 and pig_at.x<screen.x and pig_at.y>75*ui and pig_at.y<screen.y-150*ui:
 			draw_station_tag("",pig_at,"pen" if pen_built else "starter_pen")
@@ -3178,7 +3205,7 @@ func _draw() -> void:
 		for k in range(2):
 			var at: Vector2=scene_3d.grid_to_screen(scene_3d.pig_trough_position(k))
 			if at.x>0 and at.x<screen.x and at.y>75*ui and at.y<screen.y-150*ui:
-				draw_station_tag("Pig feed" if k==0 else "Pig water",at,"feeder" if k==0 else "trough")
+				draw_station_tag("",at,"feeder" if k==0 else "trough")
 		if menu<0 and mode==PET_MODE:
 			var nearest := nearest_pet_target()
 			if nearest.x>=0:

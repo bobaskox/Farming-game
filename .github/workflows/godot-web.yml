@@ -266,6 +266,17 @@ jobs:
               crop_farm.fertilize_plot(1)
               check(crop_farm.manure==1 and crop_farm.plots[1].fertilized,"Carrot fertilizer once per cycle")
               crop_farm.apply_tool(2,0)
+              crop_farm.scene_3d.sync_bed(1)
+              crop_farm.scene_3d.sync_bed(2)
+              var fertilized_dry: Color=crop_farm.scene_3d.soil_materials[1].albedo_color
+              var normal_dry: Color=crop_farm.scene_3d.soil_materials[2].albedo_color
+              crop_farm.apply_tool(1,1)
+              crop_farm.apply_tool(2,1)
+              crop_farm.scene_3d.sync_bed(1)
+              crop_farm.scene_3d.sync_bed(2)
+              var fertilized_wet: Color=crop_farm.scene_3d.soil_materials[1].albedo_color
+              var normal_wet: Color=crop_farm.scene_3d.soil_materials[2].albedo_color
+              check(fertilized_wet!=normal_wet and fertilized_wet.get_luminance()<fertilized_dry.get_luminance() and normal_wet.get_luminance()<normal_dry.get_luminance(),"Wet and fertilized soil remain distinguishable")
               for i in range(5):
                   crop_farm.apply_tool(1,1)
                   crop_farm.apply_tool(2,1)
@@ -442,7 +453,7 @@ jobs:
               for i in range(40):
                   pig_farm.scene_3d.update_scene(.05)
               check(pig_farm.CAMERA_NAMES[1]=="Straight" and absf(pig_farm.scene_3d.active_camera_offset.x)<.001, "Straight view aligns with map axes")
-              check(absf(pig_farm.scene_3d.camera.size-classic_size)<.01 and absf(pig_farm.scene_3d.active_camera_offset.normalized().y-classic_pitch)<.001, "Straight retains Classic pitch and zoom")
+              check(absf(pig_farm.scene_3d.camera.size-classic_size*.90)<.01 and absf(pig_farm.scene_3d.active_camera_offset.normalized().y-classic_pitch)<.001, "Straight retains Classic pitch with ten percent closer zoom")
               check(pig_farm.scene_3d.screen_move_direction(Vector2.RIGHT).distance_to(Vector2.RIGHT)<.001, "Straight right movement follows world x")
               check(pig_farm.scene_3d.screen_move_direction(Vector2.UP).distance_to(Vector2.UP)<.001, "Straight up movement follows negative world z")
               pig_farm.press(view_button,-1)
@@ -711,6 +722,37 @@ jobs:
               check(menu_farm.menu_content_page==0,"Menu previous page")
               menu_farm.open_menu(0)
               check(menu_farm.menu_content_page==0,"New menu resets content pagination")
+              menu_farm.open_menu(menu_farm.TOOLS_MENU)
+              await process_frame
+              var has_tool_back := false
+              for button in menu_farm.menu_buttons:
+                  if int(button.action)==778: has_tool_back=true
+              check(has_tool_back,"Tools back button stays visible")
+              menu_farm.menu_action(778)
+              check(menu_farm.menu==2,"Tools back returns to home")
+              menu_farm.carrots=125
+              menu_farm.wheat=105
+              menu_farm.truffles=3
+              menu_farm.open_menu(menu_farm.SHIP_ADD_MENU)
+              await process_frame
+              var has_all := false
+              for button in menu_farm.menu_buttons:
+                  if int(button.action)==-6: has_all=true
+              check(has_all,"Shipping has All quantity button")
+              menu_farm.menu_action(-6)
+              menu_farm.menu_action(20)
+              menu_farm.menu_action(23)
+              menu_farm.menu_action(138)
+              check(menu_farm.carrots==0 and menu_farm.wheat==0 and menu_farm.truffles==0 and menu_farm.shipping_carrots==125 and menu_farm.shipping_wheat==105 and menu_farm.shipping_truffles==3,"All ships selected product even beyond 99")
+              menu_farm.open_menu(menu_farm.SHIP_EGGS_MENU)
+              check(not menu_farm.quantity_all,"New menu resets All")
+              menu_farm.egg_stock[0]=110
+              menu_farm.eggs=110
+              menu_farm.menu_action(-6)
+              menu_farm.menu_action(90)
+              check(menu_farm.egg_stock[0]==0 and menu_farm.egg_shipping[0]==110 and menu_farm.eggs==0,"All ships entire selected egg grade")
+              menu_farm.menu_action(-3)
+              check(not menu_farm.quantity_all and menu_farm.quantity==2,"Plus exits All mode")
               menu_farm.queue_free()
               await process_frame
               var audit = load("res://Farm.tscn").instantiate()
