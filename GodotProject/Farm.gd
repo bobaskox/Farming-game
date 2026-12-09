@@ -196,7 +196,7 @@ const BAG_UPGRADE_MENU := 252
 const CELLAR_POSITION := Vector2(-5.65,5.1)
 const BAG_CAPS := [12,24,36,48]
 const BAG_PRICES := [100,300,700]
-const STACK_SIZE := 50
+const STACK_SIZE := 20
 const CELLAR_CAP := 200
 var bag_level := 1
 var cellar_built := false
@@ -2035,7 +2035,7 @@ func upgrade_tools() -> void:
 	notice="Tools upgraded to tier %d." % tool_level
 	save_progress()
 
-# Inventory counts are aggregated by item/egg grade. Each stack holds 50.
+# Inventory counts are aggregated by item/egg grade. Each stack holds STACK_SIZE.
 # Old saves may be over capacity; nothing is deleted. Remove items or upgrade.
 func bag_count(key: String) -> int:
 	if key.begins_with("egg_"):
@@ -2632,7 +2632,7 @@ func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
 	var cell_h := 57*m
 	var rows_per_page := maxi(1,floori((h-143*m)/(cell_h+5*m)))
 	var cap_color := Color("#a45d49") if bag_used()>=bag_capacity() else Color("#52713d")
-	draw_string(font,origin+Vector2(12*m,64*m),"%d / %d slots | 50 per stack" % [bag_used(),bag_capacity()],HORIZONTAL_ALIGNMENT_LEFT,w-24*m,int(15*m),cap_color)
+	draw_string(font,origin+Vector2(12*m,64*m),"%d / %d slots | %d per stack" % [bag_used(),bag_capacity(),STACK_SIZE],HORIZONTAL_ALIGNMENT_LEFT,w-24*m,int(15*m),cap_color)
 	menu_button(Rect2(origin+Vector2(12*m,73*m),Vector2(w-24*m,32*m)),"Backpack upgrades",795)
 	var per_page := rows_per_page*cols
 	menu_content_pages=ceili(12.0/float(per_page))
@@ -2842,7 +2842,7 @@ func draw_menu() -> void:
 				rows.append({"text":"Take %s (%d)" % [key,int(get("cellar_"+key))],"id":792+k,"ok":int(get("cellar_"+key))>0 and bag_room(key)>0})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		BAG_UPGRADE_MENU:
-			details=["Backpack: %d / %d slots" % [bag_used(),bag_capacity()],"50 items per stack. Gold and tools do not use slots.","Gold: %d" % gold]
+			details=["Backpack: %d / %d slots" % [bag_used(),bag_capacity()],"%d items per stack. Gold and tools do not use slots." % STACK_SIZE,"Gold: %d" % gold]
 			if bag_level<4: rows.append({"text":"Upgrade to %d slots | %d G" % [BAG_CAPS[bag_level],BAG_PRICES[bag_level-1]],"id":796,"ok":gold>=BAG_PRICES[bag_level-1]})
 			rows.append({"text":"Back to backpack","id":798,"ok":true})
 		PANTRY_MENU:

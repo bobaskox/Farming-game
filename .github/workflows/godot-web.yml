@@ -780,13 +780,13 @@ jobs:
               check(audit.day==1 and audit.gold==20 and audit.seeds==6 and audit.wheat_seeds==6 and audit.feed==20 and audit.pig_data.size()==1 and audit.pig_data[0].name=="Ania" and audit.pig_data[0].growth==3 and audit.flock_size()==0,"New session starts with only young Ania and six of each seed")
               check(audit.progression and not audit.coop_built and not audit.pen_built and not audit.mill_built and audit.land_level==0 and audit.house_level==1 and audit.mode==audit.HOE_MODE,"New farm has no purchased buildings or extra land")
               check(audit.validate_state(audit.snapshot_state()),"Fresh progression save validates")
-              check(audit.bag_capacity()==12 and audit.bag_used()==3 and audit.bag_room("feed")==480,"Backpack starts with 12 slots and 50 per stack")
+              check(audit.bag_capacity()==12 and audit.bag_used()==3 and audit.bag_room("feed")==180,"Backpack starts with 12 slots and 20 per stack")
               var bag_fixture: Dictionary=audit.snapshot_state()
-              audit.feed=500
+              audit.feed=200
               check(audit.bag_used()==12 and audit.bag_room("carrots")==0,"Full bag rejects new item stack")
               audit.delivered_seeds=100
               audit.collect_delivery()
-              check(audit.seeds==50 and audit.delivered_seeds==56,"Partial collection leaves excess in delivery")
+              check(audit.seeds==20 and audit.delivered_seeds==86,"Partial collection leaves excess in delivery")
               audit.plots[0].prepared=true
               audit.plots[0].crop="carrot"
               audit.plots[0].age=audit.CARROT_GROWTH

@@ -36,3 +36,6 @@ Approved art direction inspired by the warm, readable stylized 3D of Harvest Moo
 
 ## Alpha 0.10.0 — Storage and backpack
 Approved: no decay, no freshness penalties, no root clamps. Root cellar protects reserves from selling and feeding; fixed building west of house, 90 G, 2 days, 200 produce (currently carrots and wheat). Separate from existing pantry. Backpack uses 12/24/36/48 slots, 50 units per item/egg-grade stack, gold and tools exempt. Upgrade prices 100/300/700 G, available in backpack menu. Old saves may exceed capacity without losing anything. Harvest requires space for whole yield; deliveries and collections leave excess at source; returned basic feed overflow waits at trading post, ground feed waits at quern. Schema 4 migration. No seasonal prices or additional crops yet; later integrate potatoes and other crops with this inventory system.
+
+## Alpha 0.10.1
+Player approved uniform 20 items per stack for all items and egg grades. Same bag levels/prices, same cellar and pantry capacity. Preserve all old inventory, even above the new limit; free space or upgrade before adding more. UI reads STACK_SIZE directly.
