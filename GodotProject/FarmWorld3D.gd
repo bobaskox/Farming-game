@@ -107,6 +107,9 @@ var pig_hopper_fill: Node3D
 var pig_product_display: Node3D
 var pig_truffle_display: Node3D
 var pig_pen_depth := 2.8
+var pig_pen_width := 3.2
+var pig_feed_at := Vector3.ZERO
+var pig_water_at := Vector3.ZERO
 var pig_pen_center := Vector3(-3.8,0,10.5)
 var pig_mud_at := Vector3(-2.15,0,12.05)
 var pig_search_at := Vector3(-5.65,0,12.2)
@@ -642,7 +645,7 @@ func animal_node(kind: int,index: int) -> Node3D:
 	return null
 
 func pig_trough_position(kind: int) -> Vector2:
-	var at := PIG_FEED_AT if kind==0 else PIG_WATER_AT
+	var at := pig_feed_at if kind==0 else pig_water_at
 	return Vector2(at.x,at.z)
 
 func build_animal_nav(pig: bool) -> AStarGrid2D:
@@ -651,8 +654,8 @@ func build_animal_nav(pig: bool) -> AStarGrid2D:
 	var upper: Vector2
 	var blockers: Array[Rect2]=[]
 	if pig:
-		lower=Vector2(pig_pen_center.x-PIG_PEN_HALF_WIDTH+.3,pig_pen_center.z-pig_pen_depth+.3)
-		upper=Vector2(pig_pen_center.x+PIG_PEN_HALF_WIDTH-.3,pig_pen_center.z+pig_pen_depth-.3)
+		lower=Vector2(pig_pen_center.x-pig_pen_width+.3,pig_pen_center.z-pig_pen_depth+.3)
+		upper=Vector2(pig_pen_center.x+pig_pen_width-.3,pig_pen_center.z+pig_pen_depth-.3)
 		blockers.assign(pig_wall_blocks)
 	else:
 		lower=Vector2(6.45,7.05)
@@ -739,8 +742,8 @@ func animal_step(root: Node3D,target: Vector3,speed: float,delta: float,pig: boo
 func call_destination(kind: int) -> Vector3:
 	var at: Vector2=farm.player
 	if kind==3:
-		at.x=clampf(at.x,pig_pen_center.x-PIG_PEN_HALF_WIDTH+.50,pig_pen_center.x+PIG_PEN_HALF_WIDTH-.50)
-		at.y=clampf(at.y,pig_pen_center.z-pig_pen_depth+1.9,pig_pen_center.z+pig_pen_depth-.50)
+		at.x=clampf(at.x,pig_pen_center.x-pig_pen_width+.50,pig_pen_center.x+pig_pen_width-.50)
+		at.y=clampf(at.y,pig_pen_center.z-pig_pen_depth+(1.45 if not farm.pen_built else 1.9),pig_pen_center.z+pig_pen_depth-.50)
 	else:
 		at.x=clampf(at.x,6.65,10.05+float(farm.coop_level-1)*1.12)
 		at.y=clampf(at.y,9.0,10.95+float(farm.coop_level-1)*1.55)
@@ -748,7 +751,7 @@ func call_destination(kind: int) -> Vector3:
 	if toward.length()<.45:
 		at.y+=.40 if kind==3 and at.y<pig_pen_center.z+pig_pen_depth-1.0 else (-.40 if kind==3 else .40)
 	if kind==3:
-		at.y=clampf(at.y,pig_pen_center.z-pig_pen_depth+1.9,pig_pen_center.z+pig_pen_depth-.50)
+		at.y=clampf(at.y,pig_pen_center.z-pig_pen_depth+(1.45 if not farm.pen_built else 1.9),pig_pen_center.z+pig_pen_depth-.50)
 	else:
 		at.y=clampf(at.y,9.0,10.95+float(farm.coop_level-1)*1.55)
 	var nav := animal_nav(kind==3)
@@ -1138,23 +1141,31 @@ func build_pig_pen() -> void:
 	pig_wall_blocks.clear()
 	var start_obstacles := obstacles.size()
 	var level: int=farm.pig_pen_level
-	pig_pen_depth=PIG_PEN_HALF_DEPTH+1.2*float(level-1)
+	pig_pen_depth=PIG_PEN_HALF_DEPTH+1.2*float(level-1) if farm.pen_built else 2.0
+	pig_pen_width=PIG_PEN_HALF_WIDTH if farm.pen_built else 1.75
 	pig_pen_center=PIG_PEN_ORIGIN+Vector3(0,0,1.2*float(level-1))
+	pig_feed_at=PIG_FEED_AT if farm.pen_built else PIG_PEN_ORIGIN+Vector3(-1.12,0,.15)
+	pig_water_at=PIG_WATER_AT if farm.pen_built else PIG_PEN_ORIGIN+Vector3(1.12,0,.15)
 	var pen := group(self,pig_pen_center)
 	pig_pen_root=pen
-	var width := PIG_PEN_HALF_WIDTH
+	pen.name="PermanentPigPen" if farm.pen_built else "TemporaryAniaPen"
+	var width := pig_pen_width
 	var depth := pig_pen_depth
-	box(pen,Vector3(0,.013,0),Vector3(width*2,.04,depth*2),"#b9a17c")
+	if farm.pen_built:
+		box(pen,Vector3(0,.013,0),Vector3(width*2,.04,depth*2),"#b9a17c")
+	else:
+		ball(pen,Vector3(0,.013,0),Vector3(2.6,.035,3.0),"#a99b6d")
 	# Fences surround the expanded yard, leaving a generous central entrance.
 	var side_segments := ceili(depth*2/.65)
 	var back_segments := ceili(width*2/.65)
-	var gate := .95
+	var gate := .95 if farm.pen_built else .70
 	for side in [-1,1]:
 		var x := float(side)*width
 		for i in range(side_segments+1):
-			box(pen,Vector3(x,.30,-depth+2*depth*float(i)/float(side_segments)),Vector3(.12,.60,.12),"#815b3b")
-		for y in [.19,.43]:
-			box(pen,Vector3(x,y,0),Vector3(.095,.12,depth*2),"#b48a58")
+			var post := box(pen,Vector3(x,.30,-depth+2*depth*float(i)/float(side_segments)),Vector3(.12,.60 if farm.pen_built else .49+.07*float(i%3),.12),"#815b3b" if farm.pen_built else "#896b47")
+			if not farm.pen_built: post.rotation.z=.06*sin(float(i+side))
+		for y in [.19,.43] if farm.pen_built else [.17,.34]:
+			box(pen,Vector3(x,y,0),Vector3(.095,.12 if farm.pen_built else .075,depth*2),"#b48a58" if farm.pen_built else "#a58b5e")
 		obstacle_box(Vector2(pig_pen_center.x+x,pig_pen_center.z),Vector2(.065,depth))
 		var front_length := width-gate
 		var front_center := float(side)*(width+gate)*.5
@@ -1171,7 +1182,10 @@ func build_pig_pen() -> void:
 		box(pen,Vector3(0,y,-depth),Vector3(width*2,.12,.095),"#b48a58")
 	obstacle_box(Vector2(pig_pen_center.x,pig_pen_center.z-depth),Vector2(width,.065))
 	# Additional open shelters extend down the western edge as the yard expands.
-	build_pig_shelter(pen,Vector3(0,0,-depth+.95), (3.0 if level==1 else 4.8) if farm.pen_built else 1.65,1.55 if farm.pen_built else 1.05)
+	if farm.pen_built:
+		build_pig_shelter(pen,Vector3(0,0,-depth+.95),3.0 if level==1 else 4.8,1.55)
+	else:
+		build_temporary_shelter(pen,Vector3(0,0,-depth+.65))
 	for i in range(level-1):
 		build_pig_shelter(pen,Vector3(-2.05,0,14.1+float(i)*2.1-pig_pen_center.z),1.85,1.90)
 	# Rebuild the access route with the pen so it never ends behind a moved fence.
@@ -1192,9 +1206,9 @@ func build_pig_pen() -> void:
 	management_ledger(pen,Vector3(ledger_at.x-pig_pen_center.x,0,ledger_at.y-pig_pen_center.z),true)
 	obstacle_box(ledger_at,Vector2(.27,.23))
 	# Feed and drinking troughs, distinct from the chicken stations.
-	var feeder := group(pen,PIG_FEED_AT-pig_pen_center)
-	var water := group(pen,PIG_WATER_AT-pig_pen_center)
-	for at in [PIG_FEED_AT,PIG_WATER_AT]:
+	var feeder := group(pen,pig_feed_at-pig_pen_center)
+	var water := group(pen,pig_water_at-pig_pen_center)
+	for at in [pig_feed_at,pig_water_at]:
 		obstacle_box(Vector2(at.x,at.z),Vector2(.365,.23))
 		pig_wall_blocks.append(Rect2(Vector2(at.x-.365,at.z-.23),Vector2(.73,.46)))
 	for trough in [feeder,water]:
@@ -1220,7 +1234,7 @@ func build_pig_pen() -> void:
 	pig_search_at=pig_pen_center+Vector3(1.8,0,-.55)
 	var forage := group(pen,pig_search_at-pig_pen_center)
 	forage.visible=bool(farm.pen_built)
-	pig_wall_blocks.append(Rect2(Vector2(pig_search_at.x-.13,pig_search_at.z-.48),Vector2(.26,.26)))
+	if farm.pen_built: pig_wall_blocks.append(Rect2(Vector2(pig_search_at.x-.13,pig_search_at.z-.48),Vector2(.26,.26)))
 	ball(forage,Vector3(0,.02,0),Vector3(1.18,.04,.95),"#89724f")
 	cylinder(forage,Vector3(0,.21,-.35),Vector3(.26,.42,.26),"#906748")
 	for j in range(4):
@@ -1236,6 +1250,31 @@ func build_pig_pen() -> void:
 		ball(pig_truffle_display,Vector3(-.13+.13*j,.09,0),Vector3(.14,.14,.12),"#665044")
 	for i in range(start_obstacles,obstacles.size()):
 		pig_pen_obstacles.append(obstacles[i])
+
+func build_temporary_shelter(pen: Node3D,at: Vector3) -> void:
+	# A low improvised lean-to, four rough posts, salvaged planks and straw.
+	var shelter := group(pen,at)
+	shelter.name="AniaLeanTo"
+	var width := 1.52
+	var depth := 1.05
+	for x in [-.67,.67]:
+		for z in [-.43,.43]:
+			box(shelter,Vector3(x,.43,z),Vector3(.10,.86,.10),"#785839")
+	for k in range(3):
+		box(shelter,Vector3(0,.18+float(k)*.19,-.46),Vector3(width,.16,.09),"#a48153" if k%2==0 else "#bd9b68")
+		for side in [-1,1]:
+			box(shelter,Vector3(float(side)*.70,.17+float(k)*.19,-.20),Vector3(.075,.16,.55),"#a48153")
+	for k in range(5):
+		var plank := box(shelter,Vector3(-.69+float(k)*.345,.90,0),Vector3(.32,.08,1.32),"#a88857" if k%2==0 else "#c1a06d")
+		plank.rotation_degrees.x=-14
+	for k in range(8):
+		var straw := box(shelter,Vector3(-.51+float(k)*.14,.045,.02),Vector3(.14,.035,.80),"#d9b675")
+		straw.rotation.y=sin(float(k))*.24
+	var center := Vector2(pig_pen_center.x+at.x,pig_pen_center.z+at.z)
+	pig_wall_blocks.append(Rect2(center+Vector2(-width*.5,-depth*.5),Vector2(width,.10)))
+	for side in [-1,1]:
+		pig_wall_blocks.append(Rect2(center+Vector2(float(side)*.70-.05,-depth*.5),Vector2(.10,.70)))
+	obstacle_box(center,Vector2(width*.5,depth*.5))
 
 func build_pig_shelter(pen: Node3D,at: Vector3,width: float,depth: float) -> void:
 	var shelter := group(pen,at)
@@ -1368,7 +1407,7 @@ func update_pigs(delta: float) -> void:
 		for foot in model.feet: foot.rotation.x=0
 		model.tail.rotation.z=sin(float(farm.clock)*5.0+float(i))*.18
 		if i==pig_visitor:
-			var approach := PIG_FEED_AT+Vector3(0,0,.57+.15*float(growth)/float(farm.PIG_GROWTH))
+			var approach := pig_feed_at+Vector3(0,0,.57+.15*float(growth)/float(farm.PIG_GROWTH))
 			if pig_walk(model,approach,1.15,delta):
 				root.rotation.y=PI
 				head.rotation.x=.25+.45*absf(sin(float(farm.clock)*9.0))
@@ -1381,7 +1420,7 @@ func update_pigs(delta: float) -> void:
 			pig_walk(model,call_destination(3),1.65,delta)
 			continue
 		if float(farm.day_elapsed)>=float(farm.EVENING_AT):
-			var bed := pig_pen_center+Vector3(-1.7+float(i%4)*1.1,0,-pig_pen_depth+1.05)
+			var bed := pig_pen_center+Vector3(-1.7+float(i%4)*1.1,0,-pig_pen_depth+1.05) if farm.pen_built else pig_pen_center+Vector3(0,0,-pig_pen_depth+.85)
 			if i>=4:
 				var shelter_index := mini(int(farm.pig_pen_level)-2,int((i-4)/6))
 				var slot := (i-4)%6
@@ -1398,7 +1437,8 @@ func update_pigs(delta: float) -> void:
 			var choice := behavior_rng.randf()
 			model.state="walk" if choice<.31 else ("root" if choice<.53 else ("rest" if choice<.70 else ("mud" if choice<.84 else ("play" if growth<int(farm.PIG_GROWTH) else "social"))))
 			model.until=now+behavior_rng.randf_range(3.0,7.0)
-			model.target=pig_pen_center+Vector3(behavior_rng.randf_range(-1.4,2.35),0,behavior_rng.randf_range(-pig_pen_depth+2.2,pig_pen_depth-.7))
+			if not farm.pen_built and model.state in ["root","mud","social"]: model.state="walk"
+			model.target=pig_pen_center+Vector3(behavior_rng.randf_range(-minf(1.4,pig_pen_width-.55),minf(2.35,pig_pen_width-.55)),0,behavior_rng.randf_range(-pig_pen_depth+1.45 if not farm.pen_built else -pig_pen_depth+2.2,pig_pen_depth-.7))
 		# Piglets recognize their actual mother by persistent id.
 		if growth<int(farm.PIG_GROWTH) and int(record.mother_id)>=0 and str(model.state)=="walk":
 			for j in range(pigs.size()):

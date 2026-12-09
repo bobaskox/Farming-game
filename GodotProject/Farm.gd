@@ -263,6 +263,40 @@ var ui := 1.0
 var font: Font
 var icon_textures: Dictionary = {}
 const ICON_ART := {
+	"hoe": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M7 28L23 7\" stroke=\"#67472f\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M7 28L23 7\" stroke=\"#c79b61\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M17 3L29 12L25 17L13 8Z\" fill=\"#9ea9a3\" stroke=\"#485e56\" stroke-width=\"1.5\"/></svg>",
+	"axe": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M9 29L22 7\" stroke=\"#67472f\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M9 29L22 7\" stroke=\"#c79b61\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M19 4L29 7L31 16Q24 20 17 13L15 10Z\" fill=\"#aebbb5\" stroke=\"#485e56\" stroke-width=\"1.5\"/><path d=\"M29 7L31 16\" stroke=\"#eef3df\" stroke-width=\"2\"/></svg>",
+	"pickaxe": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M15 29L17 8\" stroke=\"#67472f\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M15 29L17 8\" stroke=\"#c79b61\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M2 14Q6 1 17 3Q27 3 31 15L25 11L17 8L8 10Z\" fill=\"#a9b6ae\" stroke=\"#485e56\" stroke-width=\"1.5\"/></svg>",
+	"sickle": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M9 29L17 19\" stroke=\"#67472f\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M9 29L17 19\" stroke=\"#c79b61\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M15 21Q33 22 29 7Q25 0 16 3Q26 6 24 13Q23 19 15 16Z\" fill=\"#b9c9c4\" stroke=\"#485e56\" stroke-width=\"1.5\"/></svg>",
+	"home": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M2 26Q1 8 16 4Q30 8 30 26Z\" fill=\"#87ab59\" stroke=\"#45643c\" stroke-width=\"1.5\"/><path d=\"M5 26Q5 13 16 13Q27 13 27 26Z\" fill=\"#d4ab77\" stroke=\"#745438\"/><circle cx=\"16\" cy=\"21\" r=\"6\" fill=\"#527b4c\" stroke=\"#60452f\" stroke-width=\"1.5\"/><circle cx=\"19\" cy=\"21\" r=\"1\" fill=\"#f3d37e\"/><circle cx=\"8\" cy=\"20\" r=\"2\" fill=\"#ffdb8d\"/><circle cx=\"24\" cy=\"20\" r=\"2\" fill=\"#ffdb8d\"/></svg>",
+	"coop": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M6 13H26V25H6Z\" fill=\"#c99a61\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M2 14L16 3L30 14Z\" fill=\"#a45d40\" stroke=\"#704530\" stroke-width=\"1.5\"/><path d=\"M12 25V17Q16 12 20 17V25Z\" fill=\"#65462e\"/><path d=\"M7 25V29M25 25V29M14 25L10 30H22L18 25\" stroke=\"#8c643d\" stroke-width=\"2\" fill=\"#d2a46d\"/></svg>",
+	"pen": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"3\" y=\"12\" width=\"26\" height=\"13\" rx=\"2\" fill=\"#8fa85b\" stroke=\"#60452f\"/><path d=\"M3 16H29M3 23H29\" stroke=\"#d2a36a\" stroke-width=\"3\"/><path d=\"M5 9V28M16 9V28M27 9V28\" stroke=\"#795436\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M7 13L14 17L7 21\" fill=\"none\" stroke=\"#b48551\" stroke-width=\"2\"/></svg>",
+	"starter_pen": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M4 13L13 5L22 13Z\" fill=\"#b98f54\" stroke=\"#725239\"/><path d=\"M6 13V25H20V13\" fill=\"#d2b077\" stroke=\"#725239\"/><path d=\"M2 18L30 16M2 24L30 25M4 13L3 28M15 15L16 29M28 12L29 28\" stroke=\"#8b643d\" stroke-width=\"2.5\" stroke-linecap=\"round\"/></svg>",
+	"land": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M2 12L15 5L30 12L17 27Z\" fill=\"#9b7249\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M7 10L21 23M12 7L26 18M6 17L20 9M12 22L26 12\" stroke=\"#dfb17a\" stroke-width=\"1.5\"/><path d=\"M2 12L15 5L30 12\" stroke=\"#87ab59\" stroke-width=\"3\" fill=\"none\"/></svg>",
+	"hammer": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M7 28L20 12\" stroke=\"#67472f\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M7 28L20 12\" stroke=\"#c79b61\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M10 5L16 1L30 14L25 20Z\" fill=\"#9daaa4\" stroke=\"#485e56\" stroke-width=\"1.5\"/></svg>",
+	"toolkit": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"3\" y=\"13\" width=\"26\" height=\"16\" rx=\"2\" fill=\"#b98753\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M10 13V8H22V13M3 18H29\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"2\"/><path d=\"M15 20H19V24H15Z\" fill=\"#f0cd79\"/></svg>",
+	"upgrade": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M5 16L16 4L27 16H21V28H11V16Z\" fill=\"#a4c579\" stroke=\"#45643c\" stroke-width=\"1.6\"/><path d=\"M16 7L23 14H19V25\" fill=\"none\" stroke=\"#dbeab4\" stroke-width=\"2\"/></svg>",
+	"pantry": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"4\" y=\"3\" width=\"24\" height=\"26\" rx=\"2\" fill=\"#b88754\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M7 14H25M7 24H25\" stroke=\"#68482f\" stroke-width=\"2\"/><rect x=\"8\" y=\"6\" width=\"7\" height=\"7\" rx=\"2\" fill=\"#e69a4f\"/><rect x=\"18\" y=\"7\" width=\"6\" height=\"6\" rx=\"2\" fill=\"#8db579\"/><path d=\"M10 18H22V23H10Z\" fill=\"#e3c28b\"/></svg>",
+	"rooster": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M12 19Q2 18 2 7Q11 6 15 17Q4 7 11 2Q19 7 19 17\" fill=\"#557b60\" stroke=\"#3a5746\" stroke-width=\"1.3\"/><ellipse cx=\"17\" cy=\"21\" rx=\"10\" ry=\"7\" fill=\"#b27c47\" stroke=\"#60452f\"/><circle cx=\"24\" cy=\"12\" r=\"6\" fill=\"#e2b365\" stroke=\"#60452f\"/><path d=\"M19 7L19 2L23 5L26 1L29 7Z\" fill=\"#d65b47\" stroke=\"#874438\"/><path d=\"M28 11L32 14L28 16Z\" fill=\"#eab253\"/><circle cx=\"25\" cy=\"11\" r=\"1.1\" fill=\"#402c25\"/><path d=\"M14 27V30M21 27V30\" stroke=\"#b78344\" stroke-width=\"2\"/></svg>",
+	"feeder": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M4 14H28L25 26H7Z\" fill=\"#b88754\" stroke=\"#60452f\" stroke-width=\"1.5\"/><ellipse cx=\"16\" cy=\"14\" rx=\"12\" ry=\"4\" fill=\"#795638\" stroke=\"#60452f\"/><g fill=\"#e5c27b\"><ellipse cx=\"9\" cy=\"13\" rx=\"3\" ry=\"1.5\"/><ellipse cx=\"17\" cy=\"15\" rx=\"3\" ry=\"1.5\"/><ellipse cx=\"23\" cy=\"12\" rx=\"3\" ry=\"1.5\"/></g></svg>",
+	"trough": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M3 13H29L26 26H6Z\" fill=\"#b88754\" stroke=\"#60452f\" stroke-width=\"1.5\"/><ellipse cx=\"16\" cy=\"13\" rx=\"13\" ry=\"5\" fill=\"#79c0d0\" stroke=\"#456f80\"/><path d=\"M9 12Q13 10 18 12\" stroke=\"#dbf2ee\" stroke-width=\"1.5\" fill=\"none\"/></svg>",
+	"settings": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M13 2H19L20 6L24 8L28 7L31 12L28 16L29 20L30 23L25 28L21 26L18 30H12L10 26L6 27L2 22L4 18L3 14L1 11L5 6L9 8L12 6Z\" fill=\"#a9b6ae\" stroke=\"#485e56\" stroke-width=\"1.3\"/><circle cx=\"16\" cy=\"16\" r=\"6\" fill=\"#455b4d\" stroke=\"#d5ddc8\"/></svg>",
+	"sound": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M3 12H9L17 5V27L9 20H3Z\" fill=\"#d3a66d\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M21 10Q28 16 21 22M25 5Q36 16 25 27\" fill=\"none\" stroke=\"#e8d5a5\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>",
+	"book": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M2 5Q9 2 16 7Q23 2 30 5V27Q23 24 16 29Q9 24 2 27Z\" fill=\"#f2dfb6\" stroke=\"#795436\" stroke-width=\"1.5\"/><path d=\"M16 7V29M5 11L12 13M5 16L12 18M20 13L27 11M20 18L27 16\" stroke=\"#aa8b64\" stroke-width=\"1.4\"/></svg>",
+	"save": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"4\" y=\"3\" width=\"24\" height=\"26\" rx=\"3\" fill=\"#7c9f75\" stroke=\"#416a40\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"4\" width=\"14\" height=\"9\" fill=\"#e8d9ba\"/><rect x=\"8\" y=\"18\" width=\"16\" height=\"10\" fill=\"#f0e2c6\" stroke=\"#607b58\"/><path d=\"M11 22H21\" stroke=\"#a48b61\"/></svg>",
+	"back": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M3 16L14 5V11H28V21H14V27Z\" fill=\"#e4c28b\" stroke=\"#795436\" stroke-width=\"1.4\"/></svg>",
+	"forward": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M29 16L18 5V11H4V21H18V27Z\" fill=\"#e4c28b\" stroke=\"#795436\" stroke-width=\"1.4\"/></svg>",
+	"cancel": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#b56c57\" stroke=\"#774638\" stroke-width=\"1.5\"/><path d=\"M10 10L22 22M22 10L10 22\" stroke=\"#ffe0bd\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>",
+	"check": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#79a96a\" stroke=\"#416a40\" stroke-width=\"1.5\"/><path d=\"M8 16L13 21L24 10\" stroke=\"#eff4ce\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/></svg>",
+	"rename": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M4 22L22 4L28 10L10 28L3 29Z\" fill=\"#e3b976\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M22 4L25 1L31 7L28 10Z\" fill=\"#e2978a\" stroke=\"#60452f\"/><path d=\"M4 22L10 28L3 29Z\" fill=\"#f5deb3\"/></svg>",
+	"call": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M3 13H9L23 5V27L9 19H3Z\" fill=\"#e5b967\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M11 19L14 29H8L6 19\" fill=\"#a8794b\" stroke=\"#60452f\"/><path d=\"M26 10Q31 16 26 22\" stroke=\"#f4dfb2\" stroke-width=\"2\" fill=\"none\"/></svg>",
+	"animals": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><ellipse cx=\"10\" cy=\"19\" rx=\"8\" ry=\"8\" fill=\"#f2d29a\" stroke=\"#60452f\"/><circle cx=\"12\" cy=\"10\" r=\"5\" fill=\"#f8e6bf\" stroke=\"#60452f\"/><ellipse cx=\"23\" cy=\"20\" rx=\"8\" ry=\"8\" fill=\"#efb2ae\" stroke=\"#92575c\"/><ellipse cx=\"24\" cy=\"23\" rx=\"5\" ry=\"3\" fill=\"#d98b91\"/><circle cx=\"21\" cy=\"18\" r=\"1\" fill=\"#60452f\"/><circle cx=\"27\" cy=\"18\" r=\"1\" fill=\"#60452f\"/></svg>",
+	"egg_good": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 3C10 3 5 13 5 20C5 27 10 30 16 30C23 30 27 26 27 20C27 12 21 3 16 3Z\" fill=\"#ebcf96\" stroke=\"#8e6335\" stroke-width=\"1.6\"/><path d=\"M9 19L13 23L21 14\" stroke=\"#8b6538\" stroke-width=\"2\" fill=\"none\"/></svg>",
+	"egg_high": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 3C10 3 5 13 5 20C5 27 10 30 16 30C23 30 27 26 27 20C27 12 21 3 16 3Z\" fill=\"#edc26c\" stroke=\"#8e6335\" stroke-width=\"1.6\"/><path d=\"M16 10L18 16L24 16L19 20L21 26L16 22L11 26L13 20L8 16L14 16Z\" fill=\"#fff2b0\" stroke=\"#b48338\"/></svg>",
+	"egg_excellent": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 3C10 3 5 13 5 20C5 27 10 30 16 30C23 30 27 26 27 20C27 12 21 3 16 3Z\" fill=\"#f4d57c\" stroke=\"#996b2e\" stroke-width=\"1.6\"/><path d=\"M16 9L18 16L25 19L18 21L16 28L14 21L7 19L14 16Z\" fill=\"#fff8d8\" stroke=\"#c58e39\"/><path d=\"M27 2L28 5L31 6L28 7L27 10L26 7L23 6L26 5Z\" fill=\"#fff8d8\"/></svg>",
+	"graphics": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"2\" y=\"4\" width=\"28\" height=\"20\" rx=\"2\" fill=\"#9bc4b2\" stroke=\"#465b4d\" stroke-width=\"1.5\"/><path d=\"M4 21L12 11L18 17L23 9L28 21\" fill=\"#729754\" stroke=\"#45643c\"/><path d=\"M12 25H20V28H24V30H8V28H12Z\" fill=\"#b6a48b\"/></svg>",
+	"weed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 29V11M16 22Q3 22 4 8Q16 9 16 22M16 19Q29 19 28 5Q16 7 16 19M16 14Q10 10 16 2Q22 10 16 14\" fill=\"#87ab59\" stroke=\"#416a40\" stroke-width=\"1.7\"/></svg>",
+	"branch": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M3 26L28 6M13 18L8 5M19 13L29 18\" stroke=\"#60452f\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M3 26L28 6M13 18L8 5M19 13L29 18\" stroke=\"#b38758\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>",
+	"stone": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M3 22L6 12L13 6L25 9L30 20L24 27L9 28Z\" fill=\"#a3a99b\" stroke=\"#596457\" stroke-width=\"1.5\"/><path d=\"M6 12L16 14L25 9M16 14L20 26\" stroke=\"#d2d6c6\" stroke-width=\"1.5\" fill=\"none\"/></svg>",
 	"manure": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M4 26Q3 20 9 19Q7 13 14 12Q12 6 18 7Q24 10 23 15Q30 17 28 26Z\" fill=\"#94643d\" stroke=\"#67452b\" stroke-width=\"1.5\"/><path d=\"M10 22L14 18M19 24L23 20M16 13L19 11\" stroke=\"#d1ac6d\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>",
 	"truffle": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M8 5L15 3L22 5L28 12L27 22L21 28L10 28L4 22L3 13Z\" fill=\"#63473b\" stroke=\"#3b2b26\" stroke-width=\"1.5\"/><path d=\"M8 10L13 8L16 13L10 16ZM20 7L24 12L20 16L17 12ZM9 20L14 16L19 21L15 26ZM23 19L25 23L20 26\" fill=\"#98735a\"/></svg>",
 	"pig": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M7 13L4 3Q10 2 13 9M25 13L28 3Q22 2 19 9\" fill=\"#df969c\" stroke=\"#92575c\" stroke-width=\"1.5\"/><ellipse cx=\"16\" cy=\"17\" rx=\"13\" ry=\"12\" fill=\"#efb2ae\" stroke=\"#92575c\" stroke-width=\"1.4\"/><ellipse cx=\"16\" cy=\"21\" rx=\"8\" ry=\"5\" fill=\"#d98b91\" stroke=\"#92575c\"/><ellipse cx=\"13\" cy=\"21\" rx=\"1.2\" ry=\"1.8\" fill=\"#855057\"/><ellipse cx=\"19\" cy=\"21\" rx=\"1.2\" ry=\"1.8\" fill=\"#855057\"/><circle cx=\"10\" cy=\"14\" r=\"1.7\" fill=\"#49352d\"/><circle cx=\"22\" cy=\"14\" r=\"1.7\" fill=\"#49352d\"/></svg>",
@@ -293,7 +327,7 @@ const ICON_ART := {
 	"sun": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"8\" fill=\"#e9b65b\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M16 1V5M16 27V31M1 16H5M27 16H31M5 5L8 8M24 24L27 27M5 27L8 24M24 8L27 5\" fill=\"none\" stroke=\"#d5a657\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
 	"clock": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#f8e6bf\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M16 7V16L22 20\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
 }
-const MENU_ICONS := ["mail","crate","bed","hen","grain","water","bag"]
+const MENU_ICONS := ["mail","crate","home","coop","feeder","trough","bag"]
 const ACTION_ICONS := {140:"carrot_seed",141:"feed_sack",142:"parcel",143:"mail",144:"coin",145:"crate",146:"bag",147:"egg",180:"carrot",181:"wheat",182:"truffle",183:"egg",184:"egg",185:"egg",186:"egg",130:"pig",131:"coin",132:"feed_sack",133:"coin",134:"carrot",135:"bag",136:"manure",137:"truffle",138:"truffle",120:"pig",121:"pig",122:"pig",123:"pig",98:"pig",99:"feed_sack",100:"water",101:"coin",110:"pig",111:"pig",112:"pig",113:"pig",10:"carrot_seed",11:"feed_sack",12:"parcel",13:"wheat_seed",20:"carrot",23:"wheat",95:"quern",96:"carrot_seed",97:"wheat_seed",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
 var scene_3d: Node3D
@@ -1192,7 +1226,7 @@ func coop_ledger_position() -> Vector2:
 	return Vector2(9.25,12.0+1.55*float(coop_level-1))
 
 func pig_pen_position() -> Vector2:
-	return PIG_PEN_POSITION+Vector2(1.40,.85+2.4*float(pig_pen_level-1))
+	return PIG_PEN_POSITION+Vector2(1.40,.85+2.4*float(pig_pen_level-1)) if pen_built else Vector2(-2.72,12.85)
 
 func station_position(index: int) -> Vector2:
 	return coop_ledger_position() if index==3 else Vector2(STATIONS[index])
@@ -1316,6 +1350,7 @@ func settle_pig_care() -> void:
 		pig_feed_reserve=0
 
 func search_pig_truffle(index: int) -> bool:
+	if not pen_built: return false
 	if index<0 or index>=pig_data.size(): return false
 	var pig: Dictionary=pig_data[index]
 	if int(pig.growth)<PIG_GROWTH or int(pig.trust)<4 or not bool(pig.fed) or not pig_watered or int(pig.truffle_day)==day: return false
@@ -2346,8 +2381,13 @@ func icon_at(key: String,center: Vector2,size: float,muted: bool=false) -> void:
 
 func menu_detail_icon(index: int) -> String:
 	# A safe fallback makes new detail rows independent of icon list length.
-	var icons: Array[String]=["hen"]
-	if bird_kind()>=0:
+	var icons: Array[String]=["book"]
+	if menu==BUILD_MENU: icons=["coin","hammer"]
+	elif menu==LAND_MENU: icons=["land","hoe","coin"]
+	elif menu==TOOLS_MENU: icons=["toolkit","pickaxe","upgrade"]
+	elif menu==PANTRY_MENU: icons=["pantry","crate"]
+	elif menu==SETTINGS_MENU: icons=["graphics","sound"]
+	elif bird_kind()>=0:
 		icons=["pig" if bird_kind()==3 else "hen","sun","heart","grain","water","egg","clock"]
 	elif menu in [PIG_PEN_MENU,SELL_PIGS_MENU,PIG_BREED_MENU,PIG_FEED_MENU,PIG_PRODUCTS_MENU]:
 		icons=["pig","grain","water","coin","clock"]
@@ -2384,17 +2424,19 @@ func rounded_panel(rect: Rect2,fill: Color,border: Color,radius: int=10,thicknes
 	draw_style_box(menu_styles[key],rect)
 
 func menu_action_icon(action: int) -> String:
-	if action==PET_CALL_NEXT or action>=PET_CALL_BASE: return "heart"
-	if action==-12: return "heart"
-	if action in [150,132,141]: return "grain"
-	if action in [151,162,100]: return "water"
-	if action in [152,135]: return "egg" if action==152 else "manure"
-	if action in [154,155,156,157,158,46]: return "hen" if action!=155 else "pig"
-	if action in [161,70]: return "heart"
-	if action in [233,235,236]: return "quern"
-	if action in [230,231,232,240]: return "bed"
-	if action in [239,238]: return "bag"
-	return ACTION_ICONS.get(action,"")
+	# Utility actions have their own glyphs; resource icons match inventory.
+	if action in [-1,-2,-3]: return ""
+	if action==PET_CALL_NEXT: return "call"
+	if action>=PET_CALL_BASE and action<PET_CALL_BASE+256: return "call"
+	if action>=761 and action<=768: return ["coop","pen","quern","home","coop","pen","feeder","feeder"][action-761]
+	if action>=780 and action<=787: return ["carrot","wheat","feed_sack","carrot_seed"][(action-780)%4]
+	if action>=170 and action<=176: return ["carrot_seed","wheat_seed","feed_sack","hen","chick","rooster","pig"][action-170]
+	if action in [90,91,92,93]: return ["egg","egg_good","egg_high","egg_excellent"][action-90]
+	if action>=183 and action<=186: return ["egg","egg_good","egg_high","egg_excellent"][action-183]
+	if action>=190 and action<=193: return ["hen","chick","rooster","pig"][clampi(animal_group,0,3)]
+	if action>=80 and action<=83: return "rooster" if menu==SELL_ROOSTERS else ("chick" if menu==SELL_CHICKS else "hen")
+	var keys := {-4:"back",-5:"forward",-10:"heart",-11:"check",-12:"check",-13:"animals",30:"bed",43:"rooster",46:"animals",49:"rooster",50:"feeder",51:"upgrade",52:"coop",60:"trough",73:"rename",84:"back",85:"forward",86:"back",87:"back",94:"back",98:"pig",100:"trough",101:"pig",102:"back",131:"pen" if pen_built else "starter_pen",132:"feeder",133:"upgrade",135:"manure",140:"seed",143:"book",144:"cancel",148:"back",149:"back",150:"feeder",151:"trough",152:"egg",153:"back",154:"animals",155:"pig",156:"hen",157:"chick",158:"rooster",159:"back",160:"back",161:"call",162:"trough",163:"animals",164:"back",230:"home",231:"home",232:"home",233:"settings",234:"back",235:"graphics",236:"sound",237:"carrot_seed",238:"book",239:"save",240:"home",241:"feeder",242:"animals",243:"crate",244:"heart",769:"hammer",770:"land",771:"land",772:"toolkit",773:"upgrade",774:"hoe",775:"axe",776:"pickaxe",777:"pantry",778:"back"}
+	return str(keys.get(action,ACTION_ICONS.get(action,"book")))
 
 func modern_button_color(enabled: bool,action: int) -> Color:
 	if action==-12: return Color("#c1ddb1")
@@ -2403,8 +2445,9 @@ func modern_button_color(enabled: bool,action: int) -> Color:
 func draw_modern_tab(rect: Rect2,label: String,action: int,active: bool) -> void:
 	var m := menu_ui
 	rounded_panel(rect,Color("#d5aa66") if active else Color("#344b40"),Color("#e2bf80") if active else Color("#4b6556"),int(8*m))
-	var size := mini(maxi(12,int(15*m)),maxi(10,int(rect.size.x/(float(label.length())*.58+1))))
-	draw_string(font,Vector2(rect.position.x,rect.get_center().y+float(size)*.34),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,size,Color("#302c21") if active else Color("#e6e9dc"))
+	var size := mini(maxi(10,int(12*m)),maxi(9,int(rect.size.x/(float(label.length())*.62+1))))
+	icon_at(menu_action_icon(action),rect.position+Vector2(rect.size.x*.5,10*m),18*m)
+	draw_string(font,Vector2(rect.position.x,rect.position.y+30*m),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,size,Color("#302c21") if active else Color("#e6e9dc"))
 	menu_buttons.append({"rect":rect,"action":action})
 
 func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> void:
@@ -2437,7 +2480,7 @@ func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> vo
 		menu_buttons.append({"rect":rect,"action":action})
 
 func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
-	var keys := ["coin","carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg","egg","egg","manure","truffle"]
+	var keys := ["coin","carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg_good","egg_high","egg_excellent","manure","truffle"]
 	var labels := ["Gold","Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles"]
 	var values := [gold,seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles]
 	var m := menu_ui
@@ -2509,7 +2552,12 @@ func draw_menu() -> void:
 	if menu==PIG_WATER_MENU: title_icon="water"
 	if menu==COOP_PRODUCTS_MENU: title_icon="egg"
 	if menu==ANIMAL_LIST_MENU and animal_group==3: title_icon="pig"
-	if menu in [TITLE_MENU,SETTINGS_MENU,NEW_GAME_MENU,HELP_MENU]: title_icon="bag"
+	if bird_kind()==2: title_icon="rooster"
+	if menu==PIG_PEN_MENU:
+		title_icon="pen" if pen_built else "starter_pen"
+		if not pen_built: title="Ania's temporary pen"
+	var special_icons := {BUILD_MENU:"hammer",LAND_MENU:"land",TOOLS_MENU:"toolkit",PANTRY_MENU:"pantry",TITLE_MENU:"home",SETTINGS_MENU:"settings",NEW_GAME_MENU:"home",HELP_MENU:"book",ORDER_BIRDS:"animals",SELL_HENS:"hen",SELL_CHICKS:"chick",SELL_ROOSTERS:"rooster",SELL_MENU:"animals",ANIMAL_GROUP_MENU:"animals",PIG_FEED_MENU:"feeder",PIG_WATER_MENU:"trough",ORDER_SEEDS_MENU:"seed",ORDER_SUPPLIES_MENU:"feed_sack",ORDER_DELIVERIES_MENU:"parcel",ORDER_SUMMARY_MENU:"book",ORDER_CANCEL_MENU:"cancel"}
+	title_icon=str(special_icons.get(menu,title_icon))
 	icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
 	var heading_size := mini(int(24*m),maxi(15,int((w-103*m)/maxf(1.0,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
 	draw_string(font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,w-100*m,heading_size,Color("#fff2cf"))
@@ -2928,8 +2976,8 @@ func _draw() -> void:
 		var width := screen.x/TOOL_SLOTS
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
 		draw_rect(rect,Color("#d5aa66") if i==(0 if mode>=HOE_MODE else mode) else Color("#304e3a"))
-		var tool_keys := ["wheat_seed" if selected_crop=="wheat" else "carrot_seed","can","carrot","manure","heart","bag"]
-		if mode>=HOE_MODE: tool_keys[0]="hand"
+		var tool_keys := ["wheat_seed" if selected_crop=="wheat" else "carrot_seed","can","sickle","manure","heart","bag"]
+		if mode>=HOE_MODE: tool_keys[0]=["hoe","axe","pickaxe"][mode-HOE_MODE]
 		icon_at(tool_keys[i],rect.get_center()-Vector2(0,8*ui),27*ui)
 		var label: String=("Sow wheat" if selected_crop=="wheat" else "Sow carrot") if i==0 else (names[i] if i<3 else ("Fertilize" if i==3 else ("Pet" if i==PET_MODE else "Bag")))
 		if i==0 and mode>=HOE_MODE: label=["Hoe","Axe","Pickaxe"][mode-HOE_MODE]
@@ -2941,13 +2989,13 @@ func _draw() -> void:
 			var at: Vector2=scene_3d.grid_to_screen(station_position(i))
 			if at.x>0 and at.x<screen.x and at.y>75*ui and at.y<screen.y-150*ui:
 				if i==3: draw_station_tag("",at,"hen")
-				else: draw_station_tag(STATION_NAMES[i],at)
+				else: draw_station_tag(STATION_NAMES[i],at,MENU_ICONS[i])
 		var mill_at: Vector2=scene_3d.grid_to_screen(MILL_POSITION)
 		if mill_built and mill_at.x>0 and mill_at.x<screen.x and mill_at.y>75*ui and mill_at.y<screen.y-150*ui:
 			draw_station_tag("Hand Quern",mill_at,"quern")
 		var pig_at: Vector2=scene_3d.grid_to_screen(pig_pen_position())
 		if pig_at.x>0 and pig_at.x<screen.x and pig_at.y>75*ui and pig_at.y<screen.y-150*ui:
-			draw_station_tag("",pig_at,"pig")
+			draw_station_tag("",pig_at,"pen" if pen_built else "starter_pen")
 		for kind in range(4):
 			var records := animal_records(kind)
 			for k in range(records.size()):
@@ -2960,7 +3008,7 @@ func _draw() -> void:
 		for k in range(2):
 			var at: Vector2=scene_3d.grid_to_screen(scene_3d.pig_trough_position(k))
 			if at.x>0 and at.x<screen.x and at.y>75*ui and at.y<screen.y-150*ui:
-				draw_station_tag("Pig feed" if k==0 else "Pig water",at,"grain" if k==0 else "water")
+				draw_station_tag("Pig feed" if k==0 else "Pig water",at,"feeder" if k==0 else "trough")
 		if menu<0 and mode==PET_MODE:
 			var nearest := nearest_pet_target()
 			if nearest.x>=0:

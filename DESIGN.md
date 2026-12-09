@@ -27,3 +27,6 @@ Home is a hobbit burrow, preserving round front door and grassy hillside. Expand
 Actual navigable interiors, cooking, furniture, additional advanced processing and races are future work. Prices/durations/three land stages/one construction slot/shared tool tiers are provisional design choices. Old schema 1/2 saves keep existing assets and legacy mechanics; new sessions use progression.
 
 Later ideas, not implemented now: optional materials reducing construction cost, free building placement, village and shops, NPC schedules, possible dynamic economy and optional story/quests/achievements. No commitment yet to seasons or energy.
+
+## Alpha 0.8.1 — icons and Ania's provisional pen
+Unique illustrated icons for tools, construction, menus, animal groups, grades of eggs and resources, consistent across the HUD, backpack and buttons. Ania starts in a physically smaller 3.5 × 4 m fenced patch with uneven reused boards, low lean-to with straw, and two simple troughs. No mud bath or truffle foraging until the permanent 6.4 × 5.6 m enclosure is built. Keep the entrance, collision, feeding and animal navigation aligned with the actual dimensions. Existing permanent pens unchanged.
