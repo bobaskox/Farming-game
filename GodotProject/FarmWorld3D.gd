@@ -159,6 +159,7 @@ var delivery_flag: Node3D
 var delivery_groups: Array[Node3D]=[]
 var shipment_groups: Array[Node3D]=[]
 var merchant_cart: Node3D
+var merchant_wave_arm: Node3D
 var merchant_wheels: Array[Node3D]=[]
 var pony_legs: Array[Node3D]=[]
 var pony_head: Node3D
@@ -1231,7 +1232,11 @@ func build_merchant() -> void:
 		ball(driver,Vector3(k*.11,.65,.29),Vector3(.07,.09,.035),"#49362b")
 		ball(driver,Vector3(k*.13,.09,.19),Vector3(.18,.17,.27),"#76563f")
 		ball(driver,Vector3(k*.14,.02,.36),Vector3(.22,.11,.27),"#e1b186")
-		rod(driver,Vector3(k*.21,.34,.0),Vector3(k*.25,.22,.33),.065,"#e1c49c")
+		if side==1:
+			merchant_wave_arm=group(driver,Vector3(.21,.34,0))
+			rod(merchant_wave_arm,Vector3.ZERO,Vector3(.04,-.12,.33),.065,"#e1c49c")
+			ball(merchant_wave_arm,Vector3(.04,-.12,.33),Vector3(.11,.12,.11),"#e9ba8c")
+		else: rod(driver,Vector3(k*.21,.34,.0),Vector3(k*.25,.22,.33),.065,"#e1c49c")
 		rod(merchant_cart,Vector3(k*.25,.92,-.10),Vector3(k*.20,.72,1.0),.012,"#684b35")
 	ball(driver,Vector3(0,.84,.02),Vector3(.69,.10,.60),"#777e49")
 	ball(driver,Vector3(0,.91,.02),Vector3(.42,.18,.37),"#777e49")
@@ -1261,11 +1266,15 @@ func build_merchant() -> void:
 
 func update_merchant() -> void:
 	if not is_instance_valid(merchant_cart): return
-	# Only actual trade triggers a visit. Settlement is immediate, animation cosmetic.
+	# Only actual trade triggers a visit; farm settles when cart stops.
 	var elapsed: float=farm.day_elapsed
 	merchant_cart.visible=int(farm.merchant_day)==int(farm.day) and elapsed<20.0
 	if not merchant_cart.visible: return
 	var moving := elapsed<8.0 or elapsed>11.0
+	if is_instance_valid(merchant_wave_arm):
+		var waving := elapsed>=4.0 and elapsed<10.0
+		merchant_wave_arm.rotation.x=-1.85 if waving else 0.0
+		merchant_wave_arm.rotation.z=.45+sin(elapsed*8.0)*.35 if waving else 0.0
 	var distance := 0.0
 	if elapsed<8.0:
 		merchant_cart.position=Vector3(lerpf(29.5,8.0,elapsed/8.0),0,6.15)
@@ -1293,8 +1302,8 @@ func update_merchant() -> void:
 		wheel.rotation.x=distance/.27
 
 func update_trade_displays() -> void:
-	var deliveries := [int(farm.delivered_seeds),int(farm.delivered_wheat_seeds),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)]
-	var shipments := [int(farm.shipping_carrots),int(farm.shipping_eggs),int(farm.shipping_wheat),int(farm.shipping_truffles)]
+	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)]
+	var shipments := [int(farm.shipping_carrots),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour),int(farm.shipping_truffles)]
 	delivery_display.visible=deliveries[0]+deliveries[1]+deliveries[2]>0
 	delivery_flag.rotation.z=0 if delivery_display.visible else -PI*.5
 	shipment_display.visible=shipments[0]+shipments[1]+shipments[2]+shipments[3]>0
