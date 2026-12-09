@@ -1396,6 +1396,40 @@ jobs:
               check(cow_farm.validate_state(cow_save) and cow_farm.restore_state(cow_save),"Cattle save roundtrip")
               cow_farm.scene_3d.update_scene(.05)
               check(is_instance_valid(cow_farm.scene_3d.animal_node(4,0)),"Cattle model available")
+              check(cow_farm.petting_entries(cow_farm.COW_LEDGER,false).size()==2,"Cow-only petting list")
+              cow_farm.gold=500
+              cow_farm.order_cow(0)
+              cow_farm.order_cow(1)
+              check(cow_farm.cow_pending()==1 and cow_farm.cow_reserved_places()==4,"Reserved calf blocks extra order")
+              cow_farm.cancel_order(15,1)
+              check(cow_farm.gold==500 and cow_farm.cow_reserved_places()==3,"Cancel cattle order refunds")
+              cow_farm.cow_data[0].pregnancy=1
+              cow_farm.feed=10
+              cow_farm.cow_refill()
+              cow_farm.cow_watered=true
+              advance_day(cow_farm)
+              check(cow_farm.cow_data.size()==3 and cow_farm.cow_data[0].recovery==5 and cow_farm.cow_reserved_places()==3,"Calf born and recovery starts")
+              cow_farm.advance_health(cow_farm.cow_data[2],false,0.0)
+              cow_farm.feed=10
+              cow_farm.cow_refill()
+              cow_farm.cow_watered=true
+              advance_day(cow_farm)
+              check(cow_farm.cow_data[2].growth==1 and cow_farm.animal_is_sick(cow_farm.cow_data[2]),"Sick calf grows with food and water")
+              cow_farm.cow_medicine=1
+              check(cow_farm.treat_animal(4,2) and cow_farm.cow_medicine==0,"Cattle medicine consumed")
+              cow_farm.advance_health(cow_farm.cow_data[2],false,1.0)
+              check(cow_farm.animal_is_sick(cow_farm.cow_data[2]),"First healing day")
+              cow_farm.advance_health(cow_farm.cow_data[2],false,1.0)
+              check(not cow_farm.animal_is_sick(cow_farm.cow_data[2]),"Second healing day")
+              cow_farm.milk=3
+              cow_farm.open_menu(cow_farm.SHIP_ADD_MENU)
+              cow_farm.quantity_all=true
+              cow_farm.menu_action(1335)
+              check(cow_farm.milk==0 and cow_farm.shipping_milk==3 and cow_farm.shipment_value()==60,"Milk shipping")
+              cow_farm.toggle_animal_sale(4,1)
+              check(cow_farm.animal_sale_value()==300,"Fixed bull sale price")
+              advance_day(cow_farm)
+              check(cow_farm.cash_due==360 and cow_farm.cow_data.size()==2 and cow_farm.shipping_milk==0,"Merchant settles milk and bull once")
               cow_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)

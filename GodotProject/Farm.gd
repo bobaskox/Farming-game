@@ -850,7 +850,7 @@ func continue_session() -> void:
 		print("FARM_SESSION_READY CONTINUE")
 
 func recovery_available() -> bool:
-	if pantry_total()>0 or cellar_total()>0 or mill_pending>0 or mill_ready>0 or mill_flour_ready>0 or flour>0: return false
+	if pantry_total()>0 or cellar_total()>0 or mill_pending>0 or mill_ready>0 or mill_flour_ready>0 or flour>0 or milk>0: return false
 	if gold>=2 or seeds>0 or wheat_seeds>0 or carrots>0 or wheat>0 or eggs>0 or truffles>0 or cash_due>0 or shipment_value()>0 or animal_sale_value()>0 or pending_order_value()>0 or delivery_item_count()>0 or relief_day==day: return false
 	for bed in plots:
 		if int(bed.age)>=0: return false
@@ -1892,7 +1892,7 @@ func interact_or_pet() -> void:
 
 func petting_entries(parent: int,already_petted: bool) -> Array[Vector2i]:
 	var result: Array[Vector2i]=[]
-	var kinds := [3] if parent==PIG_PEN_MENU else [0,1,2]
+	var kinds := [4] if parent==COW_LEDGER else ([3] if parent==PIG_PEN_MENU else [0,1,2])
 	for kind in kinds:
 		var records := animal_records(int(kind))
 		for index in range(records.size()):
@@ -1901,7 +1901,7 @@ func petting_entries(parent: int,already_petted: bool) -> Array[Vector2i]:
 	return result
 
 func call_next_animal(parent: int) -> void:
-	if parent not in [3,PIG_PEN_MENU] or work_index>=0: return
+	if parent not in [3,PIG_PEN_MENU,COW_LEDGER] or work_index>=0: return
 	var entries := petting_entries(parent,false)
 	if entries.is_empty():
 		notice="All animals in this pen have been petted today."
@@ -3160,6 +3160,7 @@ func menu_action_icon(action: int) -> String:
 	if action in [1310,1311]: return "hammer"
 	if action>=1350 and action<1362: return "cow"
 	if action in [1337,1338]: return "cow"
+	if action==1339: return "call"
 	if action>=CANCEL_ANIMAL_SALE_BASE and action<CANCEL_ANIMAL_SALE_BASE+320: return "cancel"
 	if action in [815,816,817,818]: return "flour"
 	if action in [812,813]: return "carrot"
@@ -3340,6 +3341,7 @@ func draw_menu() -> void:
 			for job in construction_jobs:
 				if construction_site(int(job.kind))==10: details.append(build_status(job))
 			rows=[{"text":"Add feed (%d)" % cow_refill_amount(),"id":1330,"ok":cow_refill_amount()>0},{"text":"Fill water trough","id":1331,"ok":not cow_watered},{"text":"Collect fertilizer (%d)" % cow_manure_ready,"id":1332,"ok":cow_manure_ready>0 and bag_room("manure")>0}]
+			rows.append({"text":"Call next unpetted animal","id":1339,"ok":not petting_entries(COW_LEDGER,false).is_empty()})
 			for i in range(cow_data.size()):
 				var cow: Dictionary=cow_data[i]
 				rows.append({"text":"%s | %s" % [cow.name,care_line(COW_KIND,i)],"id":1350+i,"ok":true})
@@ -4058,6 +4060,9 @@ func collect_cow_milk(index: int) -> void:
 	var cow: Dictionary=cow_data[index]
 	if animal_is_sick(cow) or bool(cow.male) or not LivestockRules.adult("cow",cow): return
 	var count := mini(int(cow.milk_ready),bag_room("milk"))
+	if count<=0:
+		notice="No milk ready or backpack full."
+		return
 	milk+=count
 	cow.milk_ready=int(cow.milk_ready)-count
 	notice="Collected %d milk." % count
@@ -4086,5 +4091,6 @@ func cow_menu_action(action: int) -> void:
 	elif action==1336 and menu==SHIP_REMOVE_MENU: withdraw_shipment(8,quantity)
 	elif action==1337 and bird_kind()==COW_KIND: breed_cow(bird_index())
 	elif action==1338 and bird_kind()==COW_KIND: toggle_animal_sale(COW_KIND,bird_index())
+	elif action==1339 and menu==COW_LEDGER: call_next_animal(COW_LEDGER)
 	elif action>=1350 and action<1362 and menu==COW_LEDGER and action-1350<cow_data.size(): open_menu(COW_MENU_BASE+action-1350)
 	save_progress()

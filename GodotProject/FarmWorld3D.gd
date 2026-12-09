@@ -1309,8 +1309,8 @@ func update_merchant() -> void:
 		wheel.rotation.x=distance/.27
 
 func update_trade_displays() -> void:
-	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)]
-	var shipments := [int(farm.shipping_carrots),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour),int(farm.shipping_truffles)]
+	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)+int(farm.delivered_cow_medicine)]
+	var shipments := [int(farm.shipping_carrots),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour)+int(farm.shipping_milk),int(farm.shipping_truffles)]
 	delivery_display.visible=deliveries[0]+deliveries[1]+deliveries[2]>0
 	delivery_flag.rotation.z=0 if delivery_display.visible else -PI*.5
 	shipment_display.visible=shipments[0]+shipments[1]+shipments[2]+shipments[3]>0
@@ -2597,6 +2597,7 @@ func build_cowshed() -> void:
 	box(barn,Vector3(0,1.93,-2.15),Vector3(width+.1,.30,2.38),"#78935b")
 	for k in range(8):
 		var x := -width*.5+float(k)*width/7.0
+		if absf(x)<.8: continue
 		rod(barn,Vector3(x,0,3.2),Vector3(x,.75,3.2),.075,"#89613f")
 	for side in [-1,1]:
 		var x := float(side)*width*.5
