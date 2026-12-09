@@ -634,7 +634,8 @@ func validate_state(data: Dictionary) -> bool:
 				if not record.has_all(["male","growth","fed","protected","special_ania","coat","pregnancy","litter","recovery","mother_id","lifetime_piglets","truffle_day"]): return false
 				if int(record.growth)<0 or int(record.growth)>PIG_GROWTH or int(record.coat)<0 or int(record.coat)>3 or int(record.litter)<0 or int(record.litter)>4: return false
 				if not record.male is bool or not record.fed is bool: return false
-				for field in ["growth","pregnancy","litter","recovery","mother_id","lifetime_piglets","truffle_day"]:
+				if not record.mother_id is int or int(record.mother_id)<-1: return false
+				for field in ["growth","pregnancy","litter","recovery","lifetime_piglets","truffle_day"]:
 					if not record[field] is int or int(record[field])<0: return false
 				if int(record.pregnancy)>PIG_PREGNANCY or int(record.recovery)>PIG_RECOVERY: return false
 				if int(record.litter) not in ([2,3,4] if int(record.pregnancy)>0 else [0]): return false
