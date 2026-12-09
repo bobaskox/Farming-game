@@ -4262,19 +4262,19 @@ func can_order_sheep(kind: int) -> bool:
 
 func order_sheep(kind: int) -> void:
 	if not can_order_sheep(kind):
-		notice="Build a sheepshed, reserve space and check gold."
+		notice="Build a sheep barn, reserve space and check gold."
 		return
 	gold-=int(ORDER_PRICES[20+kind])
 	var key: String=["ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams"][kind]
 	set(key,int(get(key))+1)
 	notice="Sheep ordered. Arrives tomorrow."
 
-func deliver_sheeps() -> void:
+func deliver_sheep() -> void:
 	for kind in range(4):
 		var key: String=["ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams"][kind]
 		for i in range(int(get(key))): sheep_data.append(new_sheep(kind%2==1,kind>=2))
 		set(key,0)
-	feed_sheeps_from_reserve()
+	feed_sheep_from_reserve()
 
 func sheep_hungry_portions() -> int:
 	var total := 0
@@ -4290,7 +4290,7 @@ func sheep_refill_amount() -> int:
 	if sheep_feeder_level==1: room=mini(room,maxi(0,sheep_hungry_portions()-sheep_feed_reserve))
 	return mini(room,feed)
 
-func feed_sheeps_from_reserve() -> void:
+func feed_sheep_from_reserve() -> void:
 	for sheep in sheep_data:
 		if bool(sheep.fed): continue
 		var ration := LivestockRules.ration("sheep",sheep)
@@ -4303,7 +4303,7 @@ func sheep_refill() -> void:
 	var count := sheep_refill_amount()
 	feed-=count
 	sheep_feed_reserve+=count
-	feed_sheeps_from_reserve()
+	feed_sheep_from_reserve()
 	notice="Added %d feed portions." % count
 
 func sheep_breed_ready(index: int) -> bool:
@@ -4323,7 +4323,7 @@ func breed_sheep(index: int) -> void:
 	sheep.litter=2 if sheep_capacity()-sheep_reserved_places()>=2 and randf()<.5 else 1
 	sheep.fed=false
 	sheep.feed_credit=1
-	feed_sheeps_from_reserve()
+	feed_sheep_from_reserve()
 	notice="%s is expecting lambs." % sheep.name
 
 func update_sheep_at_dawn() -> void:
