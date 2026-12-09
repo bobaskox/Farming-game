@@ -74,7 +74,7 @@ func obstacle_clearance(pt: Vector2,obstacle: Dictionary) -> float:
 
 func can_step(from: Vector2,to: Vector2) -> bool:
 	for obstacle in obstacles:
-		if obstacle.delivery and int(farm.delivered_seeds)+int(farm.delivered_feed)+int(farm.delivered_wheat_seeds)==0:
+		if obstacle.delivery and int(farm.delivery_item_count())==0:
 			continue
 		var clearance := obstacle_clearance(to,obstacle)
 		if clearance<0.0:
@@ -1293,7 +1293,7 @@ func update_merchant() -> void:
 		wheel.rotation.x=distance/.27
 
 func update_trade_displays() -> void:
-	var deliveries := [int(farm.delivered_seeds),int(farm.delivered_wheat_seeds),int(farm.delivered_feed)]
+	var deliveries := [int(farm.delivered_seeds),int(farm.delivered_wheat_seeds),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)]
 	var shipments := [int(farm.shipping_carrots),int(farm.shipping_eggs),int(farm.shipping_wheat),int(farm.shipping_truffles)]
 	delivery_display.visible=deliveries[0]+deliveries[1]+deliveries[2]>0
 	delivery_flag.rotation.z=0 if delivery_display.visible else -PI*.5
@@ -1646,6 +1646,7 @@ func update_pigs(delta: float) -> void:
 		var now: float=farm.clock
 		if now>=float(model.until):
 			var choice := behavior_rng.randf()
+			if farm.animal_is_sick(record): choice=.62 if choice<.75 else .1
 			model.state="walk" if choice<.31 else ("root" if choice<.53 else ("rest" if choice<.70 else ("mud" if choice<.84 else ("play" if growth<int(farm.PIG_GROWTH) else "social"))))
 			model.until=now+behavior_rng.randf_range(3.0,7.0)
 			if not farm.pen_built and model.state in ["root","mud","social"]: model.state="walk"
@@ -1687,7 +1688,7 @@ func update_pigs(delta: float) -> void:
 						head.rotation.x=.24+.12*sin(now*5)
 			"walk":
 				var target: Vector3=model.target
-				pig_walk(model,target,.85,delta)
+				pig_walk(model,target,.45 if farm.animal_is_sick(record) else .85,delta)
 			"root":
 				if pig_walk(model,pig_search_at+Vector3(0,0,.55),.85,delta):
 					head.rotation.x=.45+.24*sin(now*7)
@@ -2156,13 +2157,15 @@ func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void
 			set_bird_state(bird,"walk",4.0,yard_target(kind,index))
 		return
 	if now>=end or state=="sleep" or state=="return":
-		select_behavior(bird,kind,index)
+		if farm.animal_is_sick(farm.bird_record(kind,index)) and behavior_rng.randf()<.75:
+			set_bird_state(bird,"rest",behavior_rng.randf_range(3.0,7.0))
+		else: select_behavior(bird,kind,index)
 		state=str(bird.get_meta("state"))
 	var elapsed := now-float(bird.get_meta("state_start",now))
 	match state:
 		"walk":
 			var target: Vector3=bird.get_meta("state_target")
-			if walk_bird(bird,target,1.05 if kind!=1 else .85,delta):
+			if walk_bird(bird,target,(1.05 if kind!=1 else .85)*(.55 if farm.animal_is_sick(farm.bird_record(kind,index)) else 1.0),delta):
 				set_bird_state(bird,"idle",behavior_rng.randf_range(1.0,2.0))
 		"follow":
 			if chickens.is_empty():
