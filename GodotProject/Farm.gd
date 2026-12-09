@@ -2251,6 +2251,7 @@ func next_day() -> void:
 		if is_instance_valid(crow_audio):
 			crow_audio.play()
 	if completed_build: rebuild_world()
+	elif is_instance_valid(scene_3d): scene_3d.update_construction_crews()
 	save_progress()
 
 
