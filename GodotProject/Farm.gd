@@ -1,4 +1,5 @@
 extends Node2D
+const LivestockRules = preload("res://LivestockRules.gd")
 # Native Godot 4 farm prototype. World coordinates are isometric grid cells.
 var player := Vector2(4.5, 6.8)
 var target := player
@@ -1485,9 +1486,7 @@ func pig_capacity() -> int:
 	return int(PIG_CAPACITIES[pig_pen_level-1]) if pen_built else 1
 
 func pig_reserved_places() -> int:
-	var count := pig_data.size()+pending_pigs()
-	for pig in pig_data: count+=int(pig.litter)
-	return count
+	return LivestockRules.reserved_places(pig_data,pending_pigs())
 
 # Ledger positions follow the moving front gates, leaving the central entry free.
 func coop_ledger_position() -> Vector2:
@@ -1534,15 +1533,9 @@ func breed_pig(index: int) -> void:
 		pig.fed=false
 	notice="%s is expecting piglets in 5 days." % pig.name
 
-func pig_trust_price(trust: int) -> int:
-	if trust>=10: return 110
-	if trust>=7: return 95
-	if trust>=4: return 85
-	return PIG_SELL
-
 func pig_sale_price(index: int) -> int:
 	if index<0 or index>=pig_data.size(): return 0
-	return pig_trust_price(int(pig_data[index].trust)) if int(pig_data[index].growth)>=PIG_GROWTH else PIGLET_SELL
+	return LivestockRules.sale_price("pig",pig_data[index])
 
 func pending_pigs() -> int:
 	return ordered_pigs+ordered_male_piglets+ordered_sows+ordered_boars
@@ -1572,7 +1565,7 @@ func purchased_pig(male: bool,adult: bool) -> Dictionary:
 
 func pig_ration(index: int) -> int:
 	var pig: Dictionary=pig_data[index]
-	return PIG_RATION*(2 if int(pig.pregnancy)>0 else 1)-int(pig.get("feed_credit",0))
+	return LivestockRules.ration("pig",pig)
 
 func hungry_pig_portions() -> int:
 	var total := 0
@@ -1589,10 +1582,10 @@ func hungry_pigs() -> int:
 func pig_refill_space() -> int:
 	var space := maxi(0,pig_feeder_capacity()-pig_feed_reserve)
 	if pig_feeder_level==1: space=mini(space,maxi(0,hungry_pig_portions()-pig_feed_reserve))
-	return space-space%PIG_RATION
+	return space
 
 func pig_refill_amount() -> int:
-	return mini(pig_refill_space(),feed-feed%PIG_RATION)
+	return mini(pig_refill_space(),feed)
 
 func pig_carrot_amount() -> int:
 	return mini(carrots,pig_refill_space()/PIG_RATION)
@@ -1614,7 +1607,7 @@ func refill_pigs() -> void:
 	notice="Added %d feed to the pig trough." % amount
 
 func next_hungry_pig() -> int:
-	if pig_feed_reserve<PIG_RATION: return -1
+	if pig_feed_reserve<1: return -1
 	for i in range(pig_data.size()):
 		if not bool(pig_data[i].fed) and pig_feed_reserve>=pig_ration(i): return i
 	return -1
@@ -1653,12 +1646,12 @@ func update_pigs_at_dawn() -> void:
 	for i in range(pig_data.size()):
 		var pig: Dictionary=pig_data[i]
 		var cared := bool(pig.fed) and pig_watered
-		if cared and int(pig.growth)>=PIG_GROWTH and not animal_is_sick(pig):
+		if LivestockRules.production_allowed("pig",pig,pig_watered):
 			manure_ready+=1
 			if pen_built: search_pig_truffle(i)
 		daily_bird_update(pig,cared)
 		if cared and int(pig.growth)<PIG_GROWTH:
-			pig.growth=int(pig.growth)+1
+			pig.growth=LivestockRules.growth_after_day("pig",pig,cared)
 			if int(pig.growth)==PIG_GROWTH and not bool(pig.custom_name):
 				pig.name="%s %d" % ["Boar" if bool(pig.male) else "Sow",int(pig.id)]
 		advance_health(pig,int(pig.pregnancy)>0)
@@ -1873,8 +1866,7 @@ func pet_animal(kind: int,index: int) -> void:
 	if not is_instance_valid(animal) or not animal.visible or player.distance_to(Vector2(animal.position.x,animal.position.z))>PET_RANGE:
 		call_animal(kind,index)
 		return
-	record.petted=true
-	record.trust=mini(10,int(record.trust)+1)
+	LivestockRules.pet(record)
 	pet_kind=kind
 	pet_call_parent=PIG_PEN_MENU if kind==3 else 3
 	pet_fx=index
@@ -1893,19 +1885,8 @@ func health_status(record: Dictionary) -> String:
 	return "Healing (%d days)" % remaining if remaining>0 else "Sick"
 
 func advance_health(record: Dictionary,immune: bool,roll: float=-1.0) -> void:
-	if animal_is_sick(record):
-		var remaining := int(record.get("treatment_days",0))
-		if remaining>0:
-			record.treatment_days=remaining-1
-			if remaining==1: record.sick=false
-		return
-	if immune: return
-	if roll<0.0:
-		if not illness_rolls_enabled: return
-		roll=randf()
-	if roll<ILLNESS_CHANCE:
-		record.sick=true
-		record.treatment_days=0
+	if roll<0.0 and illness_rolls_enabled and not animal_is_sick(record) and not immune: roll=randf()
+	LivestockRules.health_step(record,immune,roll)
 
 func medicine_key(kind: int) -> String:
 	return "pig_medicine" if kind==3 else "poultry_medicine"
@@ -1957,12 +1938,7 @@ func buy_daily_care() -> void:
 	save_progress()
 
 func daily_bird_update(record: Dictionary,cared: bool) -> void:
-	record.age=int(record.age)+1
-	record.petted=false
-	if cared:
-		record.cared_days=int(record.cared_days)+1
-	else:
-		record.trust=maxi(0,int(record.trust)-1)
+	LivestockRules.daily_care(record,cared)
 
 func egg_quality(value: int,roll: float) -> int:
 	if value>=10: return 3 if roll<.33 else 2
@@ -3343,7 +3319,7 @@ func draw_menu() -> void:
 			if (sale_page+1)*4<records.size(): rows.append({"text":"Next","id":85,"ok":true})
 			rows.append({"text":"Back","id":159 if animal_group==3 else 164,"ok":true})
 		PIG_FEED_MENU:
-			details=["Feeder level %d | Stored %d/%d" % [pig_feeder_level,pig_feed_reserve,pig_feeder_capacity()],"Bag: %d feed | %d carrots" % [feed,carrots],"1 carrot = 2 feed portions","Pregnant sows need 4 portions per day."]
+			details=["Feeder level %d | Stored %d/%d" % [pig_feeder_level,pig_feed_reserve,pig_feeder_capacity()],"Bag: %d feed | %d carrots" % [feed,carrots],"1 carrot = 2 feed portions","Piglet: 1 portion | Adult: 2 | Pregnant sow: 4."]
 			rows=[{"text":"Add %d feed" % pig_refill_amount(),"id":99,"ok":pig_refill_amount()>0},{"text":"Add %d carrots" % pig_carrot_amount(),"id":134,"ok":pig_carrot_amount()>0}]
 			if pen_built and pig_feeder_level<3: rows.append({"text":"Upgrade feeder - %d gold" % PIG_FEED_PRICES[pig_feeder_level-1],"id":133,"ok":can_begin_build(8)})
 			rows.append({"text":"Back","id":102,"ok":true})

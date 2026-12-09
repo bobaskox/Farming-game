@@ -416,9 +416,9 @@ jobs:
               check(is_equal_approx(west.x,-7.77) and is_equal_approx(east.x,29.77), "New map limits")
               pig_farm.feed=9
               pig_farm.menu_action(99)
-              check(pig_farm.pig_feed_reserve==8 and pig_farm.feed==1 and pig_farm.stored_feed==0, "Separate pig feed reserve")
+              check(pig_farm.pig_feed_reserve==4 and pig_farm.feed==5 and pig_farm.stored_feed==0, "Separate pig feed reserve")
               pig_farm.menu_action(99)
-              check(pig_farm.feed==1 and pig_farm.pig_feed_reserve==8, "No overfill")
+              check(pig_farm.feed==5 and pig_farm.pig_feed_reserve==4, "No overfill")
               pig_farm.menu_action(100)
               pig_farm.open_menu(pig_farm.PIG_MENU_BASE)
               var pig_at: Vector3=pig_farm.scene_3d.pigs[0].root.position
@@ -426,7 +426,7 @@ jobs:
               pig_farm.menu_action(70)
               check(pig_farm.pig_data[0].trust==1, "Pet piglet")
               advance_day(pig_farm)
-              check(pig_farm.pig_data[0].growth==1 and pig_farm.pig_data[0].trust==1 and pig_farm.feed==1, "Sleep settles pig care without waiting")
+              check(pig_farm.pig_data[0].growth==1 and pig_farm.pig_data[0].trust==1 and pig_farm.feed==5, "Sleep settles pig care without waiting")
               pig_farm.feed=8
               pig_farm.refill_pigs()
               advance_day(pig_farm)
@@ -535,10 +535,10 @@ jobs:
               for i in range(3):
                   breeding_farm.pig_watered=true
                   advance_day(breeding_farm)
-              check(breeding_farm.pig_feed_reserve==24 and breeding_farm.pig_data[0].recovery==0 and breeding_farm.sow_ready(0), "Stored feed consumed daily and recovery ends")
+              check(breeding_farm.pig_feed_reserve==30 and breeding_farm.pig_data[0].recovery==0 and breeding_farm.sow_ready(0), "Stored feed consumed daily and recovery ends")
               breeding_farm.carrots=3
               breeding_farm.feed_pig_carrots()
-              check(breeding_farm.carrots==0 and breeding_farm.pig_feed_reserve==30, "Carrots convert to pig rations")
+              check(breeding_farm.carrots==0 and breeding_farm.pig_feed_reserve==36, "Carrots convert to pig rations")
               check(breeding_farm.manure_ready==6, "Cared adults produce fertilizer")
               breeding_farm.menu_action(136)
               check(breeding_farm.manure==6 and breeding_farm.manure_ready==0, "Collect fertilizer once")
@@ -549,7 +549,10 @@ jobs:
               breeding_farm.apply_tool(0,1)
               advance_day(breeding_farm)
               check(breeding_farm.plots[0].age==1 and breeding_farm.plots[0].fertilized, "Fertilizer persists and does not accelerate growth")
-              check(breeding_farm.pig_trust_price(3)==75 and breeding_farm.pig_trust_price(4)==85 and breeding_farm.pig_trust_price(7)==95 and breeding_farm.pig_trust_price(10)==110, "Trust price tiers")
+              for trust in [0,3,4,7,10]:
+                  breeding_farm.pig_data[0].trust=trust
+                  check(breeding_farm.pig_sale_price(0)==75,"Adult pig fixed sale price")
+              check(breeding_farm.pig_sale_price(2)==18,"Piglet fixed sale price")
               breeding_farm.pig_data[0].trust=4
               breeding_farm.pig_data[0].fed=true
               breeding_farm.pig_watered=true
@@ -1328,6 +1331,30 @@ jobs:
               var migrated_build: Dictionary=build_farm.add_progression_defaults(legacy_build)
               check(build_farm.validate_state(migrated_build) and migrated_build.construction_jobs.size()==1,"Legacy paid construction migrated")
               build_farm.queue_free()
+              await process_frame
+              var rules = load("res://LivestockRules.gd")
+              var young := {"growth":0,"male":false,"pregnancy":0,"fed":true,"trust":10,"sick":true}
+              var adult := {"growth":8,"male":false,"pregnancy":0,"fed":true,"trust":0,"sick":false}
+              check(rules.ration("pig",young)==1 and rules.ration("cow",young)==1 and rules.ration("sheep",young)==1,"Young mammal rations")
+              check(rules.growth_after_day("cow",young,true)==1 and rules.growth_after_day("cow",young,false)==0,"Sick calves grow with care")
+              check(rules.ration("cow",adult)==2 and rules.ration("sheep",adult)==1,"Adult rations")
+              check(rules.sale_price("cow",adult)==350 and rules.sale_price("sheep",adult)==220,"Fixed female prices")
+              adult.male=true
+              adult.trust=10
+              check(rules.sale_price("cow",adult)==300 and rules.sale_price("sheep",adult)==180,"Fixed male prices")
+              adult.male=false
+              adult.pregnancy=10
+              adult.litter=1
+              check(rules.ration("cow",adult)==4 and rules.ration("sheep",adult)==2 and rules.reserved_places([adult],1)==3,"Pregnancy ration and capacity")
+              check(rules.production_allowed("cow",adult,true) and not rules.production_allowed("cow",adult,false),"Water and health gate production")
+              check(rules.yield_for_trust(0)==1 and rules.yield_for_trust(4)==1 and rules.yield_for_trust(5)==2 and rules.yield_for_trust(9)==2 and rules.yield_for_trust(10)==3,"Production trust tiers")
+              var ration_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(ration_farm)
+              ration_farm.start_new_session()
+              ration_farm.feed=1
+              ration_farm.refill_pigs()
+              check(ration_farm.pig_feed_reserve==1 and ration_farm.finish_pig_feed(0) and ration_farm.pig_data[0].fed,"Single portion feeds one piglet")
+              ration_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
