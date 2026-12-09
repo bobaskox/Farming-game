@@ -485,9 +485,14 @@ jobs:
               check(breeding_farm.ordered_pigs==0 and breeding_farm.gold==3000, "Reserved births block ordering")
               breeding_farm.breed_pig(0)
               check(breeding_farm.pig_data[0].pregnancy==5 and breeding_farm.pig_data[0].litter==2, "No duplicate pregnancy")
+              breeding_farm.next_day()
+              check(breeding_farm.pig_data[0].pregnancy==5,"Unfed pregnancy pauses")
+              check(breeding_farm.pig_ration(0)==4,"Pregnant sow needs four portions")
               for i in range(4):
+                  breeding_farm.pig_feed_reserve=6
                   breeding_farm.next_day()
-              check(breeding_farm.pig_data.size()==2 and breeding_farm.pig_data[0].pregnancy==1, "Five calendar days gestation")
+              check(breeding_farm.pig_data.size()==2 and breeding_farm.pig_data[0].pregnancy==1, "Five fed days gestation")
+              breeding_farm.pig_feed_reserve=6
               breeding_farm.next_day()
               breeding_farm.scene_3d.update_scene(.05)
               check(breeding_farm.pig_data.size()==4 and breeding_farm.pig_data[0].recovery==3 and breeding_farm.pig_data[0].lifetime_piglets==2, "Two births and three day recovery")
@@ -905,7 +910,7 @@ jobs:
               check(audit.menu_action_icon(774)!=audit.menu_action_icon(775) and audit.menu_action_icon(775)!=audit.menu_action_icon(776),"Distinct field tool icons")
               check(audit.menu_action_icon(90)!=audit.menu_action_icon(93),"Distinct egg quality icons")
               audit.player=audit.initial_state.player
-              check(audit.coop_capacity()==0 and audit.pig_capacity()==1 and not audit.scene_3d.beds[6].visible,"Locked buildings and land unavailable")
+              check(audit.coop_capacity()==0 and audit.pig_capacity()==1 and audit.scene_3d.beds[6].visible,"Locked buildings unavailable, land visible")
               audit.apply_tool(0,0)
               check(audit.plots[0].age==-1 and audit.seeds==6,"Cannot sow unprepared soil")
               audit.apply_tool(0,audit.HOE_MODE)
@@ -1138,6 +1143,33 @@ jobs:
               pet_farm.next_day()
               check(pet_farm.petting_entries(3,true).is_empty() and pet_farm.petting_entries(pet_farm.PIG_PEN_MENU,true).is_empty(),"Petting lists reset at dawn")
               pet_farm.queue_free()
+              await process_frame
+              var animal_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(animal_farm)
+              animal_farm.gold=1000
+              animal_farm.order_pig(false,true)
+              animal_farm.order_pig(true,true)
+              animal_farm.order_bird(1,true)
+              check(animal_farm.pending_order_value()==249,"Sex-specific orders and adult prices")
+              animal_farm.next_day()
+              check(animal_farm.pig_data[-2].growth==animal_farm.PIG_GROWTH and not animal_farm.pig_data[-2].male and animal_farm.pig_data[-1].male and animal_farm.pig_data[-1].trust==0 and animal_farm.chick_male[-1],"Adult sexes, zero trust and male chick delivery")
+              animal_farm.upgrade_coop()
+              animal_farm.fed=animal_farm.hens
+              animal_farm.drunk_hens=animal_farm.hens
+              animal_farm.lay_hen_egg(0)
+              animal_farm.start_incubation()
+              check(animal_farm.hen_brooding_slot(0)==0 and not animal_farm.hen_can_lay(0),"Mother owns incubation")
+              animal_farm.collect_eggs()
+              check(animal_farm.incubating.size()==1,"Collect eggs cannot remove incubation")
+              animal_farm.fed=0
+              animal_farm.next_day()
+              check(animal_farm.incubating[0]==3,"Unfed incubation pauses")
+              for i in range(3):
+                  animal_farm.fed=animal_farm.hens
+                  animal_farm.next_day()
+              check(animal_farm.incubating.is_empty() and animal_farm.hen_brooding_slot(0)<0,"Three fed days hatch and release hen")
+              check(animal_farm.validate_state(animal_farm.snapshot_state()),"Animal schema validates")
+              animal_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD

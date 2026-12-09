@@ -1036,6 +1036,9 @@ func build_coop() -> void:
 	poultry_obstacle(ledger_at,Vector2(.27,.23),coop_fence_obstacles)
 	batch_static(coop,coop.get_children())
 
+func brooding_position(slot: int) -> Vector3:
+	return Vector3(8.1,.13,8.85) if slot==0 else Vector3(10.55+float((slot-1)%2)*.7,.13,8.85+floorf(float(slot-1)/2.0)*.66)
+
 func rebuild_nests() -> void:
 	replace_group(nest_root)
 	nest_root=group(self)
@@ -2083,6 +2086,15 @@ func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void
 	var body: Node3D=rig.body
 	var head: Node3D=rig.head
 	reset_bird_pose(bird)
+	if kind==0:
+		var slot: int=farm.hen_brooding_slot(index)
+		if slot>=0:
+			release_nest(bird)
+			bird.show()
+			bird.position=brooding_position(slot)
+			body.position.y=-.065
+			head.rotation.x=.18
+			return
 	# Day change wakes birds immediately; no animation can delay sleep.
 	if int(bird.get_meta("behavior_day",0))!=int(farm.day):
 		release_nest(bird)
@@ -2232,6 +2244,10 @@ func update_bird_care(delta: float) -> void:
 		care_task=visit.z
 		care_phase=0
 		care_elapsed=0.0
+	if care_kind==0 and int(farm.hen_brooding_slot(care_index))>=0:
+		farm.finish_care_visit(care_kind,care_index,care_task)
+		clear_care_visit()
+		return
 	var bird := care_bird()
 	if not is_instance_valid(bird):
 		clear_care_visit()

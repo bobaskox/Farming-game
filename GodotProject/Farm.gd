@@ -111,6 +111,7 @@ var incubation_quality: Array[int] = []
 const SHIP_EGGS_MENU := 205
 const ROOSTER_MENU_BASE := 150
 var incubating: Array[int] = []
+var incubating_hen_ids: Array[int] = []
 var incubating_male: Array[bool] = []
 var chick_ages: Array[int] = [0,0]
 var chick_male: Array[bool] = []
@@ -189,10 +190,10 @@ const SETTINGS_MENU := 226
 const NEW_GAME_MENU := 227
 const HELP_MENU := 228
 const SAVE_PATH := "user://greenhill.save"
-const SAVE_SCHEMA := 6
-const SAVE_FIELDS := ["ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop"]
+const SAVE_SCHEMA := 7
+const SAVE_FIELDS := ["incubating_hen_ids","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop"]
 const SAVE_INT_FIELDS := ["ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level"]
-const SAVE_ARRAY_FIELDS := ["plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
+const SAVE_ARRAY_FIELDS := ["incubating_hen_ids","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
 # New-farm progression. Existing saves retain their purchased infrastructure.
 const BUILD_MENU := 246
 const TOOLS_MENU := 247
@@ -462,7 +463,17 @@ func validate_state(data: Dictionary) -> bool:
 		for amount in data[key]:
 			if not amount is int or amount<0: return false
 	if data.hen_data.size()!=data.hens or data.rooster_data.size()!=data.rooster_count or data.chick_data.size()!=data.chick_ages.size() or data.chick_male.size()!=data.chick_ages.size(): return false
-	if data.incubating.size()!=data.incubating_male.size() or data.incubating.size()!=data.incubation_quality.size(): return false
+	if data.incubating.size()!=data.incubating_male.size() or data.incubating.size()!=data.incubation_quality.size() or data.incubating.size()!=data.incubating_hen_ids.size(): return false
+	var brooding_ids := {}
+	for parent_id in data.incubating_hen_ids:
+		if not parent_id is int or parent_id<0: return false
+		if parent_id==0: continue
+		if brooding_ids.has(parent_id): return false
+		var found_parent := false
+		for hen in data.hen_data:
+			if hen is Dictionary and int(hen.get("id",0))==parent_id and not bool(hen.get("for_sale",false)): found_parent=true
+		if not found_parent: return false
+		brooding_ids[parent_id]=true
 	if data.hens+data.rooster_count+data.chick_data.size()+data.incubating.size()+data.ordered_hens+data.ordered_chicks+data.ordered_male_chicks+data.ordered_roosters>COOP_CAPACITIES[data.coop_level-1]: return false
 	if data.pig_data.size()+data.ordered_pigs+data.ordered_male_piglets+data.ordered_sows+data.ordered_boars>PIG_CAPACITIES[data.pig_pen_level-1]: return false
 	var seen := {}
@@ -514,6 +525,17 @@ func add_progression_defaults(old: Dictionary) -> Dictionary:
 		if not data.has(key): data[key]=int(data.tool_level)
 	for key in ["wood","stone","fiber","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars"]:
 		if not data.has(key): data[key]=0
+	if not data.has("incubating_hen_ids"):
+		var ids: Array[int]=[]
+		if data.get("incubating") is Array and data.get("hen_data") is Array:
+			for i in range(data.incubating.size()):
+				var parent_id := 0
+				for hen in data.hen_data:
+					if hen is Dictionary and not bool(hen.get("for_sale",false)) and int(hen.get("id",0)) not in ids:
+						parent_id=int(hen.get("id",0))
+						break
+				ids.append(parent_id)
+		data.incubating_hen_ids=ids
 	return data
 
 # Preserve purchased fields and every existing crop.
@@ -575,9 +597,9 @@ func read_save(path: String) -> Dictionary:
 			var schema := int(payload.get("schema",0))
 			var data: Dictionary=payload.state
 			if schema==1: data=migrate_legacy_state(data)
-			if schema in [2,3,4,5]: data=add_progression_defaults(data)
+			if schema in [2,3,4,5,6]: data=add_progression_defaults(data)
 			if schema in [1,2,3,4] and validate_state(data): data=migrate_field_access(data)
-			if schema in [1,2,3,4,5,SAVE_SCHEMA] and validate_state(data): return data
+			if schema in [1,2,3,4,5,6,SAVE_SCHEMA] and validate_state(data): return data
 	return {}
 
 func write_save(path: String) -> bool:
@@ -1604,7 +1626,7 @@ func toggle_animal_sale(kind: int,index: int) -> void:
 		record.sale_price=0
 		notice="%s stays on the farm." % record.name
 		return
-	if bool(record.get("protected",false)) or int(record.get("pregnancy",0))>0:
+	if bool(record.get("protected",false)) or int(record.get("pregnancy",0))>0 or (kind==0 and hen_brooding_slot(index)>=0):
 		notice="This animal cannot be sold."
 		return
 	var price := pig_sale_price(index) if kind==3 else int([16,CHICK_SELL_PRICE,12][kind])
@@ -1731,6 +1753,10 @@ func call_next_animal(parent: int) -> void:
 func call_animal(kind: int,index: int) -> void:
 	var record := bird_record(kind,index)
 	if record.is_empty(): return
+	if kind==0 and hen_brooding_slot(index)>=0:
+		close_menu()
+		notice="This hen is brooding. Approach her nest to pet her."
+		return
 	called_id=int(record.id)
 	call_kind=kind
 	mode=PET_MODE
@@ -1898,8 +1924,50 @@ func settle_pending_care() -> void:
 		finish_care_visit(visit.x,visit.y,visit.z)
 	feeding_requested=false
 
+func hen_index_by_id(parent_id: int) -> int:
+	for i in range(hen_data.size()):
+		if int(hen_data[i].id)==parent_id: return i
+	return -1
+
+func hen_brooding_slot(index: int) -> int:
+	if index<0 or index>=hen_data.size(): return -1
+	return incubating_hen_ids.find(int(hen_data[index].id))
+
+func egg_parent_index(egg: Dictionary) -> int:
+	if egg.has("hen_id"):
+		var index := hen_index_by_id(int(egg.hen_id))
+		if index>=0 and hen_brooding_slot(index)<0 and not bool(hen_data[index].get("for_sale",false)): return index
+		return -1
+	# Legacy eggs had no mother ID.
+	for i in range(hens):
+		if hen_brooding_slot(i)<0 and not bool(hen_data[i].get("for_sale",false)): return i
+	return -1
+
+func incubatable_egg_index() -> int:
+	if reserved_places()>=coop_capacity() or incubating.size()>=incubation_capacity(): return -1
+	var selected := -1
+	for i in range(nest_records.size()):
+		if bool(nest_records[i].fertile) and egg_parent_index(nest_records[i])>=0:
+			if selected<0 or int(nest_records[i].quality)<int(nest_records[selected].quality): selected=i
+	return selected
+
+func start_incubation() -> void:
+	var selected := incubatable_egg_index()
+	if selected<0:
+		notice="No eligible fertile egg, mother, nest or coop space."
+		return
+	var parent := egg_parent_index(nest_records[selected])
+	incubating_hen_ids.append(int(hen_data[parent].id))
+	incubation_quality.append(int(nest_records[selected].quality))
+	nest_records.remove_at(selected)
+	fertile_eggs-=1
+	nest_eggs-=1
+	incubating.append(3)
+	incubating_male.append(randf()<.5)
+	notice="%s is brooding for 3 fed days." % hen_data[parent].name
+
 func hen_can_lay(index: int) -> bool:
-	return index>=0 and index<hens and index<fed and index<drunk_hens and int(hen_data[index].get("laid_day",0))!=day
+	return index>=0 and index<hens and index<fed and index<drunk_hens and hen_brooding_slot(index)<0 and int(hen_data[index].get("laid_day",0))!=day
 
 func has_available_rooster() -> bool:
 	for rooster in rooster_data:
@@ -1911,7 +1979,7 @@ func lay_hen_egg(index: int) -> bool:
 	var record: Dictionary=hen_data[index]
 	var quality := egg_quality(int(record.trust),randf())
 	var fertile := not fertile_laid_today and not bool(record.get("for_sale",false)) and has_available_rooster()
-	nest_records.append({"quality":quality,"fertile":fertile})
+	nest_records.append({"quality":quality,"fertile":fertile,"hen_id":int(record.id)})
 	nest_eggs+=1
 	record.lifetime_eggs=int(record.lifetime_eggs)+1
 	record.laid_day=day
@@ -2004,6 +2072,18 @@ func next_day() -> void:
 			else:
 				hens+=1
 				hen_data.append(grown)
+	for i in range(incubating.size()-1,-1,-1):
+		var parent := hen_index_by_id(incubating_hen_ids[i])
+		if parent>=0 and parent>=fed: continue
+		incubating[i]-=1
+		if incubating[i]<=0:
+			chick_male.append(incubating_male[i])
+			incubating.remove_at(i)
+			incubating_hen_ids.remove_at(i)
+			incubating_male.remove_at(i)
+			incubation_quality.remove_at(i)
+			chick_ages.append(0)
+			chick_data.append(new_bird("Chick",0))
 	fed=0
 	fed_chicks=0
 	fed_roosters=0
@@ -2012,15 +2092,6 @@ func next_day() -> void:
 	drunk_roosters=0
 	feeding_requested=false
 	watered=false
-	for i in range(incubating.size()-1,-1,-1):
-		incubating[i]-=1
-		if incubating[i]<=0:
-			chick_male.append(incubating_male[i])
-			incubating.remove_at(i)
-			incubating_male.remove_at(i)
-			incubation_quality.remove_at(i)
-			chick_ages.append(0)
-			chick_data.append(new_bird("Chick",0))
 	notice="Good morning! Collect deliveries, earnings and eggs."
 	if stalled:
 		notice="Some chicks need feed and water to grow."
@@ -2525,23 +2596,7 @@ func menu_action(action: int) -> void:
 			close_menu()
 			next_day()
 		40: collect_eggs()
-		41:
-			if fertile_eggs>0 and nest_eggs>0 and reserved_places()<coop_capacity() and incubating.size()<incubation_capacity():
-				var selected := -1
-				for i in range(nest_records.size()):
-					if bool(nest_records[i].fertile):
-						if selected<0 or int(nest_records[i].quality)<int(nest_records[selected].quality):
-							selected=i
-				if selected<0: return
-				incubation_quality.append(int(nest_records[selected].quality))
-				nest_records.remove_at(selected)
-				fertile_eggs-=1
-				nest_eggs-=1
-				incubating.append(3)
-				incubating_male.append(randf()<.5)
-				notice="Egg incubating for 3 days."
-			else:
-				notice="No fertile egg or coop is full."
+		41: start_incubation()
 		42: open_menu(SELL_MENU)
 		43: order_bird(2)
 		44: order_bird(0)
@@ -3063,7 +3118,7 @@ func draw_menu() -> void:
 			if coop_level<4: rows.append({"text":"Expand coop - %d gold" % COOP_PRICES[coop_level-1],"id":52,"ok":gold>=COOP_PRICES[coop_level-1]})
 		COOP_PRODUCTS_MENU:
 			details=["Eggs: %d | Fertile: %d" % [nest_eggs,fertile_eggs],"Incubation slots: %d/%d" % [incubating.size(),incubation_capacity()]]
-			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":fertile_eggs>0 and reserved_places()<coop_capacity() and incubating.size()<incubation_capacity()},{"text":"Collect eggs (as many as fit)","id":40,"ok":nest_eggs>0},{"text":"Back","id":153,"ok":true}]
+			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":incubatable_egg_index()>=0},{"text":"Collect eggs (as many as fit)","id":40,"ok":nest_eggs>0},{"text":"Back","id":153,"ok":true}]
 		4:
 			details=["Level %d | Bag: %d portions" % [feeder_level,feed],"Fed today: %d/%d" % [total_fed(),flock_size()],"Stored: %d/%d portions" % [stored_feed,feeder_capacity()],"Daily refill only" if feeder_level==1 else "Auto feeds each morning"]
 			rows=[{"text":"Add %d portions" % refill_amount(),"id":50,"ok":refill_amount()>0}]
@@ -3092,7 +3147,7 @@ func draw_menu() -> void:
 				elif menu==SELL_CHICKS:
 					extra=" | %s, growth %d days" % ["M" if chick_male[i] else "F",chick_ages[i]]
 				var record := bird_record(0 if menu==SELL_HENS else (1 if menu==SELL_CHICKS else 2),i)
-				rows.append({"text":"Cancel sale: %s" % record.name if bool(record.get("for_sale",false)) else "Sell %s%s" % [record.name,extra],"id":80+i%4,"ok":true})
+				rows.append({"text":"Cancel sale: %s" % record.name if bool(record.get("for_sale",false)) else "Sell %s%s" % [record.name,extra],"id":80+i%4,"ok":menu!=SELL_HENS or hen_brooding_slot(i)<0})
 			if sale_page>0:
 				rows.append({"text":"Previous page","id":86,"ok":true})
 			if (sale_page+1)*4<count:
@@ -3119,6 +3174,8 @@ func draw_menu() -> void:
 				if kind==0:
 					details.append("Egg quality: %s" % ("High 67% / Excellent 33%" if int(record.trust)==10 else EGG_NAMES[egg_quality(int(record.trust),1.0)]))
 					details.append("Lifetime eggs: %d" % int(record.lifetime_eggs))
+					var slot := hen_brooding_slot(i)
+					if slot>=0: details.append("Brooding: %d fed days left" % incubating[slot])
 				elif kind==1:
 					details.append("Care days to adulthood: %d" % (6-chick_ages[i]))
 				else:
