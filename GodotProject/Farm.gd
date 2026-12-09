@@ -159,6 +159,7 @@ const FLOUR_PRICE := 3
 const MILL_QUEUE_LIMIT := 20
 const ORDER_PRODUCE_MENU := 254
 const SHIP_SUMMARY_MENU := 255
+const CANCEL_ANIMAL_SALE_BASE := 900
 var mill_queue: Array[Dictionary]=[]
 var flour := 0
 var shipping_flour := 0
@@ -2567,6 +2568,16 @@ func sale_amount(stock: int) -> int:
 	return stock if quantity_all and menu in [SHIP_ADD_MENU,SHIP_EGGS_MENU] else mini(stock,quantity)
 
 func menu_action(action: int) -> void:
+	if action>=CANCEL_ANIMAL_SALE_BASE and action<CANCEL_ANIMAL_SALE_BASE+256:
+		if menu==SHIP_SUMMARY_MENU and not merchant_pending:
+			var kind := (action-CANCEL_ANIMAL_SALE_BASE)/64
+			var index := (action-CANCEL_ANIMAL_SALE_BASE)%64
+			var record := bird_record(kind,index)
+			if not record.is_empty() and bool(record.get("for_sale",false)):
+				toggle_animal_sale(kind,index)
+				save_progress()
+		queue_redraw()
+		return
 	if merchant_pending and (action in [10,11,13,20,23,43,44,45,98,138,804,805,806,807,809,810,813,814,817,818] or action in [90,91,92,93] or (menu==ORDER_CANCEL_MENU and action>=170 and action<170+ORDER_NAMES.size()) or (menu in [SHIP_REMOVE_MENU,SHIP_REMOVE_EGGS_MENU] and action>=180 and action<=186)):
 		notice="Wait for the merchant to arrive."
 		return
@@ -3039,6 +3050,7 @@ func rounded_panel(rect: Rect2,fill: Color,border: Color,radius: int=10,thicknes
 	draw_style_box(menu_styles[key],rect)
 
 func menu_action_icon(action: int) -> String:
+	if action>=CANCEL_ANIMAL_SALE_BASE and action<CANCEL_ANIMAL_SALE_BASE+256: return "cancel"
 	if action in [815,816,817,818]: return "flour"
 	if action in [812,813]: return "carrot"
 	if action==814: return "wheat"
@@ -3263,10 +3275,14 @@ func draw_menu() -> void:
 			details=["Shipment total: %d G" % (shipment_value()+animal_sale_value()),"Carrots: %d | %d G" % [shipping_carrots,shipping_carrots*5],"Wheat: %d | %d G" % [shipping_wheat,shipping_wheat*WHEAT_PRICE],"Flour: %d | %d G" % [shipping_flour,shipping_flour*FLOUR_PRICE],"Truffles: %d | %d G" % [shipping_truffles,shipping_truffles*TRUFFLE_PRICE]]
 			for i in range(4):
 				if egg_shipping[i]>0: details.append("%s eggs: %d | %d G" % [EGG_NAMES[i],egg_shipping[i],egg_shipping[i]*EGG_PRICES[i]])
+			rows=[{"text":"Remove products","id":146,"ok":shipment_value()>0 and not merchant_pending}]
 			for kind in range(4):
-				for record in animal_records(kind):
-					if bool(record.get("for_sale",false)): details.append("%s | %d G" % [record.name,record.sale_price])
-			rows=[{"text":"Remove products","id":146,"ok":shipment_value()>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
+				var records := animal_records(kind)
+				for index in range(records.size()):
+					var record: Dictionary=records[index]
+					if bool(record.get("for_sale",false)):
+						rows.append({"text":"Cancel sale: %s | %d G" % [record.name,record.sale_price],"id":CANCEL_ANIMAL_SALE_BASE+kind*64+index,"ok":not merchant_pending})
+			rows.append({"text":"Back","id":148,"ok":true})
 		SHIP_ADD_MENU:
 			details=["Packed value: %d gold" % shipment_value(),"Choose products from your bag."]
 			rows=[{"text":"Carrots (%d) - 5 gold" % carrots,"id":20,"ok":carrots>0},{"text":"Wheat (%d) - 2 gold" % wheat,"id":23,"ok":wheat>0},{"text":"Eggs (%d) - choose grade" % eggs,"id":21,"ok":eggs>0},{"text":"Truffles (%d) - 20 gold" % truffles,"id":138,"ok":truffles>0},{"text":"Flour (%d) - 3 G" % flour,"id":817,"ok":flour>0},{"text":"Back","id":148,"ok":true}]

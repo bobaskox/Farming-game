@@ -54,3 +54,5 @@ Each eligible healthy animal has a 2% chance of illness at dawn. Pregnant animal
 
 ## Alpha 0.15.0 — Merchant and quern
 Only pending trade triggers cart visit. At dawn trade is locked, then settles once when cart stops at 8 game seconds. Purchases, livestock, and shipment proceeds become available then. Previous uncollected deliveries/proceeds remain available; order/sale edits and sleep are locked during arrival. Merchant waves while approaching. Produce orders: carrot 7 G, wheat 4 G; flour sells for 3 G (test prices). Shipping summary and cancellation/returns; visible unavailable livestock requirements. Quern queues up to 20 waiting jobs plus active recipe, wheat reserved on queue, 1 wheat -> 2 feed or 1 flour; duration 3+0.5s per wheat, overnight completes all queued jobs, output stays until collected, bag stack limits respected. Schema 9 retains old pending feed batch, prior settled merchant and existing stock. No bread until later.
+
+Shipment summary also exposes direct cancellation of each listed animal; disabled during the locked morning arrival.
