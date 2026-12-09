@@ -625,6 +625,10 @@ func validate_state(data: Dictionary) -> bool:
 			if remaining_treatment<0 or remaining_treatment>TREATMENT_DAYS or (remaining_treatment>0 and not bool(record.get("sick",false))): return false
 			if bool(record.get("sick",false)) and (brooding_ids.has(record.id) or int(record.get("pregnancy",0))>0): return false
 			if bool(record.get("for_sale",false)) and int(record.get("sale_price",0))<=0: return false
+			if key in ["pig_data","cow_data","sheep_data"]:
+				var credit: Variant=record.get("feed_credit",0)
+				if not credit is int or int(credit)<0 or int(credit)>(1 if key=="sheep_data" else 2): return false
+				if int(credit)>0 and (int(record.get("pregnancy",0))<=0 or bool(record.get("fed",false))): return false
 			if key=="pig_data":
 				if not record.has_all(["male","growth","fed","protected","special_ania","coat","pregnancy","litter","recovery","mother_id","lifetime_piglets","truffle_day"]): return false
 				if int(record.growth)<0 or int(record.growth)>PIG_GROWTH or int(record.coat)<0 or int(record.coat)>3 or int(record.litter)<0 or int(record.litter)>4: return false
@@ -637,6 +641,8 @@ func validate_state(data: Dictionary) -> bool:
 	var reserved_cows := int(data.ordered_female_calves)+int(data.ordered_male_calves)+int(data.ordered_cows)+int(data.ordered_bulls)
 	reserved_cows+=LivestockRules.reserved_places(data.cow_data,0)
 	if reserved_cows>cow_cap: return false
+	var cow_feed_cap := cow_cap*4 if int(data.cow_feeder_level)==1 else int(COW_FEED_CAPS[int(data.cow_feeder_level)-1])
+	if int(data.cow_feed_reserve)>cow_feed_cap: return false
 	for cow in data.cow_data:
 		if not cow.has_all(["male","growth","fed","pregnancy","litter","recovery","milk_ready"]): return false
 		if not cow.male is bool or not cow.fed is bool: return false
@@ -652,6 +658,8 @@ func validate_state(data: Dictionary) -> bool:
 	var reserved_sheep := int(data.ordered_female_lambs)+int(data.ordered_male_lambs)+int(data.ordered_ewes)+int(data.ordered_rams)
 	reserved_sheep+=LivestockRules.reserved_places(data.sheep_data,0)
 	if reserved_sheep>sheep_cap: return false
+	var sheep_feed_cap := sheep_cap*2 if int(data.sheep_feeder_level)==1 else int(SHEEP_FEED_CAPS[int(data.sheep_feeder_level)-1])
+	if int(data.sheep_feed_reserve)>sheep_feed_cap: return false
 	for sheep in data.sheep_data:
 		if not sheep.has_all(["male","growth","fed","pregnancy","litter","recovery","wool_days"]): return false
 		if not sheep.male is bool or not sheep.fed is bool: return false
@@ -788,9 +796,12 @@ func read_save(path: String) -> Dictionary:
 
 func write_save(path: String) -> bool:
 	if work_index>=0: return false
+	var state := snapshot_state()
+	# Never replace a good save/backup with an invalid intermediate state.
+	if not validate_state(state): return false
 	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if file==null: return false
-	file.store_var({"schema":SAVE_SCHEMA,"state":snapshot_state()},false)
+	file.store_var({"schema":SAVE_SCHEMA,"state":state},false)
 	file.flush()
 	var error := file.get_error()
 	file.close()
@@ -1329,7 +1340,7 @@ func start_mill_job(kind: int,count: int) -> void:
 	mill_until=clock+mill_seconds
 	notice="Grinding %d wheat into %s..." % [count,"feed" if kind==0 else "flour"]
 
-func finish_mill() -> void:
+func finish_mill(persist: bool=true) -> void:
 	if mill_pending<=0: return
 	if mill_kind==0: mill_ready+=mill_pending*FEED_PER_WHEAT
 	else: mill_flour_ready+=mill_pending
@@ -1340,7 +1351,7 @@ func finish_mill() -> void:
 		var job: Dictionary=mill_queue.pop_front()
 		start_mill_job(int(job.kind),int(job.count))
 	else: notice="Grinding finished. Collect products at the quern."
-	save_progress()
+	if persist: save_progress()
 
 func collect_mill_feed() -> void:
 	var count := mini(mill_ready,bag_room("feed"))
@@ -1720,7 +1731,11 @@ func pig_refill_amount() -> int:
 	return mini(pig_refill_space(),feed)
 
 func pig_carrot_amount() -> int:
-	return mini(carrots,pig_refill_space()/PIG_RATION)
+	# One carrot makes two portions, even when the last hungry piglet needs one.
+	# Never exceed the physical trough capacity; leftover basic feed is returned at dawn.
+	var space := pig_refill_space()
+	var physical_room := maxi(0,pig_feeder_capacity()-pig_feed_reserve)
+	return mini(carrots,mini(ceili(float(space)/float(PIG_RATION)),physical_room/PIG_RATION))
 
 func feed_pig_carrots() -> void:
 	var count := pig_carrot_amount()
@@ -2302,7 +2317,7 @@ func next_day() -> void:
 	feed_cows_from_reserve()
 	feed_sheep_from_reserve()
 	day_elapsed=0.0
-	while mill_pending>0: finish_mill()
+	while mill_pending>0: finish_mill(false)
 	var completed_build := advance_construction()
 	fertile_laid_today=false
 	for bed in plots:
@@ -2859,6 +2874,7 @@ func menu_action(action: int) -> void:
 		return
 	if action>=170 and action<170+ORDER_NAMES.size() and menu==ORDER_CANCEL_MENU:
 		cancel_order(action-170,quantity)
+		save_progress()
 		queue_redraw()
 		return
 	if action>=180 and action<=186 and menu in [SHIP_REMOVE_MENU,SHIP_REMOVE_EGGS_MENU]:
@@ -3211,7 +3227,8 @@ func menu_detail_icon(index: int) -> String:
 	elif menu==PANTRY_MENU: icons=["pantry","crate"]
 	elif menu==SETTINGS_MENU: icons=["graphics","sound"]
 	elif bird_kind()>=0:
-		icons=["pig" if bird_kind()==3 else "hen","sun","heart","grain","water","egg","clock"]
+		icons=[["hen","chick","rooster","pig","cow","sheep"][bird_kind()],"sun","heart","grain","water","egg","clock"]
+	elif menu in [COW_LEDGER,SHEEP_LEDGER]: icons=["cow" if menu==COW_LEDGER else "sheep","feeder","medicine","feed_sack","clock"]
 	elif menu==PIG_FEED_MENU: icons=["feeder","grain","feed_sack"]
 	elif menu in [PIG_PEN_MENU,SELL_PIGS_MENU,PIG_BREED_MENU,PIG_PRODUCTS_MENU]:
 		icons=["pig","grain","water","coin","clock"]
@@ -3508,10 +3525,9 @@ func draw_menu() -> void:
 		ORDER_CANCEL_MENU:
 			var counts := pending_order_counts()
 			details=["Choose items to cancel. Full refund."]
-			for k in range(sale_page*4,mini(counts.size(),sale_page*4+4)):
-				if counts[k]>0: rows.append({"text":"%s (%d) - %d gold each" % [ORDER_NAMES[k],counts[k],ORDER_PRICES[k]],"id":170+k,"ok":true})
-			if sale_page>0: rows.append({"text":"Previous page","id":86,"ok":true})
-			if (sale_page+1)*4<counts.size(): rows.append({"text":"Next page","id":85,"ok":true})
+			for k in range(counts.size()):
+				if counts[k]>0: rows.append({"text":"%s (%d) - %d gold each" % [ORDER_NAMES[k],counts[k],ORDER_PRICES[k]],"id":170+k,"ok":not merchant_pending})
+			if rows.is_empty(): details.append("No pending orders.")
 			rows.append({"text":"Back to summary","id":149,"ok":true})
 		1:
 			details=["Gold: %d" % gold,"Pending shipment: %d gold" % (shipment_value()+animal_sale_value()),"Earnings ready: %d gold" % cash_due,"Merchant: "+("On the way" if merchant_pending else "Orders depart tomorrow") ]
@@ -4204,6 +4220,7 @@ func collect_cow_milk(index: int) -> void:
 	milk+=count
 	cow.milk_ready=int(cow.milk_ready)-count
 	notice="Collected %d milk." % count
+	save_progress()
 
 func cow_menu_action(action: int) -> void:
 	if action in [1310,1311] and menu in [BUILD_MENU,COW_LEDGER]: begin_build(action-1300)

@@ -1490,6 +1490,67 @@ jobs:
               advance_day(sheep_farm)
               check(sheep_farm.cash_due==300 and sheep_farm.sheep_data.size()==3,"Merchant settles sheep and wool")
               sheep_farm.queue_free()
+              await process_frame
+              var mixed = load("res://Farm.tscn").instantiate()
+              root.add_child(mixed)
+              mixed.start_new_session()
+              mixed.gold=10000
+              mixed.carrots=1
+              mixed.feed=0
+              check(mixed.pig_carrot_amount()==1,"Single hungry piglet can eat carrot")
+              mixed.feed_pig_carrots()
+              check(mixed.finish_pig_feed(0) and mixed.pig_feed_reserve==1 and mixed.carrots==0,"Carrot produces two portions, one consumed")
+              mixed.pig_watered=true
+              advance_day(mixed)
+              check(mixed.feed==1 and mixed.pig_feed_reserve==0,"Unused carrot portion returned without loss")
+              mixed.cow_level=3
+              mixed.sheep_level=3
+              mixed.coop_built=true
+              mixed.pen_built=true
+              mixed.cow_feeder_level=3
+              mixed.sheep_feeder_level=3
+              for i in range(12): mixed.cow_data.append(mixed.new_cow(i%2==1,true))
+              for i in range(18): mixed.sheep_data.append(mixed.new_sheep(i%2==1,true))
+              mixed.hen_data.append(mixed.new_bird("Hen",6))
+              mixed.hens=1
+              mixed.rooster_data.append(mixed.new_bird("Rooster",6))
+              mixed.rooster_count=1
+              mixed.rebuild_world()
+              check(mixed.scene_3d.cow_models.size()==12 and mixed.scene_3d.sheep_models.size()==18,"Maximum new herds render all models")
+              check(mixed.validate_state(mixed.snapshot_state()),"Mixed species save validates")
+              mixed.cow_feed_reserve=48
+              mixed.sheep_feed_reserve=36
+              mixed.feed_cows_from_reserve()
+              mixed.feed_sheep_from_reserve()
+              mixed.cow_watered=true
+              mixed.sheep_watered=true
+              mixed.fed=1
+              mixed.drunk_hens=1
+              mixed.lay_hen_egg(0)
+              mixed.pig_watered=true
+              advance_day(mixed)
+              check(mixed.cow_manure_ready==24 and mixed.sheep_manure_ready==18 and mixed.nest_eggs==1,"All species production remains independent")
+              check(mixed.cow_feed_reserve==0 and mixed.sheep_feed_reserve==0 and mixed.cow_data[0].fed and mixed.sheep_data[0].fed,"Independent automatic feeder reserves")
+              check(mixed.cow_data[0].milk_ready==1 and mixed.cow_data[1].milk_ready==0,"Only female cattle produce milk")
+              var valid_mixed: Dictionary=mixed.snapshot_state()
+              var audit_path := "user://mixed_audit.save"
+              check(mixed.write_save(audit_path),"Write complete mixed save")
+              mixed.sheep_feed_reserve=999
+              check(not mixed.write_save(audit_path),"Invalid feeder state cannot overwrite save")
+              check(mixed.read_save(audit_path)==valid_mixed,"Valid save survives rejected write")
+              check(mixed.restore_state(valid_mixed),"Restore mixed farm")
+              mixed.daily_care_unlocked=true
+              mixed.screen=Vector2(420,800)
+              mixed.ui=1.0
+              mixed.open_menu(mixed.DAILY_CARE_MENU)
+              mixed.menu_action(1433)
+              check(not mixed.shears,"Daily Care cannot purchase or mutate")
+              mixed.open_menu(mixed.SHIP_SUMMARY_MENU)
+              mixed.toggle_animal_sale(5,1)
+              mixed.menu_action(mixed.CANCEL_ANIMAL_SALE_BASE+5*64+1)
+              check(not bool(mixed.sheep_data[1].get("for_sale",false)),"Cancel ram sale through shared summary")
+              mixed.close_menu()
+              mixed.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD

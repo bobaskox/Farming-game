@@ -782,7 +782,7 @@ func rebuild_coop() -> void:
 	rebuild_nests()
 
 # A low hobbit-sized management lectern with an open farm ledger.
-func management_ledger(parent: Node3D,at: Vector3,pig: bool) -> Node3D:
+func management_ledger(parent: Node3D,at: Vector3,pig: bool,animal_icon: String="") -> Node3D:
 	var stand := group(parent,at)
 	stand.name="PigLedger" if pig else "CoopLedger"
 	var wood := "#936c43" if pig else "#ad8051"
@@ -822,7 +822,7 @@ func management_ledger(parent: Node3D,at: Vector3,pig: bool) -> Node3D:
 	box(stand,Vector3(0,.42,.125),Vector3(.32,.23,.018),"#d8b98a")
 	var emblem := Sprite3D.new()
 	emblem.name="AnimalEmblem"
-	emblem.texture=farm.icon_textures.get("pig" if pig else "hen")
+	emblem.texture=farm.icon_textures.get(animal_icon if not animal_icon.is_empty() else ("pig" if pig else "hen"))
 	emblem.pixel_size=.0035
 	emblem.position=Vector3(0,.42,.139)
 	emblem.shaded=false
@@ -2618,10 +2618,11 @@ func build_cowshed() -> void:
 		obstacle_box(at+Vector2(x,0),Vector2(.10,3.2))
 		obstacle_box(at+Vector2(float(side)*(width*.25+.4),3.2),Vector2(width*.25-.4,.10))
 	obstacle_box(at+Vector2(0,-2.15),Vector2(width*.5,1.05))
-	management_ledger(self,Vector3(farm.COW_LEDGER_AT.x,0,farm.COW_LEDGER_AT.y),true)
+	management_ledger(self,Vector3(farm.COW_LEDGER_AT.x,0,farm.COW_LEDGER_AT.y),true,"cow")
 	box(barn,Vector3(-width*.5+.65,.23,1.9),Vector3(.9,.42,1.0),"#9c7248")
 	box(barn,Vector3(width*.5-.65,.23,1.9),Vector3(.9,.42,1.0),"#8c8f89")
 	lantern(barn,Vector3(0,1.38,-1.05))
+	batch_static(barn,barn.get_children())
 
 func build_cow_model(record: Dictionary) -> Dictionary:
 	var root := group(self)
@@ -2653,7 +2654,16 @@ func build_cow_model(record: Dictionary) -> Dictionary:
 	var tail := group(body,Vector3(0,1.02,-.79))
 	rod(tail,Vector3.ZERO,Vector3(0,-.56,-.11),.04,"#b69270")
 	ball(tail,Vector3(0,-.57,-.11),Vector3(.13,.21,.15),"#79533b")
+	batch_static(head,head.get_children())
 	return {"root":root,"body":body,"legs":legs,"head":head,"udder":udder,"tail":tail}
+
+func herd_wander_target(center: Vector3,index: int,count: int,half_width: float,phase: float,max_columns: int) -> Vector3:
+	# Spread animals across the available yard instead of a common circular route.
+	var columns := mini(max_columns,maxi(1,count))
+	var rows := maxi(1,ceili(float(count)/float(columns)))
+	var x := lerpf(-half_width,half_width,float(index%columns+.5)/float(columns))
+	var z := lerpf(-.55,2.7,float(index/columns+.5)/float(rows))
+	return center+Vector3(clampf(x+cos(phase)*.34,-half_width,half_width),0,clampf(z+sin(phase)*.30,-.75,2.8))
 
 func update_cow_models(delta: float) -> void:
 	var active := {}
@@ -2673,12 +2683,13 @@ func update_cow_models(delta: float) -> void:
 		root.scale=Vector3.ONE*lerpf(.53,1.0,float(record.growth)/8.0)*(1.12 if grown and bool(record.male) else 1.0)
 		model.udder.visible=grown and not bool(record.male)
 		var phase := float(farm.clock)*.38+float(id)*2.399
-		var target := center+Vector3(cos(phase)*1.9,0,1.1+sin(phase)*1.6)
+		var half_width := (5.8+float(farm.cow_level-1))*.5-.7
+		var target := herd_wander_target(center,i,farm.cow_data.size(),half_width,phase,4)
 		if is_called(4,i):
 			var call: Vector2=farm.call_target
 			target=Vector3(clampf(call.x,at.x-2.2,at.x+2.2),0,clampf(call.y,at.y-.8,at.y+3.0))
 		var motion := target-root.position
-		var moving := motion.length()>.12 and float(farm.day_elapsed)<float(farm.EVENING_AT)
+		var moving := motion.length()>.12 and (float(farm.day_elapsed)<float(farm.EVENING_AT) or is_called(4,i))
 		if moving:
 			root.position=root.position.move_toward(target,delta*(.32 if bool(record.get("sick",false)) else .66))
 			root.rotation.y=lerp_angle(root.rotation.y,atan2(motion.x,motion.z),minf(1.0,delta*4.0))
@@ -2719,10 +2730,11 @@ func build_sheep_barn() -> void:
 		obstacle_box(at+Vector2(x,0),Vector2(.10,3.2))
 		obstacle_box(at+Vector2(float(side)*(width*.25+.4),3.2),Vector2(width*.25-.4,.10))
 	obstacle_box(at+Vector2(0,-2.15),Vector2(width*.5,1.05))
-	management_ledger(self,Vector3(farm.SHEEP_LEDGER_AT.x,0,farm.SHEEP_LEDGER_AT.y),true)
+	management_ledger(self,Vector3(farm.SHEEP_LEDGER_AT.x,0,farm.SHEEP_LEDGER_AT.y),true,"sheep")
 	box(barn,Vector3(-width*.5+.65,.23,1.9),Vector3(.9,.42,1.0),"#9c7248")
 	box(barn,Vector3(width*.5-.65,.23,1.9),Vector3(.9,.42,1.0),"#8c8f89")
 	lantern(barn,Vector3(0,1.38,-1.05))
+	batch_static(barn,barn.get_children())
 
 func build_sheep_model(record: Dictionary) -> Dictionary:
 	var root := group(self)
@@ -2758,6 +2770,8 @@ func build_sheep_model(record: Dictionary) -> Dictionary:
 				rod(head,previous,point,.045,"#b29160")
 				previous=point
 	var tail := ball(body,Vector3(0,.60,-.54),Vector3(.19,.21,.23),"#ded0b7")
+	batch_static(fleece,fleece.get_children())
+	batch_static(head,head.get_children())
 	return {"root":root,"body":body,"legs":legs,"head":head,"fleece":fleece,"tail":tail}
 
 func update_sheep_models(delta: float) -> void:
@@ -2780,12 +2794,13 @@ func update_sheep_models(delta: float) -> void:
 		model.fleece.visible=stage>0
 		model.fleece.scale=Vector3.ONE*[.40,.63,.82,1.0][stage]
 		var phase := float(farm.clock)*.42+float(id)*2.399
-		var target := center+Vector3(cos(phase)*2.2,0,1.15+sin(phase)*1.5)
+		var half_width := (6.4+float(farm.sheep_level-1))*.5-.6
+		var target := herd_wander_target(center,i,farm.sheep_data.size(),half_width,phase,6)
 		if is_called(5,i):
 			var call: Vector2=farm.call_target
 			target=Vector3(clampf(call.x,at.x-2.4,at.x+2.4),0,clampf(call.y,at.y-.8,at.y+3.0))
 		var motion := target-root.position
-		var moving := motion.length()>.12 and float(farm.day_elapsed)<float(farm.EVENING_AT)
+		var moving := motion.length()>.12 and (float(farm.day_elapsed)<float(farm.EVENING_AT) or is_called(5,i))
 		if moving:
 			root.position=root.position.move_toward(target,delta*(.32 if bool(record.get("sick",false)) else .72))
 			root.rotation.y=lerp_angle(root.rotation.y,atan2(motion.x,motion.z),minf(1.0,delta*4.0))
