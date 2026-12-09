@@ -74,3 +74,5 @@ Fixed carrot conversion for a single hungry piglet; leftover portions returned a
 
 ## Alpha 0.20.1 — breeding consistency and stability
 All mammal parents must be healthy, adult, fed, watered, not listed for sale; female has no pregnancy or recovery and enough free places. Trust is irrelevant. Gestation and incubation still pause only on insufficient feed. Fertile eggs require a fed and watered healthy rooster; hens wait for a requested feeding round to finish if a rooster has not yet been served. No changes to daily poultry ration or established prices.
+
+Alpha 0.20.1 stability: verify temp save, rotate only a valid primary; retain good backup during recovery. Individual animal menus resolve stable ID across merchant removal; invalidate stale list button geometry, close sold detail/rename. Morning feed visits are deferred during merchant approach, then available to remaining animals. Pig records validate sex, gestation, litter, recovery and integer ranges. Critical generic transactions, name, egg/stock collection and sale toggles persist immediately.

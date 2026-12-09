@@ -547,13 +547,13 @@ jobs:
               breeding_farm.carrots=3
               breeding_farm.feed_pig_carrots()
               check(breeding_farm.carrots==0 and breeding_farm.pig_feed_reserve==36, "Carrots convert to pig rations")
-              check(breeding_farm.manure_ready==6, "Cared adults produce fertilizer")
+              check(breeding_farm.manure_ready==7, "Cared adults produce fertilizer")
               breeding_farm.menu_action(136)
-              check(breeding_farm.manure==6 and breeding_farm.manure_ready==0, "Collect fertilizer once")
+              check(breeding_farm.manure==7 and breeding_farm.manure_ready==0, "Collect fertilizer once")
               breeding_farm.apply_tool(0,0)
               breeding_farm.fertilize_plot(0)
               breeding_farm.fertilize_plot(0)
-              check(breeding_farm.manure==5 and breeding_farm.plots[0].fertilized, "Fertilizer applied once")
+              check(breeding_farm.manure==6 and breeding_farm.plots[0].fertilized, "Fertilizer applied once")
               breeding_farm.apply_tool(0,1)
               advance_day(breeding_farm)
               check(breeding_farm.plots[0].age==1 and breeding_farm.plots[0].fertilized, "Fertilizer persists and does not accelerate growth")
@@ -839,6 +839,11 @@ jobs:
               corrupt.close()
               var backup: Dictionary=audit.read_save(path)
               check(not backup.is_empty() and backup.get("gold")==123,"Reject unknown schema and recover backup")
+              check(audit.restore_state(backup),"Restore fallback after corruption")
+              audit.gold=333
+              check(audit.write_save(path),"Write after backup recovery")
+              check(audit.read_single_save(path+".bak").get("gold")==123,"Recovery preserves good backup")
+              check(audit.read_single_save(path).get("gold")==333,"Recovered primary valid")
               var broken: Dictionary=saved.duplicate(true)
               broken.gold=-1
               check(not audit.validate_state(broken),"Reject invalid money")
@@ -1573,6 +1578,19 @@ jobs:
               mixed.toggle_animal_sale(5,1)
               mixed.menu_action(mixed.CANCEL_ANIMAL_SALE_BASE+5*64+1)
               check(not bool(mixed.sheep_data[1].get("for_sale",false)),"Cancel ram sale through shared summary")
+              mixed.close_menu()
+              # Open second cow, sell first. Menu retains the identity across index shift.
+              mixed.cow_data[0].pregnancy=0
+              mixed.toggle_animal_sale(4,0)
+              mixed.open_menu(mixed.COW_MENU_BASE+1)
+              var selected_id: int=mixed.cow_data[1].id
+              mixed.cow_feed_reserve=48
+              mixed.next_day()
+              check(mixed.merchant_pending and not bool(mixed.cow_data[0].fed) and mixed.cow_feed_reserve==48,"No morning feed before sale")
+              mixed.day_elapsed=mixed.MERCHANT_ARRIVAL
+              mixed.settle_merchant_arrival()
+              check(mixed.bird_index()==0 and int(mixed.bird_record(4,0).id)==selected_id,"Open menu follows stable animal identity")
+              check(mixed.cow_feed_reserve==26 and mixed.cow_data.size()==11,"Only remaining cattle fed")
               mixed.close_menu()
               mixed.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")

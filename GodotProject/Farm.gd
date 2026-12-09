@@ -198,6 +198,7 @@ var drunk_chicks := 0
 var drunk_roosters := 0
 var pending_station := -1
 var menu := -1
+var menu_animal_id := -1
 var quantity := 1
 var quantity_all := false
 var menu_buttons: Array[Dictionary] = []
@@ -632,6 +633,12 @@ func validate_state(data: Dictionary) -> bool:
 			if key=="pig_data":
 				if not record.has_all(["male","growth","fed","protected","special_ania","coat","pregnancy","litter","recovery","mother_id","lifetime_piglets","truffle_day"]): return false
 				if int(record.growth)<0 or int(record.growth)>PIG_GROWTH or int(record.coat)<0 or int(record.coat)>3 or int(record.litter)<0 or int(record.litter)>4: return false
+				if not record.male is bool or not record.fed is bool: return false
+				for field in ["growth","pregnancy","litter","recovery","mother_id","lifetime_piglets","truffle_day"]:
+					if not record[field] is int or int(record[field])<0: return false
+				if int(record.pregnancy)>PIG_PREGNANCY or int(record.recovery)>PIG_RECOVERY: return false
+				if int(record.litter) not in ([2,3,4] if int(record.pregnancy)>0 else [0]): return false
+				if int(record.pregnancy)>0 and (bool(record.male) or int(record.growth)<PIG_GROWTH or bool(record.get("for_sale",false)) or int(record.recovery)>0): return false
 				litter_count+=int(record.litter)
 				if bool(record.protected):
 					protected_count+=1
@@ -778,21 +785,24 @@ func migrate_legacy_state(old: Dictionary) -> Dictionary:
 	data.manure=int(data.manure)+refunded_manure
 	return data
 
-func read_save(path: String) -> Dictionary:
-	for candidate in [path,path+".bak"]:
-		if not FileAccess.file_exists(candidate): continue
-		var file := FileAccess.open(candidate,FileAccess.READ)
-		if file==null or file.get_length()>2000000: continue
-		var payload: Variant=file.get_var(false)
-		file.close()
-		if payload is Dictionary and payload.get("state") is Dictionary:
-			var schema := int(payload.get("schema",0))
-			var data: Dictionary=payload.state
-			if schema==1: data=migrate_legacy_state(data)
-			if schema in [2,3,4,5,6,7,8,9,10,11]: data=add_progression_defaults(data)
-			if schema in [1,2,3,4] and validate_state(data): data=migrate_field_access(data)
-			if schema in [1,2,3,4,5,6,7,8,9,10,11,SAVE_SCHEMA] and validate_state(data): return data
+func read_single_save(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path): return {}
+	var file := FileAccess.open(path,FileAccess.READ)
+	if file==null or file.get_length()>2000000: return {}
+	var payload: Variant=file.get_var(false)
+	file.close()
+	if payload is Dictionary and payload.get("state") is Dictionary:
+		var schema := int(payload.get("schema",0))
+		var data: Dictionary=payload.state
+		if schema==1: data=migrate_legacy_state(data)
+		if schema in [2,3,4,5,6,7,8,9,10,11]: data=add_progression_defaults(data)
+		if schema in [1,2,3,4] and validate_state(data): data=migrate_field_access(data)
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,SAVE_SCHEMA] and validate_state(data): return data
 	return {}
+
+func read_save(path: String) -> Dictionary:
+	var primary := read_single_save(path)
+	return read_single_save(path+".bak") if primary.is_empty() else primary
 
 func write_save(path: String) -> bool:
 	if work_index>=0: return false
@@ -808,11 +818,17 @@ func write_save(path: String) -> bool:
 	if error!=OK: return false
 	var absolute := ProjectSettings.globalize_path(path)
 	var backup := absolute+".bak"
+	# Verify the completed temp file before touching either existing copy.
+	if read_single_save(path+".tmp").is_empty(): return false
 	if FileAccess.file_exists(path):
-		if FileAccess.file_exists(path+".bak"): DirAccess.remove_absolute(backup)
-		if DirAccess.rename_absolute(absolute,backup)!=OK: return false
+		if not read_single_save(path).is_empty():
+			if FileAccess.file_exists(path+".bak") and DirAccess.remove_absolute(backup)!=OK: return false
+			if DirAccess.rename_absolute(absolute,backup)!=OK: return false
+		else:
+			# The primary is damaged. Never overwrite the known-good backup with it.
+			if DirAccess.remove_absolute(absolute)!=OK: return false
 	if DirAccess.rename_absolute(absolute+".tmp",absolute)!=OK:
-		if FileAccess.file_exists(path+".bak"): DirAccess.rename_absolute(backup,absolute)
+		# Leave backup in place: read_save can use it even if primary is missing.
 		return false
 	return true
 
@@ -833,6 +849,7 @@ func restore_state(data: Dictionary) -> bool:
 			destination.assign(data[key].duplicate(true))
 		else: set(key,data[key])
 	target=player
+	menu_animal_id=-1
 	work_index=-1
 	work_tool=-1
 	work_applied=false
@@ -1523,6 +1540,10 @@ func open_menu(index: int) -> void:
 	menu_content_pages=1
 	use_finger=NO_USE_FINGER
 	menu=index
+	menu_animal_id=-1
+	if bird_kind()>=0:
+		var selected := bird_record(bird_kind(),bird_index())
+		if not selected.is_empty(): menu_animal_id=int(selected.id)
 	sale_page=0
 	quantity=1
 	quantity_all=false
@@ -1536,6 +1557,7 @@ func open_menu(index: int) -> void:
 
 func close_menu() -> void:
 	menu=-1
+	menu_animal_id=-1
 	save_progress()
 	menu_buttons.clear()
 	queue_redraw()
@@ -1555,6 +1577,11 @@ func bird_kind() -> int:
 	return -1
 
 func bird_index() -> int:
+	if menu_animal_id>=0 and bird_kind()>=0:
+		var records := animal_records(bird_kind())
+		for i in range(records.size()):
+			if int(records[i].id)==menu_animal_id: return i
+		return -1
 	match bird_kind():
 		0: return menu-7
 		1: return menu-CHICK_MENU_BASE
@@ -1595,6 +1622,7 @@ func save_bird_name() -> void:
 		rename_bird.name=value
 		rename_bird.custom_name=true
 		notice="Name saved."
+		save_progress()
 	queue_redraw()
 
 func open_rename() -> void:
@@ -1755,12 +1783,14 @@ func refill_pigs() -> void:
 	notice="Added %d feed to the pig trough." % amount
 
 func next_hungry_pig() -> int:
+	if merchant_pending: return -1
 	if pig_feed_reserve<1: return -1
 	for i in range(pig_data.size()):
 		if not bool(pig_data[i].fed) and pig_feed_reserve>=pig_ration(i): return i
 	return -1
 
 func finish_pig_feed(index: int) -> bool:
+	if merchant_pending: return false
 	if index<0 or index>=pig_data.size() or bool(pig_data[index].fed) or pig_feed_reserve<pig_ration(index):
 		return false
 	pig_feed_reserve-=pig_ration(index)
@@ -1868,6 +1898,7 @@ func toggle_animal_sale(kind: int,index: int) -> void:
 		record.for_sale=false
 		record.sale_price=0
 		notice="%s stays on the farm." % record.name
+		save_progress()
 		return
 	if bool(record.get("protected",false)) or int(record.get("pregnancy",0))>0 or (kind==0 and hen_brooding_slot(index)>=0):
 		notice="This animal cannot be sold."
@@ -1876,6 +1907,7 @@ func toggle_animal_sale(kind: int,index: int) -> void:
 	record.for_sale=true
 	record.sale_price=price
 	notice="%s reserved for tomorrow | %d gold." % [record.name,price]
+	save_progress()
 
 func settle_animal_sales() -> void:
 	for i in range(sheep_data.size()-1,-1,-1):
@@ -2165,6 +2197,7 @@ func care_busy() -> bool:
 
 # kind: 0 hen, 1 chick, 2 rooster; task: 0 eat, 1 drink.
 func next_care_visit() -> Vector3i:
+	if merchant_pending: return Vector3i(-1,-1,-1)
 	if feeding_requested:
 		if stored_feed>0:
 			if fed<hens:
@@ -2177,6 +2210,7 @@ func next_care_visit() -> Vector3i:
 	return Vector3i(-1,-1,-1)
 
 func finish_care_visit(kind: int,index: int,task: int) -> void:
+	if merchant_pending: return
 	if task==0:
 		if stored_feed<=0:
 			feeding_requested=false
@@ -2253,6 +2287,7 @@ func start_incubation() -> void:
 	incubating.append(3)
 	incubating_male.append(randf()<.5)
 	notice="%s is brooding for 3 fed days." % hen_data[parent].name
+	save_progress()
 
 func hen_can_lay(index: int) -> bool:
 	if feeding_requested and stored_feed>0 and fed_roosters<rooster_count and not has_available_rooster(): return false
@@ -2318,6 +2353,8 @@ func next_day() -> void:
 	update_cows_at_dawn()
 	update_sheep_at_dawn()
 	day+=1
+	merchant_day=day if trade_today else 0
+	merchant_pending=trade_today
 	feed_cows_from_reserve()
 	feed_sheep_from_reserve()
 	day_elapsed=0.0
@@ -2329,8 +2366,6 @@ func next_day() -> void:
 			bed.age=mini(crop_days(str(bed.crop)),bed.age+1)
 		bed.wet=false
 	regrow_weeds()
-	merchant_day=day if trade_today else 0
-	merchant_pending=trade_today
 	for i in range(hens):
 		daily_bird_update(hen_data[i],i<fed and i<drunk_hens)
 		advance_health(hen_data[i],hen_brooding_slot(i)>=0)
@@ -2403,6 +2438,19 @@ func settle_merchant_arrival() -> void:
 	# Lock the transaction before mutating stock; it cannot settle twice.
 	merchant_pending=false
 	settle_animal_sales()
+	# Index-based list buttons must be rebuilt before another touch is accepted.
+	menu_buttons.clear()
+	if menu_animal_id>=0 and bird_kind()>=0 and bird_index()<0:
+		menu=-1
+		menu_animal_id=-1
+	if not rename_bird.is_empty():
+		var still_present := false
+		for kind in range(6):
+			for record in animal_records(kind):
+				if int(record.id)==int(rename_bird.id): still_present=true
+		if not still_present:
+			rename_bird={}
+			rename_dialog.hide()
 	deliver_pigs()
 	deliver_cows()
 	deliver_sheep()
@@ -2472,6 +2520,7 @@ func order_bird(kind: int,male: bool=false) -> void:
 			else: ordered_chicks+=1
 		2: ordered_roosters+=1
 	notice="Bird ordered. Arrives tomorrow."
+	save_progress()
 
 func sale_count() -> int:
 	match menu:
@@ -2718,6 +2767,7 @@ func collect_delivery() -> void:
 		set(source,int(get(source))-count)
 		moved+=count
 	notice="Collected %d items. Remaining supplies stay here." % moved if delivery_item_count()>0 else "Deliveries collected."
+	save_progress()
 
 func return_feed(amount: int) -> void:
 	var count := mini(amount,bag_room("feed"))
@@ -2741,6 +2791,7 @@ func collect_eggs() -> void:
 	for record in nest_records:
 		if bool(record.fertile): fertile_eggs+=1
 	notice="Collected %d eggs. Remaining eggs stay in nest." % moved if nest_eggs>0 else "Eggs collected."
+	save_progress()
 
 func cellar_total() -> int:
 	return cellar_carrots+cellar_wheat
@@ -3099,6 +3150,7 @@ func menu_action(action: int) -> void:
 		70: pet_animal(bird_kind(),bird_index())
 		73: open_rename()
 
+	if action in [10,11,13,20,22,23,50,60,90,91,92,93,99,100,134,136,137,138]: save_progress()
 	queue_redraw()
 
 func setup_crow_audio() -> void:
@@ -4139,6 +4191,7 @@ func cow_refill_amount() -> int:
 	return mini(room,feed)
 
 func feed_cows_from_reserve() -> void:
+	if merchant_pending: return
 	for cow in cow_data:
 		if bool(cow.fed): continue
 		var ration := LivestockRules.ration("cow",cow)
@@ -4309,6 +4362,7 @@ func sheep_refill_amount() -> int:
 	return mini(room,feed)
 
 func feed_sheep_from_reserve() -> void:
+	if merchant_pending: return
 	for sheep in sheep_data:
 		if bool(sheep.fed): continue
 		var ration := LivestockRules.ration("sheep",sheep)
