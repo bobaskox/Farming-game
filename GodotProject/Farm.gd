@@ -1656,17 +1656,17 @@ func upgrade_pig_feeder() -> void:
 
 func has_boar() -> bool:
 	for pig in pig_data:
-		if not bool(pig.get("for_sale",false)) and not animal_is_sick(pig) and bool(pig.male) and int(pig.growth)>=PIG_GROWTH: return true
+		if LivestockRules.breeding_parent_ready("pig",pig,pig_watered,true): return true
 	return false
 
+
 func sow_ready(index: int) -> bool:
-	if index<0 or index>=pig_data.size(): return false
-	var pig: Dictionary=pig_data[index]
-	return not bool(pig.get("for_sale",false)) and not animal_is_sick(pig) and not bool(pig.male) and int(pig.growth)>=PIG_GROWTH and int(pig.pregnancy)==0 and int(pig.recovery)==0 and has_boar() and pig_capacity()-pig_reserved_places()>=2
+	return not merchant_pending and LivestockRules.breeding_pair_ready("pig",pig_data,index,pig_watered,pig_capacity()-pig_reserved_places(),2)
+
 
 func breed_pig(index: int) -> void:
 	if not sow_ready(index):
-		notice="Need an adult sow, boar and at least two free places."
+		notice="Need healthy, fed and watered adult sow and boar, recovery and two free places."
 		return
 	var pig: Dictionary=pig_data[index]
 	pig.litter=randi_range(2,mini(4,pig_capacity()-pig_reserved_places()))
@@ -1674,7 +1674,8 @@ func breed_pig(index: int) -> void:
 	if bool(pig.fed):
 		pig.feed_credit=PIG_RATION
 		pig.fed=false
-	notice="%s is expecting piglets in 5 days." % pig.name
+	notice="%s is expecting piglets in 5 fed days." % pig.name
+	save_progress()
 
 func pig_sale_price(index: int) -> int:
 	if index<0 or index>=pig_data.size(): return 0
@@ -2254,12 +2255,15 @@ func start_incubation() -> void:
 	notice="%s is brooding for 3 fed days." % hen_data[parent].name
 
 func hen_can_lay(index: int) -> bool:
+	if feeding_requested and stored_feed>0 and fed_roosters<rooster_count and not has_available_rooster(): return false
 	return index>=0 and index<hens and index<fed and index<drunk_hens and hen_brooding_slot(index)<0 and not animal_is_sick(hen_data[index]) and int(hen_data[index].get("laid_day",0))!=day
 
 func has_available_rooster() -> bool:
-	for rooster in rooster_data:
-		if not bool(rooster.get("for_sale",false)) and not animal_is_sick(rooster): return true
+	for i in range(rooster_data.size()):
+		var rooster: Dictionary=rooster_data[i]
+		if i<fed_roosters and i<drunk_roosters and not bool(rooster.get("for_sale",false)) and not animal_is_sick(rooster): return true
 	return false
+
 
 func lay_hen_egg(index: int) -> bool:
 	if not hen_can_lay(index): return false
@@ -4151,16 +4155,12 @@ func cow_refill() -> void:
 	notice="Added %d feed portions." % count
 
 func cow_breed_ready(index: int) -> bool:
-	if index<0 or index>=cow_data.size() or cow_reserved_places()>=cow_capacity(): return false
-	var cow: Dictionary=cow_data[index]
-	if bool(cow.male) or not LivestockRules.adult("cow",cow) or animal_is_sick(cow) or not bool(cow.fed) or bool(cow.get("for_sale",false)) or int(cow.pregnancy)>0 or int(cow.recovery)>0: return false
-	for bull in cow_data:
-		if bool(bull.male) and LivestockRules.adult("cow",bull) and bool(bull.fed) and not animal_is_sick(bull) and not bool(bull.get("for_sale",false)): return true
-	return false
+	return not merchant_pending and LivestockRules.breeding_pair_ready("cow",cow_data,index,cow_watered,cow_capacity()-cow_reserved_places(),1)
+
 
 func breed_cow(index: int) -> void:
 	if not cow_breed_ready(index):
-		notice="Need a fed healthy adult cow and bull, recovery and a free place."
+		notice="Need healthy, fed and watered adult cow and bull, recovery and a free place."
 		return
 	var cow: Dictionary=cow_data[index]
 	cow.pregnancy=10
@@ -4169,6 +4169,7 @@ func breed_cow(index: int) -> void:
 	cow.feed_credit=2
 	feed_cows_from_reserve()
 	notice="%s is expecting a calf." % cow.name
+	save_progress()
 
 func update_cows_at_dawn() -> void:
 	cow_news=""
@@ -4324,16 +4325,12 @@ func sheep_refill() -> void:
 	notice="Added %d feed portions." % count
 
 func sheep_breed_ready(index: int) -> bool:
-	if index<0 or index>=sheep_data.size() or sheep_reserved_places()>=sheep_capacity(): return false
-	var sheep: Dictionary=sheep_data[index]
-	if bool(sheep.male) or not LivestockRules.adult("sheep",sheep) or animal_is_sick(sheep) or not bool(sheep.fed) or bool(sheep.get("for_sale",false)) or int(sheep.pregnancy)>0 or int(sheep.recovery)>0: return false
-	for ram in sheep_data:
-		if bool(ram.male) and LivestockRules.adult("sheep",ram) and bool(ram.fed) and not animal_is_sick(ram) and not bool(ram.get("for_sale",false)): return true
-	return false
+	return not merchant_pending and LivestockRules.breeding_pair_ready("sheep",sheep_data,index,sheep_watered,sheep_capacity()-sheep_reserved_places(),1)
+
 
 func breed_sheep(index: int) -> void:
 	if not sheep_breed_ready(index):
-		notice="Need a fed healthy adult sheep and ram, recovery and a free place."
+		notice="Need healthy, fed and watered adult sheep and ram, recovery and a free place."
 		return
 	var sheep: Dictionary=sheep_data[index]
 	sheep.pregnancy=8
@@ -4342,6 +4339,7 @@ func breed_sheep(index: int) -> void:
 	sheep.feed_credit=1
 	feed_sheep_from_reserve()
 	notice="%s is expecting lambs." % sheep.name
+	save_progress()
 
 func update_sheep_at_dawn() -> void:
 	sheep_news=""

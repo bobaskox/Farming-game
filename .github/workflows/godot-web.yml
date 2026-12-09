@@ -116,7 +116,7 @@ jobs:
               farm.sell_bird(0)
               check(farm.rooster_count==1 and not farm.has_available_rooster(), "Listed rooster cannot fertilize eggs")
               farm.sell_bird(0)
-              check(farm.has_available_rooster() and farm.gold==91, "Cancel rooster sale")
+              check(not farm.has_available_rooster() and farm.gold==91, "Cancel rooster sale; uncared rooster cannot fertilize")
               farm.open_menu(5)
               farm.menu_action(60)
               check(farm.total_drunk() == farm.flock_size() and farm.next_care_visit().x == -1, "Instant watering without animation")
@@ -501,7 +501,15 @@ jobs:
               breeding_farm.pig_data[0].growth=6
               breeding_farm.pig_data[1].growth=6
               breeding_farm.pig_data[1].male=true
-              check(breeding_farm.sow_ready(0), "Adult sow and boar can breed")
+              check(not breeding_farm.sow_ready(0), "Unfed adults cannot breed")
+              breeding_farm.pig_data[0].fed=true
+              breeding_farm.pig_data[1].fed=true
+              check(not breeding_farm.sow_ready(0), "Unwatered adults cannot breed")
+              breeding_farm.pig_watered=true
+              check(breeding_farm.sow_ready(0), "Cared adult sow and boar can breed")
+              breeding_farm.pig_data[1].fed=false
+              check(not breeding_farm.sow_ready(0),"Unfed boar blocks breeding")
+              breeding_farm.pig_data[1].fed=true
               breeding_farm.breed_pig(0)
               check(breeding_farm.pig_data[0].litter==2 and breeding_farm.pig_data[0].pregnancy==5 and breeding_farm.pig_reserved_places()==4, "Reserve both birth places at conception")
               breeding_farm.gold=3000
@@ -535,7 +543,7 @@ jobs:
               for i in range(3):
                   breeding_farm.pig_watered=true
                   advance_day(breeding_farm)
-              check(breeding_farm.pig_feed_reserve==30 and breeding_farm.pig_data[0].recovery==0 and breeding_farm.sow_ready(0), "Stored feed consumed daily and recovery ends")
+              check(breeding_farm.pig_feed_reserve==30 and breeding_farm.pig_data[0].recovery==0 and not breeding_farm.sow_ready(0), "Stored feed consumed daily and recovery ends; new day needs care")
               breeding_farm.carrots=3
               breeding_farm.feed_pig_carrots()
               check(breeding_farm.carrots==0 and breeding_farm.pig_feed_reserve==36, "Carrots convert to pig rations")
@@ -1207,6 +1215,8 @@ jobs:
               finish_fixture_builds(animal_farm)
               animal_farm.fed=animal_farm.hens
               animal_farm.drunk_hens=animal_farm.hens
+              animal_farm.fed_roosters=animal_farm.rooster_count
+              animal_farm.drunk_roosters=animal_farm.rooster_count
               animal_farm.lay_hen_egg(0)
               animal_farm.start_incubation()
               check(animal_farm.hen_brooding_slot(0)==0 and not animal_farm.hen_can_lay(0),"Mother owns incubation")
@@ -1373,6 +1383,12 @@ jobs:
               cow_farm.cow_refill()
               cow_farm.cow_watered=true
               check(cow_farm.feed==6 and cow_farm.cow_breed_ready(0),"Cared cow and bull")
+              cow_farm.cow_watered=false
+              check(not cow_farm.cow_breed_ready(0),"Thirst blocks cow breeding")
+              cow_farm.cow_watered=true
+              cow_farm.cow_data[1].fed=false
+              check(not cow_farm.cow_breed_ready(0),"Hungry bull blocks breeding")
+              cow_farm.cow_data[1].fed=true
               advance_day(cow_farm)
               check(cow_farm.cow_data[0].milk_ready==1 and cow_farm.cow_manure_ready==4,"Milk and common fertilizer")
               cow_farm.collect_cow_milk(0)
@@ -1471,6 +1487,9 @@ jobs:
               sheep_farm.feed=10
               sheep_farm.sheep_refill()
               sheep_farm.sheep_watered=true
+              sheep_farm.sheep_watered=false
+              check(not sheep_farm.sheep_breed_ready(0),"Thirst blocks sheep breeding")
+              sheep_farm.sheep_watered=true
               sheep_farm.breed_sheep(0)
               check(sheep_farm.sheep_data[0].pregnancy==8 and sheep_farm.sheep_data[0].litter in [1,2],"Pregnancy and litter reserved")
               sheep_farm.sheep_data[0].litter=2
@@ -1526,7 +1545,12 @@ jobs:
               mixed.sheep_watered=true
               mixed.fed=1
               mixed.drunk_hens=1
+              check(not mixed.has_available_rooster(),"Uncared rooster is infertile")
               mixed.lay_hen_egg(0)
+              check(mixed.fertile_eggs==0,"Uncared rooster cannot fertilize")
+              mixed.fed_roosters=1
+              mixed.drunk_roosters=1
+              check(mixed.has_available_rooster(),"Cared rooster can fertilize")
               mixed.pig_watered=true
               advance_day(mixed)
               check(mixed.cow_manure_ready==24 and mixed.sheep_manure_ready==18 and mixed.nest_eggs==1,"All species production remains independent")

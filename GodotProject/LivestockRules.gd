@@ -67,3 +67,14 @@ static func health_step(record: Dictionary,immune: bool,roll: float) -> void:
 	if roll<ILLNESS_CHANCE:
 		record.sick=true
 		record.treatment_days=0
+
+# Shared breeding eligibility; trust is deliberately irrelevant.
+static func breeding_parent_ready(species: String,record: Dictionary,watered: bool,male: bool) -> bool:
+	return adult(species,record) and bool(record.get("male",false))==male and cared_today(bool(record.get("fed",false)),watered) and not bool(record.get("sick",false)) and not bool(record.get("for_sale",false)) and int(record.get("pregnancy",0))==0 and int(record.get("recovery",0))==0
+
+static func breeding_pair_ready(species: String,records: Array,index: int,watered: bool,free_places: int,minimum_places: int) -> bool:
+	if index<0 or index>=records.size() or free_places<minimum_places: return false
+	if not breeding_parent_ready(species,records[index],watered,false): return false
+	for record in records:
+		if breeding_parent_ready(species,record,watered,true): return true
+	return false
