@@ -780,6 +780,37 @@ jobs:
               check(audit.day==1 and audit.gold==20 and audit.seeds==6 and audit.wheat_seeds==6 and audit.feed==20 and audit.pig_data.size()==1 and audit.pig_data[0].name=="Ania" and audit.pig_data[0].growth==3 and audit.flock_size()==0,"New session starts with only young Ania and six of each seed")
               check(audit.progression and not audit.coop_built and not audit.pen_built and not audit.mill_built and audit.land_level==0 and audit.house_level==1 and audit.mode==audit.HOE_MODE,"New farm has no purchased buildings or extra land")
               check(audit.validate_state(audit.snapshot_state()),"Fresh progression save validates")
+              check(audit.bag_capacity()==12 and audit.bag_used()==3 and audit.bag_room("feed")==480,"Backpack starts with 12 slots and 50 per stack")
+              var bag_fixture: Dictionary=audit.snapshot_state()
+              audit.feed=500
+              check(audit.bag_used()==12 and audit.bag_room("carrots")==0,"Full bag rejects new item stack")
+              audit.delivered_seeds=100
+              audit.collect_delivery()
+              check(audit.seeds==50 and audit.delivered_seeds==56,"Partial collection leaves excess in delivery")
+              audit.plots[0].prepared=true
+              audit.plots[0].crop="carrot"
+              audit.plots[0].age=audit.CARROT_GROWTH
+              audit.apply_tool(0,audit.HARVEST_MODE)
+              check(audit.plots[0].age==audit.CARROT_GROWTH and audit.carrots==0,"Full backpack preserves ripe crop")
+              audit.gold=1000
+              audit.upgrade_bag()
+              check(audit.bag_capacity()==24 and audit.gold==900,"Bag upgrade adds slots")
+              audit.apply_tool(0,audit.HARVEST_MODE)
+              check(audit.carrots==3,"Harvest after gaining space")
+              audit.begin_build(9)
+              check(audit.construction_kind==9 and audit.gold==810,"Cellar construction quote")
+              audit.next_day()
+              audit.next_day()
+              check(audit.cellar_built and audit.scene_3d.find_child("RootCellar",true,false)!=null,"Cellar built with physical model")
+              audit.quantity=3
+              audit.cellar_move(0,true)
+              check(audit.carrots==0 and audit.cellar_carrots==3,"Cellar separates stock")
+              audit.menu_action(20)
+              check(audit.shipping_carrots==0 and audit.cellar_carrots==3,"Stored crops cannot be shipped")
+              audit.cellar_move(0,false)
+              check(audit.carrots==3 and audit.cellar_carrots==0,"Cellar withdrawal restores produce")
+              check(audit.validate_state(audit.snapshot_state()),"Cellar and bag save validates")
+              check(audit.restore_state(bag_fixture),"Restore fresh farm after storage regression")
               audit.screen=Vector2(420,800)
               audit.ui=1.0
               audit.press(Vector2(35,775),-1)

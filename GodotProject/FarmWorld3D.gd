@@ -341,6 +341,7 @@ func setup(owner_node: Node) -> void:
 	var decorations := get_children().slice(ground_start)
 	batch_static(self,decorations)
 	build_house()
+	if farm.cellar_built: build_cellar()
 	build_pond()
 	build_coop()
 	build_economy_stations()
@@ -589,6 +590,29 @@ func decorate_burrow(home: Node3D) -> void:
 		for k in range(3):
 			meadow_flower(planter,Vector3(float(k-1)*.07,.22,0),"#c1a0e3",.16+float(k%2)*.07)
 		batch_static(planter,planter.get_children())
+
+func build_cellar() -> void:
+	var at: Vector2=farm.CELLAR_POSITION
+	var cellar := group(self,Vector3(at.x,0,at.y-1.10))
+	cellar.name="RootCellar"
+	obstacle_ellipse(Vector2(at.x,at.y-1.10),Vector2(1.05,.95))
+	ball(cellar,Vector3(0,.39,-.08),Vector3(2.30,1.52,2.0),"#719648")
+	ball(cellar,Vector3(0,.53,-.12),Vector3(2.14,1.42,1.87),"#a3c16b")
+	box(cellar,Vector3(0,.47,.66),Vector3(1.28,.94,.33),"#b9a17c")
+	box(cellar,Vector3(0,.43,.85),Vector3(.80,.86,.14),"#795136")
+	for k in range(4):
+		box(cellar,Vector3(-.285+float(k)*.19,.43,.94),Vector3(.17,.79,.055),"#b88754")
+	for height in [.19,.66]:
+		box(cellar,Vector3(0,height,.99),Vector3(.79,.07,.07),"#60452f")
+	ball(cellar,Vector3(.25,.45,1.02),Vector3(.075,.075,.075),"#e6bb6c")
+	for k in range(9):
+		var angle := float(k)*PI/8.0
+		var stone := box(cellar,Vector3(cos(angle)*.57,.48+sin(angle)*.52,.83),Vector3(.17,.18,.19),"#c9ac85")
+		stone.rotation.z=angle-PI*.5
+	lantern(cellar,Vector3(.80,.77,.71))
+	for k in range(3):
+		ball(cellar,Vector3(0,.05,1.14+float(k)*.28),Vector3(.85,.13,.28),"#c9b797")
+	batch_static(cellar,cellar.get_children())
 
 func build_house() -> void:
 	var home := group(self,Vector3(2.3,0,2.2))
