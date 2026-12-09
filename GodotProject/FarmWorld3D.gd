@@ -1103,9 +1103,11 @@ func update_trade_displays() -> void:
 
 func build_grain_mill() -> void:
 	# Starter hand quern: two exposed stone discs and one wooden handle.
-	# Keep it in the clearing near the pond, with clear access from the south.
-	var mill := group(self,Vector3(4.0,0,8.85))
-	obstacle_box(Vector2(4.0,8.85),Vector2(.56,.48))
+	# Off the path, just south-east of the pond. Single position for model, collision and interaction.
+	var at: Vector2=farm.MILL_POSITION
+	var mill := group(self,Vector3(at.x,0,at.y))
+	mill.name="HandQuern"
+	obstacle_box(at,Vector2(.56,.48))
 	ball(mill,Vector3(0,.015,0),Vector3(1.48,.04,1.30),"#c9b18a")
 	box(mill,Vector3(0,.13,0),Vector3(.88,.26,.76),"#865f3e")
 	box(mill,Vector3(0,.28,0),Vector3(1.10,.10,.95),"#bb9561")

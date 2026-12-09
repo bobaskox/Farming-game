@@ -316,6 +316,12 @@ jobs:
               check(crop_farm.icon_textures.has("carrot_seed") and crop_farm.icon_textures.has("wheat_seed") and crop_farm.icon_textures.has("feed_sack") and crop_farm.icon_textures.has("quern") and crop_farm.icon_textures.has("sunset"), "New SVG icons loaded")
               check(crop_farm.icon_textures["wheat_seed"] != crop_farm.icon_textures["wheat"], "Seed bag and crop have separate textures")
               check(is_instance_valid(crop_farm.scene_3d.mill_wheel) and is_instance_valid(crop_farm.scene_3d.mill_handle), "Starter quern visible")
+              var quern: Node3D=crop_farm.scene_3d.get_node("HandQuern")
+              check(Vector2(quern.position.x,quern.position.z)==crop_farm.MILL_POSITION,"Quern model and interaction use same position")
+              var clear_path: Vector2=crop_farm.scene_3d.move_on_ground(Vector2(4.45,8.1),Vector2(0,2.8))
+              check(clear_path.distance_to(Vector2(4.45,10.9))<.05,"Path past quern is unobstructed")
+              var blocked_quern: Vector2=crop_farm.scene_3d.move_on_ground(crop_farm.MILL_POSITION+Vector2(0,1.3),Vector2(0,-1.3))
+              check(blocked_quern.y>crop_farm.MILL_POSITION.y+.48,"Quern collision follows new location")
               crop_farm.close_menu()
               crop_farm.day_elapsed=0
               crop_farm.scene_3d.update_scene(.05)
