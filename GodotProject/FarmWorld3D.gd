@@ -158,6 +158,7 @@ var shipment_display: Node3D
 var delivery_flag: Node3D
 var delivery_groups: Array[Node3D]=[]
 var shipment_groups: Array[Node3D]=[]
+var construction_sites: Dictionary={}
 var merchant_cart: Node3D
 var merchant_wave_arm: Node3D
 var merchant_wheels: Array[Node3D]=[]
@@ -2306,6 +2307,110 @@ func update_bird_care(delta: float) -> void:
 		care_phase=2
 		care_elapsed=0.0
 
+func construction_position(kind: int) -> Vector3:
+	match kind:
+		1: return Vector3(8.1,0,7.55)
+		2: return PIG_PEN_ORIGIN+Vector3(-1.0,0,-1.2)
+		3: return Vector3(farm.MILL_POSITION.x,0,farm.MILL_POSITION.y)
+		4: return Vector3(.35,0,2.4)
+		5: return Vector3(9.2+float(farm.coop_level-1)*1.12,0,7.35)
+		6: return PIG_PEN_ORIGIN+Vector3(-2.2,0,-float(pig_pen_depth)+.7)
+		7: return Vector3(6.2,0,8.35)
+		8: return pig_feed_at+Vector3(-.4,0,-.8)
+		9: return Vector3(farm.CELLAR_POSITION.x,0,farm.CELLAR_POSITION.y-1.10)
+	return Vector3.ZERO
+
+func build_dwarf(parent: Node3D,index: int) -> Dictionary:
+	var root := group(parent)
+	root.name="DwarfBuilder%d" % (index+1)
+	var body := group(root)
+	ball(body,Vector3(0,.66,0),Vector3(.66,.62,.47),"#6b777d" if index==0 else "#95674a")
+	box(body,Vector3(0,.53,.24),Vector3(.48,.35,.10),"#805637")
+	box(body,Vector3(0,.42,.25),Vector3(.58,.095,.095),"#4c3a2b")
+	box(body,Vector3(0,.42,.31),Vector3(.12,.10,.045),"#d9b469")
+	ball(body,Vector3(0,1.15,0),Vector3(.58,.57,.53),"#e2af83")
+	var beard_color := "#8a482f" if index==0 else "#b8aa91"
+	ball(body,Vector3(0,.95,.25),Vector3(.43,.48,.26),beard_color)
+	for j in [-1,0,1]:
+		ball(body,Vector3(float(j)*.11,.82,.29),Vector3(.17,.27,.15),beard_color)
+	for side in [-1,1]:
+		ball(body,Vector3(float(side)*.12,1.19,.247),Vector3(.066,.081,.037),"#3b2b24")
+		ball(body,Vector3(float(side)*.23,1.14,.11),Vector3(.15,.16,.13),"#d8a37a")
+	ball(body,Vector3(0,1.10,.28),Vector3(.13,.12,.12),"#d6a177")
+	ball(body,Vector3(0,1.43,0),Vector3(.66,.41,.58),"#b9a36a")
+	box(body,Vector3(0,1.32,.08),Vector3(.69,.09,.55),"#806a40")
+	root.scale=Vector3.ONE*1.12
+	var feet: Array[Node3D]=[]
+	for side in [-1,1]:
+		var leg := group(root,Vector3(float(side)*.17,.37,0))
+		ball(leg,Vector3(0,-.11,0),Vector3(.24,.34,.23),"#554838")
+		box(leg,Vector3(0,-.27,.09),Vector3(.26,.17,.38),"#664b35")
+		feet.append(leg)
+	var left := group(body,Vector3(-.34,.83,0))
+	var right := group(body,Vector3(.34,.83,0))
+	for arm in [left,right]:
+		ball(arm,Vector3(0,-.14,0),Vector3(.23,.36,.23),"#c4a477")
+		ball(arm,Vector3(0,-.32,.02),Vector3(.18,.18,.18),"#e0aa7d")
+	var tool := group(right,Vector3(0,-.33,.04))
+	rod(tool,Vector3(0,0,-.05),Vector3(0,0,.37),.038,"#795335")
+	box(tool,Vector3(0,0,.38),Vector3(.29,.16,.14),"#737a77")
+	return {"root":root,"body":body,"left":left,"right":right,"legs":feet}
+
+func build_construction_site(kind: int) -> Dictionary:
+	var root := group(self,construction_position(kind))
+	root.name="ConstructionSite%d" % kind
+	var materials := group(root)
+	var side := 1.0 if kind in [2,6,8,9] else -1.0
+	for k in range(3):
+		box(materials,Vector3(side*.92,.08+float(k)*.12,-.56),Vector3(.92,.10,.32),"#b48a57")
+	for k in range(3):
+		ball(materials,Vector3(side*.62+float(k%2)*.24,.10,-.18-float(k/2)*.23),Vector3(.25,.22,.24),"#9c9b8a")
+	for x in [-.24,.24]:
+		rod(materials,Vector3(side*1.25+x,0,.35),Vector3(side*1.25,.78,.35),.045,"#92683e")
+	rod(materials,Vector3(side*1.54,.40,.35),Vector3(side*.96,.40,.35),.04,"#b58a54")
+	var crew: Array[Dictionary]=[]
+	for i in range(2):
+		crew.append(build_dwarf(root,i))
+	return {"root":root,"crew":crew,"side":side}
+
+func update_construction_crews() -> void:
+	var active := {}
+	for job in farm.construction_jobs:
+		if int(farm.day)<int(job.start_day): continue
+		var kind: int=int(job.kind)
+		active[kind]=true
+		if not construction_sites.has(kind): construction_sites[kind]=build_construction_site(kind)
+		var site: Dictionary=construction_sites[kind]
+		var crew: Array=site.crew
+		var side: float=site.side
+		for i in range(crew.size()):
+			var dwarf: Dictionary=crew[i]
+			var root: Node3D=dwarf.root
+			var body: Node3D=dwarf.body
+			var left: Node3D=dwarf.left
+			var right: Node3D=dwarf.right
+			var phase := fmod(float(farm.day_elapsed)+float(i)*4.0,12.0)
+			var working := phase>=3.0 and phase<10.0 and float(farm.day_elapsed)<float(farm.EVENING_AT)
+			var travel := smoothstep(0.0,3.0,phase) if phase<3.0 else (1.0-smoothstep(10.0,12.0,phase) if phase>=10.0 else 1.0)
+			var z := -.80 if i==0 else .78
+			var origin_point := Vector3(side*1.65,0,z)
+			var target_point := Vector3(side*.78,0,z)
+			root.position=origin_point.lerp(target_point,travel)
+			root.rotation.y=-side*PI*.5 if phase<10.0 else side*PI*.5
+			var stride := sin(float(farm.clock)*10.0+float(i))*0.5 if not working and float(farm.day_elapsed)<float(farm.EVENING_AT) else 0.0
+			for j in range(2):
+				dwarf.legs[j].rotation.x=stride*(1 if j==0 else -1)
+			body.position.y=absf(stride)*.04
+			body.rotation.x=.12*sin(float(farm.clock)*7.0+float(i)) if working else 0.0
+			left.rotation.x=-.45 if working else stride
+			right.rotation.x=-1.35+sin(float(farm.clock)*7.0+float(i))*.85 if working else -stride
+	for kind in construction_sites.keys():
+		if not active.has(kind):
+			var old: Node3D=construction_sites[kind].root
+			old.hide()
+			old.queue_free()
+			construction_sites.erase(kind)
+
 func update_scene(delta: float) -> void:
 	if not is_instance_valid(farmer):
 		return
@@ -2421,6 +2526,7 @@ func update_scene(delta: float) -> void:
 		reserve_grain.scale.y=height*.56*fill
 		reserve_grain.position.y=height*.22+height*.28*fill
 	update_trade_displays()
+	update_construction_crews()
 	if is_instance_valid(mill_wheel) and float(farm.clock)<float(farm.mill_until):
 		mill_wheel.rotate_y(delta*5.0)
 	for i in range(tree_crowns.size()):

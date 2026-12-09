@@ -91,6 +91,13 @@ jobs:
                   farm.settle_merchant_arrival()
                   farm.day_elapsed=0.0
 
+          # Established mechanics fixtures fast-forward only construction, not animal/crop time.
+          func finish_fixture_builds(farm) -> void:
+              for job in farm.construction_jobs:
+                  job.start_day=farm.day-1
+                  job.remaining=1
+              if farm.advance_construction(): farm.rebuild_world()
+
           func run_test() -> void:
               var farm = load("res://Farm.tscn").instantiate()
               root.add_child(farm)
@@ -174,19 +181,26 @@ jobs:
               check(farm.coop_capacity()==8 and farm.incubation_capacity()==1 and farm.feeder_capacity()==8, "Initial infrastructure")
               farm.gold=0
               farm.upgrade_feeder()
+              finish_fixture_builds(farm)
               farm.upgrade_coop()
+              finish_fixture_builds(farm)
               check(farm.coop_level==1 and farm.feeder_level==1, "Cannot upgrade without gold")
               farm.gold=3000
               farm.upgrade_coop()
+              finish_fixture_builds(farm)
               check(farm.coop_capacity()==16 and farm.incubation_capacity()==3 and farm.gold==2800, "Coop level II")
               check(farm.scene_3d.coop_obstacles.size()==3 and farm.scene_3d.eggs_display.size()==18, "Expanded building collisions and nests")
               farm.upgrade_coop()
+              finish_fixture_builds(farm)
               check(farm.coop_capacity()==24 and farm.incubation_capacity()==6 and farm.gold==2300, "Coop level III")
               farm.upgrade_coop()
+              finish_fixture_builds(farm)
               check(farm.coop_capacity()==36 and farm.incubation_capacity()==10 and farm.gold==1300, "Coop level IV")
               farm.upgrade_coop()
+              finish_fixture_builds(farm)
               check(farm.gold==1300 and farm.coop_level==4, "Maximum coop level")
               farm.upgrade_feeder()
+              finish_fixture_builds(farm)
               check(farm.feeder_capacity()==24 and farm.gold==1200, "Feeder level II")
               farm.feed=30
               farm.menu_action(50)
@@ -197,6 +211,7 @@ jobs:
                   check(farm.stored_feed==expected and farm.feed==6, "Automatic daily reserve use")
                   check(farm.feeding_requested==(expected>0), "Automatic next-day feeding queue")
               farm.upgrade_feeder()
+              finish_fixture_builds(farm)
               check(farm.feeder_capacity()==56 and farm.gold==950, "Feeder level III")
               farm.feed=60
               farm.menu_action(50)
@@ -508,9 +523,11 @@ jobs:
               for i in range(2,4):
                   check(breeding_farm.pig_data[i].mother_id==breeding_farm.pig_data[0].id and not breeding_farm.pig_data[i].special_ania and not breeding_farm.scene_3d.pigs[i].head.has_node("AniaRibbon"), "Mother identity without inheriting special ribbon")
               breeding_farm.upgrade_pig_pen()
+              finish_fixture_builds(breeding_farm)
               check(breeding_farm.pig_capacity()==8 and breeding_farm.gold==2700 and is_equal_approx(breeding_farm.scene_3d.pig_pen_depth,4.0), "Physical pen expansion")
               check(not breeding_farm.sow_ready(0), "Recovery prevents immediate breeding")
               breeding_farm.upgrade_pig_feeder()
+              finish_fixture_builds(breeding_farm)
               check(breeding_farm.pig_feeder_capacity()==48 and breeding_farm.gold==2550, "Pig feeder upgrade")
               breeding_farm.feed=50
               breeding_farm.refill_pigs()
@@ -546,8 +563,11 @@ jobs:
               advance_day(breeding_farm)
               check(breeding_farm.cash_due==40 and breeding_farm.shipping_truffles==0, "Truffle shipment proceeds")
               breeding_farm.upgrade_pig_pen()
+              finish_fixture_builds(breeding_farm)
               breeding_farm.upgrade_pig_pen()
+              finish_fixture_builds(breeding_farm)
               breeding_farm.upgrade_pig_feeder()
+              finish_fixture_builds(breeding_farm)
               check(breeding_farm.pig_capacity()==20 and breeding_farm.pig_feeder_capacity()==112 and is_equal_approx(breeding_farm.scene_3d.pig_pen_depth,6.4), "Maximum enclosure and feeder")
               var paths: Node3D=breeding_farm.scene_3d.get_node("FarmPaths")
               check(paths.get_child_count()==10, "Five continuous dirt paths and batched detail meshes")
@@ -863,6 +883,7 @@ jobs:
               check(audit.construction_kind==9 and audit.gold==810,"Cellar construction quote")
               advance_day(audit)
               advance_day(audit)
+              advance_day(audit)
               check(audit.cellar_built and audit.scene_3d.find_child("RootCellar",true,false)!=null,"Cellar built with physical model")
               audit.quantity=3
               audit.cellar_move(0,true)
@@ -1004,10 +1025,14 @@ jobs:
               var construction_save: Dictionary=audit.snapshot_state()
               check(audit.validate_state(construction_save) and audit.restore_state(construction_save),"Construction survives save and load")
               advance_day(audit)
+              check(not audit.coop_built and audit.construction_days==2,"Coop work starts next day")
+              check(audit.scene_3d.construction_sites.has(1),"Active crew visible")
+              advance_day(audit)
               check(not audit.coop_built and audit.construction_days==1,"Coop still under construction")
               advance_day(audit)
               check(audit.coop_built and audit.coop_capacity()==8 and audit.flock_size()==0,"Empty coop completed after two days")
               audit.begin_build(4)
+              advance_day(audit)
               advance_day(audit)
               advance_day(audit)
               check(audit.house_level==2 and audit.scene_3d.find_child("BurrowWing1",true,false)!=null,"Burrow expands sideways after two days")
@@ -1018,6 +1043,8 @@ jobs:
               check(audit.pantry_carrots==0,"Pantry withdrawal")
               audit.begin_build(3)
               advance_day(audit)
+              check(not audit.mill_built,"One-day quern has a full working day")
+              advance_day(audit)
               audit.wheat=3
               var feed_before: int=audit.feed
               audit.mill_feed(3)
@@ -1027,6 +1054,7 @@ jobs:
               audit.collect_mill_feed()
               check(audit.feed==feed_before+6 and audit.mill_ready==0,"Manual collection delivers once")
               audit.begin_build(2)
+              advance_day(audit)
               advance_day(audit)
               advance_day(audit)
               check(audit.pen_built and audit.pig_capacity()==4 and audit.scene_3d.pig_pen_width==3.2 and audit.scene_3d.pig_pen_root.name=="PermanentPigPen","Permanent enclosure replaces temporary pen")
@@ -1091,7 +1119,9 @@ jobs:
                       check(reached.distance_to(approach)<.05,"Ledger reachable from outside enclosure")
                   if level<4:
                       ledger_farm.upgrade_coop()
+                      finish_fixture_builds(ledger_farm)
                       ledger_farm.upgrade_pig_pen()
+                      finish_fixture_builds(ledger_farm)
               ledger_farm.queue_free()
               await process_frame
               var pet_farm = load("res://Farm.tscn").instantiate()
@@ -1171,6 +1201,7 @@ jobs:
               advance_day(animal_farm)
               check(animal_farm.pig_data[-2].growth==animal_farm.PIG_GROWTH and not animal_farm.pig_data[-2].male and animal_farm.pig_data[-1].male and animal_farm.pig_data[-1].trust==0 and animal_farm.chick_male[-1],"Adult sexes, zero trust and male chick delivery")
               animal_farm.upgrade_coop()
+              finish_fixture_builds(animal_farm)
               animal_farm.fed=animal_farm.hens
               animal_farm.drunk_hens=animal_farm.hens
               animal_farm.lay_hen_egg(0)
@@ -1265,6 +1296,38 @@ jobs:
               mill_farm.menu_action(mill_farm.CANCEL_ANIMAL_SALE_BASE)
               check(mill_farm.animal_sale_value()==0 and mill_farm.hens==4,"Cancel sale from summary without double toggle")
               mill_farm.queue_free()
+              await process_frame
+              var build_farm = load("res://Farm.tscn").instantiate()
+              root.add_child(build_farm)
+              build_farm.start_new_session()
+              build_farm.gold=1000
+              build_farm.begin_build(1)
+              build_farm.begin_build(3)
+              build_farm.begin_build(2)
+              build_farm.begin_build(1)
+              check(build_farm.construction_jobs.size()==2 and build_farm.gold==895 and not build_farm.coop_built and not build_farm.mill_built,"Two paid projects, reject third and duplicate")
+              check(build_farm.scene_3d.construction_sites.is_empty(),"No workers on order day")
+              var ordered_state: Dictionary=build_farm.snapshot_state()
+              check(build_farm.validate_state(ordered_state) and build_farm.restore_state(ordered_state),"Two scheduled builds survive save")
+              advance_day(build_farm)
+              build_farm.scene_3d.update_scene(.05)
+              check(build_farm.construction_jobs.size()==2 and build_farm.scene_3d.construction_sites.size()==2 and not build_farm.mill_built,"Both crews work the next day")
+              for site in build_farm.scene_3d.construction_sites.values():
+                  check(site.crew.size()==2 and site.root.visible,"Two dwarf builders per project")
+              var working_state: Dictionary=build_farm.snapshot_state()
+              check(build_farm.restore_state(working_state) and build_farm.scene_3d.construction_sites.size()==2,"Active crews restored")
+              advance_day(build_farm)
+              check(build_farm.mill_built and not build_farm.coop_built and build_farm.construction_jobs.size()==1,"Quern ready day three, coop still active")
+              advance_day(build_farm)
+              check(build_farm.coop_built and build_farm.construction_jobs.is_empty() and build_farm.scene_3d.construction_sites.is_empty(),"Coop ready day four")
+              build_farm.begin_build(5)
+              build_farm.begin_build(7)
+              check(build_farm.construction_jobs.size()==1 and build_farm.coop_capacity()==8,"Coop works during upgrade and same-site conflict blocked")
+              var legacy_build: Dictionary=build_farm.snapshot_state()
+              legacy_build.erase("construction_jobs")
+              var migrated_build: Dictionary=build_farm.add_progression_defaults(legacy_build)
+              check(build_farm.validate_state(migrated_build) and migrated_build.construction_jobs.size()==1,"Legacy paid construction migrated")
+              build_farm.queue_free()
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
