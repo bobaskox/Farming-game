@@ -1841,12 +1841,11 @@ func sync_bed(i: int) -> void:
 	var wet: bool=data.wet
 	var crop: String=str(data.get("crop","carrot"))
 	var fertilized: bool=data.get("fertilized",false)
-	var owned: bool=not farm.progression or i<int(farm.LAND_COUNTS[farm.land_level])
-	beds[i].visible=owned
-	if not owned: return
+	beds[i].visible=true
 	var prepared: bool=not farm.progression or bool(data.get("prepared",false))
 	var debris: int=int(data.get("debris",0)) if farm.progression else 0
-	var key := str(age)+":"+str(wet)+":"+crop+":"+str(fertilized)+":"+str(prepared)+":"+str(debris)
+	var hardness: int=int(data.get("hardness",1))
+	var key := str(age)+":"+str(wet)+":"+crop+":"+str(fertilized)+":"+str(prepared)+":"+str(debris)+":"+str(hardness)
 	if key==bed_state[i]:
 		return
 	bed_state[i]=key
@@ -1864,10 +1863,17 @@ func sync_bed(i: int) -> void:
 				for k in range(5):
 					rod(root,Vector3(-.25+k*.11,0,0),Vector3(-.23+k*.11,.23,.09),.025,"#547d3f")
 			2:
-				rod(root,Vector3(-.3,.04,-.2),Vector3(.31,.10,.26),.075,"#80613e")
-				rod(root,Vector3(.03,.07,.05),Vector3(.17,.18,-.21),.045,"#9c7951")
+				if hardness==1:
+					rod(root,Vector3(-.3,.04,-.2),Vector3(.31,.10,.26),.075,"#80613e")
+					rod(root,Vector3(.03,.07,.05),Vector3(.17,.18,-.21),.045,"#9c7951")
+				else:
+					var width := .46 if hardness==2 else .78
+					var height := .28 if hardness==2 else .48
+					rod(root,Vector3(0,0,0),Vector3(0,height,0),width,"#805b3c")
+					ball(root,Vector3(0,height,0),Vector3(width,.055,width),"#c9a06d")
 			3:
-				ball(root,Vector3(.06,.12,0),Vector3(.43,.29,.37),"#858b80")
+				var scale_factor := 1.0+float(hardness-1)*.52
+				ball(root,Vector3(.03,.12*scale_factor,0),Vector3(.43,.29,.37)*scale_factor,"#858b80")
 		return
 	if crop=="wheat":
 		for x in [-.30,0.0,.30]:

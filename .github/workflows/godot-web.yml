@@ -936,18 +936,49 @@ jobs:
               check(audit.plots[0].age==-1,"Sickle cuts wheat")
               audit.selected_crop="carrot"
               audit.gold=2000
-              audit.buy_land()
-              check(audit.land_level==1 and audit.gold==1940 and audit.plots[6].debris==1,"Buy six dirty beds")
+              check(audit.scene_3d.beds[11].visible and audit.scene_3d.beds[23].visible,"All plots visible without land purchase")
+              check(audit.plots[6].debris==1 and audit.plots[12].hardness==2 and audit.plots[18].hardness==3,"Twelve starter plots and higher tier obstacles")
               audit.apply_tool(6,audit.HOE_MODE)
+              check(audit.fiber==1 and audit.plots[6].debris==0 and not audit.plots[6].prepared,"Weed clearing yields fiber before hoeing")
               audit.apply_tool(6,audit.HOE_MODE)
-              check(audit.plots[6].debris==0 and audit.plots[6].prepared,"Remove weeds then prepare")
-              audit.buy_land()
-              check(audit.land_level==2 and audit.plots[13].hardness==2,"Second purchase adds twelve beds and tougher debris")
-              audit.apply_tool(13,audit.AXE_MODE)
-              check(audit.plots[13].debris==2,"Tier one cannot clear tough branches")
-              audit.upgrade_tools()
-              audit.apply_tool(13,audit.AXE_MODE)
-              check(audit.tool_level==2 and audit.plots[13].debris==0,"Tool upgrade enables tougher clearing")
+              check(audit.plots[6].prepared,"Second hoe prepares soil")
+              audit.apply_tool(12,audit.AXE_MODE)
+              check(audit.plots[12].debris==2,"Tier one axe cannot clear stump")
+              audit.open_menu(audit.TOOLS_MENU)
+              audit.menu_action(audit.TOOL_UPGRADE_BASE+3)
+              check(audit.axe_level==2 and audit.pick_level==1 and audit.hoe_level==1 and audit.gold==1850,"Individual upgrade only costs its own price")
+              audit.close_menu()
+              audit.apply_tool(12,audit.AXE_MODE)
+              check(audit.wood==4 and audit.plots[12].debris==0,"Tier two axe yields wood")
+              audit.apply_tool(18,audit.AXE_MODE)
+              check(audit.plots[18].debris==2,"Tier three obstacle remains")
+              audit.upgrade_tool(4)
+              audit.apply_tool(13,audit.PICK_MODE)
+              check(audit.stone==4 and audit.plots[13].debris==0,"Pickaxe yields stone")
+              audit.upgrade_tool(3)
+              audit.apply_tool(18,audit.AXE_MODE)
+              check(audit.wood==10 and audit.plots[18].debris==0,"Tier three axe clears large stump")
+              var tool_fixture: Dictionary=audit.snapshot_state()
+              audit.upgrade_tool(0)
+              audit.plots[0].prepared=false
+              audit.plots[1].prepared=false
+              audit.plots[0].debris=0
+              audit.plots[1].debris=0
+              audit.apply_work_batch(0,audit.HOE_MODE)
+              check(audit.plots[0].prepared and audit.plots[1].prepared,"Tier two hoe works two nearby beds")
+              audit.plots[0].vacant_days=2
+              audit.day=20
+              audit.regrow_weeds()
+              check(audit.plots[0].debris==1 and not audit.plots[0].prepared,"Vacant plot regrows weeds")
+              check(audit.restore_state(tool_fixture),"Restore resource and tool fixture")
+              var prior: Dictionary=tool_fixture.duplicate(true)
+              for key in audit.TOOL_KEYS: prior.erase(key)
+              for key in ["wood","stone","fiber"]: prior.erase(key)
+              prior.tool_level=2
+              prior.land_level=0
+              var upgraded: Dictionary=audit.migrate_field_access(audit.add_progression_defaults(prior))
+              check(audit.validate_state(upgraded) and upgraded.axe_level==2 and upgraded.watering_level==2 and upgraded.plots[18].hardness==3,"Migrate old shared upgrades and land access")
+              audit.gold=2000
               audit.begin_build(1)
               check(not audit.coop_built and audit.construction_days==2,"Construction not instant")
               var construction_save: Dictionary=audit.snapshot_state()

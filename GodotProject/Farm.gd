@@ -184,9 +184,9 @@ const SETTINGS_MENU := 226
 const NEW_GAME_MENU := 227
 const HELP_MENU := 228
 const SAVE_PATH := "user://greenhill.save"
-const SAVE_SCHEMA := 4
-const SAVE_FIELDS := ["cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop"]
-const SAVE_INT_FIELDS := ["house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level"]
+const SAVE_SCHEMA := 5
+const SAVE_FIELDS := ["hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop"]
+const SAVE_INT_FIELDS := ["hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level"]
 const SAVE_ARRAY_FIELDS := ["plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
 # New-farm progression. Existing saves retain their purchased infrastructure.
 const BUILD_MENU := 246
@@ -215,8 +215,14 @@ const HOUSE_NAMES := ["Little burrow","Cozy burrow","Spacious burrow","Hillside 
 const HOUSE_PRICES := [120,350,850]
 const HOUSE_DAYS := [2,3,5]
 const LAND_COUNTS := [6,12,24]
-const LAND_PRICES := [60,180]
-const TOOL_PRICES := [90,250]
+const TOOL_KEYS := ["hoe_level","watering_level","sickle_level","axe_level","pick_level"]
+const TOOL_NAMES := ["Hoe","Watering can","Sickle","Axe","Pickaxe"]
+const TOOL_ICONS := ["hoe","can","sickle","axe","pickaxe"]
+const TOOL_PRICES := [[90,250],[100,250],[120,300],[150,350],[150,350]]
+const TOOL_UPGRADE_BASE := 799
+const STARTER_PLOTS := 12
+const WEED_DELAY := 3
+const WEED_INTERVAL := 20
 const PANTRY_CAPS := [0,100,250,500]
 var progression := false
 var coop_built := true
@@ -224,7 +230,15 @@ var pen_built := true
 var mill_built := true
 var house_level := 1
 var land_level := 2
-var tool_level := 1
+var tool_level := 1 # Legacy save migration only.
+var hoe_level := 1
+var watering_level := 1
+var sickle_level := 1
+var axe_level := 1
+var pick_level := 1
+var wood := 0
+var stone := 0
+var fiber := 0
 var construction_kind := 0
 var construction_days := 0
 var mill_pending := 0
@@ -286,6 +300,9 @@ var ui := 1.0
 var font: Font
 var icon_textures: Dictionary = {}
 const ICON_ART := {
+	"wood": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M5 19L19 5Q25 3 28 11L14 26Z\" fill=\"#9e6840\" stroke=\"#67472f\"/><ellipse cx=\"9\" cy=\"23\" rx=\"6\" ry=\"5\" fill=\"#d7ae79\" stroke=\"#67472f\"/><path d=\"M8 21q5 1 1 4M13 18L25 7\" fill=\"none\" stroke=\"#96663e\" stroke-width=\"1.5\"/></svg>",
+	"stone": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M3 23L7 9L19 5L28 13L29 24L19 29L7 28Z\" fill=\"#929b96\" stroke=\"#57645e\"/><path d=\"M7 9L17 13L28 13L19 5Z\" fill=\"#b9c2b9\"/><path d=\"M17 13L19 29L29 24L28 13Z\" fill=\"#737e78\"/></svg>",
+	"fiber": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M15 27Q4 14 6 3M15 27Q11 12 16 4M15 27Q25 15 27 5M15 27Q22 12 21 3\" fill=\"none\" stroke=\"#6b9749\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M9 21L21 23\" stroke=\"#bb8b51\" stroke-width=\"3\"/></svg>",
 	"cellar": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M2 27Q2 6 16 6Q30 6 30 27Z\" fill=\"#8eaf62\" stroke=\"#45643c\"/><path d=\"M6 27V18Q6 10 16 10Q26 10 26 18V27Z\" fill=\"#b7a181\" stroke=\"#795436\"/><path d=\"M10 27V18Q10 14 16 14Q22 14 22 18V27Z\" fill=\"#98633b\" stroke=\"#60452f\"/><path d=\"M16 15V27M13 21H14M18 21H19\" stroke=\"#e2bc75\" stroke-width=\"1.5\"/></svg>",
 	"hoe": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M7 28L23 7\" stroke=\"#67472f\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M7 28L23 7\" stroke=\"#c79b61\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M17 3L29 12L25 17L13 8Z\" fill=\"#9ea9a3\" stroke=\"#485e56\" stroke-width=\"1.5\"/></svg>",
 	"axe": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M9 29L22 7\" stroke=\"#67472f\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M9 29L22 7\" stroke=\"#c79b61\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M19 4L29 7L31 16Q24 20 17 13L15 10Z\" fill=\"#aebbb5\" stroke=\"#485e56\" stroke-width=\"1.5\"/><path d=\"M29 7L31 16\" stroke=\"#eef3df\" stroke-width=\"2\"/></svg>",
@@ -418,6 +435,8 @@ func validate_state(data: Dictionary) -> bool:
 	if not data.player.is_finite() or data.player.x<MAP_MIN or data.player.x>MAP_MAX or data.player.y<MAP_MIN or data.player.y>MAP_MAX: return false
 	if str(data.selected_crop) not in ["carrot","wheat"] or data.plots.size()!=initial_state.plots.size(): return false
 	if int(data.house_level)<1 or int(data.house_level)>4 or int(data.land_level)>2 or int(data.tool_level)<1 or int(data.tool_level)>3: return false
+	for key in TOOL_KEYS:
+		if int(data[key])<1 or int(data[key])>3: return false
 	if int(data.bag_level)<1 or int(data.bag_level)>4 or int(data.cellar_carrots)+int(data.cellar_wheat)>CELLAR_CAP: return false
 	if not bool(data.cellar_built) and int(data.cellar_carrots)+int(data.cellar_wheat)>0: return false
 	if int(data.construction_kind)>9 or int(data.construction_days)>5 or (int(data.construction_kind)==0)!=(int(data.construction_days)==0): return false
@@ -432,7 +451,8 @@ func validate_state(data: Dictionary) -> bool:
 		if int(bed.age)>crop_days(str(bed.crop)) or (int(bed.age)==-1)!=(str(bed.crop)==""): return false
 		if str(bed.crop)=="wheat" and (bool(bed.wet) or bool(bed.get("fertilized",false))): return false
 		if int(bed.get("debris",0)) not in [0,1,2,3] or int(bed.get("hardness",1)) not in [1,2,3]: return false
-		if bool(data.progression) and int(bed.age)>=0 and (i>=LAND_COUNTS[int(data.land_level)] or int(bed.get("debris",0))>0 or not bool(bed.get("prepared",false))): return false
+		if int(bed.get("vacant_days",0))<0 or int(bed.get("vacant_days",0))>WEED_DELAY: return false
+		if bool(data.progression) and int(bed.age)>=0 and (int(bed.get("debris",0))>0 or not bool(bed.get("prepared",false))): return false
 	for key in ["egg_stock","egg_shipping"]:
 		if data[key].size()!=4: return false
 		for amount in data[key]:
@@ -486,6 +506,23 @@ func add_progression_defaults(old: Dictionary) -> Dictionary:
 	var data := old.duplicate(true)
 	for key in ["cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready"]:
 		if not data.has(key): data[key]=initial_state[key]
+	for key in TOOL_KEYS:
+		if not data.has(key): data[key]=int(data.tool_level)
+	for key in ["wood","stone","fiber"]:
+		if not data.has(key): data[key]=0
+	return data
+
+# Preserve purchased fields and every existing crop.
+func migrate_field_access(data: Dictionary) -> Dictionary:
+	if not bool(data.progression): return data
+	var previously_owned := int(LAND_COUNTS[clampi(int(data.land_level),0,2)])
+	for i in range(data.plots.size()):
+		var bed: Dictionary=data.plots[i]
+		if i>=previously_owned and i>=STARTER_PLOTS and int(bed.age)<0:
+			bed.debris=2+i%2
+			bed.hardness=2 if i<18 else 3
+			bed.prepared=false
+		bed.vacant_days=0
 	return data
 
 func migrate_legacy_state(old: Dictionary) -> Dictionary:
@@ -534,8 +571,9 @@ func read_save(path: String) -> Dictionary:
 			var schema := int(payload.get("schema",0))
 			var data: Dictionary=payload.state
 			if schema==1: data=migrate_legacy_state(data)
-			if schema in [2,3]: data=add_progression_defaults(data)
-			if schema in [1,2,3,SAVE_SCHEMA] and validate_state(data): return data
+			if schema in [2,3,4]: data=add_progression_defaults(data)
+			if schema in [1,2,3,4] and validate_state(data): data=migrate_field_access(data)
+			if schema in [1,2,3,4,SAVE_SCHEMA] and validate_state(data): return data
 	return {}
 
 func write_save(path: String) -> bool:
@@ -624,8 +662,9 @@ func start_new_session() -> void:
 	fresh.mode=HOE_MODE
 	for i in range(fresh.plots.size()):
 		fresh.plots[i].prepared=false
-		fresh.plots[i].debris=0 if i<6 else 1+(i%3)
-		fresh.plots[i].hardness=1 if i<12 or i%3==0 else 2
+		fresh.plots[i].debris=(0 if i<6 else 1+(i%3)) if i<STARTER_PLOTS else 2+i%2
+		fresh.plots[i].hardness=1 if i<STARTER_PLOTS else (2 if i<18 else 3)
+		fresh.plots[i].vacant_days=0
 	fresh.graphics_quality=graphics_quality
 	fresh.sound_level=sound_level
 	restore_state(fresh)
@@ -849,15 +888,7 @@ func _process(delta: float) -> void:
 		walking=false
 		work_elapsed += dt
 		if not work_applied and work_elapsed >= work_duration*.62:
-			apply_tool(work_index,work_tool)
-			if progression and tool_level>1 and work_tool!=0:
-				var remaining := tool_level-1
-				var center: Vector2=plots[work_index].uv
-				for i in range(plots.size()):
-					if remaining<=0: break
-					if i!=work_index and center.distance_to(Vector2(plots[i].uv))<=float(tool_level-1)+.01 and plot_can_use(i,work_tool):
-						apply_tool(i,work_tool)
-						remaining-=1
+			apply_work_batch(work_index,work_tool)
 			work_applied=true
 		if work_elapsed >= work_duration:
 			work_index=-1
@@ -942,7 +973,7 @@ func start_work(index: int,tool: int) -> void:
 	work_tool=tool
 	work_crop=crop
 	work_elapsed=0.0
-	work_duration=([.95,1.35,1.15][tool] if tool<3 else (1.15 if tool==HARVEST_MODE else 1.2))/float(tool_level)
+	work_duration=([.95,1.35,1.15][tool] if tool<3 else (1.15 if tool==HARVEST_MODE else 1.2))/float(tool_tier(tool))
 	work_applied=false
 	work_position=p(Vector2(bed.uv)+Vector2(.5,.5))
 	var direction := Vector2(bed.uv)+Vector2(.5,.5)-player
@@ -953,6 +984,54 @@ func start_work(index: int,tool: int) -> void:
 	walking=false
 	notice=("Pulling carrots..." if tool==HARVEST_MODE else (["Sowing %s..." % crop,"Watering crops...","Cutting wheat..."][tool] if tool<3 else ("Preparing soil..." if tool==HOE_MODE else "Clearing land...")))
 
+func tool_tier(tool: int) -> int:
+	match tool:
+		HOE_MODE: return hoe_level
+		1: return watering_level
+		2: return sickle_level
+		AXE_MODE: return axe_level
+		PICK_MODE: return pick_level
+	return 1
+
+func apply_work_batch(index: int,tool: int) -> void:
+	if not plot_can_use(index,tool): return
+	apply_tool(index,tool)
+	if tool not in [HOE_MODE,1,2]: return
+	var tier := tool_tier(tool)
+	var center: Vector2=plots[index].uv
+	var affected: Array[int]=[index]
+	for k in range(tier-1):
+		var chosen := -1
+		var nearest := float(tier-1)+.01
+		for i in range(plots.size()):
+			if i in affected or not plot_can_use(i,tool): continue
+			var distance := center.distance_to(Vector2(plots[i].uv))
+			if distance<nearest:
+				nearest=distance
+				chosen=i
+		if chosen<0: break
+		affected.append(chosen)
+		apply_tool(chosen,tool)
+
+func debris_resource(debris: int) -> String:
+	return ["","fiber","wood","stone"][clampi(debris,0,3)]
+
+func debris_yield(bed: Dictionary) -> int:
+	return 1 if int(bed.get("debris",0))==1 else 2*int(bed.get("hardness",1))
+
+func clear_debris(bed: Dictionary) -> bool:
+	var key := debris_resource(int(bed.get("debris",0)))
+	if key.is_empty(): return false
+	var amount := debris_yield(bed)
+	if bag_room(key)<amount: return false
+	set(key,int(get(key))+amount)
+	bed.debris=0
+	bed.hardness=1
+	bed.prepared=false
+	bed.vacant_days=0
+	notice="Collected %d %s. Hoe to prepare the soil." % [amount,key]
+	return true
+
 func apply_tool(index: int,tool: int) -> void:
 	if index<0 or index>=plots.size(): return
 	if (progression or tool in [2,HARVEST_MODE]) and not plot_can_use(index,tool): return
@@ -960,20 +1039,21 @@ func apply_tool(index: int,tool: int) -> void:
 	match tool:
 		HOE_MODE:
 			if int(bed.get("debris",0))==1:
-				bed.debris=0
-				notice="Weeds removed. Hoe again to prepare the soil."
+				if not clear_debris(bed): return
+				notice="Collected 1 fiber. Hoe again to prepare the soil."
 			else:
 				bed.prepared=true
+				bed.vacant_days=0
 				notice="Soil prepared. Choose seeds to sow."
 		AXE_MODE,PICK_MODE:
-			bed.debris=0
-			notice="Land cleared. Prepare soil with the hoe."
+			if not clear_debris(bed): return
 		0:
 			var crop := work_crop if work_index==index and work_tool==0 else selected_crop
 			if bed.age>=0 or crop_seed_count(crop)<=0:
 				notice="Already planted or no seeds."
 				return
 			bed.age=0
+			bed.vacant_days=0
 			bed.crop=crop
 			bed.wet=false
 			bed.fertilized=false
@@ -998,6 +1078,7 @@ func apply_tool(index: int,tool: int) -> void:
 				carrots+=amount
 				harvest_feedback="+%d carrots" % amount
 			bed.age=-1
+			bed.vacant_days=0
 			bed.wet=false
 			bed.crop=""
 			bed.fertilized=false
@@ -1047,10 +1128,9 @@ func plot_can_use(index: int,tool: int) -> bool:
 	var age: int=bed.age
 	var maturity := crop_days(str(bed.crop))
 	if progression:
-		if index>=LAND_COUNTS[land_level]: return false
 		var debris := int(bed.get("debris",0))
-		if tool==HOE_MODE: return age<0 and (debris==1 or (debris==0 and not bool(bed.get("prepared",false))))
-		if tool==AXE_MODE or tool==PICK_MODE: return age<0 and debris==(2 if tool==AXE_MODE else 3) and tool_level>=int(bed.get("hardness",1))
+		if tool==HOE_MODE: return age<0 and ((debris==1 and bag_room("fiber")>=1) or (debris==0 and not bool(bed.get("prepared",false))))
+		if tool==AXE_MODE or tool==PICK_MODE: return age<0 and debris==(2 if tool==AXE_MODE else 3) and tool_tier(tool)>=int(bed.get("hardness",1)) and bag_room(debris_resource(debris))>=debris_yield(bed)
 		if debris>0 or (tool==0 and not bool(bed.get("prepared",false))): return false
 	match tool:
 		0: return age<0 and crop_seed_count(selected_crop)>0
@@ -1800,6 +1880,20 @@ func day_phase() -> String:
 	if day_elapsed>=EVENING_AT: return "Evening"
 	return "Daylight"
 
+func regrow_weeds() -> void:
+	if not progression: return
+	for i in range(plots.size()):
+		var bed: Dictionary=plots[i]
+		if int(bed.age)>=0 or int(bed.get("debris",0))!=0:
+			bed.vacant_days=0
+			continue
+		bed.vacant_days=mini(WEED_DELAY,int(bed.get("vacant_days",0))+1)
+		if int(bed.vacant_days)>=WEED_DELAY and posmod(day+i*7,WEED_INTERVAL)==0:
+			bed.debris=1
+			bed.hardness=1
+			bed.prepared=false
+			bed.vacant_days=0
+
 func next_day() -> void:
 	if work_index>=0:
 		return
@@ -1824,6 +1918,7 @@ func next_day() -> void:
 		if bed.age>=0 and (str(bed.crop)=="wheat" or bool(bed.wet)):
 			bed.age=mini(crop_days(str(bed.crop)),bed.age+1)
 		bed.wet=false
+	regrow_weeds()
 	delivered_wheat_seeds+=ordered_wheat_seeds
 	ordered_wheat_seeds=0
 	delivered_seeds+=ordered_seeds
@@ -2029,18 +2124,18 @@ func advance_construction() -> bool:
 	construction_kind=0
 	return true
 
-func buy_land() -> void:
-	if land_level>=2 or gold<LAND_PRICES[land_level]: return
-	gold-=LAND_PRICES[land_level]
-	land_level+=1
-	notice="Land purchased. Clear weeds, branches and stones."
-	save_progress()
-
-func upgrade_tools() -> void:
-	if tool_level>=3 or gold<TOOL_PRICES[tool_level-1]: return
-	gold-=TOOL_PRICES[tool_level-1]
-	tool_level+=1
-	notice="Tools upgraded to tier %d." % tool_level
+func upgrade_tool(index: int) -> void:
+	if index<0 or index>=TOOL_KEYS.size(): return
+	var key: String=TOOL_KEYS[index]
+	var tier := int(get(key))
+	if tier>=3: return
+	var price: int=TOOL_PRICES[index][tier-1]
+	if gold<price:
+		notice="Not enough gold."
+		return
+	gold-=price
+	set(key,tier+1)
+	notice="%s upgraded to tier %d." % [TOOL_NAMES[index],tier+1]
 	save_progress()
 
 # Inventory counts are aggregated by item/egg grade. Each stack holds STACK_SIZE.
@@ -2051,7 +2146,7 @@ func bag_count(key: String) -> int:
 	return int(get(key))
 
 func bag_keys() -> Array[String]:
-	return ["seeds","wheat_seeds","carrots","wheat","feed","manure","truffles","egg_0","egg_1","egg_2","egg_3"]
+	return ["seeds","wheat_seeds","carrots","wheat","feed","manure","truffles","egg_0","egg_1","egg_2","egg_3","wood","stone","fiber"]
 
 func stack_slots(count: int) -> int:
 	return ceili(float(maxi(0,count))/float(STACK_SIZE))
@@ -2144,6 +2239,10 @@ func sale_amount(stock: int) -> int:
 	return stock if quantity_all and menu in [SHIP_ADD_MENU,SHIP_EGGS_MENU] else mini(stock,quantity)
 
 func menu_action(action: int) -> void:
+	if action>=TOOL_UPGRADE_BASE and action<TOOL_UPGRADE_BASE+TOOL_KEYS.size():
+		if menu==TOOLS_MENU: upgrade_tool(action-TOOL_UPGRADE_BASE)
+		queue_redraw()
+		return
 	if action==789:
 		begin_build(9)
 		return
@@ -2206,9 +2305,9 @@ func menu_action(action: int) -> void:
 			else: close_menu()
 		769: open_menu(BUILD_MENU)
 		770: open_menu(LAND_MENU)
-		771: buy_land()
+		771: notice="Clear land with your tools instead."
 		772: open_menu(TOOLS_MENU)
-		773: upgrade_tools()
+		773: notice="Choose an individual tool upgrade."
 		774,775,776:
 			if progression:
 				mode=HOE_MODE+action-774
@@ -2584,6 +2683,7 @@ func rounded_panel(rect: Rect2,fill: Color,border: Color,radius: int=10,thicknes
 	draw_style_box(menu_styles[key],rect)
 
 func menu_action_icon(action: int) -> String:
+	if action>=TOOL_UPGRADE_BASE and action<TOOL_UPGRADE_BASE+TOOL_KEYS.size(): return TOOL_ICONS[action-TOOL_UPGRADE_BASE]
 	# Utility actions have their own glyphs; resource icons match inventory.
 	if action in [-1,-2,-3,-6]: return ""
 	if action==PET_CALL_NEXT: return "call"
@@ -2641,9 +2741,9 @@ func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> vo
 		menu_buttons.append({"rect":rect,"action":action})
 
 func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
-	var keys := ["carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg_good","egg_high","egg_excellent","manure","truffle"]
-	var labels := ["Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles"]
-	var values := [seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles]
+	var keys := ["carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg_good","egg_high","egg_excellent","manure","truffle","wood","stone","fiber"]
+	var labels := ["Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles","Wood","Stone","Plant fiber"]
+	var values := [seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles,wood,stone,fiber]
 	var m := menu_ui
 	var cols := 2 if w>=350*m else 1
 	var cell_w := (w-24*m-float(cols-1)*8*m)/float(cols)
@@ -2842,8 +2942,7 @@ func draw_menu() -> void:
 				if quote.x>0: rows.append({"text":"%s | %d G | %d days" % [BUILD_NAMES[k],quote.x,quote.y],"id":789 if k==9 else 760+k,"ok":construction_kind==0 and gold>=quote.x})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		LAND_MENU:
-			details=["Owned beds: %d / %d" % [LAND_COUNTS[land_level],plots.size()],"New land requires clearing and hoeing.","Gold: %d" % gold]
-			if land_level<2: rows.append({"text":"Buy %d beds | %d G" % [LAND_COUNTS[land_level+1]-LAND_COUNTS[land_level],LAND_PRICES[land_level]],"id":771,"ok":gold>=LAND_PRICES[land_level]})
+			details=["All %d beds belong to your farm." % plots.size(),"Clear weeds, branches and stones with the right tools.","Stronger obstacles require higher tool tiers."]
 			rows.append({"text":"Back home","id":778,"ok":true})
 		FIELD_TOOLS_MENU:
 			rows=[{"text":"Sickle","id":779,"ok":true},{"text":"Harvest","id":788,"ok":true}]
@@ -2852,9 +2951,15 @@ func draw_menu() -> void:
 				rows.append({"text":"Axe","id":775,"ok":true})
 				rows.append({"text":"Pickaxe","id":776,"ok":true})
 		TOOLS_MENU:
-			details=["Tool tier %d / 3" % tool_level,"Hoe: weeds and soil. Axe: branches. Pickaxe: stones.","Upgrades speed up work, increase area and clear tougher debris."]
-			rows=[{"text":"Hoe","id":774,"ok":true},{"text":"Axe","id":775,"ok":true},{"text":"Pickaxe","id":776,"ok":true}]
-			if tool_level<3: rows.append({"text":"Upgrade tool kit | %d G" % TOOL_PRICES[tool_level-1],"id":773,"ok":gold>=TOOL_PRICES[tool_level-1]})
+			details=["Gold: %d" % gold,"Upgrade each tool separately. Effects are immediate.","Hoe, watering can and sickle affect more nearby beds. Axe and pickaxe clear stronger debris."]
+			for k in range(TOOL_KEYS.size()):
+				var tier := int(get(TOOL_KEYS[k]))
+				var title_text := "%s | Lv %d/3" % [TOOL_NAMES[k],tier]
+				if tier<3:
+					var price: int=TOOL_PRICES[k][tier-1]
+					rows.append({"text":title_text+" | Upgrade %d G" % price,"id":TOOL_UPGRADE_BASE+k,"ok":gold>=price})
+				else: rows.append({"text":title_text+" | MAX","id":TOOL_UPGRADE_BASE+k,"ok":false})
+			rows.append({"text":"Back home","id":778,"ok":true})
 		CELLAR_MENU:
 			details=["Stored %d / %d items" % [cellar_total(),CELLAR_CAP],"Stored produce is protected from sales and animal feeding.","Choose quantity to store or take."]
 			for k in range(2):
@@ -2890,7 +2995,7 @@ func draw_menu() -> void:
 			details=["Day %d | Home %d: %s" % [day,house_level,HOUSE_NAMES[house_level-1]],"Sleep to grow crops and finish construction.","Orders, sales and eggs update at dawn."]
 			rows=[{"text":"Sleep until tomorrow","id":30,"ok":true},{"text":"Build & expand","id":769,"ok":true}]
 			if progression:
-				rows.append({"text":"Buy farmland","id":770,"ok":true})
+				rows.append({"text":"Farmland","id":770,"ok":true})
 				rows.append({"text":"Tools & upgrades","id":772,"ok":true})
 			if house_level>=2: rows.append({"text":"Pantry","id":777,"ok":true})
 			if cellar_built: rows.append({"text":"Root Cellar","id":794,"ok":true})
