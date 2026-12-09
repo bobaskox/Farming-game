@@ -190,6 +190,7 @@ const BUILD_MENU := 246
 const TOOLS_MENU := 247
 const PANTRY_MENU := 248
 const LAND_MENU := 249
+const FIELD_TOOLS_MENU := 250
 const HOE_MODE := 5
 const AXE_MODE := 6
 const PICK_MODE := 7
@@ -337,7 +338,7 @@ const MENU_ICONS := ["mail","crate","home","coop","feeder","trough","bag"]
 const ACTION_ICONS := {140:"carrot_seed",141:"feed_sack",142:"parcel",143:"mail",144:"coin",145:"crate",146:"bag",147:"egg",180:"carrot",181:"wheat",182:"truffle",183:"egg",184:"egg",185:"egg",186:"egg",130:"pig",131:"coin",132:"feed_sack",133:"coin",134:"carrot",135:"bag",136:"manure",137:"truffle",138:"truffle",120:"pig",121:"pig",122:"pig",123:"pig",98:"pig",99:"feed_sack",100:"water",101:"coin",110:"pig",111:"pig",112:"pig",113:"pig",10:"carrot_seed",11:"feed_sack",12:"parcel",13:"wheat_seed",20:"carrot",23:"wheat",95:"quern",96:"carrot_seed",97:"wheat_seed",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
 var scene_3d: Node3D
-var names := ["Sow","Water","Harvest"]
+var names := ["Sow","Water","Sickle"]
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
@@ -695,6 +696,7 @@ func press(pt: Vector2,id: int) -> void:
 		var b := clampi(int(pt.x/(screen.x/TOOL_SLOTS)),0,TOOL_SLOTS-1)
 		if b==BAG_SLOT: open_menu(6)
 		elif b==0: open_menu(SOW_MENU)
+		elif b==2: open_menu(FIELD_TOOLS_MENU)
 		else:
 			mode=b
 			use_finger=NO_USE_FINGER
@@ -774,9 +776,12 @@ func _input(event: InputEvent) -> void:
 				return
 			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:
 				if menu<0 and work_index<0:
-					mode=int(event.physical_keycode)-KEY_1
-					if mode==0: open_menu(SOW_MENU)
-					elif mode==PET_MODE: notice="Pet: approach an animal and press PET."
+					var slot := int(event.physical_keycode)-KEY_1
+					if slot==0: open_menu(SOW_MENU)
+					elif slot==2: open_menu(FIELD_TOOLS_MENU)
+					else:
+						mode=slot
+						if mode==PET_MODE: notice="Pet: approach an animal and press PET."
 				return
 	if event is InputEventScreenTouch:
 		if event.canceled:
@@ -2070,7 +2075,12 @@ func menu_action(action: int) -> void:
 		772: open_menu(TOOLS_MENU)
 		773: upgrade_tools()
 		774,775,776:
-			mode=HOE_MODE+action-774
+			if progression:
+				mode=HOE_MODE+action-774
+				close_menu()
+		779:
+			mode=2
+			notice="Selected: Sickle"
 			close_menu()
 		777: open_menu(PANTRY_MENU)
 		778: open_menu(2)
@@ -2391,6 +2401,7 @@ func menu_detail_icon(index: int) -> String:
 	if menu==BUILD_MENU: icons=["coin","hammer"]
 	elif menu==LAND_MENU: icons=["land","hoe","coin"]
 	elif menu==TOOLS_MENU: icons=["toolkit","pickaxe","upgrade"]
+	elif menu==FIELD_TOOLS_MENU: icons=["toolkit"]
 	elif menu==PANTRY_MENU: icons=["pantry","crate"]
 	elif menu==SETTINGS_MENU: icons=["graphics","sound"]
 	elif bird_kind()>=0:
@@ -2442,7 +2453,7 @@ func menu_action_icon(action: int) -> String:
 	if action>=183 and action<=186: return ["egg","egg_good","egg_high","egg_excellent"][action-183]
 	if action>=190 and action<=193: return ["hen","chick","rooster","pig"][clampi(animal_group,0,3)]
 	if action>=80 and action<=83: return "rooster" if menu==SELL_ROOSTERS else ("chick" if menu==SELL_CHICKS else "hen")
-	var keys := {-4:"back",-5:"forward",-10:"heart",-11:"check",-12:"check",-13:"animals",30:"bed",43:"rooster",46:"animals",49:"rooster",50:"feeder",51:"upgrade",52:"coop",60:"trough",73:"rename",84:"back",85:"forward",86:"back",87:"back",94:"back",98:"pig",100:"trough",101:"pig",102:"back",131:"pen" if pen_built else "starter_pen",132:"feeder",133:"upgrade",135:"manure",140:"seed",143:"book",144:"cancel",148:"back",149:"back",150:"feeder",151:"trough",152:"egg",153:"back",154:"animals",155:"pig",156:"hen",157:"chick",158:"rooster",159:"back",160:"back",161:"call",162:"trough",163:"animals",164:"back",230:"home",231:"home",232:"home",233:"settings",234:"back",235:"graphics",236:"sound",237:"carrot_seed",238:"book",239:"save",240:"home",241:"feeder",242:"animals",243:"crate",244:"heart",769:"hammer",770:"land",771:"land",772:"toolkit",773:"upgrade",774:"hoe",775:"axe",776:"pickaxe",777:"pantry",778:"back"}
+	var keys := {-4:"back",-5:"forward",-10:"heart",-11:"check",-12:"check",-13:"animals",30:"bed",43:"rooster",46:"animals",49:"rooster",50:"feeder",51:"upgrade",52:"coop",60:"trough",73:"rename",84:"back",85:"forward",86:"back",87:"back",94:"back",98:"pig",100:"trough",101:"pig",102:"back",131:"pen" if pen_built else "starter_pen",132:"feeder",133:"upgrade",135:"manure",140:"seed",143:"book",144:"cancel",148:"back",149:"back",150:"feeder",151:"trough",152:"egg",153:"back",154:"animals",155:"pig",156:"hen",157:"chick",158:"rooster",159:"back",160:"back",161:"call",162:"trough",163:"animals",164:"back",230:"home",231:"home",232:"home",233:"settings",234:"back",235:"graphics",236:"sound",237:"carrot_seed",238:"book",239:"save",240:"home",241:"feeder",242:"animals",243:"crate",244:"heart",769:"hammer",770:"land",771:"land",772:"toolkit",773:"upgrade",774:"hoe",775:"axe",776:"pickaxe",777:"pantry",778:"back",779:"sickle"}
 	return str(keys.get(action,ACTION_ICONS.get(action,"book")))
 
 func modern_button_color(enabled: bool,action: int) -> Color:
@@ -2551,7 +2562,7 @@ func draw_menu() -> void:
 	elif bird_kind()==3:
 		title=str(bird_record(3,bird_index()).get("name","Pig"))
 	elif menu>=SELL_MENU:
-		title={TITLE_MENU:"Greenhill Farm",SETTINGS_MENU:"Settings",NEW_GAME_MENU:"New game",HELP_MENU:"Controls",BUILD_MENU:"Farm construction",LAND_MENU:"Field expansion",TOOLS_MENU:"Tools",PANTRY_MENU:"Pantry",PIG_PEN_MENU:"Pig Pen",SELL_PIGS_MENU:"Sell pigs",PIG_BREED_MENU:"Breed pigs",PIG_FEED_MENU:"Pig feed",PIG_PRODUCTS_MENU:"Pig products",SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order animals",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Hand Quern",SOW_MENU:"Choose seeds",ORDER_SEEDS_MENU:"Order seeds",ORDER_SUPPLIES_MENU:"Animal supplies",ORDER_DELIVERIES_MENU:"Deliveries",ORDER_SUMMARY_MENU:"Order summary",ORDER_CANCEL_MENU:"Cancel orders",PIG_WATER_MENU:"Pig water",ANIMAL_LIST_MENU:"Animals",ANIMAL_GROUP_MENU:"Choose animals",COOP_PRODUCTS_MENU:"Eggs & incubation",SHIP_ADD_MENU:"Add products",SHIP_REMOVE_MENU:"Remove products",SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(menu,"Birds")
+		title={TITLE_MENU:"Greenhill Farm",SETTINGS_MENU:"Settings",NEW_GAME_MENU:"New game",HELP_MENU:"Controls",BUILD_MENU:"Farm construction",LAND_MENU:"Field expansion",TOOLS_MENU:"Tools",FIELD_TOOLS_MENU:"Choose tool",PANTRY_MENU:"Pantry",PIG_PEN_MENU:"Pig Pen",SELL_PIGS_MENU:"Sell pigs",PIG_BREED_MENU:"Breed pigs",PIG_FEED_MENU:"Pig feed",PIG_PRODUCTS_MENU:"Pig products",SELL_MENU:"Sell birds",SELL_HENS:"Sell hens",SELL_CHICKS:"Sell chicks",SELL_ROOSTERS:"Sell roosters",ORDER_BIRDS:"Order animals",SHIP_EGGS_MENU:"Ship eggs",MILL_MENU:"Hand Quern",SOW_MENU:"Choose seeds",ORDER_SEEDS_MENU:"Order seeds",ORDER_SUPPLIES_MENU:"Animal supplies",ORDER_DELIVERIES_MENU:"Deliveries",ORDER_SUMMARY_MENU:"Order summary",ORDER_CANCEL_MENU:"Cancel orders",PIG_WATER_MENU:"Pig water",ANIMAL_LIST_MENU:"Animals",ANIMAL_GROUP_MENU:"Choose animals",COOP_PRODUCTS_MENU:"Eggs & incubation",SHIP_ADD_MENU:"Add products",SHIP_REMOVE_MENU:"Remove products",SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(menu,"Birds")
 	elif bird_kind()>=0:
 		title=str(bird_record(bird_kind(),bird_index()).get("name","Bird"))
 	var title_icon: String=MENU_ICONS[menu] if menu<7 else ("chick" if bird_kind()==1 else ("egg" if menu==SHIP_EGGS_MENU else ("quern" if menu==MILL_MENU else ("carrot_seed" if menu==SOW_MENU else "hen"))))
@@ -2565,7 +2576,7 @@ func draw_menu() -> void:
 	if menu==PIG_PEN_MENU:
 		title_icon="pen" if pen_built else "starter_pen"
 		if not pen_built: title="Ania's temporary pen"
-	var special_icons := {BUILD_MENU:"hammer",LAND_MENU:"land",TOOLS_MENU:"toolkit",PANTRY_MENU:"pantry",TITLE_MENU:"home",SETTINGS_MENU:"settings",NEW_GAME_MENU:"home",HELP_MENU:"book",ORDER_BIRDS:"animals",SELL_HENS:"hen",SELL_CHICKS:"chick",SELL_ROOSTERS:"rooster",SELL_MENU:"animals",ANIMAL_GROUP_MENU:"animals",PIG_FEED_MENU:"feeder",PIG_WATER_MENU:"trough",ORDER_SEEDS_MENU:"seed",ORDER_SUPPLIES_MENU:"feed_sack",ORDER_DELIVERIES_MENU:"parcel",ORDER_SUMMARY_MENU:"book",ORDER_CANCEL_MENU:"cancel"}
+	var special_icons := {BUILD_MENU:"hammer",LAND_MENU:"land",TOOLS_MENU:"toolkit",FIELD_TOOLS_MENU:"toolkit",PANTRY_MENU:"pantry",TITLE_MENU:"home",SETTINGS_MENU:"settings",NEW_GAME_MENU:"home",HELP_MENU:"book",ORDER_BIRDS:"animals",SELL_HENS:"hen",SELL_CHICKS:"chick",SELL_ROOSTERS:"rooster",SELL_MENU:"animals",ANIMAL_GROUP_MENU:"animals",PIG_FEED_MENU:"feeder",PIG_WATER_MENU:"trough",ORDER_SEEDS_MENU:"seed",ORDER_SUPPLIES_MENU:"feed_sack",ORDER_DELIVERIES_MENU:"parcel",ORDER_SUMMARY_MENU:"book",ORDER_CANCEL_MENU:"cancel"}
 	title_icon=str(special_icons.get(menu,title_icon))
 	icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
 	var heading_size := mini(int(24*m),maxi(15,int((w-103*m)/maxf(1.0,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
@@ -2593,7 +2604,7 @@ func draw_menu() -> void:
 			details=["Graphics: %s" % ("Standard" if graphics_quality==1 else "Low (no shadows)"),"Sound: %d%%" % sound_level]
 			rows=[{"text":"Toggle graphics quality","id":235,"ok":true},{"text":"Change sound volume","id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
 		HELP_MENU:
-			details=["Move: WASD / arrows or touch joystick","Interact / pet: E or Space / USE","1-5: tools (5: Pet) | B/I: backpack | V: camera","N: call next unpetted animal","Escape: close menu / pause","Autosave: local browser storage"]
+			details=["Move: WASD / arrows or touch joystick","Interact / pet: E or Space / USE","1: seeds | 2: water | 3: choose tool | 4: fertilizer | 5: pet | B/I: bag | V: camera","N: call next unpetted animal","Escape: close menu / pause","Autosave: local browser storage"]
 			rows=[{"text":"Back","id":234,"ok":true}]
 		0:
 			details=["Gold: %d | Orders arrive tomorrow" % gold,"Pending order value: %d gold" % pending_order_value(),"Deliveries ready: %d items" % (delivered_seeds+delivered_wheat_seeds+delivered_feed)]
@@ -2686,6 +2697,12 @@ func draw_menu() -> void:
 			details=["Owned beds: %d / %d" % [LAND_COUNTS[land_level],plots.size()],"New land requires clearing and hoeing.","Gold: %d" % gold]
 			if land_level<2: rows.append({"text":"Buy %d beds | %d G" % [LAND_COUNTS[land_level+1]-LAND_COUNTS[land_level],LAND_PRICES[land_level]],"id":771,"ok":gold>=LAND_PRICES[land_level]})
 			rows.append({"text":"Back home","id":778,"ok":true})
+		FIELD_TOOLS_MENU:
+			rows=[{"text":"Sickle","id":779,"ok":true}]
+			if progression:
+				rows.append({"text":"Hoe","id":774,"ok":true})
+				rows.append({"text":"Axe","id":775,"ok":true})
+				rows.append({"text":"Pickaxe","id":776,"ok":true})
 		TOOLS_MENU:
 			details=["Tool tier %d / 3" % tool_level,"Hoe: weeds and soil. Axe: branches. Pickaxe: stones.","Upgrades speed up work, increase area and clear tougher debris."]
 			rows=[{"text":"Hoe","id":774,"ok":true},{"text":"Axe","id":775,"ok":true},{"text":"Pickaxe","id":776,"ok":true}]
@@ -2704,7 +2721,6 @@ func draw_menu() -> void:
 		SOW_MENU:
 			details=["Choose what to plant on empty beds.","Carrots: 6 watered days, yield 3 (5 fertilized)","Wheat: 8 days, yield 8, no water or fertilizer"]
 			rows=[{"text":"Carrot seeds (%d)" % seeds,"id":96,"ok":true},{"text":"Wheat seeds (%d)" % wheat_seeds,"id":97,"ok":true}]
-			if progression: rows.append({"text":"Hoe / Axe / Pickaxe / upgrades","id":772,"ok":true})
 		SHIP_EGGS_MENU:
 			details=["Packed eggs value: %d gold" % egg_value(egg_shipping)]
 			for i in range(4):
@@ -2985,13 +3001,13 @@ func _draw() -> void:
 	for i in range(TOOL_SLOTS):
 		var width := screen.x/TOOL_SLOTS
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
-		var selected := i==(0 if mode>=HOE_MODE else mode)
+		var selected := i==(2 if mode>=HOE_MODE else mode)
 		rounded_panel(rect,Color("#f4cd76") if selected else COZY_CREAM,Color("#9a6936") if selected else COZY_EDGE,int(8*ui),2 if selected else 1)
 		var tool_keys := ["wheat_seed" if selected_crop=="wheat" else "carrot_seed","can","sickle","manure","heart","bag"]
-		if mode>=HOE_MODE: tool_keys[0]=["hoe","axe","pickaxe"][mode-HOE_MODE]
+		if mode>=HOE_MODE: tool_keys[2]=["hoe","axe","pickaxe"][mode-HOE_MODE]
 		icon_at(tool_keys[i],rect.get_center()-Vector2(0,8*ui),27*ui)
 		var label: String=("Sow wheat" if selected_crop=="wheat" else "Sow carrot") if i==0 else (names[i] if i<3 else ("Fertilize" if i==3 else ("Pet" if i==PET_MODE else "Bag")))
-		if i==0 and mode>=HOE_MODE: label=["Hoe","Axe","Pickaxe"][mode-HOE_MODE]
+		if i==2 and mode>=HOE_MODE: label=["Hoe","Axe","Pickaxe"][mode-HOE_MODE]
 		draw_string(font,Vector2(rect.position.x,rect.position.y+44*ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*ui),COZY_INK)
 
 	if is_instance_valid(scene_3d):
