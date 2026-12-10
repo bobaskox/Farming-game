@@ -1,0 +1,223 @@
+extends RefCounted
+# Soil, tools, crop work, fertilizer, harvest and weed regrowth.
+# Stateless service: Farm owns all persisted and runtime fields. No retained Farm reference.
+# Call the stable Farm methods when another subsystem is needed.
+const LivestockRules = preload("res://LivestockRules.gd")
+
+static func crop_days(farm: Node, crop: String) -> int:
+	return farm.WHEAT_GROWTH if crop=="wheat" else farm.CARROT_GROWTH
+
+static func crop_seed_count(farm: Node, crop: String) -> int:
+	return farm.wheat_seeds if crop=="wheat" else farm.seeds
+
+static func fertilize_plot(farm: Node, index: int) -> void:
+	if index<0 or index>=farm.plots.size() or farm.manure<=0: return
+	var bed: Dictionary=farm.plots[index]
+	if str(bed.crop)!="carrot" or int(bed.age)<0 or int(bed.age)>=farm.crop_days(str(bed.crop)) or bool(bed.get("fertilized",false)):
+		farm.notice="Fertilizer is only for growing carrots, once per crop."
+		return
+	farm.manure-=1
+	bed.fertilized=true
+	farm.notice="Fertilized. Harvest will yield 5 carrots."
+	if is_instance_valid(farm.scene_3d): farm.scene_3d.sync_bed(index)
+
+static func start_work(farm: Node, index: int,tool: int) -> void:
+	if tool==3:
+		farm.fertilize_plot(index)
+		farm.save_progress()
+		return
+	if farm.work_index>=0:
+		return
+	if not farm.plot_can_use(index,tool):
+		farm.notice="Prepare the plot or select the correct tool."
+		return
+	var bed: Dictionary=farm.plots[index]
+	var crop: String=farm.selected_crop if tool==0 else str(bed.get("crop","carrot"))
+	var maturity = farm.crop_days(crop)
+	if tool==0 and (bed.age>=0 or farm.crop_seed_count(crop)<=0):
+		farm.notice="Already planted or no %s seeds." % crop
+		return
+	if tool==1 and (crop!="carrot" or bed.age<0 or bed.age>=maturity or bed.wet):
+		farm.notice="Only growing carrots need watering."
+		return
+	if tool in [2,farm.HARVEST_MODE] and bed.age<maturity:
+		farm.notice="Not ready for harvest."
+		return
+	farm.work_index=index
+	farm.work_tool=tool
+	farm.work_crop=crop
+	farm.work_elapsed=0.0
+	farm.work_duration=([.95,1.35,1.15][tool] if tool<3 else (1.15 if tool==farm.HARVEST_MODE else 1.2))/float(farm.tool_tier(tool))
+	farm.work_applied=false
+	farm.work_position=farm.p(Vector2(bed.uv)+Vector2(.5,.5))
+	var direction = Vector2(bed.uv)+Vector2(.5,.5)-farm.player
+	if direction.length()>.05:
+		farm.facing=direction.normalized()
+	farm.target=farm.player
+	farm.pending=-1
+	farm.walking=false
+	farm.notice=("Pulling carrots..." if tool==farm.HARVEST_MODE else (["Sowing %s..." % crop,"Watering crops...","Cutting wheat..."][tool] if tool<3 else ("Preparing soil..." if tool==farm.HOE_MODE else "Clearing land...")))
+
+static func tool_tier(farm: Node, tool: int) -> int:
+	match tool:
+		farm.HOE_MODE: return farm.hoe_level
+		1: return farm.watering_level
+		2: return farm.sickle_level
+		farm.AXE_MODE: return farm.axe_level
+		farm.PICK_MODE: return farm.pick_level
+	return 1
+
+static func apply_work_batch(farm: Node, index: int,tool: int) -> void:
+	if not farm.plot_can_use(index,tool): return
+	farm.apply_tool(index,tool)
+	if tool not in [farm.HOE_MODE,1,2]: return
+	var tier = farm.tool_tier(tool)
+	var center: Vector2=farm.plots[index].uv
+	var affected: Array[int]=[index]
+	for k in range(tier-1):
+		var chosen = -1
+		var nearest = float(tier-1)+.01
+		for i in range(farm.plots.size()):
+			if i in affected or not farm.plot_can_use(i,tool): continue
+			var distance = center.distance_to(Vector2(farm.plots[i].uv))
+			if distance<nearest:
+				nearest=distance
+				chosen=i
+		if chosen<0: break
+		affected.append(chosen)
+		farm.apply_tool(chosen,tool)
+
+static func debris_resource(farm: Node, debris: int) -> String:
+	return ["","fiber","wood","stone"][clampi(debris,0,3)]
+
+static func debris_yield(farm: Node, bed: Dictionary) -> int:
+	return 1 if int(bed.get("debris",0))==1 else 2*int(bed.get("hardness",1))
+
+static func clear_debris(farm: Node, bed: Dictionary) -> bool:
+	var key = farm.debris_resource(int(bed.get("debris",0)))
+	if key.is_empty(): return false
+	var amount = farm.debris_yield(bed)
+	if farm.bag_room(key)<amount: return false
+	farm.set(key,int(farm.get(key))+amount)
+	bed.debris=0
+	bed.hardness=1
+	bed.prepared=false
+	bed.vacant_days=0
+	farm.notice="Collected %d %s. Hoe to prepare the soil." % [amount,key]
+	return true
+
+static func apply_tool(farm: Node, index: int,tool: int) -> void:
+	if index<0 or index>=farm.plots.size(): return
+	if (farm.progression or tool in [2,farm.HARVEST_MODE]) and not farm.plot_can_use(index,tool): return
+	var bed: Dictionary=farm.plots[index]
+	match tool:
+		farm.HOE_MODE:
+			if int(bed.get("debris",0))==1:
+				if not farm.clear_debris(bed): return
+				farm.notice="Collected 1 fiber. Hoe again to prepare the soil."
+			else:
+				bed.prepared=true
+				bed.vacant_days=0
+				farm.notice="Soil prepared. Choose seeds to sow."
+		farm.AXE_MODE,farm.PICK_MODE:
+			if not farm.clear_debris(bed): return
+		0:
+			var crop = farm.work_crop if farm.work_index==index and farm.work_tool==0 else farm.selected_crop
+			if bed.age>=0 or farm.crop_seed_count(crop)<=0:
+				farm.notice="Already planted or no seeds."
+				return
+			bed.age=0
+			bed.vacant_days=0
+			bed.crop=crop
+			bed.wet=false
+			bed.fertilized=false
+			if crop=="wheat": farm.wheat_seeds-=1
+			else: farm.seeds-=1
+			farm.notice="Wheat planted. Grows in 8 days without watering." if crop=="wheat" else "Carrots planted. Water for 6 growing days."
+		1:
+			if str(bed.crop)!="carrot" or bed.age<0 or bed.age>=farm.crop_days(str(bed.crop)) or bed.wet:
+				farm.notice="Only growing carrots need watering."
+				return
+			bed.wet=true
+			farm.notice="Watered. Advance the day."
+		2,farm.HARVEST_MODE:
+			if bed.age<farm.crop_days(str(bed.crop)):
+				farm.notice="Not ready for harvest."
+				return
+			if bed.crop=="wheat":
+				farm.wheat+=farm.WHEAT_YIELD
+				farm.harvest_feedback="+%d wheat" % farm.WHEAT_YIELD
+			else:
+				var amount = farm.FERTILIZED_CARROT_YIELD if bool(bed.get("fertilized",false)) else farm.CARROT_YIELD
+				farm.carrots+=amount
+				farm.harvest_feedback="+%d carrots" % amount
+			bed.age=-1
+			bed.vacant_days=0
+			bed.wet=false
+			bed.crop=""
+			bed.fertilized=false
+			bed.prepared=false
+			farm.harvest_feedback_plot=index
+			farm.harvest_feedback_until=farm.clock+1.6
+			farm.notice="Harvested! %s in your bag." % farm.harvest_feedback
+	farm.plots[index]=bed
+	if is_instance_valid(farm.scene_3d): farm.scene_3d.sync_bed(index)
+
+static func plot_can_use(farm: Node, index: int,tool: int) -> bool:
+	if index<0 or index>=farm.plots.size(): return false
+	var bed: Dictionary=farm.plots[index]
+	var age: int=bed.age
+	var maturity = farm.crop_days(str(bed.crop))
+	if farm.progression:
+		var debris = int(bed.get("debris",0))
+		if tool==farm.HOE_MODE: return age<0 and ((debris==1 and farm.bag_room("fiber")>=1) or (debris==0 and not bool(bed.get("prepared",false))))
+		if tool==farm.AXE_MODE or tool==farm.PICK_MODE: return age<0 and debris==(2 if tool==farm.AXE_MODE else 3) and farm.tool_tier(tool)>=int(bed.get("hardness",1)) and farm.bag_room(farm.debris_resource(debris))>=farm.debris_yield(bed)
+		if debris>0 or (tool==0 and not bool(bed.get("prepared",false))): return false
+	match tool:
+		0: return age<0 and farm.crop_seed_count(farm.selected_crop)>0
+		1: return str(bed.crop)=="carrot" and age>=0 and age<maturity and not bool(bed.wet)
+		2: return str(bed.crop)=="wheat" and age>=maturity and farm.bag_room("wheat")>=farm.WHEAT_YIELD
+		farm.HARVEST_MODE: return str(bed.crop)=="carrot" and age>=maturity and farm.bag_room("carrots")>=(farm.FERTILIZED_CARROT_YIELD if bool(bed.get("fertilized",false)) else farm.CARROT_YIELD)
+		3: return farm.manure>0 and str(bed.crop)=="carrot" and age>=0 and age<maturity and not bool(bed.get("fertilized",false))
+	return false
+
+static func nearest_work_plot(farm: Node) -> int:
+	var chosen = -1
+	var distance = farm.PLOT_USE_RANGE+.0001
+	for i in range(farm.plots.size()):
+		if not farm.plot_can_use(i,farm.mode): continue
+		var center: Vector2=farm.plots[i].uv+Vector2(.5,.5)
+		var d = farm.player.distance_to(center)
+		if d<distance:
+			distance=d
+			chosen=i
+	return chosen
+
+static func regrow_weeds(farm: Node) -> void:
+	if not farm.progression: return
+	for i in range(farm.plots.size()):
+		var bed: Dictionary=farm.plots[i]
+		if int(bed.age)>=0 or int(bed.get("debris",0))!=0:
+			bed.vacant_days=0
+			continue
+		bed.vacant_days=mini(farm.WEED_DELAY,int(bed.get("vacant_days",0))+1)
+		if int(bed.vacant_days)>=farm.WEED_DELAY and posmod(farm.day+i*7,farm.WEED_INTERVAL)==0:
+			bed.debris=1
+			bed.hardness=1
+			bed.prepared=false
+			bed.vacant_days=0
+
+static func upgrade_tool(farm: Node, index: int) -> void:
+	if index<0 or index>=farm.TOOL_KEYS.size(): return
+	var key: String=farm.TOOL_KEYS[index]
+	var tier = int(farm.get(key))
+	if tier>=3: return
+	var price: int=farm.TOOL_PRICES[index][tier-1]
+	if farm.gold<price:
+		farm.notice="Not enough gold."
+		return
+	farm.gold-=price
+	farm.set(key,tier+1)
+	farm.notice="%s upgraded to tier %d." % [farm.TOOL_NAMES[index],tier+1]
+	farm.save_progress()
+

@@ -1,0 +1,359 @@
+extends RefCounted
+# Snapshot, migration, validation, durable local persistence and restore.
+# Stateless service: Farm owns all persisted and runtime fields. No retained Farm reference.
+# Call the stable Farm methods when another subsystem is needed.
+const LivestockRules = preload("res://LivestockRules.gd")
+
+static func snapshot_state(farm: Node) -> Dictionary:
+	var data = {}
+	for key in farm.SAVE_FIELDS:
+		var value: Variant=farm.get(key)
+		data[key]=value.duplicate(true) if value is Array or value is Dictionary else value
+	return data
+
+static func validate_state(farm: Node, data: Dictionary) -> bool:
+	for key in farm.SAVE_FIELDS:
+		if not data.has(key): return false
+		if typeof(data[key])!=typeof(farm.initial_state[key]): return false
+	for key in farm.SAVE_INT_FIELDS:
+		if int(data[key])<0: return false
+	if data.resource_chest.size()!=farm.RESOURCE_KEYS.size(): return false
+	for key in farm.RESOURCE_KEYS:
+		if not data.resource_chest.has(key) or not data.resource_chest[key] is int or int(data.resource_chest[key])<0: return false
+	if int(data.day)<1 or int(data.camera_mode)>=farm.CAMERA_NAMES.size() or int(data.mode)>farm.HARVEST_MODE: return false
+	if int(data.coop_level)<1 or int(data.coop_level)>4 or int(data.pig_pen_level)<1 or int(data.pig_pen_level)>4: return false
+	if int(data.feeder_level)<1 or int(data.feeder_level)>3 or int(data.pig_feeder_level)<1 or int(data.pig_feeder_level)>3: return false
+	if int(data.graphics_quality)>1 or int(data.sound_level)>100 or float(data.day_elapsed)<0 or not is_finite(float(data.day_elapsed)): return false
+	if not data.player.is_finite() or data.player.x<farm.MAP_MIN or data.player.x>farm.MAP_MAX or data.player.y<farm.MAP_MIN or data.player.y>farm.MAP_MAX: return false
+	if str(data.selected_crop) not in ["carrot","wheat"] or data.plots.size()!=farm.initial_state.plots.size(): return false
+	if int(data.house_level)<1 or int(data.house_level)>4 or int(data.land_level)>2 or int(data.tool_level)<1 or int(data.tool_level)>3: return false
+	for key in farm.TOOL_KEYS:
+		if int(data[key])<1 or int(data[key])>3: return false
+	if int(data.bag_level)<1 or int(data.bag_level)>4 or int(data.cellar_carrots)+int(data.cellar_wheat)>farm.CELLAR_CAP: return false
+	if not bool(data.cellar_built) and int(data.cellar_carrots)+int(data.cellar_wheat)>0: return false
+	if data.construction_jobs.size()>farm.MAX_BUILDS: return false
+	var occupied_sites = {}
+	for job in data.construction_jobs:
+		if not job is Dictionary or not job.has_all(["kind","remaining","start_day"]): return false
+		if not job.kind is int or not job.remaining is int or not job.start_day is int: return false
+		if job.kind<1 or job.kind>13 or job.remaining<1 or job.remaining>5 or job.start_day<1 or job.start_day>int(data.day)+1: return false
+		var site = farm.construction_site(int(job.kind))
+		if occupied_sites.has(site): return false
+		occupied_sites[site]=true
+		match int(job.kind):
+			1:
+				if bool(data.coop_built): return false
+			2:
+				if bool(data.pen_built): return false
+			3:
+				if bool(data.mill_built): return false
+			4:
+				if int(data.house_level)>=4: return false
+			5:
+				if not bool(data.coop_built) or int(data.coop_level)>=4: return false
+			6:
+				if not bool(data.pen_built) or int(data.pig_pen_level)>=4: return false
+			7:
+				if not bool(data.coop_built) or int(data.feeder_level)>=3: return false
+			8:
+				if not bool(data.pen_built) or int(data.pig_feeder_level)>=3: return false
+			9:
+				if bool(data.cellar_built): return false
+			10:
+				if int(data.cow_level)>=3: return false
+			11:
+				if int(data.cow_level)==0 or int(data.cow_feeder_level)>=3: return false
+			12:
+				if int(data.sheep_level)>=3: return false
+			13:
+				if int(data.sheep_level)==0 or int(data.sheep_feeder_level)>=3: return false
+	if data.construction_jobs.is_empty():
+		if int(data.construction_kind)!=0 or int(data.construction_days)!=0: return false
+	elif int(data.construction_kind)!=int(data.construction_jobs[0].kind) or int(data.construction_days)!=int(data.construction_jobs[0].remaining): return false
+	if not is_finite(float(data.mill_seconds)) or float(data.mill_seconds)<0 or (int(data.mill_pending)==0)!=(float(data.mill_seconds)==0): return false
+	if int(data.mill_kind)>1 or data.mill_queue.size()>farm.MILL_QUEUE_LIMIT or (int(data.mill_pending)==0 and not data.mill_queue.is_empty()): return false
+	for job in data.mill_queue:
+		if not job is Dictionary or not job.has_all(["kind","count"]) or not job.kind is int or not job.count is int or job.kind not in [0,1] or job.count<1: return false
+	if bool(data.merchant_pending) and int(data.merchant_day)!=int(data.day): return false
+	if int(data.pantry_carrots)+int(data.pantry_wheat)+int(data.pantry_feed)+int(data.pantry_seeds)>farm.PANTRY_CAPS[int(data.house_level)-1]: return false
+	if not bool(data.coop_built) and int(data.hens)+int(data.rooster_count)+data.chick_ages.size()+data.incubating.size()+int(data.ordered_hens)+int(data.ordered_chicks)+int(data.ordered_male_chicks)+int(data.ordered_roosters)>0: return false
+	if not bool(data.pen_built) and data.pig_data.size()+int(data.ordered_pigs)+int(data.ordered_male_piglets)+int(data.ordered_sows)+int(data.ordered_boars)>1: return false
+	for i in range(data.plots.size()):
+		var bed: Variant=data.plots[i]
+		if not bed is Dictionary or not bed.has_all(["uv","age","wet","crop"]): return false
+		if bed.uv!=farm.initial_state.plots[i].uv or int(bed.age)<-1 or str(bed.crop) not in ["","carrot","wheat"]: return false
+		if int(bed.age)>farm.crop_days(str(bed.crop)) or (int(bed.age)==-1)!=(str(bed.crop)==""): return false
+		if str(bed.crop)=="wheat" and (bool(bed.wet) or bool(bed.get("fertilized",false))): return false
+		if int(bed.get("debris",0)) not in [0,1,2,3] or int(bed.get("hardness",1)) not in [1,2,3]: return false
+		if int(bed.get("vacant_days",0))<0 or int(bed.get("vacant_days",0))>farm.WEED_DELAY: return false
+		if bool(data.progression) and int(bed.age)>=0 and (int(bed.get("debris",0))>0 or not bool(bed.get("prepared",false))): return false
+	for key in ["egg_stock","egg_shipping"]:
+		if data[key].size()!=4: return false
+		for amount in data[key]:
+			if not amount is int or amount<0: return false
+	if data.hen_data.size()!=data.hens or data.rooster_data.size()!=data.rooster_count or data.chick_data.size()!=data.chick_ages.size() or data.chick_male.size()!=data.chick_ages.size(): return false
+	if data.incubating.size()!=data.incubating_male.size() or data.incubating.size()!=data.incubation_quality.size() or data.incubating.size()!=data.incubating_hen_ids.size(): return false
+	var brooding_ids = {}
+	for parent_id in data.incubating_hen_ids:
+		if not parent_id is int or parent_id<0: return false
+		if parent_id==0: continue
+		if brooding_ids.has(parent_id): return false
+		var found_parent = false
+		for hen in data.hen_data:
+			if hen is Dictionary and int(hen.get("id",0))==parent_id and not bool(hen.get("for_sale",false)): found_parent=true
+		if not found_parent: return false
+		brooding_ids[parent_id]=true
+	if data.hens+data.rooster_count+data.chick_data.size()+data.incubating.size()+data.ordered_hens+data.ordered_chicks+data.ordered_male_chicks+data.ordered_roosters>farm.COOP_CAPACITIES[data.coop_level-1]: return false
+	if data.pig_data.size()+data.ordered_pigs+data.ordered_male_piglets+data.ordered_sows+data.ordered_boars>farm.PIG_CAPACITIES[data.pig_pen_level-1]: return false
+	var seen = {}
+	var protected_count = 0
+	var litter_count = 0
+	for key in ["hen_data","chick_data","rooster_data","pig_data","cow_data","sheep_data"]:
+		for record in data[key]:
+			if not record is Dictionary or not record.has_all(["id","name","age","trust","petted","custom_name","lifetime_eggs","cared_days"]): return false
+			if int(record.id)<1 or int(record.id)>=int(data.next_bird_id) or seen.has(record.id) or int(record.trust)<0 or int(record.trust)>10: return false
+			seen[record.id]=true
+			if not record.get("sick",false) is bool or not record.get("treatment_days",0) is int: return false
+			var remaining_treatment = int(record.get("treatment_days",0))
+			if remaining_treatment<0 or remaining_treatment>farm.TREATMENT_DAYS or (remaining_treatment>0 and not bool(record.get("sick",false))): return false
+			if bool(record.get("sick",false)) and (brooding_ids.has(record.id) or int(record.get("pregnancy",0))>0): return false
+			if bool(record.get("for_sale",false)) and int(record.get("sale_price",0))<=0: return false
+			if key in ["pig_data","cow_data","sheep_data"]:
+				var credit: Variant=record.get("feed_credit",0)
+				if not credit is int or int(credit)<0 or int(credit)>(1 if key=="sheep_data" else 2): return false
+				if int(credit)>0 and (int(record.get("pregnancy",0))<=0 or bool(record.get("fed",false))): return false
+			if key=="pig_data":
+				if not record.has_all(["male","growth","fed","protected","special_ania","coat","pregnancy","litter","recovery","mother_id","lifetime_piglets","truffle_day"]): return false
+				if int(record.growth)<0 or int(record.growth)>farm.PIG_GROWTH or int(record.coat)<0 or int(record.coat)>3 or int(record.litter)<0 or int(record.litter)>4: return false
+				if not record.male is bool or not record.fed is bool: return false
+				if not record.mother_id is int or int(record.mother_id)<-1: return false
+				for field in ["growth","pregnancy","litter","recovery","lifetime_piglets","truffle_day"]:
+					if not record[field] is int or int(record[field])<0: return false
+				if int(record.pregnancy)>farm.PIG_PREGNANCY or int(record.recovery)>farm.PIG_RECOVERY: return false
+				if int(record.litter) not in ([2,3,4] if int(record.pregnancy)>0 else [0]): return false
+				if int(record.pregnancy)>0 and (bool(record.male) or int(record.growth)<farm.PIG_GROWTH or bool(record.get("for_sale",false)) or int(record.recovery)>0): return false
+				litter_count+=int(record.litter)
+				if bool(record.protected):
+					protected_count+=1
+					if bool(record.get("for_sale",false)): return false
+	if int(data.cow_level)>3 or int(data.cow_feeder_level)<1 or int(data.cow_feeder_level)>3: return false
+	var cow_cap = 0 if int(data.cow_level)==0 else int(LivestockRules.SPECIES.cow.capacity[int(data.cow_level)-1])
+	var reserved_cows = int(data.ordered_female_calves)+int(data.ordered_male_calves)+int(data.ordered_cows)+int(data.ordered_bulls)
+	reserved_cows+=LivestockRules.reserved_places(data.cow_data,0)
+	if reserved_cows>cow_cap: return false
+	var cow_feed_cap = cow_cap*4 if int(data.cow_feeder_level)==1 else int(farm.COW_FEED_CAPS[int(data.cow_feeder_level)-1])
+	if int(data.cow_feed_reserve)>cow_feed_cap: return false
+	for cow in data.cow_data:
+		if not cow.has_all(["male","growth","fed","pregnancy","litter","recovery","milk_ready"]): return false
+		if not cow.male is bool or not cow.fed is bool: return false
+		for field in ["growth","pregnancy","litter","recovery","milk_ready"]:
+			if not cow[field] is int or int(cow[field])<0: return false
+		if int(cow.growth)>8 or int(cow.pregnancy)>10 or int(cow.recovery)>5 or int(cow.milk_ready)>3: return false
+		if int(cow.litter)!=(1 if int(cow.pregnancy)>0 else 0): return false
+		if bool(cow.male) and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
+		if int(cow.growth)<8 and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
+		if int(cow.pregnancy)>0 and bool(cow.get("for_sale",false)): return false
+	if int(data.sheep_level)>3 or int(data.sheep_feeder_level)<1 or int(data.sheep_feeder_level)>3: return false
+	var sheep_cap = 0 if int(data.sheep_level)==0 else int(LivestockRules.SPECIES.sheep.capacity[int(data.sheep_level)-1])
+	var reserved_sheep = int(data.ordered_female_lambs)+int(data.ordered_male_lambs)+int(data.ordered_ewes)+int(data.ordered_rams)
+	reserved_sheep+=LivestockRules.reserved_places(data.sheep_data,0)
+	if reserved_sheep>sheep_cap: return false
+	var sheep_feed_cap = sheep_cap*2 if int(data.sheep_feeder_level)==1 else int(farm.SHEEP_FEED_CAPS[int(data.sheep_feeder_level)-1])
+	if int(data.sheep_feed_reserve)>sheep_feed_cap: return false
+	for sheep in data.sheep_data:
+		if not sheep.has_all(["male","growth","fed","pregnancy","litter","recovery","wool_days"]): return false
+		if not sheep.male is bool or not sheep.fed is bool: return false
+		for field in ["growth","pregnancy","litter","recovery","wool_days"]:
+			if not sheep[field] is int or int(sheep[field])<0: return false
+		if int(sheep.growth)>6 or int(sheep.pregnancy)>8 or int(sheep.recovery)>3 or int(sheep.wool_days)>3: return false
+		if int(sheep.litter) not in ([1,2] if int(sheep.pregnancy)>0 else [0]): return false
+		if bool(sheep.male) and int(sheep.pregnancy)>0: return false
+		if int(sheep.growth)<6 and (int(sheep.pregnancy)>0 or int(sheep.wool_days)>0): return false
+		if int(sheep.pregnancy)>0 and bool(sheep.get("for_sale",false)): return false
+	if protected_count!=1 or data.pig_data.size()+data.ordered_pigs+data.ordered_male_piglets+data.ordered_sows+data.ordered_boars+litter_count>farm.PIG_CAPACITIES[data.pig_pen_level-1]: return false
+	if int(data.fed)>int(data.hens) or int(data.drunk_hens)>int(data.hens) or int(data.fed_roosters)>int(data.rooster_count) or int(data.drunk_roosters)>int(data.rooster_count) or int(data.fed_chicks)>data.chick_ages.size() or int(data.drunk_chicks)>data.chick_ages.size(): return false
+	for age in data.chick_ages:
+		if not age is int or age<0 or age>=6: return false
+	for sex in data.chick_male+data.incubating_male:
+		if not sex is bool: return false
+	for remaining in data.incubating:
+		if not remaining is int or remaining<1 or remaining>3: return false
+	for quality in data.incubation_quality:
+		if not quality is int or quality<0 or quality>3: return false
+	var egg_total = 0
+	var packed_total = 0
+	for amount in data.egg_stock: egg_total+=int(amount)
+	for amount in data.egg_shipping: packed_total+=int(amount)
+	if egg_total!=int(data.eggs) or packed_total!=int(data.shipping_eggs): return false
+	if data.nest_records.size()!=data.nest_eggs: return false
+	var fertile_count = 0
+	for record in data.nest_records:
+		if not record is Dictionary or not record.has_all(["quality","fertile"]) or int(record.quality)<0 or int(record.quality)>3: return false
+		if bool(record.fertile): fertile_count+=1
+	if fertile_count!=int(data.fertile_eggs): return false
+	return true
+
+static func add_progression_defaults(farm: Node, old: Dictionary) -> Dictionary:
+	var data = old.duplicate(true)
+	if not data.has("resource_chest"): data.resource_chest=farm.initial_state.resource_chest.duplicate(true)
+	for key in ["cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready"]:
+		if not data.has(key): data[key]=farm.initial_state[key]
+	for key in farm.TOOL_KEYS:
+		if not data.has(key): data[key]=int(data.tool_level)
+	if not data.has("daily_care_unlocked"): data.daily_care_unlocked=false
+	if not data.has("merchant_pending"): data.merchant_pending=false
+	for key in ["sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","sheep_watered","shears","sheep_data"]:
+		if not data.has(key): data[key]=farm.initial_state[key].duplicate(true) if farm.initial_state[key] is Array else farm.initial_state[key]
+	for key in ["cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","cow_watered","milk_pail","cow_data"]:
+		if not data.has(key): data[key]=farm.initial_state[key].duplicate(true) if farm.initial_state[key] is Array else farm.initial_state[key]
+	if not data.has("construction_jobs"):
+		var jobs: Array[Dictionary]=[]
+		if int(data.construction_kind)>0 and int(data.construction_days)>0:
+			jobs.append({"kind":int(data.construction_kind),"remaining":int(data.construction_days),"start_day":int(data.day)})
+		data.construction_jobs=jobs
+	if not data.has("mill_queue"): data.mill_queue=[]
+	for key in ["flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat"]:
+		if not data.has(key): data[key]=0
+	for key in ["wood","stone","fiber","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine"]:
+		if not data.has(key): data[key]=0
+	if not data.has("incubating_hen_ids"):
+		var ids: Array[int]=[]
+		if data.get("incubating") is Array and data.get("hen_data") is Array:
+			for i in range(data.incubating.size()):
+				var parent_id = 0
+				for hen in data.hen_data:
+					if hen is Dictionary and not bool(hen.get("for_sale",false)) and int(hen.get("id",0)) not in ids:
+						parent_id=int(hen.get("id",0))
+						break
+				ids.append(parent_id)
+		data.incubating_hen_ids=ids
+	return data
+
+static func migrate_field_access(farm: Node, data: Dictionary) -> Dictionary:
+	if not bool(data.progression): return data
+	var previously_owned = int(farm.LAND_COUNTS[clampi(int(data.land_level),0,2)])
+	for i in range(data.plots.size()):
+		var bed: Dictionary=data.plots[i]
+		if i>=previously_owned and i>=farm.STARTER_PLOTS and int(bed.age)<0:
+			bed.debris=2+i%2
+			bed.hardness=2 if i<18 else 3
+			bed.prepared=false
+		bed.vacant_days=0
+	return data
+
+static func migrate_legacy_state(farm: Node, old: Dictionary) -> Dictionary:
+	old=farm.add_progression_defaults(old)
+	for key in farm.SAVE_FIELDS:
+		if not old.has(key): return {}
+		if typeof(old[key])!=typeof(farm.initial_state[key]): return {}
+	if old.plots.size()!=12: return {}
+	var data = old.duplicate(true)
+	var migrated: Array[Dictionary]=[]
+	var refunded_manure = 0
+	for i in range(12):
+		var bed: Variant=data.plots[i]
+		if not bed is Dictionary or not bed.has_all(["uv","age","wet","crop"]): return {}
+		if bed.uv!=farm.initial_state.plots[i].uv or str(bed.crop) not in ["","carrot","wheat"]: return {}
+		var crop: String=bed.crop
+		var age: int=bed.age
+		var previous_days = 3 if crop=="wheat" else 2
+		if age< -1 or age>previous_days: return {}
+		if age>=0:
+			bed.age=mini(farm.crop_days(crop),floori(float(age)*float(farm.crop_days(crop))/float(previous_days)))
+		if crop=="wheat":
+			if bool(bed.get("fertilized",false)): refunded_manure+=1
+			bed.wet=false
+			bed.fertilized=false
+		else:
+			bed.fertilized=bool(bed.get("fertilized",false)) and age>=0
+		migrated.append(bed)
+	for i in range(12,farm.initial_state.plots.size()):
+		migrated.append(farm.initial_state.plots[i].duplicate(true))
+	data.plots=migrated
+	# One-time transition supplies, equivalent to the increase for new farms.
+	data.feed=int(data.feed)+farm.START_FEED-8
+	data.wheat_seeds=int(data.wheat_seeds)+farm.START_WHEAT_SEEDS
+	data.manure=int(data.manure)+refunded_manure
+	return data
+
+static func read_single_save(farm: Node, path: String) -> Dictionary:
+	if not FileAccess.file_exists(path): return {}
+	var file = FileAccess.open(path,FileAccess.READ)
+	if file==null or file.get_length()>2000000: return {}
+	var payload: Variant=file.get_var(false)
+	file.close()
+	if payload is Dictionary and payload.get("state") is Dictionary:
+		var schema = int(payload.get("schema",0))
+		var data: Dictionary=payload.state
+		if schema==1: data=farm.migrate_legacy_state(data)
+		if schema in [2,3,4,5,6,7,8,9,10,11,12]: data=farm.add_progression_defaults(data)
+		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
+	return {}
+
+static func read_save(farm: Node, path: String) -> Dictionary:
+	var primary = farm.read_single_save(path)
+	return farm.read_single_save(path+".bak") if primary.is_empty() else primary
+
+static func write_save(farm: Node, path: String) -> bool:
+	if farm.work_index>=0: return false
+	var state = farm.snapshot_state()
+	# Never replace a good save/backup with an invalid intermediate state.
+	if not farm.validate_state(state): return false
+	var file = FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if file==null: return false
+	file.store_var({"schema":farm.SAVE_SCHEMA,"state":state},false)
+	file.flush()
+	var error = file.get_error()
+	file.close()
+	if error!=OK: return false
+	var absolute = ProjectSettings.globalize_path(path)
+	var backup = absolute+".bak"
+	# Verify the completed temp file before touching either existing copy.
+	if farm.read_single_save(path+".tmp").is_empty(): return false
+	if FileAccess.file_exists(path):
+		if not farm.read_single_save(path).is_empty():
+			if FileAccess.file_exists(path+".bak") and DirAccess.remove_absolute(backup)!=OK: return false
+			if DirAccess.rename_absolute(absolute,backup)!=OK: return false
+		else:
+			# The primary is damaged. Never overwrite the known-good backup with it.
+			if DirAccess.remove_absolute(absolute)!=OK: return false
+	if DirAccess.rename_absolute(absolute+".tmp",absolute)!=OK:
+		# Leave backup in place: read_save can use it even if primary is missing.
+		return false
+	return true
+
+static func save_progress(farm: Node) -> void:
+	if not farm.save_enabled or not farm.session_active or farm.work_index>=0: return
+	var saved = farm.write_save(farm.save_path)
+	farm.save_available=saved or not farm.read_save(farm.save_path).is_empty()
+	farm.save_status="Saved locally" if saved else "Save failed - try again"
+	if OS.has_feature("web") and not OS.is_userfs_persistent():
+		farm.save_status="Browser storage unavailable - progress may be lost"
+	farm.save_tick=0.0
+
+static func restore_state(farm: Node, data: Dictionary) -> bool:
+	if not farm.validate_state(data): return false
+	for key in farm.SAVE_FIELDS:
+		if key in farm.SAVE_ARRAY_FIELDS:
+			var destination: Array=farm.get(key)
+			destination.assign(data[key].duplicate(true))
+		else: farm.set(key,data[key].duplicate(true) if data[key] is Dictionary else data[key])
+	farm.target=farm.player
+	farm.menu_animal_id=-1
+	farm.work_index=-1
+	farm.work_tool=-1
+	farm.work_applied=false
+	farm.harvest_feedback_plot=-1
+	farm.harvest_feedback_until=0.0
+	farm.called_id=-1
+	farm.pet_call_parent=-1
+	farm.pet_fx=-1
+	farm.crow_until=0.0
+	farm.mill_until=0.0
+	farm.joy=Vector2.ZERO
+	farm.finger=-99
+	farm.use_finger=farm.NO_USE_FINGER
+	farm.rebuild_world()
+	return true
+

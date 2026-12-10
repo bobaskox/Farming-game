@@ -476,6 +476,12 @@ const ICON_ART := {
 const MENU_ICONS := ["mail","crate","home","coop","feeder","trough","bag"]
 const ACTION_ICONS := {140:"carrot_seed",141:"feed_sack",142:"parcel",143:"mail",144:"coin",145:"crate",146:"bag",147:"egg",180:"carrot",181:"wheat",182:"truffle",183:"egg",184:"egg",185:"egg",186:"egg",130:"pig",131:"coin",132:"feed_sack",133:"coin",134:"carrot",135:"bag",136:"manure",137:"truffle",138:"truffle",120:"pig",121:"pig",122:"pig",123:"pig",98:"pig",99:"feed_sack",100:"water",101:"coin",110:"pig",111:"pig",112:"pig",113:"pig",10:"carrot_seed",11:"feed_sack",12:"parcel",13:"wheat_seed",20:"carrot",23:"wheat",95:"quern",96:"carrot_seed",97:"wheat_seed",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
+const SaveSystem = preload("res://Systems/SaveSystem.gd")
+const CropSystem = preload("res://Systems/CropSystem.gd")
+const TradeSystem = preload("res://Systems/TradeSystem.gd")
+const InventorySystem = preload("res://Systems/InventorySystem.gd")
+const ConstructionSystem = preload("res://Systems/ConstructionSystem.gd")
+const AnimalSystem = preload("res://Systems/AnimalSystem.gd")
 var scene_3d: Node3D
 var names := ["Sow","Water","Sickle"]
 
@@ -500,9 +506,11 @@ func _ready() -> void:
 	pig_data.append(ania)
 	pig_data.append(new_pig())
 	setup_rename_dialog()
-	setup_crow_audio()
-	setup_flock_audio()
-	setup_pig_audio()
+	# Headless tests have no audible output; avoid creating dummy-driver playback.
+	if DisplayServer.get_name()!="headless":
+		setup_crow_audio()
+		setup_flock_audio()
+		setup_pig_audio()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 123
 	for i in range(650):
@@ -522,360 +530,37 @@ func _ready() -> void:
 	print("FARM_READY")
 
 func snapshot_state() -> Dictionary:
-	var data := {}
-	for key in SAVE_FIELDS:
-		var value: Variant=get(key)
-		data[key]=value.duplicate(true) if value is Array or value is Dictionary else value
-	return data
+	return SaveSystem.snapshot_state(self)
 
 func validate_state(data: Dictionary) -> bool:
-	for key in SAVE_FIELDS:
-		if not data.has(key): return false
-		if typeof(data[key])!=typeof(initial_state[key]): return false
-	for key in SAVE_INT_FIELDS:
-		if int(data[key])<0: return false
-	if data.resource_chest.size()!=RESOURCE_KEYS.size(): return false
-	for key in RESOURCE_KEYS:
-		if not data.resource_chest.has(key) or not data.resource_chest[key] is int or int(data.resource_chest[key])<0: return false
-	if int(data.day)<1 or int(data.camera_mode)>=CAMERA_NAMES.size() or int(data.mode)>HARVEST_MODE: return false
-	if int(data.coop_level)<1 or int(data.coop_level)>4 or int(data.pig_pen_level)<1 or int(data.pig_pen_level)>4: return false
-	if int(data.feeder_level)<1 or int(data.feeder_level)>3 or int(data.pig_feeder_level)<1 or int(data.pig_feeder_level)>3: return false
-	if int(data.graphics_quality)>1 or int(data.sound_level)>100 or float(data.day_elapsed)<0 or not is_finite(float(data.day_elapsed)): return false
-	if not data.player.is_finite() or data.player.x<MAP_MIN or data.player.x>MAP_MAX or data.player.y<MAP_MIN or data.player.y>MAP_MAX: return false
-	if str(data.selected_crop) not in ["carrot","wheat"] or data.plots.size()!=initial_state.plots.size(): return false
-	if int(data.house_level)<1 or int(data.house_level)>4 or int(data.land_level)>2 or int(data.tool_level)<1 or int(data.tool_level)>3: return false
-	for key in TOOL_KEYS:
-		if int(data[key])<1 or int(data[key])>3: return false
-	if int(data.bag_level)<1 or int(data.bag_level)>4 or int(data.cellar_carrots)+int(data.cellar_wheat)>CELLAR_CAP: return false
-	if not bool(data.cellar_built) and int(data.cellar_carrots)+int(data.cellar_wheat)>0: return false
-	if data.construction_jobs.size()>MAX_BUILDS: return false
-	var occupied_sites := {}
-	for job in data.construction_jobs:
-		if not job is Dictionary or not job.has_all(["kind","remaining","start_day"]): return false
-		if not job.kind is int or not job.remaining is int or not job.start_day is int: return false
-		if job.kind<1 or job.kind>13 or job.remaining<1 or job.remaining>5 or job.start_day<1 or job.start_day>int(data.day)+1: return false
-		var site := construction_site(int(job.kind))
-		if occupied_sites.has(site): return false
-		occupied_sites[site]=true
-		match int(job.kind):
-			1:
-				if bool(data.coop_built): return false
-			2:
-				if bool(data.pen_built): return false
-			3:
-				if bool(data.mill_built): return false
-			4:
-				if int(data.house_level)>=4: return false
-			5:
-				if not bool(data.coop_built) or int(data.coop_level)>=4: return false
-			6:
-				if not bool(data.pen_built) or int(data.pig_pen_level)>=4: return false
-			7:
-				if not bool(data.coop_built) or int(data.feeder_level)>=3: return false
-			8:
-				if not bool(data.pen_built) or int(data.pig_feeder_level)>=3: return false
-			9:
-				if bool(data.cellar_built): return false
-			10:
-				if int(data.cow_level)>=3: return false
-			11:
-				if int(data.cow_level)==0 or int(data.cow_feeder_level)>=3: return false
-			12:
-				if int(data.sheep_level)>=3: return false
-			13:
-				if int(data.sheep_level)==0 or int(data.sheep_feeder_level)>=3: return false
-	if data.construction_jobs.is_empty():
-		if int(data.construction_kind)!=0 or int(data.construction_days)!=0: return false
-	elif int(data.construction_kind)!=int(data.construction_jobs[0].kind) or int(data.construction_days)!=int(data.construction_jobs[0].remaining): return false
-	if not is_finite(float(data.mill_seconds)) or float(data.mill_seconds)<0 or (int(data.mill_pending)==0)!=(float(data.mill_seconds)==0): return false
-	if int(data.mill_kind)>1 or data.mill_queue.size()>MILL_QUEUE_LIMIT or (int(data.mill_pending)==0 and not data.mill_queue.is_empty()): return false
-	for job in data.mill_queue:
-		if not job is Dictionary or not job.has_all(["kind","count"]) or not job.kind is int or not job.count is int or job.kind not in [0,1] or job.count<1: return false
-	if bool(data.merchant_pending) and int(data.merchant_day)!=int(data.day): return false
-	if int(data.pantry_carrots)+int(data.pantry_wheat)+int(data.pantry_feed)+int(data.pantry_seeds)>PANTRY_CAPS[int(data.house_level)-1]: return false
-	if not bool(data.coop_built) and int(data.hens)+int(data.rooster_count)+data.chick_ages.size()+data.incubating.size()+int(data.ordered_hens)+int(data.ordered_chicks)+int(data.ordered_male_chicks)+int(data.ordered_roosters)>0: return false
-	if not bool(data.pen_built) and data.pig_data.size()+int(data.ordered_pigs)+int(data.ordered_male_piglets)+int(data.ordered_sows)+int(data.ordered_boars)>1: return false
-	for i in range(data.plots.size()):
-		var bed: Variant=data.plots[i]
-		if not bed is Dictionary or not bed.has_all(["uv","age","wet","crop"]): return false
-		if bed.uv!=initial_state.plots[i].uv or int(bed.age)<-1 or str(bed.crop) not in ["","carrot","wheat"]: return false
-		if int(bed.age)>crop_days(str(bed.crop)) or (int(bed.age)==-1)!=(str(bed.crop)==""): return false
-		if str(bed.crop)=="wheat" and (bool(bed.wet) or bool(bed.get("fertilized",false))): return false
-		if int(bed.get("debris",0)) not in [0,1,2,3] or int(bed.get("hardness",1)) not in [1,2,3]: return false
-		if int(bed.get("vacant_days",0))<0 or int(bed.get("vacant_days",0))>WEED_DELAY: return false
-		if bool(data.progression) and int(bed.age)>=0 and (int(bed.get("debris",0))>0 or not bool(bed.get("prepared",false))): return false
-	for key in ["egg_stock","egg_shipping"]:
-		if data[key].size()!=4: return false
-		for amount in data[key]:
-			if not amount is int or amount<0: return false
-	if data.hen_data.size()!=data.hens or data.rooster_data.size()!=data.rooster_count or data.chick_data.size()!=data.chick_ages.size() or data.chick_male.size()!=data.chick_ages.size(): return false
-	if data.incubating.size()!=data.incubating_male.size() or data.incubating.size()!=data.incubation_quality.size() or data.incubating.size()!=data.incubating_hen_ids.size(): return false
-	var brooding_ids := {}
-	for parent_id in data.incubating_hen_ids:
-		if not parent_id is int or parent_id<0: return false
-		if parent_id==0: continue
-		if brooding_ids.has(parent_id): return false
-		var found_parent := false
-		for hen in data.hen_data:
-			if hen is Dictionary and int(hen.get("id",0))==parent_id and not bool(hen.get("for_sale",false)): found_parent=true
-		if not found_parent: return false
-		brooding_ids[parent_id]=true
-	if data.hens+data.rooster_count+data.chick_data.size()+data.incubating.size()+data.ordered_hens+data.ordered_chicks+data.ordered_male_chicks+data.ordered_roosters>COOP_CAPACITIES[data.coop_level-1]: return false
-	if data.pig_data.size()+data.ordered_pigs+data.ordered_male_piglets+data.ordered_sows+data.ordered_boars>PIG_CAPACITIES[data.pig_pen_level-1]: return false
-	var seen := {}
-	var protected_count := 0
-	var litter_count := 0
-	for key in ["hen_data","chick_data","rooster_data","pig_data","cow_data","sheep_data"]:
-		for record in data[key]:
-			if not record is Dictionary or not record.has_all(["id","name","age","trust","petted","custom_name","lifetime_eggs","cared_days"]): return false
-			if int(record.id)<1 or int(record.id)>=int(data.next_bird_id) or seen.has(record.id) or int(record.trust)<0 or int(record.trust)>10: return false
-			seen[record.id]=true
-			if not record.get("sick",false) is bool or not record.get("treatment_days",0) is int: return false
-			var remaining_treatment := int(record.get("treatment_days",0))
-			if remaining_treatment<0 or remaining_treatment>TREATMENT_DAYS or (remaining_treatment>0 and not bool(record.get("sick",false))): return false
-			if bool(record.get("sick",false)) and (brooding_ids.has(record.id) or int(record.get("pregnancy",0))>0): return false
-			if bool(record.get("for_sale",false)) and int(record.get("sale_price",0))<=0: return false
-			if key in ["pig_data","cow_data","sheep_data"]:
-				var credit: Variant=record.get("feed_credit",0)
-				if not credit is int or int(credit)<0 or int(credit)>(1 if key=="sheep_data" else 2): return false
-				if int(credit)>0 and (int(record.get("pregnancy",0))<=0 or bool(record.get("fed",false))): return false
-			if key=="pig_data":
-				if not record.has_all(["male","growth","fed","protected","special_ania","coat","pregnancy","litter","recovery","mother_id","lifetime_piglets","truffle_day"]): return false
-				if int(record.growth)<0 or int(record.growth)>PIG_GROWTH or int(record.coat)<0 or int(record.coat)>3 or int(record.litter)<0 or int(record.litter)>4: return false
-				if not record.male is bool or not record.fed is bool: return false
-				if not record.mother_id is int or int(record.mother_id)<-1: return false
-				for field in ["growth","pregnancy","litter","recovery","lifetime_piglets","truffle_day"]:
-					if not record[field] is int or int(record[field])<0: return false
-				if int(record.pregnancy)>PIG_PREGNANCY or int(record.recovery)>PIG_RECOVERY: return false
-				if int(record.litter) not in ([2,3,4] if int(record.pregnancy)>0 else [0]): return false
-				if int(record.pregnancy)>0 and (bool(record.male) or int(record.growth)<PIG_GROWTH or bool(record.get("for_sale",false)) or int(record.recovery)>0): return false
-				litter_count+=int(record.litter)
-				if bool(record.protected):
-					protected_count+=1
-					if bool(record.get("for_sale",false)): return false
-	if int(data.cow_level)>3 or int(data.cow_feeder_level)<1 or int(data.cow_feeder_level)>3: return false
-	var cow_cap := 0 if int(data.cow_level)==0 else int(LivestockRules.SPECIES.cow.capacity[int(data.cow_level)-1])
-	var reserved_cows := int(data.ordered_female_calves)+int(data.ordered_male_calves)+int(data.ordered_cows)+int(data.ordered_bulls)
-	reserved_cows+=LivestockRules.reserved_places(data.cow_data,0)
-	if reserved_cows>cow_cap: return false
-	var cow_feed_cap := cow_cap*4 if int(data.cow_feeder_level)==1 else int(COW_FEED_CAPS[int(data.cow_feeder_level)-1])
-	if int(data.cow_feed_reserve)>cow_feed_cap: return false
-	for cow in data.cow_data:
-		if not cow.has_all(["male","growth","fed","pregnancy","litter","recovery","milk_ready"]): return false
-		if not cow.male is bool or not cow.fed is bool: return false
-		for field in ["growth","pregnancy","litter","recovery","milk_ready"]:
-			if not cow[field] is int or int(cow[field])<0: return false
-		if int(cow.growth)>8 or int(cow.pregnancy)>10 or int(cow.recovery)>5 or int(cow.milk_ready)>3: return false
-		if int(cow.litter)!=(1 if int(cow.pregnancy)>0 else 0): return false
-		if bool(cow.male) and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
-		if int(cow.growth)<8 and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
-		if int(cow.pregnancy)>0 and bool(cow.get("for_sale",false)): return false
-	if int(data.sheep_level)>3 or int(data.sheep_feeder_level)<1 or int(data.sheep_feeder_level)>3: return false
-	var sheep_cap := 0 if int(data.sheep_level)==0 else int(LivestockRules.SPECIES.sheep.capacity[int(data.sheep_level)-1])
-	var reserved_sheep := int(data.ordered_female_lambs)+int(data.ordered_male_lambs)+int(data.ordered_ewes)+int(data.ordered_rams)
-	reserved_sheep+=LivestockRules.reserved_places(data.sheep_data,0)
-	if reserved_sheep>sheep_cap: return false
-	var sheep_feed_cap := sheep_cap*2 if int(data.sheep_feeder_level)==1 else int(SHEEP_FEED_CAPS[int(data.sheep_feeder_level)-1])
-	if int(data.sheep_feed_reserve)>sheep_feed_cap: return false
-	for sheep in data.sheep_data:
-		if not sheep.has_all(["male","growth","fed","pregnancy","litter","recovery","wool_days"]): return false
-		if not sheep.male is bool or not sheep.fed is bool: return false
-		for field in ["growth","pregnancy","litter","recovery","wool_days"]:
-			if not sheep[field] is int or int(sheep[field])<0: return false
-		if int(sheep.growth)>6 or int(sheep.pregnancy)>8 or int(sheep.recovery)>3 or int(sheep.wool_days)>3: return false
-		if int(sheep.litter) not in ([1,2] if int(sheep.pregnancy)>0 else [0]): return false
-		if bool(sheep.male) and int(sheep.pregnancy)>0: return false
-		if int(sheep.growth)<6 and (int(sheep.pregnancy)>0 or int(sheep.wool_days)>0): return false
-		if int(sheep.pregnancy)>0 and bool(sheep.get("for_sale",false)): return false
-	if protected_count!=1 or data.pig_data.size()+data.ordered_pigs+data.ordered_male_piglets+data.ordered_sows+data.ordered_boars+litter_count>PIG_CAPACITIES[data.pig_pen_level-1]: return false
-	if int(data.fed)>int(data.hens) or int(data.drunk_hens)>int(data.hens) or int(data.fed_roosters)>int(data.rooster_count) or int(data.drunk_roosters)>int(data.rooster_count) or int(data.fed_chicks)>data.chick_ages.size() or int(data.drunk_chicks)>data.chick_ages.size(): return false
-	for age in data.chick_ages:
-		if not age is int or age<0 or age>=6: return false
-	for sex in data.chick_male+data.incubating_male:
-		if not sex is bool: return false
-	for remaining in data.incubating:
-		if not remaining is int or remaining<1 or remaining>3: return false
-	for quality in data.incubation_quality:
-		if not quality is int or quality<0 or quality>3: return false
-	var egg_total := 0
-	var packed_total := 0
-	for amount in data.egg_stock: egg_total+=int(amount)
-	for amount in data.egg_shipping: packed_total+=int(amount)
-	if egg_total!=int(data.eggs) or packed_total!=int(data.shipping_eggs): return false
-	if data.nest_records.size()!=data.nest_eggs: return false
-	var fertile_count := 0
-	for record in data.nest_records:
-		if not record is Dictionary or not record.has_all(["quality","fertile"]) or int(record.quality)<0 or int(record.quality)>3: return false
-		if bool(record.fertile): fertile_count+=1
-	if fertile_count!=int(data.fertile_eggs): return false
-	return true
+	return SaveSystem.validate_state(self, data)
 
 # Migrate a 0.6.x save without moving its crops or erasing its economy.
 # Scale progress proportionally, keep ripe crops ripe, and extend the field.
 func add_progression_defaults(old: Dictionary) -> Dictionary:
-	var data := old.duplicate(true)
-	if not data.has("resource_chest"): data.resource_chest=initial_state.resource_chest.duplicate(true)
-	for key in ["cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready"]:
-		if not data.has(key): data[key]=initial_state[key]
-	for key in TOOL_KEYS:
-		if not data.has(key): data[key]=int(data.tool_level)
-	if not data.has("daily_care_unlocked"): data.daily_care_unlocked=false
-	if not data.has("merchant_pending"): data.merchant_pending=false
-	for key in ["sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","sheep_watered","shears","sheep_data"]:
-		if not data.has(key): data[key]=initial_state[key].duplicate(true) if initial_state[key] is Array else initial_state[key]
-	for key in ["cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","cow_watered","milk_pail","cow_data"]:
-		if not data.has(key): data[key]=initial_state[key].duplicate(true) if initial_state[key] is Array else initial_state[key]
-	if not data.has("construction_jobs"):
-		var jobs: Array[Dictionary]=[]
-		if int(data.construction_kind)>0 and int(data.construction_days)>0:
-			jobs.append({"kind":int(data.construction_kind),"remaining":int(data.construction_days),"start_day":int(data.day)})
-		data.construction_jobs=jobs
-	if not data.has("mill_queue"): data.mill_queue=[]
-	for key in ["flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat"]:
-		if not data.has(key): data[key]=0
-	for key in ["wood","stone","fiber","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine"]:
-		if not data.has(key): data[key]=0
-	if not data.has("incubating_hen_ids"):
-		var ids: Array[int]=[]
-		if data.get("incubating") is Array and data.get("hen_data") is Array:
-			for i in range(data.incubating.size()):
-				var parent_id := 0
-				for hen in data.hen_data:
-					if hen is Dictionary and not bool(hen.get("for_sale",false)) and int(hen.get("id",0)) not in ids:
-						parent_id=int(hen.get("id",0))
-						break
-				ids.append(parent_id)
-		data.incubating_hen_ids=ids
-	return data
+	return SaveSystem.add_progression_defaults(self, old)
 
 # Preserve purchased fields and every existing crop.
 func migrate_field_access(data: Dictionary) -> Dictionary:
-	if not bool(data.progression): return data
-	var previously_owned := int(LAND_COUNTS[clampi(int(data.land_level),0,2)])
-	for i in range(data.plots.size()):
-		var bed: Dictionary=data.plots[i]
-		if i>=previously_owned and i>=STARTER_PLOTS and int(bed.age)<0:
-			bed.debris=2+i%2
-			bed.hardness=2 if i<18 else 3
-			bed.prepared=false
-		bed.vacant_days=0
-	return data
+	return SaveSystem.migrate_field_access(self, data)
 
 func migrate_legacy_state(old: Dictionary) -> Dictionary:
-	old=add_progression_defaults(old)
-	for key in SAVE_FIELDS:
-		if not old.has(key): return {}
-		if typeof(old[key])!=typeof(initial_state[key]): return {}
-	if old.plots.size()!=12: return {}
-	var data := old.duplicate(true)
-	var migrated: Array[Dictionary]=[]
-	var refunded_manure := 0
-	for i in range(12):
-		var bed: Variant=data.plots[i]
-		if not bed is Dictionary or not bed.has_all(["uv","age","wet","crop"]): return {}
-		if bed.uv!=initial_state.plots[i].uv or str(bed.crop) not in ["","carrot","wheat"]: return {}
-		var crop: String=bed.crop
-		var age: int=bed.age
-		var previous_days := 3 if crop=="wheat" else 2
-		if age< -1 or age>previous_days: return {}
-		if age>=0:
-			bed.age=mini(crop_days(crop),floori(float(age)*float(crop_days(crop))/float(previous_days)))
-		if crop=="wheat":
-			if bool(bed.get("fertilized",false)): refunded_manure+=1
-			bed.wet=false
-			bed.fertilized=false
-		else:
-			bed.fertilized=bool(bed.get("fertilized",false)) and age>=0
-		migrated.append(bed)
-	for i in range(12,initial_state.plots.size()):
-		migrated.append(initial_state.plots[i].duplicate(true))
-	data.plots=migrated
-	# One-time transition supplies, equivalent to the increase for new farms.
-	data.feed=int(data.feed)+START_FEED-8
-	data.wheat_seeds=int(data.wheat_seeds)+START_WHEAT_SEEDS
-	data.manure=int(data.manure)+refunded_manure
-	return data
+	return SaveSystem.migrate_legacy_state(self, old)
 
 func read_single_save(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path): return {}
-	var file := FileAccess.open(path,FileAccess.READ)
-	if file==null or file.get_length()>2000000: return {}
-	var payload: Variant=file.get_var(false)
-	file.close()
-	if payload is Dictionary and payload.get("state") is Dictionary:
-		var schema := int(payload.get("schema",0))
-		var data: Dictionary=payload.state
-		if schema==1: data=migrate_legacy_state(data)
-		if schema in [2,3,4,5,6,7,8,9,10,11,12]: data=add_progression_defaults(data)
-		if schema in [1,2,3,4] and validate_state(data): data=migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,SAVE_SCHEMA] and validate_state(data): return data
-	return {}
+	return SaveSystem.read_single_save(self, path)
 
 func read_save(path: String) -> Dictionary:
-	var primary := read_single_save(path)
-	return read_single_save(path+".bak") if primary.is_empty() else primary
+	return SaveSystem.read_save(self, path)
 
 func write_save(path: String) -> bool:
-	if work_index>=0: return false
-	var state := snapshot_state()
-	# Never replace a good save/backup with an invalid intermediate state.
-	if not validate_state(state): return false
-	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
-	if file==null: return false
-	file.store_var({"schema":SAVE_SCHEMA,"state":state},false)
-	file.flush()
-	var error := file.get_error()
-	file.close()
-	if error!=OK: return false
-	var absolute := ProjectSettings.globalize_path(path)
-	var backup := absolute+".bak"
-	# Verify the completed temp file before touching either existing copy.
-	if read_single_save(path+".tmp").is_empty(): return false
-	if FileAccess.file_exists(path):
-		if not read_single_save(path).is_empty():
-			if FileAccess.file_exists(path+".bak") and DirAccess.remove_absolute(backup)!=OK: return false
-			if DirAccess.rename_absolute(absolute,backup)!=OK: return false
-		else:
-			# The primary is damaged. Never overwrite the known-good backup with it.
-			if DirAccess.remove_absolute(absolute)!=OK: return false
-	if DirAccess.rename_absolute(absolute+".tmp",absolute)!=OK:
-		# Leave backup in place: read_save can use it even if primary is missing.
-		return false
-	return true
+	return SaveSystem.write_save(self, path)
 
 func save_progress() -> void:
-	if not save_enabled or not session_active or work_index>=0: return
-	var saved := write_save(save_path)
-	save_available=saved or not read_save(save_path).is_empty()
-	save_status="Saved locally" if saved else "Save failed - try again"
-	if OS.has_feature("web") and not OS.is_userfs_persistent():
-		save_status="Browser storage unavailable - progress may be lost"
-	save_tick=0.0
+	SaveSystem.save_progress(self)
 
 func restore_state(data: Dictionary) -> bool:
-	if not validate_state(data): return false
-	for key in SAVE_FIELDS:
-		if key in SAVE_ARRAY_FIELDS:
-			var destination: Array=get(key)
-			destination.assign(data[key].duplicate(true))
-		else: set(key,data[key].duplicate(true) if data[key] is Dictionary else data[key])
-	target=player
-	menu_animal_id=-1
-	work_index=-1
-	work_tool=-1
-	work_applied=false
-	harvest_feedback_plot=-1
-	harvest_feedback_until=0.0
-	called_id=-1
-	pet_call_parent=-1
-	pet_fx=-1
-	crow_until=0.0
-	mill_until=0.0
-	joy=Vector2.ZERO
-	finger=-99
-	use_finger=NO_USE_FINGER
-	rebuild_world()
-	return true
+	return SaveSystem.restore_state(self, data)
 
 func rebuild_world() -> void:
 	var assets: Dictionary={}
@@ -939,25 +624,10 @@ func continue_session() -> void:
 		print("FARM_SESSION_READY CONTINUE")
 
 func recovery_available() -> bool:
-	# Only usable seeds, crops and sellable products count as income opportunities.
-	# Feed, medicine, wood, stone and fertilizer alone cannot fund a new crop.
-	if pantry_carrots+pantry_wheat+pantry_seeds>0 or cellar_total()>0 or mill_flour_ready>0 or flour>0 or milk>0 or wool>0: return false
-	if mill_pending>0 and mill_kind==1: return false
-	for job in mill_queue:
-		if int(job.kind)==1: return false
-	if gold>=2 or seeds>0 or wheat_seeds>0 or carrots>0 or wheat>0 or eggs>0 or truffles>0 or cash_due>0 or shipment_value()>0 or animal_sale_value()>0 or pending_order_value()>0 or delivered_seeds+delivered_wheat_seeds+delivered_carrots+delivered_wheat>0 or relief_day==day: return false
-	for bed in plots:
-		if int(bed.age)>=0: return false
-	return true
+	return InventorySystem.recovery_available(self)
 
 func request_recovery() -> void:
-	if not recovery_available(): return
-	var count := mini(3,bag_room("seeds"))
-	seeds+=count
-	delivered_seeds+=3-count
-	relief_day=day
-	notice="The merchant donated 3 carrot seeds. Extra seeds wait at the trading post." if count<3 else "The merchant donated 3 carrot seeds. Plant and water them."
-	save_progress()
+	InventorySystem.request_recovery(self)
 
 func p(uv: Vector2) -> Vector2:
 	return Vector2(480+(uv.x-uv.y)*39,114+(uv.x+uv.y)*24)
@@ -1195,244 +865,58 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func crop_days(crop: String) -> int:
-	return WHEAT_GROWTH if crop=="wheat" else CARROT_GROWTH
+	return CropSystem.crop_days(self, crop)
 
 func crop_seed_count(crop: String) -> int:
-	return wheat_seeds if crop=="wheat" else seeds
+	return CropSystem.crop_seed_count(self, crop)
 
 func fertilize_plot(index: int) -> void:
-	if index<0 or index>=plots.size() or manure<=0: return
-	var bed: Dictionary=plots[index]
-	if str(bed.crop)!="carrot" or int(bed.age)<0 or int(bed.age)>=crop_days(str(bed.crop)) or bool(bed.get("fertilized",false)):
-		notice="Fertilizer is only for growing carrots, once per crop."
-		return
-	manure-=1
-	bed.fertilized=true
-	notice="Fertilized. Harvest will yield 5 carrots."
-	if is_instance_valid(scene_3d): scene_3d.sync_bed(index)
+	CropSystem.fertilize_plot(self, index)
 
 func start_work(index: int,tool: int) -> void:
-	if tool==3:
-		fertilize_plot(index)
-		save_progress()
-		return
-	if work_index>=0:
-		return
-	if not plot_can_use(index,tool):
-		notice="Prepare the plot or select the correct tool."
-		return
-	var bed: Dictionary=plots[index]
-	var crop: String=selected_crop if tool==0 else str(bed.get("crop","carrot"))
-	var maturity := crop_days(crop)
-	if tool==0 and (bed.age>=0 or crop_seed_count(crop)<=0):
-		notice="Already planted or no %s seeds." % crop
-		return
-	if tool==1 and (crop!="carrot" or bed.age<0 or bed.age>=maturity or bed.wet):
-		notice="Only growing carrots need watering."
-		return
-	if tool in [2,HARVEST_MODE] and bed.age<maturity:
-		notice="Not ready for harvest."
-		return
-	work_index=index
-	work_tool=tool
-	work_crop=crop
-	work_elapsed=0.0
-	work_duration=([.95,1.35,1.15][tool] if tool<3 else (1.15 if tool==HARVEST_MODE else 1.2))/float(tool_tier(tool))
-	work_applied=false
-	work_position=p(Vector2(bed.uv)+Vector2(.5,.5))
-	var direction := Vector2(bed.uv)+Vector2(.5,.5)-player
-	if direction.length()>.05:
-		facing=direction.normalized()
-	target=player
-	pending=-1
-	walking=false
-	notice=("Pulling carrots..." if tool==HARVEST_MODE else (["Sowing %s..." % crop,"Watering crops...","Cutting wheat..."][tool] if tool<3 else ("Preparing soil..." if tool==HOE_MODE else "Clearing land...")))
+	CropSystem.start_work(self, index, tool)
 
 func tool_tier(tool: int) -> int:
-	match tool:
-		HOE_MODE: return hoe_level
-		1: return watering_level
-		2: return sickle_level
-		AXE_MODE: return axe_level
-		PICK_MODE: return pick_level
-	return 1
+	return CropSystem.tool_tier(self, tool)
 
 func apply_work_batch(index: int,tool: int) -> void:
-	if not plot_can_use(index,tool): return
-	apply_tool(index,tool)
-	if tool not in [HOE_MODE,1,2]: return
-	var tier := tool_tier(tool)
-	var center: Vector2=plots[index].uv
-	var affected: Array[int]=[index]
-	for k in range(tier-1):
-		var chosen := -1
-		var nearest := float(tier-1)+.01
-		for i in range(plots.size()):
-			if i in affected or not plot_can_use(i,tool): continue
-			var distance := center.distance_to(Vector2(plots[i].uv))
-			if distance<nearest:
-				nearest=distance
-				chosen=i
-		if chosen<0: break
-		affected.append(chosen)
-		apply_tool(chosen,tool)
+	CropSystem.apply_work_batch(self, index, tool)
 
 func debris_resource(debris: int) -> String:
-	return ["","fiber","wood","stone"][clampi(debris,0,3)]
+	return CropSystem.debris_resource(self, debris)
 
 func debris_yield(bed: Dictionary) -> int:
-	return 1 if int(bed.get("debris",0))==1 else 2*int(bed.get("hardness",1))
+	return CropSystem.debris_yield(self, bed)
 
 func clear_debris(bed: Dictionary) -> bool:
-	var key := debris_resource(int(bed.get("debris",0)))
-	if key.is_empty(): return false
-	var amount := debris_yield(bed)
-	if bag_room(key)<amount: return false
-	set(key,int(get(key))+amount)
-	bed.debris=0
-	bed.hardness=1
-	bed.prepared=false
-	bed.vacant_days=0
-	notice="Collected %d %s. Hoe to prepare the soil." % [amount,key]
-	return true
+	return CropSystem.clear_debris(self, bed)
 
 func apply_tool(index: int,tool: int) -> void:
-	if index<0 or index>=plots.size(): return
-	if (progression or tool in [2,HARVEST_MODE]) and not plot_can_use(index,tool): return
-	var bed: Dictionary=plots[index]
-	match tool:
-		HOE_MODE:
-			if int(bed.get("debris",0))==1:
-				if not clear_debris(bed): return
-				notice="Collected 1 fiber. Hoe again to prepare the soil."
-			else:
-				bed.prepared=true
-				bed.vacant_days=0
-				notice="Soil prepared. Choose seeds to sow."
-		AXE_MODE,PICK_MODE:
-			if not clear_debris(bed): return
-		0:
-			var crop := work_crop if work_index==index and work_tool==0 else selected_crop
-			if bed.age>=0 or crop_seed_count(crop)<=0:
-				notice="Already planted or no seeds."
-				return
-			bed.age=0
-			bed.vacant_days=0
-			bed.crop=crop
-			bed.wet=false
-			bed.fertilized=false
-			if crop=="wheat": wheat_seeds-=1
-			else: seeds-=1
-			notice="Wheat planted. Grows in 8 days without watering." if crop=="wheat" else "Carrots planted. Water for 6 growing days."
-		1:
-			if str(bed.crop)!="carrot" or bed.age<0 or bed.age>=crop_days(str(bed.crop)) or bed.wet:
-				notice="Only growing carrots need watering."
-				return
-			bed.wet=true
-			notice="Watered. Advance the day."
-		2,HARVEST_MODE:
-			if bed.age<crop_days(str(bed.crop)):
-				notice="Not ready for harvest."
-				return
-			if bed.crop=="wheat":
-				wheat+=WHEAT_YIELD
-				harvest_feedback="+%d wheat" % WHEAT_YIELD
-			else:
-				var amount := FERTILIZED_CARROT_YIELD if bool(bed.get("fertilized",false)) else CARROT_YIELD
-				carrots+=amount
-				harvest_feedback="+%d carrots" % amount
-			bed.age=-1
-			bed.vacant_days=0
-			bed.wet=false
-			bed.crop=""
-			bed.fertilized=false
-			bed.prepared=false
-			harvest_feedback_plot=index
-			harvest_feedback_until=clock+1.6
-			notice="Harvested! %s in your bag." % harvest_feedback
-	plots[index]=bed
-	if is_instance_valid(scene_3d): scene_3d.sync_bed(index)
+	CropSystem.apply_tool(self, index, tool)
 
 func mill_feed(amount: int) -> void:
-	queue_mill(0,amount)
+	InventorySystem.mill_feed(self, amount)
 
 func queue_mill(kind: int,amount: int) -> void:
-	if not mill_built or kind not in [0,1] or mill_queue.size()>=MILL_QUEUE_LIMIT: return
-	var count := mini(wheat,maxi(0,amount))
-	if count<=0:
-		notice="Harvest wheat first."
-		return
-	wheat-=count
-	if mill_pending==0:
-		start_mill_job(kind,count)
-	else:
-		mill_queue.append({"kind":kind,"count":count})
-		notice="Added %d wheat to the grinding queue." % count
-	save_progress()
+	InventorySystem.queue_mill(self, kind, amount)
 
 func start_mill_job(kind: int,count: int) -> void:
-	mill_kind=kind
-	mill_pending=count
-	mill_seconds=3.0+float(count)*.5
-	mill_until=clock+mill_seconds
-	notice="Grinding %d wheat into %s..." % [count,"feed" if kind==0 else "flour"]
+	InventorySystem.start_mill_job(self, kind, count)
 
 func finish_mill(persist: bool=true) -> void:
-	if mill_pending<=0: return
-	if mill_kind==0: mill_ready+=mill_pending*FEED_PER_WHEAT
-	else: mill_flour_ready+=mill_pending
-	mill_pending=0
-	mill_seconds=0.0
-	mill_until=0.0
-	if not mill_queue.is_empty():
-		var job: Dictionary=mill_queue.pop_front()
-		start_mill_job(int(job.kind),int(job.count))
-	else: notice="Grinding finished. Collect products at the quern."
-	if persist: save_progress()
+	InventorySystem.finish_mill(self, persist)
 
 func collect_mill_feed() -> void:
-	var count := mini(mill_ready,bag_room("feed"))
-	feed+=count
-	mill_ready-=count
-	notice="Collected %d feed. %d remain at the quern." % [count,mill_ready]
-	save_progress()
+	InventorySystem.collect_mill_feed(self)
 
 func collect_mill_flour() -> void:
-	var count := mini(mill_flour_ready,bag_room("flour"))
-	flour+=count
-	mill_flour_ready-=count
-	notice="Collected %d flour. %d remain at the quern." % [count,mill_flour_ready]
-	save_progress()
+	InventorySystem.collect_mill_flour(self)
 
 func plot_can_use(index: int,tool: int) -> bool:
-	if index<0 or index>=plots.size(): return false
-	var bed: Dictionary=plots[index]
-	var age: int=bed.age
-	var maturity := crop_days(str(bed.crop))
-	if progression:
-		var debris := int(bed.get("debris",0))
-		if tool==HOE_MODE: return age<0 and ((debris==1 and bag_room("fiber")>=1) or (debris==0 and not bool(bed.get("prepared",false))))
-		if tool==AXE_MODE or tool==PICK_MODE: return age<0 and debris==(2 if tool==AXE_MODE else 3) and tool_tier(tool)>=int(bed.get("hardness",1)) and bag_room(debris_resource(debris))>=debris_yield(bed)
-		if debris>0 or (tool==0 and not bool(bed.get("prepared",false))): return false
-	match tool:
-		0: return age<0 and crop_seed_count(selected_crop)>0
-		1: return str(bed.crop)=="carrot" and age>=0 and age<maturity and not bool(bed.wet)
-		2: return str(bed.crop)=="wheat" and age>=maturity and bag_room("wheat")>=WHEAT_YIELD
-		HARVEST_MODE: return str(bed.crop)=="carrot" and age>=maturity and bag_room("carrots")>=(FERTILIZED_CARROT_YIELD if bool(bed.get("fertilized",false)) else CARROT_YIELD)
-		3: return manure>0 and str(bed.crop)=="carrot" and age>=0 and age<maturity and not bool(bed.get("fertilized",false))
-	return false
+	return CropSystem.plot_can_use(self, index, tool)
 
 func nearest_work_plot() -> int:
-	var chosen := -1
-	var distance := PLOT_USE_RANGE+.0001
-	for i in range(plots.size()):
-		if not plot_can_use(i,mode): continue
-		var center: Vector2=plots[i].uv+Vector2(.5,.5)
-		var d := player.distance_to(center)
-		if d<distance:
-			distance=d
-			chosen=i
-	return chosen
+	return CropSystem.nearest_work_plot(self)
 
 func resolve_use_target() -> Vector2i:
 	# Use the nearest eligible crop, while keeping existing object interaction radii.
@@ -1584,9 +1068,7 @@ func close_menu() -> void:
 	queue_redraw()
 
 func new_bird(kind: String,age: int) -> Dictionary:
-	var id := next_bird_id
-	next_bird_id+=1
-	return {"id":id,"name":"%s %d" % [kind,id],"custom_name":false,"age":age,"trust":0,"petted":false,"lifetime_eggs":0,"cared_days":0,"sick":false,"treatment_days":0}
+	return AnimalSystem.new_bird(self, kind, age)
 
 func bird_kind() -> int:
 	if menu>=SHEEP_MENU_BASE and menu<SHEEP_MENU_BASE+18: return SHEEP_KIND
@@ -1659,26 +1141,13 @@ func open_rename() -> void:
 	rename_field.select_all()
 
 func new_pig() -> Dictionary:
-	var record := new_bird("Piglet",0)
-	record.male=randf()<.5
-	record.growth=0
-	record.fed=false
-	record.protected=false
-	record.special_ania=false
-	record.coat=randi_range(0,3)
-	record.pregnancy=0
-	record.litter=0
-	record.recovery=0
-	record.mother_id=-1
-	record.lifetime_piglets=0
-	record.truffle_day=0
-	return record
+	return AnimalSystem.new_pig(self)
 
 func pig_capacity() -> int:
-	return int(PIG_CAPACITIES[pig_pen_level-1]) if pen_built else 1
+	return AnimalSystem.pig_capacity(self)
 
 func pig_reserved_places() -> int:
-	return LivestockRules.reserved_places(pig_data,pending_pigs())
+	return AnimalSystem.pig_reserved_places(self)
 
 # Ledger positions follow the moving front gates, leaving the central entry free.
 func coop_ledger_position() -> Vector2:
@@ -1691,293 +1160,94 @@ func station_position(index: int) -> Vector2:
 	return coop_ledger_position() if index==3 else Vector2(STATIONS[index])
 
 func pig_feeder_capacity() -> int:
-	if pig_feeder_level>1: return int(PIG_FEED_CAPACITIES[pig_feeder_level-1])
-	var capacity := pig_capacity()*PIG_RATION
-	for pig in pig_data:
-		if int(pig.pregnancy)>0: capacity+=PIG_RATION
-	return capacity
+	return AnimalSystem.pig_feeder_capacity(self)
 
 func upgrade_pig_pen() -> void:
-	begin_build(6 if pen_built else 2)
+	ConstructionSystem.upgrade_pig_pen(self)
 
 func upgrade_pig_feeder() -> void:
-	begin_build(8)
+	ConstructionSystem.upgrade_pig_feeder(self)
 
 func has_boar() -> bool:
-	for pig in pig_data:
-		if LivestockRules.breeding_parent_ready("pig",pig,pig_watered,true): return true
-	return false
-
+	return AnimalSystem.has_boar(self)
 
 func sow_ready(index: int) -> bool:
-	return not merchant_pending and LivestockRules.breeding_pair_ready("pig",pig_data,index,pig_watered,pig_capacity()-pig_reserved_places(),2)
-
+	return AnimalSystem.sow_ready(self, index)
 
 func breed_pig(index: int) -> void:
-	if not sow_ready(index):
-		notice="Need healthy, fed and watered adult sow and boar, recovery and two free places."
-		return
-	var pig: Dictionary=pig_data[index]
-	pig.litter=randi_range(2,mini(4,pig_capacity()-pig_reserved_places()))
-	pig.pregnancy=PIG_PREGNANCY
-	if bool(pig.fed):
-		pig.feed_credit=PIG_RATION
-		pig.fed=false
-	notice="%s is expecting piglets in 5 fed days." % pig.name
-	save_progress()
+	AnimalSystem.breed_pig(self, index)
 
 func pig_sale_price(index: int) -> int:
-	if index<0 or index>=pig_data.size(): return 0
-	return LivestockRules.sale_price("pig",pig_data[index])
+	return AnimalSystem.pig_sale_price(self, index)
 
 func pending_pigs() -> int:
-	return ordered_pigs+ordered_male_piglets+ordered_sows+ordered_boars
+	return AnimalSystem.pending_pigs(self)
 
 func order_pig(male: bool=false,adult: bool=false) -> void:
-	if merchant_pending: return
-	var price := ADULT_PIG_PRICE if adult else PIGLET_PRICE
-	if pig_reserved_places()>=pig_capacity() or gold<price:
-		notice="Not enough gold or pig pen space."
-		return
-	gold-=price
-	if adult:
-		if male: ordered_boars+=1
-		else: ordered_sows+=1
-	elif male: ordered_male_piglets+=1
-	else: ordered_pigs+=1
-	notice="Pig ordered. Arrives tomorrow."
-	save_progress()
+	TradeSystem.order_pig(self, male, adult)
 
 func purchased_pig(male: bool,adult: bool) -> Dictionary:
-	var pig := new_pig()
-	pig.male=male
-	if adult:
-		pig.growth=PIG_GROWTH
-		pig.age=PIG_GROWTH
-		pig.name="%s %d" % ["Boar" if male else "Sow",int(pig.id)]
-	return pig
+	return AnimalSystem.purchased_pig(self, male, adult)
 
 func pig_ration(index: int) -> int:
-	var pig: Dictionary=pig_data[index]
-	return LivestockRules.ration("pig",pig)
+	return AnimalSystem.pig_ration(self, index)
 
 func hungry_pig_portions() -> int:
-	var total := 0
-	for i in range(pig_data.size()):
-		if not bool(pig_data[i].fed): total+=pig_ration(i)
-	return total
+	return AnimalSystem.hungry_pig_portions(self)
 
 func hungry_pigs() -> int:
-	var count := 0
-	for pig in pig_data:
-		if not bool(pig.fed): count+=1
-	return count
+	return AnimalSystem.hungry_pigs(self)
 
 func pig_refill_space() -> int:
-	var space := maxi(0,pig_feeder_capacity()-pig_feed_reserve)
-	if pig_feeder_level==1: space=mini(space,maxi(0,hungry_pig_portions()-pig_feed_reserve))
-	return space
+	return AnimalSystem.pig_refill_space(self)
 
 func pig_refill_amount() -> int:
-	return mini(pig_refill_space(),feed)
+	return AnimalSystem.pig_refill_amount(self)
 
 func pig_carrot_amount() -> int:
-	# One carrot makes two portions, even when the last hungry piglet needs one.
-	# Never exceed the physical trough capacity; leftover basic feed is returned at dawn.
-	var space := pig_refill_space()
-	var physical_room := maxi(0,pig_feeder_capacity()-pig_feed_reserve)
-	return mini(carrots,mini(ceili(float(space)/float(PIG_RATION)),physical_room/PIG_RATION))
+	return AnimalSystem.pig_carrot_amount(self)
 
 func feed_pig_carrots() -> void:
-	var count := pig_carrot_amount()
-	if count<=0: return
-	carrots-=count
-	pig_feed_reserve+=count*PIG_RATION
-	notice="Added %d carrots (%d feed portions)." % [count,count*PIG_RATION]
+	AnimalSystem.feed_pig_carrots(self)
 
 func refill_pigs() -> void:
-	var amount := pig_refill_amount()
-	if amount<=0:
-		notice="Pigs are fed or need more feed in your bag."
-		return
-	feed-=amount
-	pig_feed_reserve+=amount
-	notice="Added %d feed to the pig trough." % amount
+	AnimalSystem.refill_pigs(self)
 
 func next_hungry_pig() -> int:
-	if merchant_pending: return -1
-	if pig_feed_reserve<1: return -1
-	for i in range(pig_data.size()):
-		if not bool(pig_data[i].fed) and pig_feed_reserve>=pig_ration(i): return i
-	return -1
+	return AnimalSystem.next_hungry_pig(self)
 
 func finish_pig_feed(index: int) -> bool:
-	if merchant_pending: return false
-	if index<0 or index>=pig_data.size() or bool(pig_data[index].fed) or pig_feed_reserve<pig_ration(index):
-		return false
-	pig_feed_reserve-=pig_ration(index)
-	pig_data[index].feed_credit=0
-	pig_data[index].fed=true
-	return true
+	return AnimalSystem.finish_pig_feed(self, index)
 
 func settle_pig_care() -> void:
-	scene_3d.clear_pig_feed_visit()
-	for i in range(pig_data.size()):
-		if not finish_pig_feed(next_hungry_pig()): break
-	if pig_feeder_level==1:
-		return_feed(pig_feed_reserve)
-		pig_feed_reserve=0
+	AnimalSystem.settle_pig_care(self)
 
 func search_pig_truffle(index: int) -> bool:
-	if not pen_built: return false
-	if index<0 or index>=pig_data.size(): return false
-	var pig: Dictionary=pig_data[index]
-	if animal_is_sick(pig) or int(pig.growth)<PIG_GROWTH or int(pig.trust)<4 or not bool(pig.fed) or not pig_watered or int(pig.truffle_day)==day: return false
-	pig.truffle_day=day
-	if randf()<.20:
-		truffles_ready+=1
-		return true
-	return false
+	return AnimalSystem.search_pig_truffle(self, index)
 
 func update_pigs_at_dawn() -> void:
-	settle_pig_care()
-	var newborns: Array[Dictionary]=[]
-	pig_birth_notice=""
-	for i in range(pig_data.size()):
-		var pig: Dictionary=pig_data[i]
-		var cared := bool(pig.fed) and pig_watered
-		if LivestockRules.production_allowed("pig",pig,pig_watered):
-			manure_ready+=1
-			if pen_built: search_pig_truffle(i)
-		daily_bird_update(pig,cared)
-		if cared and int(pig.growth)<PIG_GROWTH:
-			pig.growth=LivestockRules.growth_after_day("pig",pig,cared)
-			if int(pig.growth)==PIG_GROWTH and not bool(pig.custom_name):
-				pig.name="%s %d" % ["Boar" if bool(pig.male) else "Sow",int(pig.id)]
-		advance_health(pig,int(pig.pregnancy)>0)
-		if int(pig.recovery)>0: pig.recovery=int(pig.recovery)-1
-		if int(pig.pregnancy)>0 and bool(pig.fed):
-			pig.pregnancy=int(pig.pregnancy)-1
-			if int(pig.pregnancy)==0:
-				for j in range(int(pig.litter)):
-					var baby := new_pig()
-					baby.mother_id=int(pig.id)
-					newborns.append(baby)
-				pig.lifetime_piglets=int(pig.lifetime_piglets)+int(pig.litter)
-				pig.litter=0
-				pig.recovery=PIG_RECOVERY
-		pig.fed=false
-		pig.feed_credit=0
-	pig_watered=false
-	for baby in newborns: pig_data.append(baby)
-	if not newborns.is_empty(): pig_birth_notice="%d piglets were born!" % newborns.size()
+	AnimalSystem.update_pigs_at_dawn(self)
 
 func deliver_pigs() -> void:
-	for i in range(ordered_pigs): pig_data.append(purchased_pig(false,false))
-	for i in range(ordered_male_piglets): pig_data.append(purchased_pig(true,false))
-	for i in range(ordered_sows): pig_data.append(purchased_pig(false,true))
-	for i in range(ordered_boars): pig_data.append(purchased_pig(true,true))
-	ordered_pigs=0
-	ordered_male_piglets=0
-	ordered_sows=0
-	ordered_boars=0
+	AnimalSystem.deliver_pigs(self)
 
 func sell_pig(index: int) -> void:
-	if index<0 or index>=pig_data.size(): return
-	toggle_animal_sale(3,index)
+	AnimalSystem.sell_pig(self, index)
 
 func animal_records(kind: int) -> Array[Dictionary]:
-	match kind:
-		0: return hen_data
-		1: return chick_data
-		2: return rooster_data
-		3: return pig_data
-		4: return cow_data
-		5: return sheep_data
-	return []
+	return AnimalSystem.animal_records(self, kind)
 
 func animal_sale_value() -> int:
-	var total := 0
-	for kind in range(6):
-		for record in animal_records(kind):
-			if bool(record.get("for_sale",false)): total+=int(record.get("sale_price",0))
-	return total
+	return TradeSystem.animal_sale_value(self)
 
 func animal_sale_count() -> int:
-	var count := 0
-	for kind in range(6):
-		for record in animal_records(kind):
-			if bool(record.get("for_sale",false)): count+=1
-	return count
+	return TradeSystem.animal_sale_count(self)
 
 func toggle_animal_sale(kind: int,index: int) -> void:
-	if merchant_pending:
-		notice="Wait for the merchant to arrive."
-		return
-	var record := bird_record(kind,index)
-	if record.is_empty(): return
-	if bool(record.get("for_sale",false)):
-		record.for_sale=false
-		record.sale_price=0
-		notice="%s stays on the farm." % record.name
-		save_progress()
-		return
-	if bool(record.get("protected",false)) or int(record.get("pregnancy",0))>0 or (kind==0 and hen_brooding_slot(index)>=0):
-		notice="This animal cannot be sold."
-		return
-	var price := LivestockRules.sale_price("sheep",record) if kind==SHEEP_KIND else (LivestockRules.sale_price("cow",record) if kind==COW_KIND else (pig_sale_price(index) if kind==3 else int([16,CHICK_SELL_PRICE,12][kind])))
-	record.for_sale=true
-	record.sale_price=price
-	notice="%s reserved for tomorrow | %d gold." % [record.name,price]
-	save_progress()
+	TradeSystem.toggle_animal_sale(self, kind, index)
 
 func settle_animal_sales() -> void:
-	for i in range(sheep_data.size()-1,-1,-1):
-		if bool(sheep_data[i].get("for_sale",false)):
-			cash_due+=int(sheep_data[i].sale_price)
-			sheep_data.remove_at(i)
-	for i in range(cow_data.size()-1,-1,-1):
-		if bool(cow_data[i].get("for_sale",false)):
-			cash_due+=int(cow_data[i].sale_price)
-			cow_data.remove_at(i)
-	# Settle after daily feed and egg production, before growth and new arrivals.
-	for i in range(pig_data.size()-1,-1,-1):
-		if not bool(pig_data[i].get("for_sale",false)): continue
-		cash_due+=int(pig_data[i].sale_price)
-		pig_data.remove_at(i)
-		scene_3d.remove_pig(i)
-	for i in range(hen_data.size()-1,-1,-1):
-		if not bool(hen_data[i].get("for_sale",false)): continue
-		cash_due+=int(hen_data[i].sale_price)
-		if i<fed: fed-=1
-		if i<drunk_hens: drunk_hens-=1
-		hens-=1
-		hen_data.remove_at(i)
-		scene_3d.remove_hen(i)
-	for i in range(chick_data.size()-1,-1,-1):
-		if not bool(chick_data[i].get("for_sale",false)): continue
-		cash_due+=int(chick_data[i].sale_price)
-		if i<fed_chicks: fed_chicks-=1
-		if i<drunk_chicks: drunk_chicks-=1
-		chick_data.remove_at(i)
-		chick_ages.remove_at(i)
-		chick_male.remove_at(i)
-		scene_3d.remove_chick(i)
-	for i in range(rooster_data.size()-1,-1,-1):
-		if not bool(rooster_data[i].get("for_sale",false)): continue
-		cash_due+=int(rooster_data[i].sale_price)
-		if i<fed_roosters: fed_roosters-=1
-		if i<drunk_roosters: drunk_roosters-=1
-		rooster_count-=1
-		rooster_data.remove_at(i)
-		if i<scene_3d.rooster_models.size():
-			var model: Dictionary=scene_3d.rooster_models[i]
-			scene_3d.rooster_models.remove_at(i)
-			var bird: Node3D=model.root
-			bird.hide()
-			bird.queue_free()
-	called_id=-1
-	pet_fx=-1
+	TradeSystem.settle_animal_sales(self)
 
 func animal_menu_id(kind: int,index: int) -> int:
 	return int([7,CHICK_MENU_BASE,ROOSTER_MENU_BASE,PIG_MENU_BASE,COW_MENU_BASE,SHEEP_MENU_BASE][kind])+index
@@ -2089,258 +1359,119 @@ func pet_animal(kind: int,index: int) -> void:
 	save_progress()
 
 func animal_is_sick(record: Dictionary) -> bool:
-	return bool(record.get("sick",false))
+	return AnimalSystem.animal_is_sick(self, record)
 
 func health_status(record: Dictionary) -> String:
-	if not animal_is_sick(record): return "Healthy"
-	var remaining := int(record.get("treatment_days",0))
-	return "Healing (%d days)" % remaining if remaining>0 else "Sick"
+	return AnimalSystem.health_status(self, record)
 
 func advance_health(record: Dictionary,immune: bool,roll: float=-1.0) -> void:
-	if roll<0.0 and illness_rolls_enabled and not animal_is_sick(record) and not immune: roll=randf()
-	LivestockRules.health_step(record,immune,roll)
+	AnimalSystem.advance_health(self, record, immune, roll)
 
 func medicine_key(kind: int) -> String:
-	return "sheep_medicine" if kind==SHEEP_KIND else ("cow_medicine" if kind==COW_KIND else ("pig_medicine" if kind==3 else "poultry_medicine"))
+	return AnimalSystem.medicine_key(self, kind)
 
 func treat_animal(kind: int,index: int) -> bool:
-	var record := bird_record(kind,index)
-	if record.is_empty() or not animal_is_sick(record) or int(record.get("treatment_days",0))>0: return false
-	var key := medicine_key(kind)
-	if int(get(key))<1:
-		notice="Order the appropriate medicine at the Trading Post."
-		return false
-	set(key,int(get(key))-1)
-	record.treatment_days=TREATMENT_DAYS
-	notice="%s treated. Recovery in two days." % record.name
-	save_progress()
-	return true
+	return AnimalSystem.treat_animal(self, kind, index)
 
 func order_medicine(kind: int) -> void:
-	if merchant_pending: return
-	var key := "ordered_"+medicine_key(kind)
-	var price := 30 if kind==SHEEP_KIND else (50 if kind==COW_KIND else (PIG_MEDICINE_PRICE if kind==3 else POULTRY_MEDICINE_PRICE))
-	var count := mini(quantity,gold/price)
-	if count<=0:
-		notice="Not enough gold."
-		return
-	gold-=count*price
-	set(key,int(get(key))+count)
-	notice="Ordered %d medicine. Arrives tomorrow." % count
-	save_progress()
+	TradeSystem.order_medicine(self, kind)
 
 func care_line(kind: int,index: int) -> String:
-	var record := bird_record(kind,index)
-	var has_food: bool=bool(record.get("fed",false)) if kind>=3 else [index<fed,index<fed_chicks,index<fed_roosters][kind]
-	var has_water: bool=sheep_watered if kind==SHEEP_KIND else (cow_watered if kind==COW_KIND else (pig_watered if kind==3 else [index<drunk_hens,index<drunk_chicks,index<drunk_roosters][kind]))
-	return "Fed: %s | Water: %s | Pet: %s | %s" % ["Yes" if has_food else "No","Yes" if has_water else "No","Yes" if bool(record.petted) else "No",health_status(record)]+(" | Milk: %d" % int(record.milk_ready) if kind==COW_KIND and LivestockRules.adult("cow",record) and not bool(record.male) else "")+(" | Wool: %d/3" % int(record.wool_days) if kind==SHEEP_KIND and LivestockRules.adult("sheep",record) else "")
+	return AnimalSystem.care_line(self, kind, index)
 
 func sick_count(pigs_only: bool=false) -> int:
-	var total := 0
-	for kind in range(6):
-		if kind>=COW_KIND or pigs_only!=(kind==3): continue
-		for record in animal_records(kind):
-			if animal_is_sick(record): total+=1
-	return total
+	return AnimalSystem.sick_count(self, pigs_only)
 
 func buy_daily_care() -> void:
-	if daily_care_unlocked or gold<DAILY_CARE_PRICE: return
-	gold-=DAILY_CARE_PRICE
-	daily_care_unlocked=true
-	notice="Daily Care unlocked on your HUD."
-	save_progress()
+	AnimalSystem.buy_daily_care(self)
 
 func daily_bird_update(record: Dictionary,cared: bool) -> void:
-	LivestockRules.daily_care(record,cared)
+	AnimalSystem.daily_bird_update(self, record, cared)
 
 func egg_quality(value: int,roll: float) -> int:
-	if value>=10: return 3 if roll<.33 else 2
-	if value>=7: return 2
-	if value>=4: return 1
-	return 0
+	return AnimalSystem.egg_quality(self, value, roll)
 
 func egg_value(counts: Array[int]) -> int:
-	var result := 0
-	for i in range(4): result+=counts[i]*int(EGG_PRICES[i])
-	return result
+	return AnimalSystem.egg_value(self, counts)
 
 func visible_egg_quality(index: int) -> int:
-	if index<nest_records.size(): return int(nest_records[index].quality)
-	var i := index-nest_records.size()
-	return incubation_quality[i] if i>=0 and i<incubation_quality.size() else 0
+	return AnimalSystem.visible_egg_quality(self, index)
 
 func coop_capacity() -> int:
-	return int(COOP_CAPACITIES[coop_level-1]) if coop_built else 0
+	return AnimalSystem.coop_capacity(self)
 
 func incubation_capacity() -> int:
-	return int(INCUBATION_CAPACITIES[coop_level-1]) if coop_built else 0
+	return AnimalSystem.incubation_capacity(self)
 
 func feeder_capacity() -> int:
-	return coop_capacity() if feeder_level==1 else int(FEEDER_CAPACITIES[feeder_level-1])
+	return AnimalSystem.feeder_capacity(self)
 
 func refill_amount() -> int:
-	var space := maxi(0,feeder_capacity()-stored_feed)
-	if feeder_level==1:
-		space=mini(space,maxi(0,flock_size()-total_fed()-stored_feed))
-	return mini(feed,space)
+	return AnimalSystem.refill_amount(self)
 
 func refill_feeder() -> void:
-	var amount := refill_amount()
-	if amount<=0:
-		notice="No feed needed or no feed in bag."
-		return
-	feed-=amount
-	stored_feed+=amount
-	feeding_requested=total_fed()<flock_size()
-	notice="Added %d portions to the feeder." % amount
+	AnimalSystem.refill_feeder(self)
 
 func upgrade_feeder() -> void:
-	begin_build(7)
+	ConstructionSystem.upgrade_feeder(self)
 
 func upgrade_coop() -> void:
-	begin_build(5)
+	ConstructionSystem.upgrade_coop(self)
 
 func flock_size() -> int:
-	return hens+rooster_count+chick_ages.size()
+	return AnimalSystem.flock_size(self)
 
 func pending_birds() -> int:
-	return ordered_hens+ordered_chicks+ordered_male_chicks+ordered_roosters
+	return AnimalSystem.pending_birds(self)
 
 func reserved_places() -> int:
-	return flock_size()+incubating.size()+pending_birds()
+	return AnimalSystem.reserved_places(self)
 
 func total_fed() -> int:
-	return fed+fed_chicks+fed_roosters
+	return AnimalSystem.total_fed(self)
 
 func total_drunk() -> int:
-	return drunk_hens+drunk_chicks+drunk_roosters
+	return AnimalSystem.total_drunk(self)
 
 func care_busy() -> bool:
-	return feeding_requested or (is_instance_valid(scene_3d) and scene_3d.care_kind>=0)
+	return AnimalSystem.care_busy(self)
 
 # kind: 0 hen, 1 chick, 2 rooster; task: 0 eat, 1 drink.
 func next_care_visit() -> Vector3i:
-	if merchant_pending: return Vector3i(-1,-1,-1)
-	if feeding_requested:
-		if stored_feed>0:
-			if fed<hens:
-				return Vector3i(0,fed,0)
-			if fed_chicks<chick_ages.size():
-				return Vector3i(1,fed_chicks,0)
-			if fed_roosters<rooster_count:
-				return Vector3i(2,fed_roosters,0)
-		feeding_requested=false
-	return Vector3i(-1,-1,-1)
+	return AnimalSystem.next_care_visit(self)
 
 func finish_care_visit(kind: int,index: int,task: int) -> void:
-	if merchant_pending: return
-	if task==0:
-		if stored_feed<=0:
-			feeding_requested=false
-			return
-		match kind:
-			0:
-				if index!=fed or index>=hens: return
-				fed+=1
-			1:
-				if index!=fed_chicks or index>=chick_ages.size(): return
-				fed_chicks+=1
-			2:
-				if index!=fed_roosters or index>=rooster_count: return
-				fed_roosters+=1
-		stored_feed-=1
-		if stored_feed<=0 or total_fed()>=flock_size():
-			feeding_requested=false
-		notice="Fed %d/%d birds today." % [total_fed(),flock_size()]
+	AnimalSystem.finish_care_visit(self, kind, index, task)
 
 func settle_pending_care() -> void:
-	# Resolve only care already requested, without waiting for visual visits.
-	# next_care_visit starts at the first unserved bird, so completed visits
-	# (including a bird currently walking away) cannot consume twice.
-	if is_instance_valid(scene_3d):
-		var visitor: Node3D=scene_3d.care_bird()
-		if is_instance_valid(visitor):
-			visitor.rotation.x=0
-		scene_3d.clear_care_visit()
-	for i in range(flock_size()+1):
-		var visit := next_care_visit()
-		if visit.x<0:
-			break
-		finish_care_visit(visit.x,visit.y,visit.z)
-	feeding_requested=false
+	AnimalSystem.settle_pending_care(self)
 
 func hen_index_by_id(parent_id: int) -> int:
-	for i in range(hen_data.size()):
-		if int(hen_data[i].id)==parent_id: return i
-	return -1
+	return AnimalSystem.hen_index_by_id(self, parent_id)
 
 func hen_brooding_slot(index: int) -> int:
-	if index<0 or index>=hen_data.size(): return -1
-	return incubating_hen_ids.find(int(hen_data[index].id))
+	return AnimalSystem.hen_brooding_slot(self, index)
 
 func egg_parent_index(egg: Dictionary) -> int:
-	if egg.has("hen_id"):
-		var index := hen_index_by_id(int(egg.hen_id))
-		if index>=0 and hen_brooding_slot(index)<0 and not animal_is_sick(hen_data[index]) and not bool(hen_data[index].get("for_sale",false)): return index
-		return -1
-	# Legacy eggs had no mother ID.
-	for i in range(hens):
-		if hen_brooding_slot(i)<0 and not animal_is_sick(hen_data[i]) and not bool(hen_data[i].get("for_sale",false)): return i
-	return -1
+	return AnimalSystem.egg_parent_index(self, egg)
 
 func incubatable_egg_index() -> int:
-	if reserved_places()>=coop_capacity() or incubating.size()>=incubation_capacity(): return -1
-	var selected := -1
-	for i in range(nest_records.size()):
-		if bool(nest_records[i].fertile) and egg_parent_index(nest_records[i])>=0:
-			if selected<0 or int(nest_records[i].quality)<int(nest_records[selected].quality): selected=i
-	return selected
+	return AnimalSystem.incubatable_egg_index(self)
 
 func start_incubation() -> void:
-	var selected := incubatable_egg_index()
-	if selected<0:
-		notice="No eligible fertile egg, mother, nest or coop space."
-		return
-	var parent := egg_parent_index(nest_records[selected])
-	incubating_hen_ids.append(int(hen_data[parent].id))
-	incubation_quality.append(int(nest_records[selected].quality))
-	nest_records.remove_at(selected)
-	fertile_eggs-=1
-	nest_eggs-=1
-	incubating.append(3)
-	incubating_male.append(randf()<.5)
-	notice="%s is brooding for 3 fed days." % hen_data[parent].name
-	save_progress()
+	AnimalSystem.start_incubation(self)
 
 func nest_storage_capacity() -> int:
-	return coop_capacity()*3
+	return AnimalSystem.nest_storage_capacity(self)
 
 func hen_can_lay(index: int) -> bool:
-	# No egg is destroyed, even when migrating an older overfull nest.
-	if nest_eggs>=nest_storage_capacity(): return false
-	if feeding_requested and stored_feed>0 and fed_roosters<rooster_count and not has_available_rooster(): return false
-	return index>=0 and index<hens and index<fed and index<drunk_hens and hen_brooding_slot(index)<0 and not animal_is_sick(hen_data[index]) and int(hen_data[index].get("laid_day",0))!=day
+	return AnimalSystem.hen_can_lay(self, index)
 
 func has_available_rooster() -> bool:
-	for i in range(rooster_data.size()):
-		var rooster: Dictionary=rooster_data[i]
-		if i<fed_roosters and i<drunk_roosters and not bool(rooster.get("for_sale",false)) and not animal_is_sick(rooster): return true
-	return false
-
+	return AnimalSystem.has_available_rooster(self)
 
 func lay_hen_egg(index: int) -> bool:
-	if not hen_can_lay(index): return false
-	var record: Dictionary=hen_data[index]
-	var quality := egg_quality(int(record.trust),randf())
-	var fertile := not fertile_laid_today and not bool(record.get("for_sale",false)) and has_available_rooster()
-	nest_records.append({"quality":quality,"fertile":fertile,"hen_id":int(record.id)})
-	nest_eggs+=1
-	record.lifetime_eggs=int(record.lifetime_eggs)+1
-	record.laid_day=day
-	if fertile:
-		fertile_eggs+=1
-		fertile_laid_today=true
-	return true
+	return AnimalSystem.lay_hen_egg(self, index)
 
 func day_phase() -> String:
 	if day_elapsed>=NIGHT_AT: return "Night"
@@ -2348,18 +1479,7 @@ func day_phase() -> String:
 	return "Daylight"
 
 func regrow_weeds() -> void:
-	if not progression: return
-	for i in range(plots.size()):
-		var bed: Dictionary=plots[i]
-		if int(bed.age)>=0 or int(bed.get("debris",0))!=0:
-			bed.vacant_days=0
-			continue
-		bed.vacant_days=mini(WEED_DELAY,int(bed.get("vacant_days",0))+1)
-		if int(bed.vacant_days)>=WEED_DELAY and posmod(day+i*7,WEED_INTERVAL)==0:
-			bed.debris=1
-			bed.hardness=1
-			bed.prepared=false
-			bed.vacant_days=0
+	CropSystem.regrow_weeds(self)
 
 func next_day() -> void:
 	if merchant_pending:
@@ -2463,401 +1583,111 @@ func next_day() -> void:
 
 
 func settle_merchant_arrival() -> void:
-	if not merchant_pending or merchant_day!=day or day_elapsed<MERCHANT_ARRIVAL: return
-	# Lock the transaction before mutating stock; it cannot settle twice.
-	merchant_pending=false
-	settle_animal_sales()
-	# Index-based list buttons must be rebuilt before another touch is accepted.
-	menu_buttons.clear()
-	if menu_animal_id>=0 and bird_kind()>=0 and bird_index()<0:
-		menu=-1
-		menu_animal_id=-1
-	if not rename_bird.is_empty():
-		var still_present := false
-		for kind in range(6):
-			for record in animal_records(kind):
-				if int(record.id)==int(rename_bird.id): still_present=true
-		if not still_present:
-			rename_bird={}
-			rename_dialog.hide()
-	deliver_pigs()
-	deliver_cows()
-	deliver_sheep()
-	delivered_sheep_medicine+=ordered_sheep_medicine
-	ordered_sheep_medicine=0
-	delivered_cow_medicine+=ordered_cow_medicine
-	ordered_cow_medicine=0
-	delivered_wheat_seeds+=ordered_wheat_seeds
-	ordered_wheat_seeds=0
-	delivered_seeds+=ordered_seeds
-	delivered_feed+=ordered_feed
-	delivered_pig_medicine+=ordered_pig_medicine
-	delivered_poultry_medicine+=ordered_poultry_medicine
-	ordered_pig_medicine=0
-	ordered_poultry_medicine=0
-	delivered_carrots+=ordered_carrots
-	delivered_wheat+=ordered_wheat
-	ordered_carrots=0
-	ordered_wheat=0
-	ordered_seeds=0
-	ordered_feed=0
-	cash_due+=shipment_value()
-	shipping_flour=0
-	shipping_milk=0
-	shipping_wool=0
-	shipping_truffles=0
-	shipping_wheat=0
-	egg_shipping.fill(0)
-	shipping_carrots=0
-	shipping_eggs=0
-	var arrivals := pending_birds()
-	for i in range(ordered_hens):
-		hens+=1
-		hen_data.append(new_bird("Hen",6))
-	for i in range(ordered_chicks+ordered_male_chicks):
-		chick_ages.append(0)
-		chick_male.append(i>=ordered_chicks)
-		chick_data.append(new_bird("Chick",0))
-	for i in range(ordered_roosters):
-		rooster_data.append(new_bird("Rooster",6))
-	rooster_count+=ordered_roosters
-	ordered_hens=0
-	ordered_chicks=0
-	ordered_male_chicks=0
-	ordered_roosters=0
-	if arrivals>0:
-		notice="%d new birds arrived at the coop!" % arrivals
-	if watered:
-		drunk_hens=hens
-		drunk_chicks=chick_ages.size()
-		drunk_roosters=rooster_count
-	feeding_requested=stored_feed>0 and total_fed()<flock_size()
-	notice="Merchant arrived! Deliveries and earnings ready."
-	save_progress()
+	TradeSystem.settle_merchant_arrival(self)
 
 func order_bird(kind: int,male: bool=false) -> void:
-	if merchant_pending: return
-	var price: int=[24,9,20][kind]
-	if gold<price or reserved_places()>=coop_capacity():
-		notice="Not enough gold or coop space."
-		return
-	gold-=price
-	match kind:
-		0: ordered_hens+=1
-		1:
-			if male: ordered_male_chicks+=1
-			else: ordered_chicks+=1
-		2: ordered_roosters+=1
-	notice="Bird ordered. Arrives tomorrow."
-	save_progress()
+	TradeSystem.order_bird(self, kind, male)
 
 func sale_count() -> int:
-	match menu:
-		SELL_HENS: return hens
-		SELL_CHICKS: return chick_ages.size()
-		SELL_ROOSTERS: return rooster_count
-	return 0
+	return TradeSystem.sale_count(self)
 
 func sell_bird(index: int) -> void:
-	if index<0 or index>=sale_count(): return
-	toggle_animal_sale(0 if menu==SELL_HENS else (1 if menu==SELL_CHICKS else 2),index)
+	TradeSystem.sell_bird(self, index)
 
 func order_produce(kind: int) -> void:
-	if merchant_pending: return
-	var price := CARROT_BUY_PRICE if kind==0 else WHEAT_BUY_PRICE
-	var count := mini(quantity,gold/price)
-	if count<=0: return
-	gold-=count*price
-	if kind==0: ordered_carrots+=count
-	else: ordered_wheat+=count
-	notice="Ordered %d produce. Arrives tomorrow." % count
-	save_progress()
+	TradeSystem.order_produce(self, kind)
 
 func pending_order_counts() -> Array[int]:
-	return [ordered_seeds,ordered_wheat_seeds,ordered_feed,ordered_hens,ordered_chicks,ordered_roosters,ordered_pigs,ordered_male_chicks,ordered_male_piglets,ordered_sows,ordered_boars,ordered_pig_medicine,ordered_poultry_medicine,ordered_carrots,ordered_wheat,ordered_female_calves,ordered_male_calves,ordered_cows,ordered_bulls,ordered_cow_medicine,ordered_female_lambs,ordered_male_lambs,ordered_ewes,ordered_rams,ordered_sheep_medicine]
+	return TradeSystem.pending_order_counts(self)
 
 func pending_order_value() -> int:
-	var counts := pending_order_counts()
-	var total := 0
-	for i in range(counts.size()): total+=counts[i]*int(ORDER_PRICES[i])
-	return total
+	return TradeSystem.pending_order_value(self)
 
 func cancel_order(kind: int,amount: int) -> void:
-	if merchant_pending: return
-	var counts := pending_order_counts()
-	if kind<0 or kind>=counts.size(): return
-	var count := mini(maxi(0,amount),counts[kind])
-	if count==0: return
-	match kind:
-		0: ordered_seeds-=count
-		1: ordered_wheat_seeds-=count
-		2: ordered_feed-=count
-		3: ordered_hens-=count
-		4: ordered_chicks-=count
-		5: ordered_roosters-=count
-		6: ordered_pigs-=count
-		7: ordered_male_chicks-=count
-		8: ordered_male_piglets-=count
-		9: ordered_sows-=count
-		10: ordered_boars-=count
-		11: ordered_pig_medicine-=count
-		12: ordered_poultry_medicine-=count
-		13: ordered_carrots-=count
-		14: ordered_wheat-=count
-		15: ordered_female_calves-=count
-		16: ordered_male_calves-=count
-		17: ordered_cows-=count
-		18: ordered_bulls-=count
-		19: ordered_cow_medicine-=count
-		20: ordered_female_lambs-=count
-		21: ordered_male_lambs-=count
-		22: ordered_ewes-=count
-		23: ordered_rams-=count
-		24: ordered_sheep_medicine-=count
-	var refund := count*int(ORDER_PRICES[kind])
-	gold+=refund
-	notice="Cancelled %d | Refunded %d gold." % [count,refund]
-	save_progress()
+	TradeSystem.cancel_order(self, kind, amount)
 
 func shipment_value() -> int:
-	return shipping_carrots*5+shipping_wheat*WHEAT_PRICE+egg_value(egg_shipping)+shipping_truffles*TRUFFLE_PRICE+shipping_flour*FLOUR_PRICE+shipping_milk*20+shipping_wool*30
+	return TradeSystem.shipment_value(self)
 
 func withdraw_shipment(kind: int,amount: int) -> void:
-	if merchant_pending: return
-	var count := maxi(0,amount)
-	match kind:
-		0:
-			count=mini(count,mini(shipping_carrots,bag_room("carrots")))
-			shipping_carrots-=count
-			carrots+=count
-		1:
-			count=mini(count,mini(shipping_wheat,bag_room("wheat")))
-			shipping_wheat-=count
-			wheat+=count
-		2:
-			count=mini(count,mini(shipping_truffles,bag_room("truffles")))
-			shipping_truffles-=count
-			truffles+=count
-		9:
-			count=mini(count,mini(shipping_wool,bag_room("wool")))
-			shipping_wool-=count
-			wool+=count
-		8:
-			count=mini(count,mini(shipping_milk,bag_room("milk")))
-			shipping_milk-=count
-			milk+=count
-		7:
-			count=mini(count,mini(shipping_flour,bag_room("flour")))
-			shipping_flour-=count
-			flour+=count
-		3,4,5,6:
-			var quality := kind-3
-			count=mini(count,mini(egg_shipping[quality],bag_room("egg_%d" % quality)))
-			egg_shipping[quality]-=count
-			egg_stock[quality]+=count
-			shipping_eggs-=count
-			eggs+=count
-		_: return
-	notice="Returned %d products to your bag." % count
-	save_progress()
+	TradeSystem.withdraw_shipment(self, kind, amount)
 
 func build_quote(kind: int) -> Vector2i:
-	match kind:
-		1: return Vector2i(60,2) if not coop_built else Vector2i.ZERO
-		2: return Vector2i(100,2) if not pen_built else Vector2i.ZERO
-		3: return Vector2i(45,1) if not mill_built else Vector2i.ZERO
-		4: return Vector2i(HOUSE_PRICES[house_level-1],HOUSE_DAYS[house_level-1]) if house_level<4 else Vector2i.ZERO
-		5: return Vector2i(COOP_PRICES[coop_level-1],coop_level+1) if coop_built and coop_level<4 else Vector2i.ZERO
-		6: return Vector2i(PIG_PEN_PRICES[pig_pen_level-1],pig_pen_level+1) if pen_built and pig_pen_level<4 else Vector2i.ZERO
-		7: return Vector2i(FEEDER_PRICES[feeder_level-1],1) if coop_built and feeder_level<3 else Vector2i.ZERO
-		8: return Vector2i(PIG_FEED_PRICES[pig_feeder_level-1],1) if pen_built and pig_feeder_level<3 else Vector2i.ZERO
-		9: return Vector2i(90,2) if not cellar_built else Vector2i.ZERO
-		10: return Vector2i(int(LivestockRules.SPECIES.cow.build_prices[cow_level]),int(LivestockRules.SPECIES.cow.build_days[cow_level])) if cow_level<3 else Vector2i.ZERO
-		11: return Vector2i(COW_FEED_PRICES[cow_feeder_level-1],1) if cow_level>0 and cow_feeder_level<3 else Vector2i.ZERO
-		12: return Vector2i(int(LivestockRules.SPECIES.sheep.build_prices[sheep_level]),int(LivestockRules.SPECIES.sheep.build_days[sheep_level])) if sheep_level<3 else Vector2i.ZERO
-		13: return Vector2i(SHEEP_FEED_PRICES[sheep_feeder_level-1],1) if sheep_level>0 and sheep_feeder_level<3 else Vector2i.ZERO
-	return Vector2i.ZERO
+	return ConstructionSystem.build_quote(self, kind)
 
 func construction_site(kind: int) -> int:
-	match kind:
-		1,5,7: return 1
-		2,6,8: return 2
-		10,11: return 10
-		12,13: return 12
-	return kind
+	return ConstructionSystem.construction_site(self, kind)
 
 func can_begin_build(kind: int) -> bool:
-	var quote := build_quote(kind)
-	if quote.x<=0 or gold<quote.x or construction_jobs.size()>=MAX_BUILDS: return false
-	for job in construction_jobs:
-		if construction_site(int(job.kind))==construction_site(kind): return false
-	return true
+	return ConstructionSystem.can_begin_build(self, kind)
 
 func sync_construction_summary() -> void:
-	construction_kind=0 if construction_jobs.is_empty() else int(construction_jobs[0].kind)
-	construction_days=0 if construction_jobs.is_empty() else int(construction_jobs[0].remaining)
+	ConstructionSystem.sync_construction_summary(self)
 
 func build_status(job: Dictionary) -> String:
-	return "Starts tomorrow | %d work days" % int(job.remaining) if day<int(job.start_day) else "Under construction | %d work days left" % int(job.remaining)
+	return ConstructionSystem.build_status(self, job)
 
 func begin_build(kind: int) -> void:
-	if not can_begin_build(kind):
-		notice="Unavailable, insufficient gold, site occupied, or both crews busy."
-		return
-	var quote := build_quote(kind)
-	gold-=quote.x
-	construction_jobs.append({"kind":kind,"remaining":quote.y,"start_day":day+1})
-	sync_construction_summary()
-	notice="%s: work starts tomorrow, %d full days." % [BUILD_NAMES[kind],quote.y]
-	save_progress()
+	ConstructionSystem.begin_build(self, kind)
 
 func complete_build(kind: int) -> void:
-	match kind:
-		1: coop_built=true
-		2: pen_built=true
-		3: mill_built=true
-		4: house_level+=1
-		5: coop_level+=1
-		6: pig_pen_level+=1
-		7: feeder_level+=1
-		8: pig_feeder_level+=1
-		9: cellar_built=true
-		10: cow_level+=1
-		11: cow_feeder_level+=1
-		12: sheep_level+=1
-		13: sheep_feeder_level+=1
+	ConstructionSystem.complete_build(self, kind)
 
 func advance_construction() -> bool:
-	var completed := false
-	for i in range(construction_jobs.size()-1,-1,-1):
-		var job: Dictionary=construction_jobs[i]
-		if day<=int(job.start_day): continue
-		job.remaining=int(job.remaining)-1
-		if int(job.remaining)>0: continue
-		complete_build(int(job.kind))
-		construction_jobs.remove_at(i)
-		completed=true
-	sync_construction_summary()
-	return completed
+	return ConstructionSystem.advance_construction(self)
 
 func upgrade_tool(index: int) -> void:
-	if index<0 or index>=TOOL_KEYS.size(): return
-	var key: String=TOOL_KEYS[index]
-	var tier := int(get(key))
-	if tier>=3: return
-	var price: int=TOOL_PRICES[index][tier-1]
-	if gold<price:
-		notice="Not enough gold."
-		return
-	gold-=price
-	set(key,tier+1)
-	notice="%s upgraded to tier %d." % [TOOL_NAMES[index],tier+1]
-	save_progress()
+	CropSystem.upgrade_tool(self, index)
 
 # Inventory counts are aggregated by item/egg grade. Each stack holds STACK_SIZE.
 # Old saves may be over capacity; nothing is deleted. Remove items or upgrade.
 func bag_count(key: String) -> int:
-	if key.begins_with("egg_"):
-		return egg_stock[int(key.get_slice("_",1))]
-	return int(get(key))
+	return InventorySystem.bag_count(self, key)
 
 func bag_keys() -> Array[String]:
-	return ["seeds","wheat_seeds","carrots","wheat","feed","manure","truffles","egg_0","egg_1","egg_2","egg_3","wood","stone","fiber","pig_medicine","poultry_medicine","flour","milk","cow_medicine","wool","sheep_medicine"]
+	return InventorySystem.bag_keys(self)
 
 func stack_slots(count: int) -> int:
-	return ceili(float(maxi(0,count))/float(STACK_SIZE))
+	return InventorySystem.stack_slots(self, count)
 
 func bag_used() -> int:
-	var total := 0
-	for key in bag_keys(): total+=stack_slots(bag_count(key))
-	return total
+	return InventorySystem.bag_used(self)
 
 func bag_capacity() -> int:
-	return BAG_CAPS[bag_level-1]
+	return InventorySystem.bag_capacity(self)
 
 func bag_room(key: String) -> int:
-	var count := bag_count(key)
-	return maxi(0,(bag_capacity()-bag_used()+stack_slots(count))*STACK_SIZE-count)
+	return InventorySystem.bag_room(self, key)
 
 func upgrade_bag() -> void:
-	if bag_level>=4 or gold<BAG_PRICES[bag_level-1]: return
-	gold-=BAG_PRICES[bag_level-1]
-	bag_level+=1
-	notice="Backpack upgraded to %d slots." % bag_capacity()
-	save_progress()
+	InventorySystem.upgrade_bag(self)
 
 func delivery_item_count() -> int:
-	return delivered_seeds+delivered_wheat_seeds+delivered_feed+delivered_pig_medicine+delivered_poultry_medicine+delivered_carrots+delivered_wheat+delivered_cow_medicine+delivered_sheep_medicine
+	return TradeSystem.delivery_item_count(self)
 
 func collect_delivery() -> void:
-	var moved := 0
-	for pair in [["seeds","delivered_seeds"],["wheat_seeds","delivered_wheat_seeds"],["feed","delivered_feed"],["pig_medicine","delivered_pig_medicine"],["poultry_medicine","delivered_poultry_medicine"],["carrots","delivered_carrots"],["wheat","delivered_wheat"],["cow_medicine","delivered_cow_medicine"],["sheep_medicine","delivered_sheep_medicine"]]:
-		var key: String=pair[0]
-		var source: String=pair[1]
-		var count := mini(int(get(source)),bag_room(key))
-		set(key,int(get(key))+count)
-		set(source,int(get(source))-count)
-		moved+=count
-	notice="Collected %d items. Remaining supplies stay here." % moved if delivery_item_count()>0 else "Deliveries collected."
-	save_progress()
+	TradeSystem.collect_delivery(self)
 
 func return_feed(amount: int) -> void:
-	var count := mini(amount,bag_room("feed"))
-	feed+=count
-	# Unused basic feeder rations are never lost if the backpack filled meanwhile.
-	delivered_feed+=amount-count
+	InventorySystem.return_feed(self, amount)
 
 func collect_eggs() -> void:
-	var remaining: Array[Dictionary]=[]
-	var moved := 0
-	for record in nest_records:
-		var quality := int(record.quality)
-		if bag_room("egg_%d" % quality)>0:
-			egg_stock[quality]+=1
-			eggs+=1
-			moved+=1
-		else: remaining.append(record)
-	nest_records.assign(remaining)
-	nest_eggs=nest_records.size()
-	fertile_eggs=0
-	for record in nest_records:
-		if bool(record.fertile): fertile_eggs+=1
-	notice="Collected %d eggs. Remaining eggs stay in nest." % moved if nest_eggs>0 else "Eggs collected."
-	save_progress()
+	InventorySystem.collect_eggs(self)
 
 func cellar_total() -> int:
-	return cellar_carrots+cellar_wheat
+	return InventorySystem.cellar_total(self)
 
 func cellar_move(index: int,deposit: bool) -> void:
-	if not cellar_built or index<0 or index>1: return
-	var key: String=["carrots","wheat"][index]
-	var stored := "cellar_"+key
-	var count := mini(quantity,mini(int(get(key)),CELLAR_CAP-cellar_total())) if deposit else mini(quantity,mini(int(get(stored)),bag_room(key)))
-	if count<=0:
-		notice="No room or no items to move."
-		return
-	set(key,int(get(key))+(-count if deposit else count))
-	set(stored,int(get(stored))+(count if deposit else -count))
-	notice="Stored %d safely." % count if deposit else "Returned %d to backpack." % count
-	save_progress()
+	InventorySystem.cellar_move(self, index, deposit)
 
 func pantry_total() -> int:
-	return pantry_carrots+pantry_wheat+pantry_feed+pantry_seeds
+	return InventorySystem.pantry_total(self)
 
 func pantry_move(index: int,deposit: bool) -> void:
-	if house_level<2 or index<0 or index>3: return
-	var key: String=["carrots","wheat","feed","seeds"][index]
-	var stored := "pantry_"+key
-	var n := mini(quantity,mini(int(get(key)),PANTRY_CAPS[house_level-1]-pantry_total())) if deposit else mini(quantity,mini(int(get(stored)),bag_room(key)))
-	if n<=0:
-		notice="No room or no items to move."
-		return
-	set(key,int(get(key))+(-n if deposit else n))
-	set(stored,int(get(stored))+(n if deposit else -n))
-	save_progress()
+	InventorySystem.pantry_move(self, index, deposit)
 
 func sale_amount(stock: int) -> int:
-	return stock if quantity_all and menu in [SHIP_ADD_MENU,SHIP_EGGS_MENU] else mini(stock,quantity)
+	return TradeSystem.sale_amount(self, stock)
 
 func menu_action(action: int) -> void:
 	if menu==DAILY_CARE_MENU and action not in [-1,-4,-5]: return
@@ -4243,147 +3073,58 @@ func _draw() -> void:
 
 # Cattle use shared livestock rules and the same gold, feed, manure, care and merchant systems.
 func cow_capacity() -> int:
-	return 0 if cow_level==0 else int(LivestockRules.SPECIES.cow.capacity[cow_level-1])
+	return AnimalSystem.cow_capacity(self)
 
 func cow_pending() -> int:
-	return ordered_female_calves+ordered_male_calves+ordered_cows+ordered_bulls
+	return AnimalSystem.cow_pending(self)
 
 func cow_reserved_places() -> int:
-	return LivestockRules.reserved_places(cow_data,cow_pending())
+	return AnimalSystem.cow_reserved_places(self)
 
 func cow_sick_count() -> int:
-	var total := 0
-	for cow in cow_data:
-		if animal_is_sick(cow): total+=1
-	return total
+	return AnimalSystem.cow_sick_count(self)
 
 func cow_type(cow: Dictionary) -> String:
-	return ("Bull" if bool(cow.male) else "Cow") if LivestockRules.adult("cow",cow) else "Calf"
+	return AnimalSystem.cow_type(self, cow)
 
 func new_cow(male: bool,adult: bool) -> Dictionary:
-	var record := new_bird("Bull" if male and adult else ("Cow" if adult else "Calf"),8 if adult else 0)
-	record.merge({"male":male,"growth":8 if adult else 0,"fed":false,"pregnancy":0,"litter":0,"recovery":0,"milk_ready":0,"feed_credit":0},true)
-	return record
+	return AnimalSystem.new_cow(self, male, adult)
 
 func can_order_cow(kind: int) -> bool:
-	return kind>=0 and kind<4 and not merchant_pending and cow_reserved_places()<cow_capacity() and gold>=int(ORDER_PRICES[15+kind])
+	return TradeSystem.can_order_cow(self, kind)
 
 func order_cow(kind: int) -> void:
-	if not can_order_cow(kind):
-		notice="Build a cowshed, reserve space and check gold."
-		return
-	gold-=int(ORDER_PRICES[15+kind])
-	var key: String=["ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls"][kind]
-	set(key,int(get(key))+1)
-	notice="Cattle ordered. Arrives tomorrow."
-	save_progress()
+	TradeSystem.order_cow(self, kind)
 
 func deliver_cows() -> void:
-	for kind in range(4):
-		var key: String=["ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls"][kind]
-		for i in range(int(get(key))): cow_data.append(new_cow(kind%2==1,kind>=2))
-		set(key,0)
-	feed_cows_from_reserve()
+	AnimalSystem.deliver_cows(self)
 
 func cow_hungry_portions() -> int:
-	var total := 0
-	for cow in cow_data:
-		if not bool(cow.fed): total+=LivestockRules.ration("cow",cow)
-	return total
+	return AnimalSystem.cow_hungry_portions(self)
 
 func cow_feeder_capacity() -> int:
-	return cow_capacity()*4 if cow_feeder_level==1 else int(COW_FEED_CAPS[cow_feeder_level-1])
+	return AnimalSystem.cow_feeder_capacity(self)
 
 func cow_refill_amount() -> int:
-	var room := maxi(0,cow_feeder_capacity()-cow_feed_reserve)
-	if cow_feeder_level==1: room=mini(room,maxi(0,cow_hungry_portions()-cow_feed_reserve))
-	return mini(room,feed)
+	return AnimalSystem.cow_refill_amount(self)
 
 func feed_cows_from_reserve() -> void:
-	if merchant_pending: return
-	for cow in cow_data:
-		if bool(cow.fed): continue
-		var ration := LivestockRules.ration("cow",cow)
-		if cow_feed_reserve<ration: continue
-		cow_feed_reserve-=ration
-		cow.fed=true
-		cow.feed_credit=0
+	AnimalSystem.feed_cows_from_reserve(self)
 
 func cow_refill() -> void:
-	var count := cow_refill_amount()
-	feed-=count
-	cow_feed_reserve+=count
-	feed_cows_from_reserve()
-	notice="Added %d feed portions." % count
+	AnimalSystem.cow_refill(self)
 
 func cow_breed_ready(index: int) -> bool:
-	return not merchant_pending and LivestockRules.breeding_pair_ready("cow",cow_data,index,cow_watered,cow_capacity()-cow_reserved_places(),1)
-
+	return AnimalSystem.cow_breed_ready(self, index)
 
 func breed_cow(index: int) -> void:
-	if not cow_breed_ready(index):
-		notice="Need healthy, fed and watered adult cow and bull, recovery and a free place."
-		return
-	var cow: Dictionary=cow_data[index]
-	cow.pregnancy=10
-	cow.litter=1
-	cow.fed=false
-	cow.feed_credit=2
-	feed_cows_from_reserve()
-	notice="%s is expecting a calf." % cow.name
-	save_progress()
+	AnimalSystem.breed_cow(self, index)
 
 func update_cows_at_dawn() -> void:
-	cow_news=""
-	feed_cows_from_reserve()
-	if cow_feeder_level==1:
-		return_feed(cow_feed_reserve)
-		cow_feed_reserve=0
-	var babies: Array[Dictionary]=[]
-	for cow in cow_data:
-		var cared := LivestockRules.cared_today(bool(cow.fed),cow_watered)
-		var was_sick := animal_is_sick(cow)
-		cow.milk_ready=0
-		if LivestockRules.production_allowed("cow",cow,cow_watered):
-			cow_manure_ready+=2
-			if not bool(cow.male): cow.milk_ready=LivestockRules.yield_for_trust(int(cow.trust))
-		var grown := LivestockRules.adult("cow",cow)
-		daily_bird_update(cow,cared)
-		cow.growth=LivestockRules.growth_after_day("cow",cow,cared)
-		if not grown and LivestockRules.adult("cow",cow):
-			if not bool(cow.custom_name): cow.name="%s %d" % [cow_type(cow),int(cow.id)]
-			cow_news="%s grew up!" % cow.name
-		advance_health(cow,int(cow.pregnancy)>0)
-		if animal_is_sick(cow): cow.milk_ready=0
-		elif was_sick: cow_news="%s recovered." % cow.name
-		if int(cow.recovery)>0: cow.recovery=int(cow.recovery)-1
-		if int(cow.pregnancy)>0 and bool(cow.fed):
-			cow.pregnancy=int(cow.pregnancy)-1
-			if int(cow.pregnancy)==0:
-				babies.append(new_cow(randf()<.5,false))
-				cow.litter=0
-				cow.recovery=5
-				cow_news="A calf was born!"
-		cow.fed=false
-		cow.feed_credit=0
-	cow_data.append_array(babies)
-	cow_watered=false
+	AnimalSystem.update_cows_at_dawn(self)
 
 func collect_cow_milk(index: int) -> void:
-	if index<0 or index>=cow_data.size(): return
-	if not milk_pail:
-		notice="Buy a Milk Pail in Tools first."
-		return
-	var cow: Dictionary=cow_data[index]
-	if animal_is_sick(cow) or bool(cow.male) or not LivestockRules.adult("cow",cow): return
-	var count := mini(int(cow.milk_ready),bag_room("milk"))
-	if count<=0:
-		notice="No milk ready or backpack full."
-		return
-	milk+=count
-	cow.milk_ready=int(cow.milk_ready)-count
-	notice="Collected %d milk." % count
-	save_progress()
+	AnimalSystem.collect_cow_milk(self, index)
 
 func cow_menu_action(action: int) -> void:
 	if action in [1310,1311] and menu in [BUILD_MENU,COW_LEDGER]: begin_build(action-1300)
@@ -4415,143 +3156,58 @@ func cow_menu_action(action: int) -> void:
 
 # Sheep reuse the same mammal rules, with persistent fleece and possible twins.
 func sheep_capacity() -> int:
-	return 0 if sheep_level==0 else int(LivestockRules.SPECIES.sheep.capacity[sheep_level-1])
+	return AnimalSystem.sheep_capacity(self)
 
 func sheep_pending() -> int:
-	return ordered_female_lambs+ordered_male_lambs+ordered_ewes+ordered_rams
+	return AnimalSystem.sheep_pending(self)
 
 func sheep_reserved_places() -> int:
-	return LivestockRules.reserved_places(sheep_data,sheep_pending())
+	return AnimalSystem.sheep_reserved_places(self)
 
 func sheep_sick_count() -> int:
-	var total := 0
-	for sheep in sheep_data:
-		if animal_is_sick(sheep): total+=1
-	return total
+	return AnimalSystem.sheep_sick_count(self)
 
 func sheep_type(sheep: Dictionary) -> String:
-	return ("Ram" if bool(sheep.male) else "Ewe") if LivestockRules.adult("sheep",sheep) else "Lamb"
+	return AnimalSystem.sheep_type(self, sheep)
 
 func new_sheep(male: bool,adult: bool) -> Dictionary:
-	var record := new_bird("Ram" if male and adult else ("Ewe" if adult else "Lamb"),6 if adult else 0)
-	record.merge({"male":male,"growth":6 if adult else 0,"fed":false,"pregnancy":0,"litter":0,"recovery":0,"wool_days":3 if adult else 0,"feed_credit":0},true)
-	return record
+	return AnimalSystem.new_sheep(self, male, adult)
 
 func can_order_sheep(kind: int) -> bool:
-	return kind>=0 and kind<4 and not merchant_pending and sheep_reserved_places()<sheep_capacity() and gold>=int(ORDER_PRICES[20+kind])
+	return TradeSystem.can_order_sheep(self, kind)
 
 func order_sheep(kind: int) -> void:
-	if not can_order_sheep(kind):
-		notice="Build a sheep barn, reserve space and check gold."
-		return
-	gold-=int(ORDER_PRICES[20+kind])
-	var key: String=["ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams"][kind]
-	set(key,int(get(key))+1)
-	notice="Sheep ordered. Arrives tomorrow."
-	save_progress()
+	TradeSystem.order_sheep(self, kind)
 
 func deliver_sheep() -> void:
-	for kind in range(4):
-		var key: String=["ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams"][kind]
-		for i in range(int(get(key))): sheep_data.append(new_sheep(kind%2==1,kind>=2))
-		set(key,0)
-	feed_sheep_from_reserve()
+	AnimalSystem.deliver_sheep(self)
 
 func sheep_hungry_portions() -> int:
-	var total := 0
-	for sheep in sheep_data:
-		if not bool(sheep.fed): total+=LivestockRules.ration("sheep",sheep)
-	return total
+	return AnimalSystem.sheep_hungry_portions(self)
 
 func sheep_feeder_capacity() -> int:
-	return sheep_capacity()*2 if sheep_feeder_level==1 else int(SHEEP_FEED_CAPS[sheep_feeder_level-1])
+	return AnimalSystem.sheep_feeder_capacity(self)
 
 func sheep_refill_amount() -> int:
-	var room := maxi(0,sheep_feeder_capacity()-sheep_feed_reserve)
-	if sheep_feeder_level==1: room=mini(room,maxi(0,sheep_hungry_portions()-sheep_feed_reserve))
-	return mini(room,feed)
+	return AnimalSystem.sheep_refill_amount(self)
 
 func feed_sheep_from_reserve() -> void:
-	if merchant_pending: return
-	for sheep in sheep_data:
-		if bool(sheep.fed): continue
-		var ration := LivestockRules.ration("sheep",sheep)
-		if sheep_feed_reserve<ration: continue
-		sheep_feed_reserve-=ration
-		sheep.fed=true
-		sheep.feed_credit=0
+	AnimalSystem.feed_sheep_from_reserve(self)
 
 func sheep_refill() -> void:
-	var count := sheep_refill_amount()
-	feed-=count
-	sheep_feed_reserve+=count
-	feed_sheep_from_reserve()
-	notice="Added %d feed portions." % count
+	AnimalSystem.sheep_refill(self)
 
 func sheep_breed_ready(index: int) -> bool:
-	return not merchant_pending and LivestockRules.breeding_pair_ready("sheep",sheep_data,index,sheep_watered,sheep_capacity()-sheep_reserved_places(),1)
-
+	return AnimalSystem.sheep_breed_ready(self, index)
 
 func breed_sheep(index: int) -> void:
-	if not sheep_breed_ready(index):
-		notice="Need healthy, fed and watered adult sheep and ram, recovery and a free place."
-		return
-	var sheep: Dictionary=sheep_data[index]
-	sheep.pregnancy=8
-	sheep.litter=2 if sheep_capacity()-sheep_reserved_places()>=2 and randf()<.5 else 1
-	sheep.fed=false
-	sheep.feed_credit=1
-	feed_sheep_from_reserve()
-	notice="%s is expecting lambs." % sheep.name
-	save_progress()
+	AnimalSystem.breed_sheep(self, index)
 
 func update_sheep_at_dawn() -> void:
-	sheep_news=""
-	feed_sheep_from_reserve()
-	if sheep_feeder_level==1:
-		return_feed(sheep_feed_reserve)
-		sheep_feed_reserve=0
-	var babies: Array[Dictionary]=[]
-	for sheep in sheep_data:
-		var cared := LivestockRules.cared_today(bool(sheep.fed),sheep_watered)
-		if LivestockRules.production_allowed("sheep",sheep,sheep_watered):
-			sheep_manure_ready+=1
-			sheep.wool_days=mini(3,int(sheep.wool_days)+1)
-		var grown := LivestockRules.adult("sheep",sheep)
-		daily_bird_update(sheep,cared)
-		sheep.growth=LivestockRules.growth_after_day("sheep",sheep,cared)
-		if not grown and LivestockRules.adult("sheep",sheep):
-			if not bool(sheep.custom_name): sheep.name="%s %d" % [sheep_type(sheep),int(sheep.id)]
-			sheep_news="%s grew up!" % sheep.name
-		advance_health(sheep,int(sheep.pregnancy)>0)
-		if int(sheep.recovery)>0: sheep.recovery=int(sheep.recovery)-1
-		if int(sheep.pregnancy)>0 and bool(sheep.fed):
-			sheep.pregnancy=int(sheep.pregnancy)-1
-			if int(sheep.pregnancy)==0:
-				for i in range(int(sheep.litter)): babies.append(new_sheep(randf()<.5,false))
-				sheep_news="%d lambs born!" % int(sheep.litter)
-				sheep.litter=0
-				sheep.recovery=3
-		sheep.fed=false
-		sheep.feed_credit=0
-	sheep_data.append_array(babies)
-	sheep_watered=false
+	AnimalSystem.update_sheep_at_dawn(self)
 
 func shear_sheep(index: int) -> void:
-	if index<0 or index>=sheep_data.size(): return
-	if not shears:
-		notice="Buy Shears in Tools first."
-		return
-	var sheep: Dictionary=sheep_data[index]
-	if animal_is_sick(sheep) or not LivestockRules.adult("sheep",sheep) or int(sheep.wool_days)<3: return
-	var count := LivestockRules.yield_for_trust(int(sheep.trust))
-	if bag_room("wool")<count:
-		notice="Backpack full. Fleece stays on the sheep."
-		return
-	wool+=count
-	sheep.wool_days=0
-	notice="Collected %d wool." % count
-	save_progress()
+	AnimalSystem.shear_sheep(self, index)
 
 func sheep_menu_action(action: int) -> void:
 	if action in [1412,1413] and menu in [BUILD_MENU,SHEEP_LEDGER]: begin_build(action-1400)
@@ -4582,17 +3238,7 @@ func sheep_menu_action(action: int) -> void:
 	save_progress()
 
 func resource_chest_move(index: int,deposit: bool) -> void:
-	if index<0 or index>=RESOURCE_KEYS.size(): return
-	var key: String=RESOURCE_KEYS[index]
-	var available := int(get(key)) if deposit else mini(int(resource_chest[key]),bag_room(key))
-	var count := available if quantity_all else mini(quantity,available)
-	if count<=0:
-		notice="No items or backpack space."
-		return
-	set(key,int(get(key))+(-count if deposit else count))
-	resource_chest[key]=int(resource_chest[key])+(count if deposit else -count)
-	notice="Stored %d safely." % count if deposit else "Returned %d to backpack." % count
-	save_progress()
+	InventorySystem.resource_chest_move(self, index, deposit)
 
 func _exit_tree() -> void:
 	for voice in [crow_audio,flock_audio,pig_audio]:

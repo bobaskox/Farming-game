@@ -1631,6 +1631,18 @@ jobs:
               mixed.menu_action(243)
               check(mixed.husbandry_tab==2,"Sheep products tab")
               mixed.close_menu()
+              var inventory_system = load("res://Systems/InventorySystem.gd")
+              var construction_system = load("res://Systems/ConstructionSystem.gd")
+              var animal_system = load("res://Systems/AnimalSystem.gd")
+              var crop_system = load("res://Systems/CropSystem.gd")
+              var trade_system = load("res://Systems/TradeSystem.gd")
+              var save_system = load("res://Systems/SaveSystem.gd")
+              check(inventory_system.bag_used(mixed)==mixed.bag_used(),"Inventory service shares live farm")
+              check(construction_system.build_quote(mixed,10)==mixed.build_quote(10),"Construction service quote")
+              check(animal_system.cow_capacity(mixed)==mixed.cow_capacity(),"Animal service capacity")
+              check(crop_system.crop_days(mixed,"wheat")==mixed.WHEAT_GROWTH,"Crop service maturity")
+              check(trade_system.pending_order_counts(mixed)==mixed.pending_order_counts(),"Trade service orders")
+              check(save_system.snapshot_state(mixed)==mixed.snapshot_state(),"Save service shares state")
               var audit_rng := RandomNumberGenerator.new()
               audit_rng.seed=20261210
               for i in range(600):
