@@ -348,8 +348,8 @@ static func refresh_block(farm: Node,path: String) -> String:
 static func read_single_save(farm: Node, path: String) -> Dictionary:
 	var payload: Variant=read_payload(path)
 	if not content_block(farm,payload).is_empty(): return {}
-	if payload is Dictionary and payload.get("state") is Dictionary:
-		var schema = int(payload.get("schema",0))
+	if payload is Dictionary and payload.get("state") is Dictionary and payload.get("schema") is int:
+		var schema: int=payload.schema
 		var data: Dictionary=payload.state
 		if schema in [22,23]: data = farm.stock.unpack_state(farm, data)
 		if schema==1: data=farm.migrate_legacy_state(data)

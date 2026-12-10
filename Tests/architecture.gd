@@ -233,6 +233,50 @@ func run() -> void:
 	check(farm.read_save(old22_path).is_empty() and not farm.write_save(old22_path),"Schema 22 unavailable items protected")
 	farm.content_registry.owned.append("fixture")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(old22_path))
+	# Unsupported future saves, including a protected backup, must survive byte for byte.
+	var protected_path: String=path+".protect"
+	var future: Dictionary=Save.read_payload(path)
+	future.schema=farm.SAVE_SCHEMA+1
+	var future_file:=FileAccess.open(protected_path+".bak",FileAccess.WRITE)
+	future_file.store_var(future,false)
+	future_file.close()
+	var good_file:=FileAccess.open(protected_path,FileAccess.WRITE)
+	good_file.store_var(Save.read_payload(path),false)
+	good_file.close()
+	var protected_primary:=FileAccess.get_file_as_bytes(protected_path)
+	var protected_backup:=FileAccess.get_file_as_bytes(protected_path+".bak")
+	var previous_path: String=farm.save_path
+	var previous_session: bool=farm.session_active
+	farm.save_path=protected_path
+	farm.session_active=false
+	var protected_gold: int=farm.gold
+	check(farm.read_save(protected_path).is_empty() and not farm.save_blocked.is_empty(),"Newer backup protects whole save slot")
+	farm.start_new_session()
+	check(not farm.session_active and farm.gold==protected_gold,"Protected save prevents new session")
+	check(not farm.write_save(protected_path),"Protected backup prevents overwrite")
+	check(FileAccess.get_file_as_bytes(protected_path)==protected_primary and FileAccess.get_file_as_bytes(protected_path+".bak")==protected_backup,"Future backup and primary bytes survive")
+	farm.save_path=previous_path
+	farm.session_active=previous_session
+	farm.save_blocked=""
+	# A malformed warehouse must be rejected cleanly, not cause an iteration error.
+	var bad: Dictionary=Save.read_payload(path)
+	bad.state.stores.bag=42
+	var bad_file:=FileAccess.open(protected_path,FileAccess.WRITE)
+	bad_file.store_var(bad,false)
+	bad_file.close()
+	var valid_backup:=FileAccess.open(protected_path+".bak",FileAccess.WRITE)
+	valid_backup.store_var(Save.read_payload(path),false)
+	valid_backup.close()
+	check(farm.read_single_save(protected_path).is_empty(),"Reject malformed warehouse")
+	check(farm.read_save(protected_path)==farm.read_single_save(path),"Recover valid backup from malformed warehouse")
+	bad=Save.read_payload(path)
+	bad.schema={"invalid":true}
+	bad_file=FileAccess.open(protected_path,FileAccess.WRITE)
+	bad_file.store_var(bad,false)
+	bad_file.close()
+	check(farm.read_single_save(protected_path).is_empty() and not farm.read_save(protected_path).is_empty(),"Reject malformed schema type and recover backup")
+	for suffix in ["",".tmp",".bak"]:
+		if FileAccess.file_exists(protected_path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(protected_path+suffix))
 	# Compare catalog prices with every legacy item order index.
 	farm.day = 1
 	farm.merchant_pending = false
@@ -284,6 +328,34 @@ func run() -> void:
 	check(farm.eggs == 0 and farm.egg_shipping[2] == prior_grade+4 and farm.shipping_eggs == prior_eggs+4, "Pack all preserves grades and totals")
 	farm.pack_all_eggs()
 	check(farm.shipping_eggs == prior_eggs+4, "Repeated egg packing cannot duplicate stock")
+	# Exercise the real _input dispatch route, not only direct press helpers.
+	farm.close_menu()
+	farm.screen=Vector2(420,800)
+	farm.ui=1.0
+	farm.work_index=-1
+	farm.finger=-99
+	farm.joy=Vector2.ZERO
+	var touch:=InputEventScreenTouch.new()
+	touch.index=17
+	touch.position=Vector2(100,600)
+	touch.pressed=true
+	farm._input(touch)
+	check(farm.finger==17 and farm.joy_origin==touch.position,"Touch starts floating joystick")
+	var drag:=InputEventScreenDrag.new()
+	drag.index=17
+	drag.position=Vector2(137,600)
+	farm._input(drag)
+	check(farm.joy.distance_to(Vector2.RIGHT)<.001,"Touch drag drives joystick")
+	touch.pressed=false
+	farm._input(touch)
+	check(farm.finger==-99 and farm.joy==Vector2.ZERO,"Touch release stops movement")
+	var old_camera: int=farm.camera_mode
+	touch.position=farm.camera_button_rect().get_center()
+	touch.pressed=true
+	farm._input(touch)
+	check(farm.camera_mode==(old_camera+1)%farm.CAMERA_NAMES.size() and farm.finger==-99,"Touch camera button never starts joystick")
+	touch.pressed=false
+	farm._input(touch)
 	for suffix in ["",".tmp",".bak"]:
 		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 	farm.queue_free()

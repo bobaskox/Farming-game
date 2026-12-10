@@ -2313,7 +2313,9 @@ func run_test() -> void:
         check(mixed.scene_3d.sphere_mesh.get_instance_id()==asset_ids[0] and mixed.scene_3d.grass_texture.get_instance_id()==asset_ids[1],"World rebuild reuses immutable assets")
         check(mixed.scene_3d.cow_models.size()==11 and mixed.scene_3d.sheep_models.size()==18,"Rebuild retains herds")
     check(not is_instance_id_valid(old_world_id),"Previous world freed after rebuild")
-    print("MEMORY_AUDIT nodes before/after rebuild: ",baseline_nodes," / ",int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
+    var after_nodes: int=int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+    check(after_nodes<=baseline_nodes,"World rebuild does not accumulate nodes")
+    print("MEMORY_AUDIT nodes before/after rebuild: ",baseline_nodes," / ",after_nodes)
     mixed.queue_free()
     await process_frame
     await process_frame
@@ -2414,6 +2416,8 @@ func run_test() -> void:
     playtest.queue_free()
     await process_frame
     await process_frame
-    print("MEMORY_AUDIT orphan nodes after fixture cleanup: ",int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
+    var orphan_nodes: int=int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+    check(orphan_nodes==0,"No orphan nodes after fixture cleanup")
+    print("MEMORY_AUDIT orphan nodes after fixture cleanup: ",orphan_nodes)
     print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
     quit(0 if failures == 0 else 1)

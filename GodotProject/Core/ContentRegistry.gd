@@ -77,8 +77,12 @@ func required_content(map_id: String,race_id: String,packed: Dictionary,items) -
 	if not maps.has(map_id) or not races.has(race_id): return {}
 	var required: Dictionary={}
 	if not include_requirements(maps[map_id],required) or not include_requirements(races[race_id],required): return {}
-	for store in packed.get("stores",{}).values():
+	var stores: Variant=packed.get("stores")
+	if not stores is Dictionary: return {}
+	for store in stores.values():
+		if not store is Dictionary: return {}
 		for id in store:
+			if not id is String or not store[id] is int or int(store[id])<0: return {}
 			if not items.items.has(id) or not include_requirements(items.items[id].pack,required): return {}
 	return {"map":map_id,"race":race_id,"packs":required}
 
@@ -91,6 +95,8 @@ func compatibility_error(metadata: Variant, expected_map: String, expected_race:
 		if not valid_id(id) or not version is int or version<1: return "Invalid required content"
 		if not accessible(id): return "Required content unavailable: "+id
 		if int(packs[id].version)<version: return "Content update required: "+id
+		for dependency in packs[id].dependencies:
+			if not metadata.packs.has(dependency): return "Incomplete required dependency: "+dependency
 	if not maps.has(metadata.map) or not races.has(metadata.race): return "Required map or race unavailable"
 	if not metadata.packs.has(maps[metadata.map]) or not metadata.packs.has(races[metadata.race]): return "Incomplete required content"
 	# Only the base map has a playable scene and save validator at this stage.
