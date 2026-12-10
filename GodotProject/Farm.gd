@@ -1481,6 +1481,8 @@ func day_phase() -> String:
 func regrow_weeds() -> void:
 	CropSystem.regrow_weeds(self)
 
+var dawn_production := false
+
 func next_day() -> void:
 	if merchant_pending:
 		notice="Wait for the merchant to arrive before sleeping."
@@ -1493,13 +1495,15 @@ func next_day() -> void:
 		# Basic bowl cannot hold overnight reserves; return unused grain.
 		return_feed(stored_feed)
 		stored_feed=0
-	# Resolve unfinished nest visits without delaying sleep.
+	# Produce from yesterday's care before ageing, births and new-day feeding.
+	dawn_production=true
 	for i in range(hens):
 		lay_hen_egg(i)
 	var trade_today := pending_order_value()>0 or shipment_value()>0 or animal_sale_value()>0
 	update_pigs_at_dawn()
 	update_cows_at_dawn()
 	update_sheep_at_dawn()
+	dawn_production=false
 	day+=1
 	merchant_day=day if trade_today else 0
 	merchant_pending=trade_today
@@ -2542,7 +2546,7 @@ func draw_menu() -> void:
 				var pig: Dictionary=pig_data[i]
 				var locked := bool(pig.protected) or int(pig.pregnancy)>0
 				if breeding:
-					var state := "Pregnant: %d days" % int(pig.pregnancy) if int(pig.pregnancy)>0 else ("Recovery: %d days" % int(pig.recovery) if int(pig.recovery)>0 else ("Boar" if bool(pig.male) else "Sow"))
+					var state := LivestockRules.breeding_blockers("pig",pig_data,i,pig_watered,pig_capacity()-pig_reserved_places(),2)
 					rows.append({"text":"%s | %s" % [pig.name,state],"id":120+i%4,"ok":sow_ready(i)})
 				else:
 					rows.append({"text":"Cancel sale: %s" % pig.name if bool(pig.get("for_sale",false)) else ("%s - Not for sale" % pig.name if locked else "%s - %d gold" % [pig.name,pig_sale_price(i)]),"id":110+i%4,"ok":not locked})
@@ -2700,6 +2704,7 @@ func draw_menu() -> void:
 					rows.append({"text":"Shear (%d wool)" % amount,"id":1434,"ok":shears and not animal_is_sick(record) and int(record.wool_days)==3 and bag_room("wool")>=amount})
 					if not bool(record.male):
 						details.append("Pregnancy: %d days | Recovery: %d days" % [int(record.pregnancy),int(record.recovery)])
+						details.append(LivestockRules.breeding_blockers("sheep",sheep_data,i,sheep_watered,sheep_capacity()-sheep_reserved_places(),1))
 						rows.append({"text":"Breed","id":1437,"ok":sheep_breed_ready(i)})
 			elif not record.is_empty() and kind==COW_KIND:
 				var adult := LivestockRules.adult("cow",record)
@@ -2709,6 +2714,7 @@ func draw_menu() -> void:
 					details.append("Pregnancy: %d days | Recovery: %d days" % [int(record.pregnancy),int(record.recovery)])
 					details.append("Milk ready: %d | %s" % [int(record.milk_ready),"Pail owned" if milk_pail else "Buy Milk Pail in Tools"])
 					rows.append({"text":"Collect Milk (%d)" % int(record.milk_ready),"id":1334,"ok":milk_pail and not animal_is_sick(record) and int(record.milk_ready)>0 and bag_room("milk")>0})
+					details.append(LivestockRules.breeding_blockers("cow",cow_data,i,cow_watered,cow_capacity()-cow_reserved_places(),1))
 					rows.append({"text":"Breed","id":1337,"ok":cow_breed_ready(i)})
 			elif not record.is_empty() and kind==3:
 				details=["%s | %s" % [("Boar" if bool(record.male) else "Sow") if int(record.growth)>=PIG_GROWTH else "Piglet","Male" if bool(record.male) else "Female"],"Age: %d days" % int(record.age),"Trust: %d/10" % int(record.trust),"Fed: %s | Water: %s" % ["Yes" if bool(record.fed) else "No","Yes" if pig_watered else "No"],"Petted today: %s" % ("Yes" if bool(record.petted) else "No"),"Growth: %d/%d cared days" % [mini(PIG_GROWTH,int(record.growth)),PIG_GROWTH]]

@@ -147,6 +147,7 @@ static func settle_pig_care(farm: Node) -> void:
 		farm.pig_feed_reserve=0
 
 static func search_pig_truffle(farm: Node, index: int) -> bool:
+	if not farm.dawn_production: return false
 	if not farm.pen_built: return false
 	if index<0 or index>=farm.pig_data.size(): return false
 	var pig: Dictionary=farm.pig_data[index]
@@ -422,6 +423,7 @@ static func nest_storage_capacity(farm: Node) -> int:
 	return farm.coop_capacity()*3
 
 static func hen_can_lay(farm: Node, index: int) -> bool:
+	if not farm.dawn_production: return false
 	# No egg is destroyed, even when migrating an older overfull nest.
 	if farm.nest_eggs>=farm.nest_storage_capacity(): return false
 	if farm.feeding_requested and farm.stored_feed>0 and farm.fed_roosters<farm.rooster_count and not farm.has_available_rooster(): return false

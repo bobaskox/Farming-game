@@ -1749,7 +1749,6 @@ func update_pigs(delta: float) -> void:
 				if pig_walk(model,pig_search_at+Vector3(0,0,.55),.85,delta):
 					head.rotation.x=.45+.24*sin(now*7)
 					head.rotation.y=.18*sin(now*5)
-					farm.search_pig_truffle(i)
 			"rest":
 				body.position.y=.19
 				for foot in model.feet: foot.rotation.x=.70
@@ -2213,7 +2212,6 @@ func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void
 		body.position.y=-.065
 		head.rotation.x=.18
 		if now>=end:
-			farm.lay_hen_egg(index)
 			release_nest(bird)
 			set_bird_state(bird,"walk",4.0,yard_target(kind,index))
 		return

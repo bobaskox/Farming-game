@@ -171,7 +171,7 @@ jobs:
               farm.menu_action(70)
               check(farm.chick_data[0].petted, "Pet chick")
               advance_day(farm)
-              check(farm.hen_data[0].trust==6 and farm.rooster_data[0].trust==before_trust and not farm.rooster_data[0].petted, "Missing feed or water reduces trust once")
+              check(farm.hen_data[0].trust==5 and farm.rooster_data[0].trust==maxi(0,before_trust-1) and not farm.rooster_data[0].petted, "Missing feed or water reduces trust once")
               var sample_counts: Array[int]=[1,1,1,1]
               check(farm.egg_value(sample_counts)==23, "All quality prices")
               farm.open_menu(farm.ROOSTER_MENU_BASE)
@@ -241,7 +241,7 @@ jobs:
               for i in range(440):
                   behavior_farm.clock+=.05
                   world.update_scene(.05)
-              check(behavior_farm.nest_eggs==4 and behavior_farm.fertile_eggs==1, "Four actual nest visits and only one fertile egg")
+              check(behavior_farm.nest_eggs==0 and behavior_farm.fertile_eggs==0, "No eggs before dawn")
               check(not behavior_farm.lay_hen_egg(0), "Cannot lay twice in a day")
               behavior_farm.menu_action(40)
               check(not behavior_farm.lay_hen_egg(0) and behavior_farm.nest_eggs==0, "Collecting eggs cannot allow another egg")
@@ -252,7 +252,8 @@ jobs:
               check(not world.chickens[0].visible and not world.chicks[0].visible and not world.rooster_models[0].root.visible, "Flock returns to coop at dusk")
               advance_day(behavior_farm)
               world.update_scene(.05)
-              check(behavior_farm.day==2 and behavior_farm.day_elapsed==0 and world.chickens[0].visible and behavior_farm.nest_eggs==0, "Immediate sleep and morning wake without duplicate eggs")
+              check(behavior_farm.day==2 and behavior_farm.day_elapsed==0 and world.chickens[0].visible and behavior_farm.nest_eggs==4 and behavior_farm.fertile_eggs==1, "Morning eggs from yesterday care")
+              behavior_farm.collect_eggs()
               behavior_farm.feed=1
               behavior_farm.day_elapsed=behavior_farm.NIGHT_AT+1
               for i in range(200):
@@ -514,6 +515,9 @@ jobs:
               check(not breeding_farm.sow_ready(0), "Unwatered adults cannot breed")
               breeding_farm.pig_watered=true
               check(breeding_farm.sow_ready(0), "Cared adult sow and boar can breed")
+              breeding_farm.pig_data[1].sick=true
+              check(not breeding_farm.sow_ready(0) and "Boar sick" in load("res://LivestockRules.gd").breeding_blockers("pig",breeding_farm.pig_data,0,true,2,2),"Sick boar blocks breeding with reason")
+              breeding_farm.pig_data[1].sick=false
               breeding_farm.pig_data[1].fed=false
               check(not breeding_farm.sow_ready(0),"Unfed boar blocks breeding")
               breeding_farm.pig_data[1].fed=true
@@ -571,9 +575,12 @@ jobs:
               breeding_farm.pig_data[0].trust=4
               breeding_farm.pig_data[0].fed=true
               breeding_farm.pig_watered=true
+              check(not breeding_farm.search_pig_truffle(0),"No daytime truffle production")
+              breeding_farm.dawn_production=true
               breeding_farm.search_pig_truffle(0)
               var found: int=breeding_farm.truffles_ready
               check(breeding_farm.pig_data[0].truffle_day==breeding_farm.day and not breeding_farm.search_pig_truffle(0) and breeding_farm.truffles_ready==found, "One daily search roll")
+              breeding_farm.dawn_production=false
               breeding_farm.truffles_ready=2
               breeding_farm.menu_action(137)
               breeding_farm.quantity=2
@@ -1229,7 +1236,8 @@ jobs:
               animal_farm.drunk_hens=animal_farm.hens
               animal_farm.fed_roosters=animal_farm.rooster_count
               animal_farm.drunk_roosters=animal_farm.rooster_count
-              animal_farm.lay_hen_egg(0)
+              check(not animal_farm.lay_hen_egg(0),"No daytime laying")
+              advance_day(animal_farm)
               animal_farm.start_incubation()
               check(animal_farm.hen_brooding_slot(0)==0 and not animal_farm.hen_can_lay(0),"Mother owns incubation")
               animal_farm.collect_eggs()
@@ -1558,8 +1566,7 @@ jobs:
               mixed.fed=1
               mixed.drunk_hens=1
               check(not mixed.has_available_rooster(),"Uncared rooster is infertile")
-              mixed.lay_hen_egg(0)
-              check(mixed.fertile_eggs==0,"Uncared rooster cannot fertilize")
+              check(not mixed.lay_hen_egg(0) and mixed.nest_eggs==0,"No daytime laying")
               mixed.fed_roosters=1
               mixed.drunk_roosters=1
               check(mixed.has_available_rooster(),"Cared rooster can fertilize")
@@ -1568,6 +1575,7 @@ jobs:
               check(mixed.cow_manure_ready==24 and mixed.sheep_manure_ready==18 and mixed.nest_eggs==1,"All species production remains independent")
               check(mixed.cow_feed_reserve==0 and mixed.sheep_feed_reserve==0 and mixed.cow_data[0].fed and mixed.sheep_data[0].fed,"Independent automatic feeder reserves")
               check(mixed.cow_data[0].milk_ready==1 and mixed.cow_data[1].milk_ready==0,"Only female cattle produce milk")
+              check(mixed.fertile_eggs==1,"Cared rooster fertilizes at dawn")
               var valid_mixed: Dictionary=mixed.snapshot_state()
               var audit_path := "user://mixed_audit.save"
               check(mixed.write_save(audit_path),"Write complete mixed save")

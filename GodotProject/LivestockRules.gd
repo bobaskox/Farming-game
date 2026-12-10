@@ -54,7 +54,7 @@ static func daily_care(record: Dictionary,cared: bool) -> void:
 	if cared:
 		record.cared_days=int(record.cared_days)+1
 	else:
-		record.trust=maxi(0,int(record.trust)-1)
+		record.trust=maxi(0,int(record.trust)-2)
 
 static func health_step(record: Dictionary,immune: bool,roll: float) -> void:
 	if bool(record.get("sick",false)):
@@ -78,3 +78,41 @@ static func breeding_pair_ready(species: String,records: Array,index: int,watere
 	for record in records:
 		if breeding_parent_ready(species,record,watered,true): return true
 	return false
+
+# Explain every relevant blocker without changing the existing breeding rules.
+static func breeding_blockers(species: String,records: Array,index: int,watered: bool,free_places: int,minimum_places: int) -> String:
+	if index<0 or index>=records.size(): return "Select an animal."
+	var female: Dictionary=records[index]
+	var problems: PackedStringArray=[]
+	var male_name: String={"pig":"Boar","cow":"Bull","sheep":"Ram"}[species]
+	if bool(female.get("male",false)): return male_name
+	if not adult(species,female): problems.append("Not adult")
+	if bool(female.get("sick",false)): problems.append("Female sick")
+	if not bool(female.get("fed",false)): problems.append("Female hungry")
+	if not watered: problems.append("Water empty")
+	if bool(female.get("for_sale",false)): problems.append("For sale")
+	if int(female.get("pregnancy",0))>0: problems.append("Pregnant: %d days" % int(female.pregnancy))
+	if int(female.get("recovery",0))>0: problems.append("Recovery: %d days" % int(female.recovery))
+	if free_places<minimum_places: problems.append("Need %d free places" % minimum_places)
+	var adult_males: Array=[]
+	var eligible: bool=false
+	for record in records:
+		if bool(record.get("male",false)) and adult(species,record):
+			adult_males.append(record)
+			if breeding_parent_ready(species,record,watered,true): eligible=true
+	if not eligible:
+		if adult_males.is_empty(): problems.append("No adult "+male_name.to_lower())
+		else:
+			var healthy: bool=false
+			var fed: bool=false
+			var available: bool=false
+			for record in adult_males:
+				if not bool(record.get("for_sale",false)):
+					available=true
+					if not bool(record.get("sick",false)):
+						healthy=true
+						if bool(record.get("fed",false)): fed=true
+			if not available: problems.append(male_name+" for sale")
+			elif not healthy: problems.append(male_name+" sick")
+			elif not fed: problems.append(male_name+" hungry")
+	return "Ready" if problems.is_empty() else " | ".join(problems)
