@@ -9,7 +9,7 @@ const WHEAT_YIELD := 8
 const WHEAT_PRICE := 2
 const WHEAT_SEED_PRICE := 3
 
-# regrowth_days and max_harvests control repeated harvests. Footprint is reserved for stage 4.
+# regrowth_days and max_harvests control repeated harvests; footprint is the number of grid cells.
 const CROPS := {
 	"carrot": {
 		"growth_days": CARROT_GROWTH, "yield": CARROT_YIELD,
@@ -61,6 +61,13 @@ const CROPS := {
 		"product_key": "tomatoes", "seed_icon": "tomato_seed", "seed_price": 15,
 		"sale_price": 5, "regrowth_days": 3, "max_harvests": 4, "footprint": 1,
 		"plant_notice": "Tomato planted. First harvest after 9 watered days."
+	},
+	"pumpkin": {
+		"growth_days": 14, "yield": 1, "fertilized_yield": 2, "water": true,
+		"fertilizer_cost": 2, "harvest_kind": "hand", "seed_key": "pumpkin_seeds",
+		"product_key": "pumpkins", "seed_icon": "pumpkin_seed", "seed_price": 20,
+		"sale_price": 80, "regrowth_days": 0, "max_harvests": 1, "footprint": 2,
+		"plant_notice": "Pumpkin planted on two plots. Water for 14 growing days."
 	}
 }
 
@@ -89,3 +96,6 @@ static func max_harvests(crop: String) -> int:
 
 static func regrowth_days(crop: String) -> int:
 	return int(rules(crop).get("regrowth_days", 0))
+
+static func footprint(crop: String) -> int:
+	return int(rules(crop).get("footprint",1))

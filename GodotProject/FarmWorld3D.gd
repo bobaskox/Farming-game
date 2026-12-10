@@ -1341,8 +1341,8 @@ func update_merchant() -> void:
 		wheel.rotation.x=distance/.27
 
 func update_trade_displays() -> void:
-	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots)+int(farm.delivered_potato_seeds)+int(farm.delivered_cabbage_seeds)+int(farm.delivered_cucumber_seeds)+int(farm.delivered_strawberry_seeds)+int(farm.delivered_tomato_seeds),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)+int(farm.delivered_cow_medicine)+int(farm.delivered_sheep_medicine)]
-	var shipments := [int(farm.shipping_carrots)+int(farm.shipping_potatoes)+int(farm.shipping_cabbages)+int(farm.shipping_cucumbers)+int(farm.shipping_strawberries)+int(farm.shipping_tomatoes),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour)+int(farm.shipping_milk)+int(farm.shipping_wool),int(farm.shipping_truffles)]
+	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots)+int(farm.delivered_potato_seeds)+int(farm.delivered_cabbage_seeds)+int(farm.delivered_cucumber_seeds)+int(farm.delivered_strawberry_seeds)+int(farm.delivered_tomato_seeds)+int(farm.delivered_pumpkin_seeds),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)+int(farm.delivered_cow_medicine)+int(farm.delivered_sheep_medicine)]
+	var shipments := [int(farm.shipping_carrots)+int(farm.shipping_potatoes)+int(farm.shipping_cabbages)+int(farm.shipping_cucumbers)+int(farm.shipping_strawberries)+int(farm.shipping_tomatoes)+int(farm.shipping_pumpkins),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour)+int(farm.shipping_milk)+int(farm.shipping_wool),int(farm.shipping_truffles)]
 	var visual_state: Array[int]=[]
 	for amount in deliveries+shipments: visual_state.append(mini(3,ceili(float(amount)/6.0)))
 	if visual_state!=trade_display_state:
@@ -1913,8 +1913,9 @@ func sync_bed(i: int) -> void:
 	var prepared: bool=not farm.progression or bool(data.get("prepared",false))
 	var debris: int=int(data.get("debris",0)) if farm.progression else 0
 	var hardness: int=int(data.get("hardness",1))
-	var crop_code: int = ["","carrot","wheat","potato","cabbage","cucumber","strawberry","tomato"].find(crop)
-	var key := (age+1) | (int(wet)<<5) | (crop_code<<6) | (int(fertilized)<<9) | (int(prepared)<<10) | (debris<<11) | (hardness<<13) | (int(data.get("harvest_count",0))<<15)
+	var crop_code: int = ["","carrot","wheat","potato","cabbage","cucumber","strawberry","tomato","pumpkin"].find(crop)
+	var partner: int = int(data.get("crop_partner",-1))
+	var key := (age+1) | (int(wet)<<5) | (crop_code<<6) | (int(fertilized)<<10) | (int(prepared)<<11) | (debris<<12) | (hardness<<14) | (int(data.get("harvest_count",0))<<16) | ((partner+1)<<19)
 	if key==bed_state[i]:
 		return
 	bed_state[i]=key
@@ -1944,6 +1945,34 @@ func sync_bed(i: int) -> void:
 			3:
 				var scale_factor := 1.0+float(hardness-1)*.52
 				ball(root,Vector3(.03,.12*scale_factor,0),Vector3(.43,.29,.37)*scale_factor,"#858b80")
+		return
+	if crop=="pumpkin":
+		# Draw the plant only from the lower-index cell; both beds retain their soil.
+		if partner<0 or partner>=farm.plots.size() or i>partner: return
+		var delta: Vector2 = farm.plots[partner].uv-data.uv
+		var span := Vector3(delta.x,0,delta.y)
+		var across := Vector3(-delta.y,0,delta.x)
+		var growth: float = clampf(float(age)/14.0,0.0,1.0)
+		var length: float = .12+growth*.88
+		rod(root,Vector3.ZERO,span*length+Vector3(0,.045,0),.025,"#557a37")
+		for k in range(2+floori(growth*6.0)):
+			var along: float = float(k)/7.0*length
+			var side: float = -1.0 if k%2==0 else 1.0
+			var at := span*along+across*side*(.04+.20*growth)+Vector3(0,.055,0)
+			var width: float = .10+.29*growth
+			var leaf := ball(root,at,Vector3(width,.075,width*.77),"#729b45" if k%2==0 else "#4f873f")
+			leaf.rotation.y=float(k)*.8
+		if age>=8:
+			var size: float = .12+.40*clampf(float(age-8)/6.0,0.0,1.0)
+			var count: int = 2 if fertilized and age>=14 else 1
+			for k in range(count):
+				var at := span*(.37+float(k)*.55)+across*.08+Vector3(0,size*.38,0)
+				var color: String = "#e69934" if age>=14 else "#9ea74b"
+				for lobe in range(6):
+					var angle: float = float(lobe)*TAU/6.0
+					ball(root,at+Vector3(cos(angle)*size*.12,0,sin(angle)*size*.12),Vector3(size*.73,size*.69,size*.73),color if lobe%2==0 else ("#d18428" if age>=14 else "#879b41"))
+				rod(root,at+Vector3(0,size*.30,0),at+Vector3(.02,size*.43,0),.045,"#58743b")
+		batch_static(root,root.get_children())
 		return
 	if crop in ["cucumber","strawberry","tomato"]:
 		var days: int = farm.crop_days(crop)

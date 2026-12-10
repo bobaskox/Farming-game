@@ -1669,7 +1669,7 @@ jobs:
               check(animal_system.cow_capacity(mixed)==mixed.cow_capacity(),"Animal service capacity")
               check(crop_system.crop_days(mixed,"wheat")==mixed.WHEAT_GROWTH,"Crop service maturity")
               var crop_catalog = load("res://Systems/CropCatalog.gd")
-              check(crop_catalog.CROPS.size()==7 and crop_catalog.has_crop("potato") and crop_catalog.has_crop("cabbage") and crop_catalog.has_crop("tomato"),"Stage three enables seven crops")
+              check(crop_catalog.CROPS.size()==8 and crop_catalog.has_crop("pumpkin"),"Stage four enables eight crops")
               check(crop_system.crop_seed_count(mixed,"unknown")==0,"Unknown crop cannot consume carrot seeds")
               check(crop_catalog.requires_water("carrot") and not crop_catalog.requires_water("wheat"),"Crop catalog watering rules")
               check(crop_catalog.harvest_amount("carrot",false)==3 and crop_catalog.harvest_amount("carrot",true)==5 and crop_catalog.harvest_amount("wheat",true)==8,"Crop catalog harvest quantities")
@@ -1795,6 +1795,97 @@ jobs:
               var migrated_fruit: Dictionary=fruit_farm.add_progression_defaults(old_fruit)
               check(fruit_farm.validate_state(migrated_fruit) and migrated_fruit.cucumbers==0,"Legacy schema gets new crop defaults")
               fruit_farm.queue_free()
+              await process_frame
+              var pumpkin_farm=load("res://Farm.tscn").instantiate()
+              root.add_child(pumpkin_farm)
+              pumpkin_farm.start_new_session()
+              pumpkin_farm.gold=100
+              pumpkin_farm.open_menu(pumpkin_farm.ORDER_SEEDS_MENU)
+              pumpkin_farm.quantity=3
+              pumpkin_farm.menu_action(1632)
+              check(pumpkin_farm.gold==40 and pumpkin_farm.ordered_pumpkin_seeds==3 and pumpkin_farm.pending_order_value()==60,"Pumpkin seeds cost 20")
+              pumpkin_farm.cancel_order(30,1)
+              check(pumpkin_farm.gold==60 and pumpkin_farm.ordered_pumpkin_seeds==2,"Pumpkin seed cancellation")
+              advance_day(pumpkin_farm)
+              pumpkin_farm.collect_delivery()
+              check(pumpkin_farm.pumpkin_seeds==2,"Pumpkin seed delivery")
+              for i in range(6):
+                  pumpkin_farm.plots[i].age=-1
+                  pumpkin_farm.plots[i].crop=""
+                  pumpkin_farm.plots[i].prepared=true
+                  pumpkin_farm.plots[i].debris=0
+              pumpkin_farm.open_menu(pumpkin_farm.SOW_MENU)
+              pumpkin_farm.menu_action(1630)
+              check(pumpkin_farm.selected_crop=="pumpkin" and not pumpkin_farm.pumpkin_vertical,"Horizontal seed selection")
+              var other: int=crop_system.pumpkin_partner(pumpkin_farm,0)
+              check(other==3,"Horizontal adjacency")
+              pumpkin_farm.plots[other].prepared=false
+              pumpkin_farm.apply_tool(0,0)
+              check(pumpkin_farm.pumpkin_seeds==2 and pumpkin_farm.plots[0].age==-1,"No seed loss on unprepared neighbor")
+              pumpkin_farm.plots[other].prepared=true
+              pumpkin_farm.plots[other].crop="carrot"
+              pumpkin_farm.plots[other].age=0
+              check(not pumpkin_farm.plot_can_use(0,0),"Occupied neighbor blocks pumpkin")
+              pumpkin_farm.plots[other].crop=""
+              pumpkin_farm.plots[other].age=-1
+              pumpkin_farm.apply_tool(0,0)
+              check(pumpkin_farm.pumpkin_seeds==1 and pumpkin_farm.plots[0].crop_partner==other and pumpkin_farm.plots[other].crop_partner==0,"One seed occupies two cells")
+              pumpkin_farm.selected_crop="carrot"
+              check(not pumpkin_farm.plot_can_use(other,0),"Cannot plant on second pumpkin tile")
+              pumpkin_farm.manure=1
+              pumpkin_farm.fertilize_plot(other)
+              check(pumpkin_farm.manure==1 and not pumpkin_farm.plots[0].fertilized,"Pumpkin requires two manure")
+              pumpkin_farm.manure=3
+              pumpkin_farm.fertilize_plot(other)
+              pumpkin_farm.fertilize_plot(0)
+              check(pumpkin_farm.manure==1 and pumpkin_farm.plots[0].fertilized and pumpkin_farm.plots[other].fertilized,"Fertilizer applies to both once")
+              pumpkin_farm.apply_tool(other,1)
+              check(pumpkin_farm.plots[0].wet and pumpkin_farm.plots[other].wet and not pumpkin_farm.plot_can_use(0,1),"Water either tile once")
+              crop_system.advance_day(pumpkin_farm)
+              check(pumpkin_farm.plots[0].age==1 and pumpkin_farm.plots[other].age==1,"Shared growth advances once")
+              crop_system.advance_day(pumpkin_farm)
+              check(pumpkin_farm.plots[0].age==1 and pumpkin_farm.plots[other].age==1,"Dry pumpkin stalls")
+              var pumpkin_snapshot: Dictionary=pumpkin_farm.snapshot_state()
+              check(pumpkin_farm.restore_state(pumpkin_snapshot),"Pumpkin linked save round trip")
+              var invalid_pumpkin: Dictionary=pumpkin_farm.snapshot_state()
+              invalid_pumpkin.plots[other].age+=1
+              check(not pumpkin_farm.validate_state(invalid_pumpkin),"Reject inconsistent linked crop state")
+              invalid_pumpkin=pumpkin_farm.snapshot_state()
+              invalid_pumpkin.plots[other].crop_partner=-1
+              check(not pumpkin_farm.validate_state(invalid_pumpkin),"Reject orphan pumpkin tile")
+              for k in range(13):
+                  pumpkin_farm.apply_tool(0,1)
+                  crop_system.advance_day(pumpkin_farm)
+              check(pumpkin_farm.plots[0].age==14 and pumpkin_farm.plots[other].age==14,"Pumpkin matures in 14 watered days")
+              pumpkin_farm.apply_tool(other,pumpkin_farm.HARVEST_MODE)
+              pumpkin_farm.apply_tool(0,pumpkin_farm.HARVEST_MODE)
+              check(pumpkin_farm.pumpkins==2 and pumpkin_farm.plots[0].age==-1 and pumpkin_farm.plots[other].age==-1 and not pumpkin_farm.plots[0].prepared and not pumpkin_farm.plots[other].prepared,"Single harvest clears both beds")
+              pumpkin_farm.open_menu(pumpkin_farm.SOW_MENU)
+              pumpkin_farm.menu_action(1631)
+              check(pumpkin_farm.pumpkin_vertical and crop_system.pumpkin_partner(pumpkin_farm,0)==1,"Vertical seed selection")
+              pumpkin_farm.plots[0].prepared=true
+              pumpkin_farm.plots[1].prepared=true
+              pumpkin_farm.apply_tool(0,0)
+              check(pumpkin_farm.pumpkin_seeds==0 and pumpkin_farm.plots[1].crop_partner==0,"Vertical pumpkin occupies adjacent cells")
+              pumpkin_farm.watering_level=3
+              pumpkin_farm.apply_work_batch(1,1)
+              check(pumpkin_farm.plots[0].wet and pumpkin_farm.plots[1].wet,"Upgraded watering handles pair once")
+              for k in range(14):
+                  pumpkin_farm.apply_tool(0,1)
+                  crop_system.advance_day(pumpkin_farm)
+              pumpkin_farm.apply_tool(0,pumpkin_farm.HARVEST_MODE)
+              check(pumpkin_farm.pumpkins==3,"Unfertilized pumpkin yields one")
+              pumpkin_farm.open_menu(pumpkin_farm.SHIP_ADD_MENU)
+              pumpkin_farm.quantity=2
+              pumpkin_farm.menu_action(1633)
+              check(pumpkin_farm.shipment_value()==160,"Pumpkin shipping price")
+              pumpkin_farm.withdraw_shipment(15,1)
+              check(pumpkin_farm.pumpkins==2 and pumpkin_farm.shipment_value()==80,"Pumpkin shipping return")
+              var old_pumpkin: Dictionary=pumpkin_farm.snapshot_state()
+              for key in ["pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins","pumpkin_vertical"]: old_pumpkin.erase(key)
+              var migrated_pumpkin: Dictionary=pumpkin_farm.add_progression_defaults(old_pumpkin)
+              check(pumpkin_farm.validate_state(migrated_pumpkin) and migrated_pumpkin.pumpkins==0,"Older save defaults for pumpkins")
+              pumpkin_farm.queue_free()
               await process_frame
               check(trade_system.pending_order_counts(mixed)==mixed.pending_order_counts(),"Trade service orders")
               check(save_system.snapshot_state(mixed)==mixed.snapshot_state(),"Save service shares state")

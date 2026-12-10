@@ -87,6 +87,20 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if not bed is Dictionary or not bed.has_all(["uv","age","wet","crop"]): return false
 		if bed.uv!=farm.initial_state.plots[i].uv or int(bed.age)<-1 or (str(bed.crop)!="" and not CropCatalog.has_crop(str(bed.crop))): return false
 		if int(bed.age)>farm.crop_days(str(bed.crop)) or (int(bed.age)==-1)!=(str(bed.crop)==""): return false
+		var partner: Variant = bed.get("crop_partner",-1)
+		if not partner is int: return false
+		if CropCatalog.footprint(str(bed.crop))==2:
+			if partner<0 or partner>=data.plots.size() or partner==i: return false
+			var second: Variant = data.plots[partner]
+			if not second is Dictionary or not second.has_all(["uv","age","wet","crop"]): return false
+			if not second.uv is Vector2 or not bed.uv is Vector2: return false
+			var delta: Vector2 = second.uv-bed.uv
+			if delta not in [Vector2(1,0),Vector2(-1,0),Vector2(0,1),Vector2(0,-1)]: return false
+			if second.get("crop_partner",-1)!=i or str(second.crop)!=str(bed.crop): return false
+			for key in ["age","wet","fertilized","harvest_count","prepared","vacant_days"]:
+				if second.get(key,0)!=bed.get(key,0): return false
+			if not bool(bed.get("prepared",false)) or int(bed.get("debris",0))!=0: return false
+		elif partner!=-1: return false
 		var count: Variant = bed.get("harvest_count",0)
 		if not count is int or count<0 or count>=CropCatalog.max_harvests(str(bed.crop)): return false
 		if count>0 and int(bed.age)<CropCatalog.growth_days(str(bed.crop))-CropCatalog.regrowth_days(str(bed.crop)): return false
@@ -204,7 +218,8 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 
 static func add_progression_defaults(farm: Node, old: Dictionary) -> Dictionary:
 	var data = old.duplicate(true)
-	for key in ["potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes"]:
+	if not data.has("pumpkin_vertical"): data.pumpkin_vertical=false
+	for key in ["potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes","pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins"]:
 		if not data.has(key): data[key]=0
 	if not data.has("legacy_orders"):
 		data.legacy_orders={"3":int(data.get("ordered_hens",0)),"5":int(data.get("ordered_roosters",0)),"14":int(data.get("ordered_wheat",0))}
@@ -299,9 +314,9 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		var schema = int(payload.get("schema",0))
 		var data: Dictionary=payload.state
 		if schema==1: data=farm.migrate_legacy_state(data)
-		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15]: data=farm.add_progression_defaults(data)
+		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
 	return {}
 
 static func read_save(farm: Node, path: String) -> Dictionary:

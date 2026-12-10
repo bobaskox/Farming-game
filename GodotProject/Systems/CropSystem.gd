@@ -11,6 +11,55 @@ static func crop_seed_count(farm: Node, crop: String) -> int:
 	var key: String = str(CropCatalog.rules(crop).get("seed_key", ""))
 	return 0 if key.is_empty() else int(farm.get(key))
 
+# A two-cell crop occupies two real beds. Both carry identical crop state
+# and reciprocal partner indexes, so any existing plot interaction can target either.
+static func pumpkin_partner(farm: Node, index: int) -> int:
+	if index<0 or index>=farm.plots.size(): return -1
+	var uv: Vector2 = farm.plots[index].uv
+	var offset := Vector2(0,1) if farm.pumpkin_vertical else Vector2(1,0)
+	for j in range(farm.plots.size()):
+		if farm.plots[j].uv==uv+offset: return j
+	return -1
+
+static func can_plant_on(farm: Node, index: int, crop: String) -> bool:
+	if index<0 or index>=farm.plots.size() or not CropCatalog.has_crop(crop): return false
+	var bed: Dictionary = farm.plots[index]
+	if int(bed.age)>=0 or int(bed.get("crop_partner",-1))!=-1: return false
+	if farm.progression or CropCatalog.footprint(crop)>1:
+		if int(bed.get("debris",0))!=0 or not bool(bed.get("prepared",false)): return false
+	if CropCatalog.footprint(crop)==1: return true
+	var other: int = pumpkin_partner(farm,index)
+	if other<0: return false
+	var second: Dictionary = farm.plots[other]
+	return int(second.age)<0 and int(second.get("crop_partner",-1))==-1 and int(second.get("debris",0))==0 and bool(second.get("prepared",false))
+
+static func sync_pair(farm: Node, index: int) -> void:
+	var bed: Dictionary = farm.plots[index]
+	var other: int = int(bed.get("crop_partner",-1))
+	if other>=0 and other<farm.plots.size():
+		var second: Dictionary = farm.plots[other]
+		for key in ["age","crop","wet","fertilized","harvest_count","prepared","vacant_days"]:
+			second[key]=bed.get(key,0)
+		second.crop_partner=index
+		if is_instance_valid(farm.scene_3d): farm.scene_3d.sync_bed(other)
+
+static func clear_crop(farm: Node, index: int) -> void:
+	if index<0 or index>=farm.plots.size(): return
+	var other: int = int(farm.plots[index].get("crop_partner",-1))
+	var cells: Array[int] = [index]
+	if other>=0 and other<farm.plots.size() and other!=index: cells.append(other)
+	for j in cells:
+		var bed: Dictionary = farm.plots[j]
+		bed.age=-1
+		bed.vacant_days=0
+		bed.wet=false
+		bed.crop=""
+		bed.fertilized=false
+		bed.prepared=false
+		bed.harvest_count=0
+		bed.erase("crop_partner")
+		if is_instance_valid(farm.scene_3d): farm.scene_3d.sync_bed(j)
+
 static func can_water(bed: Dictionary) -> bool:
 	var crop: String = str(bed.crop)
 	return CropCatalog.requires_water(crop) and int(bed.age)>=0 and int(bed.age)<CropCatalog.growth_days(crop) and not bool(bed.wet)
@@ -42,6 +91,7 @@ static func fertilize_plot(farm: Node, index: int) -> void:
 	var crop: String = str(bed.crop)
 	farm.manure-=CropCatalog.fertilizer_cost(crop)
 	bed.fertilized=true
+	sync_pair(farm,index)
 	farm.notice="Fertilized. Harvest will yield %d %s." % [CropCatalog.harvest_amount(crop,true),CropCatalog.rules(crop).product_key]
 	if is_instance_valid(farm.scene_3d): farm.scene_3d.sync_bed(index)
 
@@ -147,8 +197,8 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 			if not farm.clear_debris(bed): return
 		0:
 			var crop = farm.work_crop if farm.work_index==index and farm.work_tool==0 else farm.selected_crop
-			if bed.age>=0 or farm.crop_seed_count(crop)<=0:
-				farm.notice="Already planted or no seeds."
+			if not can_plant_on(farm,index,crop) or farm.crop_seed_count(crop)<=0:
+				farm.notice="Need empty prepared plots and seeds."
 				return
 			bed.age=0
 			bed.vacant_days=0
@@ -156,6 +206,9 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 			bed.wet=false
 			bed.fertilized=false
 			bed.harvest_count=0
+			if CropCatalog.footprint(crop)>1:
+				bed.crop_partner=pumpkin_partner(farm,index)
+				sync_pair(farm,index)
 			var rules: Dictionary = CropCatalog.rules(crop)
 			var seed_key: String = str(rules.seed_key)
 			farm.set(seed_key,int(farm.get(seed_key))-1)
@@ -165,6 +218,7 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 				farm.notice="Only growing crops that need water can be watered."
 				return
 			bed.wet=true
+			sync_pair(farm,index)
 			farm.notice="Watered. Advance the day."
 		2,farm.HARVEST_MODE:
 			if bed.age<farm.crop_days(str(bed.crop)):
@@ -185,11 +239,7 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 				bed.age=CropCatalog.growth_days(crop)-CropCatalog.regrowth_days(crop)
 				farm.notice="Harvested! %s | Harvest %d/%d." % [farm.harvest_feedback,completed,limit]
 			else:
-				bed.age=-1
-				bed.crop=""
-				bed.fertilized=false
-				bed.prepared=false
-				bed.harvest_count=0
+				clear_crop(farm,index)
 				farm.notice="Harvested! %s in your bag." % farm.harvest_feedback
 			farm.harvest_feedback_plot=index
 			farm.harvest_feedback_until=farm.clock+1.6
@@ -206,7 +256,7 @@ static func plot_can_use(farm: Node, index: int,tool: int) -> bool:
 		if tool==farm.AXE_MODE or tool==farm.PICK_MODE: return age<0 and debris==(2 if tool==farm.AXE_MODE else 3) and farm.tool_tier(tool)>=int(bed.get("hardness",1)) and farm.bag_room(farm.debris_resource(debris))>=farm.debris_yield(bed)
 		if debris>0 or (tool==0 and not bool(bed.get("prepared",false))): return false
 	match tool:
-		0: return age<0 and farm.crop_seed_count(farm.selected_crop)>0
+		0: return can_plant_on(farm,index,farm.selected_crop) and farm.crop_seed_count(farm.selected_crop)>0
 		1: return can_water(bed)
 		2: return can_harvest(farm,bed,"sickle")
 		farm.HARVEST_MODE: return can_harvest(farm,bed,"hand")
