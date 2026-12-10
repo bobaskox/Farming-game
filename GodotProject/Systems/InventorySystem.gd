@@ -11,7 +11,7 @@ static func recovery_available(farm: Node) -> bool:
 	if farm.mill_pending>0 and farm.mill_kind==1: return false
 	for job in farm.mill_queue:
 		if int(job.kind)==1: return false
-	if farm.gold>=2 or farm.seeds>0 or farm.wheat_seeds>0 or farm.carrots>0 or farm.wheat>0 or farm.eggs>0 or farm.truffles>0 or farm.cash_due>0 or farm.shipment_value()>0 or farm.animal_sale_value()>0 or farm.pending_order_value()>0 or farm.delivered_seeds+farm.delivered_wheat_seeds+farm.delivered_carrots+farm.delivered_wheat>0 or farm.relief_day==farm.day: return false
+	if farm.gold>=2 or farm.seeds>0 or farm.wheat_seeds>0 or farm.potato_seeds>0 or farm.cabbage_seeds>0 or farm.potatoes>0 or farm.cabbages>0 or farm.delivered_potato_seeds>0 or farm.delivered_cabbage_seeds>0 or farm.carrots>0 or farm.wheat>0 or farm.eggs>0 or farm.truffles>0 or farm.cash_due>0 or farm.shipment_value()>0 or farm.animal_sale_value()>0 or farm.pending_order_value()>0 or farm.delivered_seeds+farm.delivered_wheat_seeds+farm.delivered_carrots+farm.delivered_wheat>0 or farm.relief_day==farm.day: return false
 	for bed in farm.plots:
 		if int(bed.age)>=0: return false
 	return true
@@ -82,7 +82,7 @@ static func bag_count(farm: Node, key: String) -> int:
 	return int(farm.get(key))
 
 static func bag_keys(farm: Node) -> Array[String]:
-	return ["seeds","wheat_seeds","carrots","wheat","feed","manure","truffles","egg_0","egg_1","egg_2","egg_3","wood","stone","fiber","pig_medicine","poultry_medicine","flour","milk","cow_medicine","wool","sheep_medicine"]
+	return ["seeds","wheat_seeds","carrots","wheat","feed","manure","truffles","egg_0","egg_1","egg_2","egg_3","wood","stone","fiber","pig_medicine","poultry_medicine","flour","milk","cow_medicine","wool","sheep_medicine","potato_seeds","cabbage_seeds","potatoes","cabbages"]
 
 static func stack_slots(farm: Node, count: int) -> int:
 	return ceili(float(maxi(0,count))/float(farm.STACK_SIZE))

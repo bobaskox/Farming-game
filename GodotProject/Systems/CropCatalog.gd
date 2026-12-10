@@ -1,6 +1,6 @@
 extends RefCounted
 # Single source of crop rules. Only crops with full shop, inventory and
-# rendering support belong in this catalog. Stage 1 enables no new crops.
+# rendering support belong in this catalog.
 const CARROT_GROWTH := 6
 const CARROT_YIELD := 3
 const FERTILIZED_CARROT_YIELD := 5
@@ -27,6 +27,20 @@ const CROPS := {
 		"seed_key": "wheat_seeds", "product_key": "wheat", "seed_icon": "wheat_seed",
 		"seed_price": WHEAT_SEED_PRICE, "sale_price": WHEAT_PRICE, "regrowth_days": 0, "max_harvests": 1, "footprint": 1,
 		"plant_notice": "Wheat planted. Grows in 8 days without watering."
+	},
+	"potato": {
+		"growth_days": 10, "yield": 4, "fertilized_yield": 6, "water": true,
+		"fertilizer_cost": 1, "harvest_kind": "hand", "seed_key": "potato_seeds",
+		"product_key": "potatoes", "seed_icon": "potato_seed", "seed_price": 5,
+		"sale_price": 8, "regrowth_days": 0, "max_harvests": 1, "footprint": 1,
+		"plant_notice": "Potatoes planted. Water for 10 growing days."
+	},
+	"cabbage": {
+		"growth_days": 12, "yield": 1, "fertilized_yield": 2, "water": true,
+		"fertilizer_cost": 1, "harvest_kind": "hand", "seed_key": "cabbage_seeds",
+		"product_key": "cabbages", "seed_icon": "cabbage_seed", "seed_price": 7,
+		"sale_price": 30, "regrowth_days": 0, "max_harvests": 1, "footprint": 1,
+		"plant_notice": "Cabbages planted. Water for 12 growing days."
 	}
 }
 

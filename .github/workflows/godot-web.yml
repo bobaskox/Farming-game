@@ -1669,13 +1669,62 @@ jobs:
               check(animal_system.cow_capacity(mixed)==mixed.cow_capacity(),"Animal service capacity")
               check(crop_system.crop_days(mixed,"wheat")==mixed.WHEAT_GROWTH,"Crop service maturity")
               var crop_catalog = load("res://Systems/CropCatalog.gd")
-              check(crop_catalog.CROPS.size()==2 and not crop_catalog.has_crop("potato"),"Stage one keeps two enabled crops")
+              check(crop_catalog.CROPS.size()==4 and crop_catalog.has_crop("potato") and crop_catalog.has_crop("cabbage"),"Stage two enables four crops")
               check(crop_system.crop_seed_count(mixed,"unknown")==0,"Unknown crop cannot consume carrot seeds")
               check(crop_catalog.requires_water("carrot") and not crop_catalog.requires_water("wheat"),"Crop catalog watering rules")
               check(crop_catalog.harvest_amount("carrot",false)==3 and crop_catalog.harvest_amount("carrot",true)==5 and crop_catalog.harvest_amount("wheat",true)==8,"Crop catalog harvest quantities")
               check(crop_catalog.fertilizer_cost("carrot")==1 and crop_catalog.fertilizer_cost("wheat")==0,"Crop catalog fertilizer rules")
               check(crop_catalog.rules("carrot").max_harvests==1 and crop_catalog.rules("wheat").footprint==1,"Legacy crops remain single harvest and single tile")
               check(not crop_system.can_harvest(mixed,{"crop":"unknown","age":99,"fertilized":false},"hand"),"Unknown crop cannot be harvested")
+              check(crop_catalog.growth_days("potato")==10 and crop_catalog.growth_days("cabbage")==12,"New crop growth times")
+              check(crop_catalog.harvest_amount("potato",false)==4 and crop_catalog.harvest_amount("potato",true)==6 and crop_catalog.harvest_amount("cabbage",false)==1 and crop_catalog.harvest_amount("cabbage",true)==2,"New crop harvest amounts")
+              var veg=load("res://Farm.tscn").instantiate()
+              root.add_child(veg)
+              veg.start_new_session()
+              veg.gold=100
+              veg.quantity=2
+              veg.open_menu(veg.ORDER_SEEDS_MENU)
+              veg.menu_action(1602)
+              veg.menu_action(1603)
+              check(veg.ordered_potato_seeds==2 and veg.ordered_cabbage_seeds==2 and veg.gold==76 and veg.pending_order_value()==24,"New seed orders and prices")
+              veg.cancel_order(26,1)
+              check(veg.ordered_cabbage_seeds==1 and veg.gold==83,"Cancel cabbage seed order refund")
+              advance_day(veg)
+              veg.collect_delivery()
+              check(veg.potato_seeds==2 and veg.cabbage_seeds==1,"New seed delivery")
+              veg.manure=2
+              for i in range(2):
+                  veg.plots[i].age=-1
+                  veg.plots[i].crop=""
+                  veg.plots[i].prepared=true
+                  veg.plots[i].debris=0
+                  veg.selected_crop="potato" if i==0 else "cabbage"
+                  veg.apply_tool(i,0)
+                  veg.fertilize_plot(i)
+                  veg.fertilize_plot(i)
+              check(veg.manure==0 and veg.plots[0].fertilized and veg.plots[1].fertilized,"New crops fertilize once")
+              for k in range(12):
+                  for i in range(2):
+                      if veg.plot_can_use(i,1): veg.apply_tool(i,1)
+                  crop_system.advance_day(veg)
+              check(veg.plots[0].age==10 and veg.plots[1].age==12,"New crops mature after watered days")
+              veg.apply_tool(0,veg.HARVEST_MODE)
+              veg.apply_tool(1,veg.HARVEST_MODE)
+              check(veg.potatoes==6 and veg.cabbages==2,"New crop fertilized harvest")
+              veg.open_menu(veg.SHIP_ADD_MENU)
+              veg.quantity=2
+              veg.menu_action(1604)
+              veg.menu_action(1605)
+              check(veg.shipping_potatoes==2 and veg.shipping_cabbages==2 and veg.shipment_value()==76,"New crop shipping prices")
+              veg.withdraw_shipment(10,1)
+              check(veg.shipping_potatoes==1 and veg.potatoes==5 and veg.shipment_value()==68,"New crop shipment withdrawal")
+              check(veg.restore_state(veg.snapshot_state()),"New crop save round trip")
+              var old_veg: Dictionary=veg.snapshot_state()
+              for key in ["potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages"]: old_veg.erase(key)
+              var migrated_veg: Dictionary=veg.add_progression_defaults(old_veg)
+              check(veg.validate_state(migrated_veg) and migrated_veg.potato_seeds==0 and migrated_veg.cabbages==0,"Legacy crop inventory defaults")
+              veg.queue_free()
+              await process_frame
               check(trade_system.pending_order_counts(mixed)==mixed.pending_order_counts(),"Trade service orders")
               check(save_system.snapshot_state(mixed)==mixed.snapshot_state(),"Save service shares state")
               var litter_rules=load("res://LivestockRules.gd")

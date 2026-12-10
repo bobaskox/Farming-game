@@ -28,6 +28,16 @@ var wheat := 0
 var ordered_wheat_seeds := 0
 var delivered_wheat_seeds := 0
 var shipping_wheat := 0
+var potato_seeds := 0
+var cabbage_seeds := 0
+var potatoes := 0
+var cabbages := 0
+var ordered_potato_seeds := 0
+var ordered_cabbage_seeds := 0
+var delivered_potato_seeds := 0
+var delivered_cabbage_seeds := 0
+var shipping_potatoes := 0
+var shipping_cabbages := 0
 const WHEAT_SEED_PRICE := CropCatalog.WHEAT_SEED_PRICE
 const CARROT_GROWTH := CropCatalog.CARROT_GROWTH
 const CARROT_YIELD := CropCatalog.CARROT_YIELD
@@ -150,8 +160,8 @@ var called_id := -1
 var call_until := 0.0
 var call_kind := -1
 var call_target := Vector2.ZERO
-const ORDER_NAMES := ["Carrot seeds","Wheat seeds","Feed","Hens","Female chicks","Roosters","Female piglets","Male chicks","Male piglets","Sows","Boars","Pig medicine","Poultry medicine","Carrots","Wheat","Female calf","Male calf","Cow","Bull","Cow medicine","Female lamb","Male lamb","Ewe","Ram","Sheep medicine"]
-const ORDER_PRICES := [2,3,2,30,9,28,30,9,30,120,120,30,15,7,3,250,250,500,450,50,150,150,300,250,30]
+const ORDER_NAMES := ["Carrot seeds","Wheat seeds","Feed","Hens","Female chicks","Roosters","Female piglets","Male chicks","Male piglets","Sows","Boars","Pig medicine","Poultry medicine","Carrots","Wheat","Female calf","Male calf","Cow","Bull","Cow medicine","Female lamb","Male lamb","Ewe","Ram","Sheep medicine","Potato seeds","Cabbage seeds"]
+const ORDER_PRICES := [2,3,2,30,9,28,30,9,30,120,120,30,15,7,3,250,250,500,450,50,150,150,300,250,30,5,7]
 const OLD_ORDER_PRICES := {"3":24,"5":20,"14":4}
 var legacy_orders := {"3":0,"5":0,"14":0}
 const BIRD_SALE_PRICES := [24,6,23]
@@ -214,9 +224,9 @@ const SETTINGS_MENU := 226
 const NEW_GAME_MENU := 227
 const HELP_MENU := 228
 const SAVE_PATH := "user://greenhill.save"
-const SAVE_SCHEMA := 14
-const SAVE_FIELDS := ["legacy_orders","resource_chest","sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","sheep_watered","shears","sheep_data","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","cow_watered","milk_pail","cow_data","construction_jobs","merchant_pending","mill_queue","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","daily_care_unlocked","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","incubating_hen_ids","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop"]
-const SAVE_INT_FIELDS := ["sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level"]
+const SAVE_SCHEMA := 15
+const SAVE_FIELDS := ["legacy_orders","resource_chest","sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","sheep_watered","shears","sheep_data","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","cow_watered","milk_pail","cow_data","construction_jobs","merchant_pending","mill_queue","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","daily_care_unlocked","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","incubating_hen_ids","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop","potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages"]
+const SAVE_INT_FIELDS := ["sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages"]
 const SAVE_ARRAY_FIELDS := ["sheep_data","cow_data","construction_jobs","mill_queue","incubating_hen_ids","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
 # New-farm progression. Existing saves retain their purchased infrastructure.
 const BUILD_MENU := 246
@@ -450,6 +460,10 @@ const ICON_ART := {
 	"manure": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M4 26Q3 20 9 19Q7 13 14 12Q12 6 18 7Q24 10 23 15Q30 17 28 26Z\" fill=\"#94643d\" stroke=\"#67452b\" stroke-width=\"1.5\"/><path d=\"M10 22L14 18M19 24L23 20M16 13L19 11\" stroke=\"#d1ac6d\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>",
 	"truffle": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M8 5L15 3L22 5L28 12L27 22L21 28L10 28L4 22L3 13Z\" fill=\"#63473b\" stroke=\"#3b2b26\" stroke-width=\"1.5\"/><path d=\"M8 10L13 8L16 13L10 16ZM20 7L24 12L20 16L17 12ZM9 20L14 16L19 21L15 26ZM23 19L25 23L20 26\" fill=\"#98735a\"/></svg>",
 	"pig": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M7 13L4 3Q10 2 13 9M25 13L28 3Q22 2 19 9\" fill=\"#df969c\" stroke=\"#92575c\" stroke-width=\"1.5\"/><ellipse cx=\"16\" cy=\"17\" rx=\"13\" ry=\"12\" fill=\"#efb2ae\" stroke=\"#92575c\" stroke-width=\"1.4\"/><ellipse cx=\"16\" cy=\"21\" rx=\"8\" ry=\"5\" fill=\"#d98b91\" stroke=\"#92575c\"/><ellipse cx=\"13\" cy=\"21\" rx=\"1.2\" ry=\"1.8\" fill=\"#855057\"/><ellipse cx=\"19\" cy=\"21\" rx=\"1.2\" ry=\"1.8\" fill=\"#855057\"/><circle cx=\"10\" cy=\"14\" r=\"1.7\" fill=\"#49352d\"/><circle cx=\"22\" cy=\"14\" r=\"1.7\" fill=\"#49352d\"/></svg>",
+	"potato": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><ellipse cx=\"13\" cy=\"17\" rx=\"9\" ry=\"11\" transform=\"rotate(-35 13 17)\" fill=\"#c69a5e\" stroke=\"#75532f\" stroke-width=\"1.5\"/><ellipse cx=\"22\" cy=\"22\" rx=\"7\" ry=\"8\" fill=\"#d9b477\" stroke=\"#75532f\" stroke-width=\"1.2\"/><g fill=\"#8d6943\"><circle cx=\"10\" cy=\"11\" r=\"1.3\"/><circle cx=\"16\" cy=\"20\" r=\"1.1\"/><circle cx=\"22\" cy=\"25\" r=\"1.1\"/></g></svg>",
+	"cabbage": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"13\" fill=\"#79a75d\" stroke=\"#365d34\" stroke-width=\"1.5\"/><path d=\"M5 17Q4 7 15 5Q24 6 26 15Q30 24 17 28Q5 28 5 17Z\" fill=\"#8ebd6c\" stroke=\"#558248\"/><path d=\"M16 7Q5 12 13 24M16 7Q28 13 19 24M5 17Q16 10 26 17M8 23Q17 16 24 23\" fill=\"none\" stroke=\"#507e45\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg>",
+	"potato_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3H22L20 9Q29 15 28 25Q28 30 23 30H9Q4 30 4 25Q3 15 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2\"/><rect x=\"8\" y=\"12\" width=\"16\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\"/><g transform=\"translate(7 10) scale(.57)\"><ellipse cx=\"13\" cy=\"17\" rx=\"9\" ry=\"11\" transform=\"rotate(-35 13 17)\" fill=\"#c69a5e\" stroke=\"#75532f\" stroke-width=\"1.5\"/><ellipse cx=\"22\" cy=\"22\" rx=\"7\" ry=\"8\" fill=\"#d9b477\" stroke=\"#75532f\" stroke-width=\"1.2\"/><g fill=\"#8d6943\"><circle cx=\"10\" cy=\"11\" r=\"1.3\"/><circle cx=\"16\" cy=\"20\" r=\"1.1\"/><circle cx=\"22\" cy=\"25\" r=\"1.1\"/></g></g></svg>",
+	"cabbage_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3H22L20 9Q29 15 28 25Q28 30 23 30H9Q4 30 4 25Q3 15 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2\"/><rect x=\"8\" y=\"12\" width=\"16\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\"/><g transform=\"translate(7 10) scale(.57)\"><circle cx=\"16\" cy=\"16\" r=\"13\" fill=\"#79a75d\" stroke=\"#365d34\" stroke-width=\"1.5\"/><path d=\"M5 17Q4 7 15 5Q24 6 26 15Q30 24 17 28Q5 28 5 17Z\" fill=\"#8ebd6c\" stroke=\"#558248\"/><path d=\"M16 7Q5 12 13 24M16 7Q28 13 19 24M5 17Q16 10 26 17M8 23Q17 16 24 23\" fill=\"none\" stroke=\"#507e45\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></g></svg>",
 	"carrot_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3L22 3L20 9Q26 12 28 24Q28 29 23 30H9Q4 29 4 24Q6 13 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2.3\" stroke-linecap=\"round\"/><path d=\"M8 23Q8 27 11 28\" fill=\"none\" stroke=\"#f0d7a5\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"12\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\" stroke=\"#a27a4c\" stroke-width=\".8\"/><path d=\"M16 16Q21 15 21 19L12 24Q10 25 11 22L14 17Z\" fill=\"#e88a39\" stroke=\"#a85424\" stroke-width=\".7\"/><path d=\"M17 16L17 13M18 16L21 13M16 16L14 13\" stroke=\"#4f8547\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>",
 	"wheat_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3L22 3L20 9Q26 12 28 24Q28 29 23 30H9Q4 29 4 24Q6 13 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2.3\" stroke-linecap=\"round\"/><path d=\"M8 23Q8 27 11 28\" fill=\"none\" stroke=\"#f0d7a5\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"12\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\" stroke=\"#a27a4c\" stroke-width=\".8\"/><path d=\"M16 24V14\" stroke=\"#997039\" stroke-width=\"1.1\"/><g fill=\"#e1ae47\" stroke=\"#a27a35\" stroke-width=\".5\"><ellipse cx=\"16\" cy=\"15\" rx=\"1.4\" ry=\"2.4\"/><ellipse cx=\"13.8\" cy=\"18\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(-38 13.8 18)\"/><ellipse cx=\"18.2\" cy=\"18\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(38 18.2 18)\"/><ellipse cx=\"13.8\" cy=\"21\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(-38 13.8 21)\"/><ellipse cx=\"18.2\" cy=\"21\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(38 18.2 21)\"/></g></svg>",
 	"feed_sack": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3L22 3L20 9Q26 12 28 24Q28 29 23 30H9Q4 29 4 24Q6 13 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2.3\" stroke-linecap=\"round\"/><path d=\"M8 23Q8 27 11 28\" fill=\"none\" stroke=\"#f0d7a5\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"12\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\" stroke=\"#a27a4c\" stroke-width=\".8\"/><g fill=\"#c99a50\" stroke=\"#926b38\" stroke-width=\".5\"><ellipse cx=\"13\" cy=\"17\" rx=\"2.4\" ry=\"1.5\" transform=\"rotate(-35 13 17)\"/><ellipse cx=\"19\" cy=\"18\" rx=\"2.4\" ry=\"1.5\" transform=\"rotate(35 19 18)\"/><ellipse cx=\"15\" cy=\"22\" rx=\"2.4\" ry=\"1.5\"/><ellipse cx=\"20\" cy=\"23\" rx=\"1.5\" ry=\"1\"/></g></svg>",
@@ -1728,6 +1742,38 @@ func sale_amount(stock: int) -> int:
 	return TradeSystem.sale_amount(self, stock)
 
 func menu_action(action: int) -> void:
+	if action>=1600 and action<=1607:
+		var crop: String = "potato" if action%2==0 else "cabbage"
+		var rules: Dictionary = CropCatalog.rules(crop)
+		var seed_key: String = str(rules.seed_key)
+		var product: String = str(rules.product_key)
+		if action<1602 and menu==SOW_MENU:
+			selected_crop=crop
+			mode=0
+			notice="Selected: %s seeds" % crop
+			close_menu()
+		elif action>=1602 and merchant_pending:
+			notice="Wait for the merchant to arrive."
+		elif action in [1602,1603] and menu==ORDER_SEEDS_MENU:
+			var price: int = int(rules.seed_price)
+			var count: int = mini(quantity,gold/price)
+			if count>0:
+				gold-=count*price
+				var order_key: String = "ordered_"+seed_key
+				set(order_key,int(get(order_key))+count)
+				notice="Ordered %d %s seeds. Delivery tomorrow." % [count,crop]
+			else: notice="Not enough gold."
+		elif action in [1604,1605] and menu==SHIP_ADD_MENU:
+			var count: int = sale_amount(int(get(product)))
+			set(product,int(get(product))-count)
+			var shipping_key: String = "shipping_"+product
+			set(shipping_key,int(get(shipping_key))+count)
+			notice="Packed %d %s." % [count,product]
+		elif action in [1606,1607] and menu==SHIP_REMOVE_MENU:
+			withdraw_shipment(10+action%2,quantity)
+		save_progress()
+		queue_redraw()
+		return
 	if menu==DAILY_CARE_MENU and action not in [-1,-4,-5]: return
 	if action==1500 and menu==2:
 		open_menu(RESOURCE_CHEST_MENU)
@@ -1896,7 +1942,7 @@ func menu_action(action: int) -> void:
 			close_menu()
 		788:
 			mode=HARVEST_MODE
-			notice="Selected: Harvest (carrots)"
+			notice="Selected: Harvest (vegetables)"
 			close_menu()
 		777: open_menu(PANTRY_MENU)
 		778: open_menu(2)
@@ -2257,6 +2303,7 @@ func rounded_panel(rect: Rect2,fill: Color,border: Color,radius: int=10,thicknes
 	draw_style_box(menu_styles[key],rect)
 
 func menu_action_icon(action: int) -> String:
+	if action>=1600 and action<=1607: return ("potato_seed" if action%2==0 else "cabbage_seed") if action<1604 else ("potato" if action%2==0 else "cabbage")
 	if action==1500: return "crate"
 	if action>=1540 and action<1578: return "call"
 	if action in [1580,1581]: return "back"
@@ -2292,7 +2339,7 @@ func menu_action_icon(action: int) -> String:
 	if action>=PET_CALL_BASE and action<PET_CALL_BASE+256: return "call"
 	if action>=761 and action<=768: return ["coop","pen","quern","home","coop","pen","feeder","feeder"][action-761]
 	if action>=780 and action<=787: return ["carrot","wheat","feed_sack","carrot_seed"][(action-780)%4]
-	if menu==ORDER_CANCEL_MENU and action>=170 and action<170+ORDER_NAMES.size(): return ["carrot_seed","wheat_seed","feed_sack","hen","chick","rooster","pig","chick","pig","pig","pig","medicine","medicine","carrot","wheat","cow","cow","cow","cow","medicine","sheep","sheep","sheep","sheep","medicine"][action-170]
+	if menu==ORDER_CANCEL_MENU and action>=170 and action<170+ORDER_NAMES.size(): return ["carrot_seed","wheat_seed","feed_sack","hen","chick","rooster","pig","chick","pig","pig","pig","medicine","medicine","carrot","wheat","cow","cow","cow","cow","medicine","sheep","sheep","sheep","sheep","medicine","potato_seed","cabbage_seed"][action-170]
 	if action in [90,91,92,93]: return ["egg","egg_good","egg_high","egg_excellent"][action-90]
 	if action>=183 and action<=186: return ["egg","egg_good","egg_high","egg_excellent"][action-183]
 	if action>=190 and action<=193: return ["hen","chick","rooster","pig"][clampi(animal_group,0,3)]
@@ -2343,9 +2390,9 @@ func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> vo
 		menu_buttons.append({"rect":rect,"action":action})
 
 func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
-	var keys := ["carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg_good","egg_high","egg_excellent","manure","truffle","wood","stone","fiber","medicine","medicine","flour","milk","medicine","wool","medicine"]
-	var labels := ["Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles","Wood","Stone","Plant fiber","Pig medicine","Poultry medicine","Flour","Milk","Cow medicine","Wool","Sheep medicine"]
-	var values := [seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles,wood,stone,fiber,pig_medicine,poultry_medicine,flour,milk,cow_medicine,wool,sheep_medicine]
+	var keys := ["carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg_good","egg_high","egg_excellent","manure","truffle","wood","stone","fiber","medicine","medicine","flour","milk","medicine","wool","medicine","potato_seed","potato","cabbage_seed","cabbage"]
+	var labels := ["Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles","Wood","Stone","Plant fiber","Pig medicine","Poultry medicine","Flour","Milk","Cow medicine","Wool","Sheep medicine","Potato seeds","Potatoes","Cabbage seeds","Cabbages"]
+	var values := [seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles,wood,stone,fiber,pig_medicine,poultry_medicine,flour,milk,cow_medicine,wool,sheep_medicine,potato_seeds,potatoes,cabbage_seeds,cabbages]
 	var m := menu_ui
 	var cols := 2 if w>=350*m else 1
 	var cell_w := (w-24*m-float(cols-1)*8*m)/float(cols)
@@ -2509,13 +2556,13 @@ func draw_menu() -> void:
 			details=["Gold: %d" % gold,"Carrots ordered: %d | Wheat ordered: %d" % [ordered_carrots,ordered_wheat]]
 			rows=[{"text":"Carrot | 7 G each","id":813,"ok":gold>=CARROT_BUY_PRICE and not merchant_pending},{"text":"Wheat | 3 G each","id":814,"ok":gold>=WHEAT_BUY_PRICE and not merchant_pending},{"text":"Back","id":87,"ok":true}]
 		ORDER_SEEDS_MENU:
-			details=["Gold: %d" % gold,"Carrot seeds: %d | Ordered: %d" % [seeds,ordered_seeds],"Wheat seeds: %d | Ordered: %d" % [wheat_seeds,ordered_wheat_seeds]]
-			rows=[{"text":"Order carrot seeds - 2 gold","id":10,"ok":gold>=2},{"text":"Order wheat seeds - 3 gold","id":13,"ok":gold>=3},{"text":"Back","id":87,"ok":true}]
+			details=["Gold: %d" % gold,"Carrot seeds: %d | Ordered: %d" % [seeds,ordered_seeds],"Wheat seeds: %d | Ordered: %d" % [wheat_seeds,ordered_wheat_seeds],"Potato seeds: %d | Ordered: %d" % [potato_seeds,ordered_potato_seeds],"Cabbage seeds: %d | Ordered: %d" % [cabbage_seeds,ordered_cabbage_seeds]]
+			rows=[{"text":"Order carrot seeds - 2 gold","id":10,"ok":gold>=2},{"text":"Order wheat seeds - 3 gold","id":13,"ok":gold>=3},{"text":"Order potato seeds - 5 G","id":1602,"ok":gold>=5 and not merchant_pending},{"text":"Order cabbage seeds - 7 G","id":1603,"ok":gold>=7 and not merchant_pending},{"text":"Back","id":87,"ok":true}]
 		ORDER_SUPPLIES_MENU:
 			details=["Gold: %d | Feed in bag: %d" % [gold,feed],"Feed ordered: %d" % ordered_feed,"Pig medicine: %d in bag, %d ordered" % [pig_medicine,ordered_pig_medicine],"Poultry medicine: %d in bag, %d ordered" % [poultry_medicine,ordered_poultry_medicine]]
 			rows=[{"text":"Order feed - 2 gold each","id":11,"ok":gold>=2},{"text":"Pig medicine - 30 G each","id":809,"ok":gold>=30},{"text":"Poultry medicine - 15 G each","id":810,"ok":gold>=15},{"text":"Cow medicine - 50 G","id":1324,"ok":gold>=50 and not merchant_pending},{"text":"Sheep medicine - 30 G","id":1424,"ok":gold>=30 and not merchant_pending},{"text":"Back","id":87,"ok":true}]
 		ORDER_DELIVERIES_MENU:
-			details=["Carrot seeds: %d" % delivered_seeds,"Wheat seeds: %d" % delivered_wheat_seeds,"Feed portions: %d" % delivered_feed,"Pig medicine: %d" % delivered_pig_medicine,"Poultry medicine: %d" % delivered_poultry_medicine,"Carrots: %d | Wheat: %d" % [delivered_carrots,delivered_wheat],"Cow medicine: %d" % delivered_cow_medicine,"Sheep medicine: %d" % delivered_sheep_medicine,"Animals arrive at their pens when the cart stops."]
+			details=["Carrot seeds: %d" % delivered_seeds,"Wheat seeds: %d" % delivered_wheat_seeds,"Potato seeds: %d" % delivered_potato_seeds,"Cabbage seeds: %d" % delivered_cabbage_seeds,"Feed portions: %d" % delivered_feed,"Pig medicine: %d" % delivered_pig_medicine,"Poultry medicine: %d" % delivered_poultry_medicine,"Carrots: %d | Wheat: %d" % [delivered_carrots,delivered_wheat],"Cow medicine: %d" % delivered_cow_medicine,"Sheep medicine: %d" % delivered_sheep_medicine,"Animals arrive at their pens when the cart stops."]
 			rows=[{"text":"Collect delivery","id":12,"ok":delivery_item_count()>0},{"text":"Back","id":87,"ok":true}]
 		ORDER_SUMMARY_MENU:
 			var counts := pending_order_counts()
@@ -2534,7 +2581,7 @@ func draw_menu() -> void:
 			details=["Gold: %d" % gold,"Pending shipment: %d gold" % (shipment_value()+animal_sale_value()),"Earnings ready: %d gold" % cash_due,"Merchant: "+("On the way" if merchant_pending else "Orders depart tomorrow") ]
 			rows=[{"text":"Add products","id":145,"ok":not merchant_pending},{"text":"Shipment summary","id":819,"ok":true},{"text":"Remove products","id":146,"ok":shipment_value()>0 and not merchant_pending},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
 		SHIP_SUMMARY_MENU:
-			details=["Shipment total: %d G" % (shipment_value()+animal_sale_value()),"Carrots: %d | %d G" % [shipping_carrots,shipping_carrots*5],"Wheat: %d | %d G" % [shipping_wheat,shipping_wheat*WHEAT_PRICE],"Flour: %d | %d G" % [shipping_flour,shipping_flour*FLOUR_PRICE],"Truffles: %d | %d G" % [shipping_truffles,shipping_truffles*TRUFFLE_PRICE],"Milk: %d | %d G" % [shipping_milk,shipping_milk*20],"Wool: %d | %d G" % [shipping_wool,shipping_wool*30]]
+			details=["Shipment total: %d G" % (shipment_value()+animal_sale_value()),"Carrots: %d | %d G" % [shipping_carrots,shipping_carrots*5],"Wheat: %d | %d G" % [shipping_wheat,shipping_wheat*WHEAT_PRICE],"Potatoes: %d | %d G" % [shipping_potatoes,shipping_potatoes*8],"Cabbages: %d | %d G" % [shipping_cabbages,shipping_cabbages*30],"Flour: %d | %d G" % [shipping_flour,shipping_flour*FLOUR_PRICE],"Truffles: %d | %d G" % [shipping_truffles,shipping_truffles*TRUFFLE_PRICE],"Milk: %d | %d G" % [shipping_milk,shipping_milk*20],"Wool: %d | %d G" % [shipping_wool,shipping_wool*30]]
 			for i in range(4):
 				if egg_shipping[i]>0: details.append("%s eggs: %d | %d G" % [EGG_NAMES[i],egg_shipping[i],egg_shipping[i]*EGG_PRICES[i]])
 			rows=[{"text":"Remove products","id":146,"ok":shipment_value()>0 and not merchant_pending}]
@@ -2547,10 +2594,10 @@ func draw_menu() -> void:
 			rows.append({"text":"Back","id":148,"ok":true})
 		SHIP_ADD_MENU:
 			details=["Packed value: %d gold" % shipment_value(),"Choose products from your bag."]
-			rows=[{"text":"Carrots (%d) - 5 gold" % carrots,"id":20,"ok":carrots>0},{"text":"Wheat (%d) - 2 gold" % wheat,"id":23,"ok":wheat>0},{"text":"Eggs (%d) - all grades" % eggs if quantity_all else "Eggs (%d) - choose grade" % eggs,"id":21,"ok":eggs>0 and not merchant_pending},{"text":"Truffles (%d) - 20 gold" % truffles,"id":138,"ok":truffles>0},{"text":"Flour (%d) - 3 G" % flour,"id":817,"ok":flour>0},{"text":"Milk (%d) - 20 G" % milk,"id":1335,"ok":milk>0 and not merchant_pending},{"text":"Wool (%d) - 30 G" % wool,"id":1435,"ok":wool>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
+			rows=[{"text":"Carrots (%d) - 5 gold" % carrots,"id":20,"ok":carrots>0},{"text":"Wheat (%d) - 2 gold" % wheat,"id":23,"ok":wheat>0},{"text":"Eggs (%d) - all grades" % eggs if quantity_all else "Eggs (%d) - choose grade" % eggs,"id":21,"ok":eggs>0 and not merchant_pending},{"text":"Truffles (%d) - 20 gold" % truffles,"id":138,"ok":truffles>0},{"text":"Flour (%d) - 3 G" % flour,"id":817,"ok":flour>0},{"text":"Milk (%d) - 20 G" % milk,"id":1335,"ok":milk>0 and not merchant_pending},{"text":"Wool (%d) - 30 G" % wool,"id":1435,"ok":wool>0 and not merchant_pending},{"text":"Potatoes (%d) - 8 G" % potatoes,"id":1604,"ok":potatoes>0 and not merchant_pending},{"text":"Cabbages (%d) - 30 G" % cabbages,"id":1605,"ok":cabbages>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
 		SHIP_REMOVE_MENU:
 			details=["Return packed products to your bag."]
-			rows=[{"text":"Return carrots (%d)" % shipping_carrots,"id":180,"ok":shipping_carrots>0},{"text":"Return wheat (%d)" % shipping_wheat,"id":181,"ok":shipping_wheat>0},{"text":"Return truffles (%d)" % shipping_truffles,"id":182,"ok":shipping_truffles>0},{"text":"Return eggs (%d)" % shipping_eggs,"id":147,"ok":shipping_eggs>0},{"text":"Return flour (%d)" % shipping_flour,"id":818,"ok":shipping_flour>0},{"text":"Return milk (%d)" % shipping_milk,"id":1336,"ok":shipping_milk>0 and not merchant_pending},{"text":"Return wool (%d)" % shipping_wool,"id":1436,"ok":shipping_wool>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
+			rows=[{"text":"Return carrots (%d)" % shipping_carrots,"id":180,"ok":shipping_carrots>0},{"text":"Return wheat (%d)" % shipping_wheat,"id":181,"ok":shipping_wheat>0},{"text":"Return truffles (%d)" % shipping_truffles,"id":182,"ok":shipping_truffles>0},{"text":"Return eggs (%d)" % shipping_eggs,"id":147,"ok":shipping_eggs>0},{"text":"Return flour (%d)" % shipping_flour,"id":818,"ok":shipping_flour>0},{"text":"Return milk (%d)" % shipping_milk,"id":1336,"ok":shipping_milk>0 and not merchant_pending},{"text":"Return wool (%d)" % shipping_wool,"id":1436,"ok":shipping_wool>0 and not merchant_pending},{"text":"Return potatoes (%d)" % shipping_potatoes,"id":1606,"ok":shipping_potatoes>0 and not merchant_pending},{"text":"Return cabbages (%d)" % shipping_cabbages,"id":1607,"ok":shipping_cabbages>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
 		SHIP_REMOVE_EGGS_MENU:
 			details=["Choose egg grade to return."]
 			for k in range(4): rows.append({"text":"%s (%d)" % [EGG_NAMES[k],egg_shipping[k]],"id":183+k,"ok":egg_shipping[k]>0})
@@ -2650,8 +2697,8 @@ func draw_menu() -> void:
 			if mill_ready>0: rows.append({"text":"Collect feed (%d waiting)" % mill_ready,"id":797,"ok":bag_room("feed")>0})
 			if mill_flour_ready>0: rows.append({"text":"Collect flour (%d waiting)" % mill_flour_ready,"id":816,"ok":bag_room("flour")>0})
 		SOW_MENU:
-			details=["Choose what to plant on empty beds.","Carrots: 6 watered days, yield 3 (5 fertilized)","Wheat: 8 days, yield 8, no water or fertilizer"]
-			rows=[{"text":"Carrot seeds (%d)" % seeds,"id":96,"ok":true},{"text":"Wheat seeds (%d)" % wheat_seeds,"id":97,"ok":true}]
+			details=["Choose what to plant on empty beds.","Carrots: 6 watered days, yield 3 (5 fertilized)","Wheat: 8 days, yield 8, no water or fertilizer","Potatoes: 10 watered days, yield 4 (6 fertilized)","Cabbages: 12 watered days, yield 1 (2 fertilized)"]
+			rows=[{"text":"Carrot seeds (%d)" % seeds,"id":96,"ok":true},{"text":"Wheat seeds (%d)" % wheat_seeds,"id":97,"ok":true},{"text":"Potato seeds (%d)" % potato_seeds,"id":1600,"ok":true},{"text":"Cabbage seeds (%d)" % cabbage_seeds,"id":1601,"ok":true}]
 		SHIP_EGGS_MENU:
 			details=["Packed eggs value: %d gold" % egg_value(egg_shipping)]
 			for i in range(4):
@@ -3017,7 +3064,7 @@ func _draw() -> void:
 	var hud_x := 10*ui
 	var hud_keys := ["sun","coin","carrot_seed"]
 	var hud_values := ["Day %d" % day,str(gold),str(crop_seed_count(selected_crop))]
-	if selected_crop=="wheat": hud_keys[2]="wheat_seed"
+	hud_keys[2]=str(CropCatalog.rules(selected_crop).get("seed_icon","carrot_seed"))
 	for i in range(3):
 		icon_at(hud_keys[i],Vector2(hud_x+8*ui,31*ui),16*ui)
 		label_at(hud_values[i],Vector2(hud_x+20*ui,36*ui),13)
@@ -3038,10 +3085,10 @@ func _draw() -> void:
 		var rect := Rect2(i*width+2,screen.y-53*ui,width-4,50*ui)
 		var selected := i==(2 if mode>=HOE_MODE else mode)
 		rounded_panel(rect,Color("#f4cd76") if selected else COZY_CREAM,Color("#9a6936") if selected else COZY_EDGE,int(8*ui),2 if selected else 1)
-		var tool_keys := ["wheat_seed" if selected_crop=="wheat" else "carrot_seed","can","sickle","manure","heart","bag"]
+		var tool_keys := [str(CropCatalog.rules(selected_crop).get("seed_icon","carrot_seed")),"can","sickle","manure","heart","bag"]
 		if mode>=HOE_MODE: tool_keys[2]=["hoe","axe","pickaxe","carrot"][mode-HOE_MODE]
 		icon_at(tool_keys[i],rect.get_center()-Vector2(0,8*ui),27*ui)
-		var label: String=("Sow wheat" if selected_crop=="wheat" else "Sow carrot") if i==0 else (names[i] if i<3 else ("Fertilize" if i==3 else ("Pet" if i==PET_MODE else "Bag")))
+		var label: String=("Sow "+selected_crop) if i==0 else (names[i] if i<3 else ("Fertilize" if i==3 else ("Pet" if i==PET_MODE else "Bag")))
 		if i==2 and mode>=HOE_MODE: label=["Hoe","Axe","Pickaxe","Harvest"][mode-HOE_MODE]
 		draw_string(font,Vector2(rect.position.x,rect.position.y+44*ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*ui),COZY_INK)
 

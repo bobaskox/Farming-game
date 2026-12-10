@@ -1341,8 +1341,8 @@ func update_merchant() -> void:
 		wheel.rotation.x=distance/.27
 
 func update_trade_displays() -> void:
-	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)+int(farm.delivered_cow_medicine)+int(farm.delivered_sheep_medicine)]
-	var shipments := [int(farm.shipping_carrots),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour)+int(farm.shipping_milk)+int(farm.shipping_wool),int(farm.shipping_truffles)]
+	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots)+int(farm.delivered_potato_seeds)+int(farm.delivered_cabbage_seeds),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)+int(farm.delivered_cow_medicine)+int(farm.delivered_sheep_medicine)]
+	var shipments := [int(farm.shipping_carrots)+int(farm.shipping_potatoes)+int(farm.shipping_cabbages),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour)+int(farm.shipping_milk)+int(farm.shipping_wool),int(farm.shipping_truffles)]
 	var visual_state: Array[int]=[]
 	for amount in deliveries+shipments: visual_state.append(mini(3,ceili(float(amount)/6.0)))
 	if visual_state!=trade_display_state:
@@ -1913,8 +1913,8 @@ func sync_bed(i: int) -> void:
 	var prepared: bool=not farm.progression or bool(data.get("prepared",false))
 	var debris: int=int(data.get("debris",0)) if farm.progression else 0
 	var hardness: int=int(data.get("hardness",1))
-	var crop_code := 2 if crop=="wheat" else (1 if crop=="carrot" else 0)
-	var key := (age+1) | (int(wet)<<4) | (crop_code<<5) | (int(fertilized)<<7) | (int(prepared)<<8) | (debris<<9) | (hardness<<11)
+	var crop_code: int = ["","carrot","wheat","potato","cabbage"].find(crop)
+	var key := (age+1) | (int(wet)<<5) | (crop_code<<6) | (int(fertilized)<<9) | (int(prepared)<<10) | (debris<<11) | (hardness<<13)
 	if key==bed_state[i]:
 		return
 	bed_state[i]=key
@@ -1944,6 +1944,31 @@ func sync_bed(i: int) -> void:
 			3:
 				var scale_factor := 1.0+float(hardness-1)*.52
 				ball(root,Vector3(.03,.12*scale_factor,0),Vector3(.43,.29,.37)*scale_factor,"#858b80")
+		return
+	if crop in ["potato","cabbage"]:
+		var progress: float = clampf(float(age)/float(farm.crop_days(crop)),0.0,1.0)
+		var ripe: bool = age>=farm.crop_days(crop)
+		var vigor: float = 1.15 if fertilized else 1.0
+		if crop=="potato":
+			for x in [-.22,.22]:
+				for z in [-.22,.22]:
+					var at := Vector3(x,0,z)
+					var height: float = (.08+.26*progress)*vigor
+					rod(root,at,at+Vector3(0,height,0),.021,"#517741")
+					for k in range(5):
+						var angle: float = k*TAU/5.0
+						var leaf := ball(root,at+Vector3(cos(angle)*height*.6,height*.8,sin(angle)*height*.6),Vector3(height*.8,.055,height*.5),"#7eaa55" if not ripe else "#b1a953")
+						leaf.rotation.y=angle
+					if ripe: ball(root,at+Vector3(0,.035,0),Vector3(.09,.07,.07),"#c69a5e")
+		else:
+			var width: float = (.10+.55*progress)*vigor
+			for k in range(8):
+				var angle: float = k*TAU/8.0
+				var leaf := ball(root,Vector3(cos(angle)*width*.29,width*.14,sin(angle)*width*.29),Vector3(width*.65,width*.17,width*.43),"#538747" if k%2==0 else "#75a85d")
+				leaf.rotation.y=-angle
+			if progress>.3:
+				ball(root,Vector3(0,width*.33,0),Vector3(width*.71,width*.65,width*.71),"#a1c77b" if ripe else "#84ad64")
+		batch_static(root,root.get_children())
 		return
 	if crop=="wheat":
 		for x in [-.30,0.0,.30]:

@@ -37,7 +37,7 @@ static func fertilize_plot(farm: Node, index: int) -> void:
 	if index<0 or index>=farm.plots.size() or farm.manure<=0: return
 	var bed: Dictionary=farm.plots[index]
 	if not can_fertilize(farm,bed):
-		farm.notice="Fertilizer is only for growing carrots, once per crop."
+		farm.notice="Fertilizer is only for eligible growing crops, once per plant."
 		return
 	var crop: String = str(bed.crop)
 	farm.manure-=CropCatalog.fertilizer_cost(crop)
@@ -62,7 +62,7 @@ static func start_work(farm: Node, index: int,tool: int) -> void:
 		farm.notice="Already planted or no %s seeds." % crop
 		return
 	if tool==1 and not can_water(bed):
-		farm.notice="Only growing carrots need watering."
+		farm.notice="Only growing crops that need water can be watered."
 		return
 	if tool in [2,farm.HARVEST_MODE] and bed.age<maturity:
 		farm.notice="Not ready for harvest."
@@ -80,7 +80,7 @@ static func start_work(farm: Node, index: int,tool: int) -> void:
 	farm.target=farm.player
 	farm.pending=-1
 	farm.walking=false
-	farm.notice=("Pulling carrots..." if tool==farm.HARVEST_MODE else (["Sowing %s..." % crop,"Watering crops...","Cutting wheat..."][tool] if tool<3 else ("Preparing soil..." if tool==farm.HOE_MODE else "Clearing land...")))
+	farm.notice=("Harvesting %s..." % crop if tool==farm.HARVEST_MODE else (["Sowing %s..." % crop,"Watering crops...","Cutting wheat..."][tool] if tool<3 else ("Preparing soil..." if tool==farm.HOE_MODE else "Clearing land...")))
 
 static func tool_tier(farm: Node, tool: int) -> int:
 	match tool:
@@ -161,7 +161,7 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 			farm.notice=str(rules.plant_notice)
 		1:
 			if not can_water(bed):
-				farm.notice="Only growing carrots need watering."
+				farm.notice="Only growing crops that need water can be watered."
 				return
 			bed.wet=true
 			farm.notice="Watered. Advance the day."

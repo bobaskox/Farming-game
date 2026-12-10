@@ -201,6 +201,8 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 
 static func add_progression_defaults(farm: Node, old: Dictionary) -> Dictionary:
 	var data = old.duplicate(true)
+	for key in ["potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages"]:
+		if not data.has(key): data[key]=0
 	if not data.has("legacy_orders"):
 		data.legacy_orders={"3":int(data.get("ordered_hens",0)),"5":int(data.get("ordered_roosters",0)),"14":int(data.get("ordered_wheat",0))}
 	if not data.has("resource_chest"): data.resource_chest=farm.initial_state.resource_chest.duplicate(true)
@@ -294,9 +296,9 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		var schema = int(payload.get("schema",0))
 		var data: Dictionary=payload.state
 		if schema==1: data=farm.migrate_legacy_state(data)
-		if schema in [2,3,4,5,6,7,8,9,10,11,12,13]: data=farm.add_progression_defaults(data)
+		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
 	return {}
 
 static func read_save(farm: Node, path: String) -> Dictionary:

@@ -142,6 +142,10 @@ static func settle_merchant_arrival(farm: Node) -> void:
 	farm.ordered_cow_medicine=0
 	farm.delivered_wheat_seeds+=farm.ordered_wheat_seeds
 	farm.ordered_wheat_seeds=0
+	farm.delivered_potato_seeds+=farm.ordered_potato_seeds
+	farm.delivered_cabbage_seeds+=farm.ordered_cabbage_seeds
+	farm.ordered_potato_seeds=0
+	farm.ordered_cabbage_seeds=0
 	farm.delivered_seeds+=farm.ordered_seeds
 	farm.delivered_feed+=farm.ordered_feed
 	farm.delivered_pig_medicine+=farm.ordered_pig_medicine
@@ -162,6 +166,8 @@ static func settle_merchant_arrival(farm: Node) -> void:
 	farm.shipping_wheat=0
 	farm.egg_shipping.fill(0)
 	farm.shipping_carrots=0
+	farm.shipping_potatoes=0
+	farm.shipping_cabbages=0
 	farm.shipping_eggs=0
 	var arrivals = farm.pending_birds()
 	for i in range(farm.ordered_hens):
@@ -228,7 +234,7 @@ static func order_produce(farm: Node, kind: int) -> void:
 	farm.save_progress()
 
 static func pending_order_counts(farm: Node) -> Array[int]:
-	return [farm.ordered_seeds,farm.ordered_wheat_seeds,farm.ordered_feed,farm.ordered_hens,farm.ordered_chicks,farm.ordered_roosters,farm.ordered_pigs,farm.ordered_male_chicks,farm.ordered_male_piglets,farm.ordered_sows,farm.ordered_boars,farm.ordered_pig_medicine,farm.ordered_poultry_medicine,farm.ordered_carrots,farm.ordered_wheat,farm.ordered_female_calves,farm.ordered_male_calves,farm.ordered_cows,farm.ordered_bulls,farm.ordered_cow_medicine,farm.ordered_female_lambs,farm.ordered_male_lambs,farm.ordered_ewes,farm.ordered_rams,farm.ordered_sheep_medicine]
+	return [farm.ordered_seeds,farm.ordered_wheat_seeds,farm.ordered_feed,farm.ordered_hens,farm.ordered_chicks,farm.ordered_roosters,farm.ordered_pigs,farm.ordered_male_chicks,farm.ordered_male_piglets,farm.ordered_sows,farm.ordered_boars,farm.ordered_pig_medicine,farm.ordered_poultry_medicine,farm.ordered_carrots,farm.ordered_wheat,farm.ordered_female_calves,farm.ordered_male_calves,farm.ordered_cows,farm.ordered_bulls,farm.ordered_cow_medicine,farm.ordered_female_lambs,farm.ordered_male_lambs,farm.ordered_ewes,farm.ordered_rams,farm.ordered_sheep_medicine,farm.ordered_potato_seeds,farm.ordered_cabbage_seeds]
 
 static func order_paid_value(farm: Node,kind: int,count: int) -> int:
 	var legacy: int=mini(count,int(farm.legacy_orders.get(str(kind),0)))
@@ -272,6 +278,8 @@ static func cancel_order(farm: Node, kind: int,amount: int) -> void:
 		22: farm.ordered_ewes-=count
 		23: farm.ordered_rams-=count
 		24: farm.ordered_sheep_medicine-=count
+		25: farm.ordered_potato_seeds-=count
+		26: farm.ordered_cabbage_seeds-=count
 	var refund = order_paid_value(farm,kind,count)
 	if farm.legacy_orders.has(str(kind)):
 		farm.legacy_orders[str(kind)]=maxi(0,int(farm.legacy_orders[str(kind)])-count)
@@ -280,7 +288,7 @@ static func cancel_order(farm: Node, kind: int,amount: int) -> void:
 	farm.save_progress()
 
 static func shipment_value(farm: Node) -> int:
-	return farm.shipping_carrots*5+farm.shipping_wheat*farm.WHEAT_PRICE+farm.egg_value(farm.egg_shipping)+farm.shipping_truffles*farm.TRUFFLE_PRICE+farm.shipping_flour*farm.FLOUR_PRICE+farm.shipping_milk*20+farm.shipping_wool*30
+	return farm.shipping_carrots*5+farm.shipping_wheat*farm.WHEAT_PRICE+farm.egg_value(farm.egg_shipping)+farm.shipping_truffles*farm.TRUFFLE_PRICE+farm.shipping_flour*farm.FLOUR_PRICE+farm.shipping_milk*20+farm.shipping_wool*30+farm.shipping_potatoes*8+farm.shipping_cabbages*30
 
 static func withdraw_shipment(farm: Node, kind: int,amount: int) -> void:
 	if farm.merchant_pending: return
@@ -310,6 +318,12 @@ static func withdraw_shipment(farm: Node, kind: int,amount: int) -> void:
 			count=mini(count,mini(farm.shipping_flour,farm.bag_room("flour")))
 			farm.shipping_flour-=count
 			farm.flour+=count
+		10,11:
+			var product: String = "potatoes" if kind==10 else "cabbages"
+			var source: String = "shipping_"+product
+			count=mini(count,mini(int(farm.get(source)),farm.bag_room(product)))
+			farm.set(source,int(farm.get(source))-count)
+			farm.set(product,int(farm.get(product))+count)
 		3,4,5,6:
 			var quality = kind-3
 			count=mini(count,mini(farm.egg_shipping[quality],farm.bag_room("egg_%d" % quality)))
@@ -322,11 +336,11 @@ static func withdraw_shipment(farm: Node, kind: int,amount: int) -> void:
 	farm.save_progress()
 
 static func delivery_item_count(farm: Node) -> int:
-	return farm.delivered_seeds+farm.delivered_wheat_seeds+farm.delivered_feed+farm.delivered_pig_medicine+farm.delivered_poultry_medicine+farm.delivered_carrots+farm.delivered_wheat+farm.delivered_cow_medicine+farm.delivered_sheep_medicine
+	return farm.delivered_seeds+farm.delivered_wheat_seeds+farm.delivered_feed+farm.delivered_pig_medicine+farm.delivered_poultry_medicine+farm.delivered_carrots+farm.delivered_wheat+farm.delivered_cow_medicine+farm.delivered_sheep_medicine+farm.delivered_potato_seeds+farm.delivered_cabbage_seeds
 
 static func collect_delivery(farm: Node) -> void:
 	var moved = 0
-	for pair in [["seeds","delivered_seeds"],["wheat_seeds","delivered_wheat_seeds"],["feed","delivered_feed"],["pig_medicine","delivered_pig_medicine"],["poultry_medicine","delivered_poultry_medicine"],["carrots","delivered_carrots"],["wheat","delivered_wheat"],["cow_medicine","delivered_cow_medicine"],["sheep_medicine","delivered_sheep_medicine"]]:
+	for pair in [["seeds","delivered_seeds"],["wheat_seeds","delivered_wheat_seeds"],["feed","delivered_feed"],["pig_medicine","delivered_pig_medicine"],["poultry_medicine","delivered_poultry_medicine"],["carrots","delivered_carrots"],["wheat","delivered_wheat"],["cow_medicine","delivered_cow_medicine"],["sheep_medicine","delivered_sheep_medicine"],["potato_seeds","delivered_potato_seeds"],["cabbage_seeds","delivered_cabbage_seeds"]]:
 		var key: String=pair[0]
 		var source: String=pair[1]
 		var count = mini(int(farm.get(source)),farm.bag_room(key))
