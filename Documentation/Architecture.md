@@ -1,0 +1,50 @@
+# Greenhill Farm — punkt odniesienia i plan migracji
+
+Stan z 10 grudnia 2026. Bazą jest f70ea46 (Alpha 0.22.9, schemat zapisu 21). Wcześniejsze commity 9fbc8ca oraz 9c7241b dotyczą cen sezonowych i piwnicy. Aktywna gra uruchamia Farm.tscn w Godot 4.4.1. Główny index.html prowadzi do eksportu Web. Katalog UnityProject jest historyczny.
+
+## Audyt kodu aktywnego projektu
+
+| Obszar | Stan wyjściowy i konsekwencje dla migracji |
+| --- | --- |
+| Scena i stan | Jedna scena Node2D. Farm.gd ma 3480 wierszy i 253 metody. Inicjalizuje grządki, stada, dźwięk, okna i świat. Przeprowadza świt i rozliczenia w określonej kolejności. Zachować interfejs wywołań używany przez testy i scenę. |
+| Interfejs i wejście | Farm rysuje ręcznie menu z numerami akcji i aktualizuje ich obszary dotykowe. Obsługuje dwa identyfikatory dotyku, joystick, USE, klawiaturę, orientację ekranu i kamerę. Plecak ma trzy ręczne równoległe listy. Zastąpić ich źródło bez zmiany kolejności i metryk kontrolek. |
+| Świat i animacja | FarmWorld3D ma 3107 wierszy i 105 metod. Buduje proceduralnie farmę, modele, oświetlenie i stada. Współdzieli siatki i tekstury pomiędzy przebudowami. AStarGrid2D obsługuje ruch zwierząt. Budowniczowie mają własne animacje i trasy. Animacja karmienia potwierdza faktyczne wykonanie opieki, a sprzedaż potrafi usuwać węzły po indeksie. Wydzielenie widoku musi zachować te momenty i stabilne ID zwierząt. |
+| Kolizje i obciążenie | Ruch jest dzielony na podkroki, can_step sprawdza listę przeszkód z odrzucaniem po prostokącie. Test porównuje wynik z pełnym sprawdzeniem dla 600 ruchów. update_trade_displays buduje zestawienia przesyłek w cyklu aktualizacji. Skala kosztu zależy od liczby aktywnych obiektów. Pomiar headless nie określa FPS urządzenia. |
+| Uprawy i kalendarz | CropCatalog opisuje osiem upraw. CropSystem stosuje podlewanie, nawóz, ponowne zbiory i grządki dwupolowe. SeasonSystem i WeatherSystem to czyste reguły. Obecny walidator wiąże pozycje i liczbę grządek z mapą bazową. Wieloletnie nasadzenia wymagają niezależnego cyklu życia i miejsca. |
+| Hodowla | AnimalSystem korzysta ze stanu Farm, LivestockRules współdzieli reguły ssaków. Drób ma osobne zbiory rekordów, wieku, jaj i identyfikatorów kwok. Stan oczekujących narodzin rezerwuje miejsca. Walidator częściowo powtarza parametry gatunków. |
+| Przechowywanie | InventorySystem oblicza miejsca według stosów po 20. Plecak ma 12/24/36/48 miejsc, spiżarnia 0/100/250/500 sztuk, wspólna piwnica 200 sztuk. Skrzynia filtruje osiem surowców. Farma przechowuje dziesiątki osobnych pól i tablice jakości jaj. Kontrolować pojemność przed zmianą obu stron transferu. |
+| Handel | TradeSystem i menu używają liczbowych indeksów oraz osobnych liczników zamówień, dostaw i przesyłek. Istnieją starsze stawki refundacji i poprzednie ceny przesyłek. Oczekujący handlarz blokuje modyfikację oferty. Zachować dzień wyceny, obsługę starych cen i jednokrotne rozliczenie. |
+| Budowa, praca i młyn | ConstructionSystem ma 13 rodzajów operacji i blokadę wspólnego placu. Stan zleceń zawiera dzień rozpoczęcia oraz pozostałe dni. InventorySystem zużywa pszenicę w chwili zlecenia, przechowuje kolejkę i odrębne wyjścia młyna. Nie pobierać składników ponownie po wczytaniu. |
+| Zapis | SaveSystem pobiera pola przez SAVE_FIELDS, waliduje i dopiero potem odtwarza stan. Format store_var bez obiektów, limit odczytu 2 MB, tymczasowy zapis odczytywany przed rotacją kopii .bak. Odczyt odróżnia stary układ 12 grządek oraz uzupełnianie pól kolejnych schematów. Nowy format musi chronić również poprawny plik z niedostępnym pakietem. |
+| Grafika, pamięć i publikacja | GL Compatibility, eksport jednowątkowy. Aktualizacja świata i UI jest wykonywana co klatkę, część kolorów, materiałów i geometrii jest buforowana. Stary świat jest odpinany i zwalniany po klatce. GitHub Actions wykonuje import, start, regresję, eksport, Chromium 420 × 800 i wdrożenie Pages. Sam test otwarcia w rozmiarze telefonu używa klawiatury. |
+
+## Wyniki bazowe
+
+Ostatni push na main miał zielony workflow. Lokalny test na oficjalnym Godot 4.4.1 uzyskał POULTRY_STAGE_1_TEST: PASS. Symulacja 360 dni zebrała i rozliczyła 210 marchwi, 168 pszenicy, 126 ziemniaków, 24 kapusty, 90 ogórków, 144 truskawki, 75 pomidorów i 24 dynie. Zimowa produkcja wyniosła 270 mleka i 90 wełny. Przy czterech przebudowach tej samej sceny liczba węzłów przed i po wyniosła 2495. Po sprzątnięciu scen testowych licznik osieroconych węzłów wyniósł zero. To obserwacje konkretnego scenariusza.
+
+W repozytorium i historii nazw plików nie znaleziono zapisów graczy. Istnieją syntetyczne scenariusze starych formatów. Należy dodatkowo przenieść zapis wygenerowany przez rzeczywisty kod 0.22.9 do nowego wydania. Pomiar pamięci GPU, FPS urządzenia fizycznego i obciążenia większych gospodarstw wymaga osobnego badania.
+
+## Kolejność zmian i kryteria odbioru
+
+1. Utrwalić stan bazowy i udostępnić istniejący test poza skryptem YAML, aby ten sam plik działał lokalnie i w CI. Oddzielić testowanie gałęzi technicznej od wdrożenia Pages.
+2. Zbudować katalog przedmiotów z utrwalonymi identyfikatorami, przypisaniem do pakietu, cenami i regułami magazynów. Podłączyć faktyczny plecak i sprawdzić kolejność, kompletność i błędne odwołania.
+3. Scalić stany magazynowe i transfery. Stary schemat rozpakować jednokrotnie, sprawdzając zachowanie ilości, jakości jaj i stanu wszystkich magazynów. Testować również pełny plecak oraz błędne dane i odzyskiwanie kopii.
+4. Przełączyć handel na katalog, z zapamiętywaniem ceny i zachowaniem starszych rozliczeń. Sprawdzić anulowanie części zamówienia i ponowną próbę odbioru.
+5. Oddzielić parametry cykli roślin i gatunków od mechanizmów. Testować roślinę wieloletnią i nowy gatunek jedynie w testach.
+6. Zastąpić powtarzające się tabele budynków definicjami poziomów, kosztów, warunków oraz miejsc. Sprawdzić wszystkie istniejące ulepszenia.
+7. Podłączyć obie receptury młyna do wykonywalnego systemu produkcji, a budowy do rezerwacji zadań. Przetestować zachowanie rozpoczętej pracy po restauracji.
+8. Wydzielić odpowiedzialności scen i interfejsu. Porównać render, ruch, obszary dotyku i animacje w działającym eksporcie.
+9. Zarejestrować bazową mapę i gospodarstwo hobbitów. Przetestować kolejność zależności pakietów, własność i odmowę nadpisania pliku bez wymaganej zawartości.
+10. Powtórzyć całą regresję, migracje, próby rozszerzalności i obciążenia. Po pomyślnym wdrożeniu sprawdzić publiczny adres oraz wersję. Kolejne etapy aktualizują ten dokument o wykonane zmiany.
+
+## Odtworzenie testów
+
+Użyć wersji silnika z workflow i uruchamiać polecenia w katalogu repozytorium.
+
+```sh
+godot --headless --path GodotProject --editor --import
+godot --headless --path GodotProject --quit-after 10
+godot --headless --path GodotProject --script "$PWD/Tests/farm_regression.gd"
+```
+
+Wymagany jest komunikat PASS i brak błędów skryptu. Testy znajdują się poza GodotProject, więc scenariusze testowe nie wchodzą do eksportu gry.
