@@ -116,3 +116,9 @@ static func breeding_blockers(species: String,records: Array,index: int,watered:
 			elif not healthy: problems.append(male_name+" sick")
 			elif not fed: problems.append(male_name+" hungry")
 	return "Ready" if problems.is_empty() else " | ".join(problems)
+
+# Fixed distribution, independent of capacity once two places are reserved.
+static func birth_count(species: String,roll: float) -> int:
+	if species=="pig": return 1 if roll<.30 else 2
+	if species=="sheep": return 1 if roll<.70 else 2
+	return 1

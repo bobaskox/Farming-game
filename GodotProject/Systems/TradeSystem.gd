@@ -48,7 +48,7 @@ static func toggle_animal_sale(farm: Node, kind: int,index: int) -> void:
 	if bool(record.get("protected",false)) or int(record.get("pregnancy",0))>0 or (kind==0 and farm.hen_brooding_slot(index)>=0):
 		farm.notice="This animal cannot be sold."
 		return
-	var price = LivestockRules.sale_price("sheep",record) if kind==farm.SHEEP_KIND else (LivestockRules.sale_price("cow",record) if kind==farm.COW_KIND else (farm.pig_sale_price(index) if kind==3 else int([16,farm.CHICK_SELL_PRICE,12][kind])))
+	var price = LivestockRules.sale_price("sheep",record) if kind==farm.SHEEP_KIND else (LivestockRules.sale_price("cow",record) if kind==farm.COW_KIND else (farm.pig_sale_price(index) if kind==3 else int(farm.BIRD_SALE_PRICES[kind])))
 	record.for_sale=true
 	record.sale_price=price
 	farm.notice="%s reserved for tomorrow | %d gold." % [record.name,price]
@@ -178,6 +178,7 @@ static func settle_merchant_arrival(farm: Node) -> void:
 	farm.ordered_chicks=0
 	farm.ordered_male_chicks=0
 	farm.ordered_roosters=0
+	for key in farm.legacy_orders: farm.legacy_orders[key]=0
 	if arrivals>0:
 		farm.notice="%d new birds arrived at the coop!" % arrivals
 	if farm.watered:
@@ -190,7 +191,7 @@ static func settle_merchant_arrival(farm: Node) -> void:
 
 static func order_bird(farm: Node, kind: int,male: bool=false) -> void:
 	if farm.merchant_pending: return
-	var price: int=[24,9,20][kind]
+	var price: int=farm.ORDER_PRICES[[3,4,5][kind]]
 	if farm.gold<price or farm.reserved_places()>=farm.coop_capacity():
 		farm.notice="Not enough gold or coop space."
 		return
@@ -229,10 +230,14 @@ static func order_produce(farm: Node, kind: int) -> void:
 static func pending_order_counts(farm: Node) -> Array[int]:
 	return [farm.ordered_seeds,farm.ordered_wheat_seeds,farm.ordered_feed,farm.ordered_hens,farm.ordered_chicks,farm.ordered_roosters,farm.ordered_pigs,farm.ordered_male_chicks,farm.ordered_male_piglets,farm.ordered_sows,farm.ordered_boars,farm.ordered_pig_medicine,farm.ordered_poultry_medicine,farm.ordered_carrots,farm.ordered_wheat,farm.ordered_female_calves,farm.ordered_male_calves,farm.ordered_cows,farm.ordered_bulls,farm.ordered_cow_medicine,farm.ordered_female_lambs,farm.ordered_male_lambs,farm.ordered_ewes,farm.ordered_rams,farm.ordered_sheep_medicine]
 
+static func order_paid_value(farm: Node,kind: int,count: int) -> int:
+	var legacy: int=mini(count,int(farm.legacy_orders.get(str(kind),0)))
+	return (count-legacy)*int(farm.ORDER_PRICES[kind])+legacy*int(farm.OLD_ORDER_PRICES.get(str(kind),farm.ORDER_PRICES[kind]))
+
 static func pending_order_value(farm: Node) -> int:
 	var counts = farm.pending_order_counts()
 	var total = 0
-	for i in range(counts.size()): total+=counts[i]*int(farm.ORDER_PRICES[i])
+	for i in range(counts.size()): total+=order_paid_value(farm,i,counts[i])
 	return total
 
 static func cancel_order(farm: Node, kind: int,amount: int) -> void:
@@ -267,7 +272,9 @@ static func cancel_order(farm: Node, kind: int,amount: int) -> void:
 		22: farm.ordered_ewes-=count
 		23: farm.ordered_rams-=count
 		24: farm.ordered_sheep_medicine-=count
-	var refund = count*int(farm.ORDER_PRICES[kind])
+	var refund = order_paid_value(farm,kind,count)
+	if farm.legacy_orders.has(str(kind)):
+		farm.legacy_orders[str(kind)]=maxi(0,int(farm.legacy_orders[str(kind)])-count)
 	farm.gold+=refund
 	farm.notice="Cancelled %d | Refunded %d gold." % [count,refund]
 	farm.save_progress()

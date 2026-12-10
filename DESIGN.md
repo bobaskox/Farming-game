@@ -94,3 +94,6 @@ Eggs and truffles can be produced only during the explicit dawn transaction, fro
 
 ## Alpha 0.21.2 — UI playtest corrections
 Daily Check sorts food, water, affection and treated illness; Call next still selects unpetted animals. Back actions pinned to header, including individual pigs and poultry. Remove visible Farmland entry; show chick remaining cared days in animal list instead of sales. Direct Collect Delivery. All egg shipping packs all grades; individual quantity still supports grading. Truffle button invalidates after collection and requires bag room. Call selects Pet. No change to save schema or prices.
+
+## Alpha 0.21.3 — Economy and litter balance
+Hen buy/sell 30/24, rooster 28/23, chick 9/6, wheat purchase 3. Feed remains 2; 1 wheat produces 2 feed. Schema 14 records pending quantities purchased at legacy prices; cancellations refund the original payment, oldest first; existing sale quotes and pregnancies remain unchanged. New pig and sheep pregnancies reserve two slots, with actual count drawn at conception (pig 30/70%, sheep 70/30%), unused slot released at birth. No increase to old pregnancies. Fixed distribution boundaries tested.

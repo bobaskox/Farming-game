@@ -17,6 +17,9 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if typeof(data[key])!=typeof(farm.initial_state[key]): return false
 	for key in farm.SAVE_INT_FIELDS:
 		if int(data[key])<0: return false
+	if data.legacy_orders.size()!=3: return false
+	for pair in [["3","ordered_hens"],["5","ordered_roosters"],["14","ordered_wheat"]]:
+		if not data.legacy_orders.has(pair[0]) or not data.legacy_orders[pair[0]] is int or int(data.legacy_orders[pair[0]])<0 or int(data.legacy_orders[pair[0]])>int(data[pair[1]]): return false
 	if data.resource_chest.size()!=farm.RESOURCE_KEYS.size(): return false
 	for key in farm.RESOURCE_KEYS:
 		if not data.resource_chest.has(key) or not data.resource_chest[key] is int or int(data.resource_chest[key])<0: return false
@@ -131,6 +134,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 					if not record[field] is int or int(record[field])<0: return false
 				if int(record.pregnancy)>farm.PIG_PREGNANCY or int(record.recovery)>farm.PIG_RECOVERY: return false
 				if int(record.litter) not in ([2,3,4] if int(record.pregnancy)>0 else [0]): return false
+				if record.has("birth_count") and (not record.birth_count is int or int(record.litter)!=2 or int(record.birth_count) not in [1,2]): return false
 				if int(record.pregnancy)>0 and (bool(record.male) or int(record.growth)<farm.PIG_GROWTH or bool(record.get("for_sale",false)) or int(record.recovery)>0): return false
 				litter_count+=int(record.litter)
 				if bool(record.protected):
@@ -167,6 +171,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 			if not sheep[field] is int or int(sheep[field])<0: return false
 		if int(sheep.growth)>6 or int(sheep.pregnancy)>8 or int(sheep.recovery)>3 or int(sheep.wool_days)>3: return false
 		if int(sheep.litter) not in ([1,2] if int(sheep.pregnancy)>0 else [0]): return false
+		if sheep.has("birth_count") and (not sheep.birth_count is int or int(sheep.litter)!=2 or int(sheep.birth_count) not in [1,2]): return false
 		if bool(sheep.male) and int(sheep.pregnancy)>0: return false
 		if int(sheep.growth)<6 and (int(sheep.pregnancy)>0 or int(sheep.wool_days)>0): return false
 		if int(sheep.pregnancy)>0 and bool(sheep.get("for_sale",false)): return false
@@ -195,6 +200,8 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 
 static func add_progression_defaults(farm: Node, old: Dictionary) -> Dictionary:
 	var data = old.duplicate(true)
+	if not data.has("legacy_orders"):
+		data.legacy_orders={"3":int(data.get("ordered_hens",0)),"5":int(data.get("ordered_roosters",0)),"14":int(data.get("ordered_wheat",0))}
 	if not data.has("resource_chest"): data.resource_chest=farm.initial_state.resource_chest.duplicate(true)
 	for key in ["cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready"]:
 		if not data.has(key): data[key]=farm.initial_state[key]
@@ -286,9 +293,9 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		var schema = int(payload.get("schema",0))
 		var data: Dictionary=payload.state
 		if schema==1: data=farm.migrate_legacy_state(data)
-		if schema in [2,3,4,5,6,7,8,9,10,11,12]: data=farm.add_progression_defaults(data)
+		if schema in [2,3,4,5,6,7,8,9,10,11,12,13]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
 	return {}
 
 static func read_save(farm: Node, path: String) -> Dictionary:

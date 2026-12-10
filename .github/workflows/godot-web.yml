@@ -116,7 +116,7 @@ jobs:
               check(farm.gold == 91 and farm.ordered_hens == 0, "Reject order when full")
               farm.open_menu(farm.SELL_HENS)
               farm.sell_bird(1)
-              check(farm.gold==91 and farm.hens==4 and farm.animal_sale_value()==16, "Hen sale waits for dawn")
+              check(farm.gold==91 and farm.hens==4 and farm.animal_sale_value()==24, "Hen sale waits for dawn")
               farm.sell_bird(1)
               check(farm.animal_sale_count()==0 and farm.hens==4, "Cancel pending hen sale")
               farm.open_menu(farm.SELL_ROOSTERS)
@@ -522,6 +522,7 @@ jobs:
               check(not breeding_farm.sow_ready(0),"Unfed boar blocks breeding")
               breeding_farm.pig_data[1].fed=true
               breeding_farm.breed_pig(0)
+              breeding_farm.pig_data[0].birth_count=2
               check(breeding_farm.pig_data[0].litter==2 and breeding_farm.pig_data[0].pregnancy==5 and breeding_farm.pig_reserved_places()==4, "Reserve both birth places at conception")
               breeding_farm.gold=3000
               breeding_farm.order_pig()
@@ -667,14 +668,14 @@ jobs:
               trade_farm.menu_action(11)
               trade_farm.order_pig()
               trade_farm.order_bird(0)
-              check(trade_farm.pending_order_value()==75 and trade_farm.gold==225, "Order summary matches payment")
+              check(trade_farm.pending_order_value()==81 and trade_farm.gold==219, "Order summary matches payment")
               trade_farm.open_menu(trade_farm.ORDER_CANCEL_MENU)
               trade_farm.quantity=99
               trade_farm.menu_action(170)
               trade_farm.menu_action(176)
-              check(trade_farm.ordered_seeds==0 and trade_farm.ordered_pigs==0 and trade_farm.gold==261 and trade_farm.pending_order_value()==39, "Refund and release reserved pig space")
+              check(trade_farm.ordered_seeds==0 and trade_farm.ordered_pigs==0 and trade_farm.gold==255 and trade_farm.pending_order_value()==45, "Refund and release reserved pig space")
               trade_farm.menu_action(176)
-              check(trade_farm.gold==261, "Cannot refund twice")
+              check(trade_farm.gold==255, "Cannot refund twice")
               trade_farm.carrots=12
               trade_farm.wheat=8
               trade_farm.truffles=2
@@ -708,7 +709,7 @@ jobs:
               trade_farm.menu_action(12)
               trade_farm.menu_action(22)
               trade_farm.scene_3d.update_trade_displays()
-              check(trade_farm.gold==385 and not trade_farm.scene_3d.delivery_display.visible and trade_farm.scene_3d.merchant_cart.visible, "Collect after merchant stops")
+              check(trade_farm.gold==379 and not trade_farm.scene_3d.delivery_display.visible and trade_farm.scene_3d.merchant_cart.visible, "Collect after merchant stops")
               trade_farm.day_elapsed=21.0
               trade_farm.scene_3d.update_trade_displays()
               check(not trade_farm.scene_3d.merchant_cart.visible, "Merchant leaves after cosmetic visit")
@@ -760,13 +761,13 @@ jobs:
               livestock.open_menu(livestock.SELL_ROOSTERS)
               livestock.sell_bird(0)
               livestock.sell_pig(1)
-              check(livestock.animal_sale_count()==4 and livestock.animal_sale_value()==52 and livestock.gold==100,"All animal types use deferred sale")
+              check(livestock.animal_sale_count()==4 and livestock.animal_sale_value()==71 and livestock.gold==100,"All animal types use deferred sale")
               advance_day(livestock)
-              check(livestock.hens==3 and livestock.chick_data.size()==1 and livestock.rooster_count==0 and livestock.pig_data.size()==1 and livestock.cash_due==52,"All listed animals leave at dawn")
+              check(livestock.hens==3 and livestock.chick_data.size()==1 and livestock.rooster_count==0 and livestock.pig_data.size()==1 and livestock.cash_due==71,"All listed animals leave at dawn")
               advance_day(livestock)
-              check(livestock.cash_due==52,"No duplicate animal payouts")
+              check(livestock.cash_due==71,"No duplicate animal payouts")
               livestock.menu_action(22)
-              check(livestock.gold==152 and livestock.cash_due==0,"Collect animal sale proceeds at shipping")
+              check(livestock.gold==171 and livestock.cash_due==0,"Collect animal sale proceeds at shipping")
               for m in [3,4,5,livestock.PIG_PEN_MENU,livestock.PIG_WATER_MENU,livestock.ANIMAL_GROUP_MENU,livestock.ANIMAL_LIST_MENU,livestock.COOP_PRODUCTS_MENU,livestock.SELL_HENS,livestock.SELL_PIGS_MENU,livestock.ORDER_SEEDS_MENU,livestock.ORDER_BIRDS]:
                   livestock.open_menu(m)
                   await process_frame
@@ -848,7 +849,7 @@ jobs:
               audit.camera_mode=0
               audit.player=Vector2.ZERO
               check(audit.restore_state(saved),"Load save and rebuild world")
-              check(audit.gold==222 and audit.camera_mode==2 and audit.player==Vector2(7.5,7.15) and audit.pig_data[1].name=="Pip" and audit.hen_data[0].trust==6 and audit.plots[0].wet and audit.ordered_feed==3 and audit.egg_stock[1]==2 and audit.animal_sale_value()==12,"Save preserves economy, crop, animals, camera, pending trade and player position")
+              check(audit.gold==222 and audit.camera_mode==2 and audit.player==Vector2(7.5,7.15) and audit.pig_data[1].name=="Pip" and audit.hen_data[0].trust==6 and audit.plots[0].wet and audit.ordered_feed==3 and audit.egg_stock[1]==2 and audit.animal_sale_value()==23,"Save preserves economy, crop, animals, camera, pending trade and player position")
               var corrupt := FileAccess.open(path,FileAccess.WRITE)
               corrupt.store_var({"schema":999},false)
               corrupt.close()
@@ -1321,11 +1322,11 @@ jobs:
               mill_farm.quantity=2
               mill_farm.menu_action(813)
               mill_farm.menu_action(814)
-              check(mill_farm.pending_order_value()==22 and mill_farm.gold==78,"Produce price and order total")
+              check(mill_farm.pending_order_value()==20 and mill_farm.gold==80,"Produce price and order total")
               advance_day(mill_farm)
               check(mill_farm.delivered_carrots==2 and mill_farm.delivered_wheat==2 and mill_farm.cash_due==9,"Produce and flour settlement")
               mill_farm.toggle_animal_sale(0,0)
-              check(mill_farm.animal_sale_value()==16,"Hen reserved for shipment")
+              check(mill_farm.animal_sale_value()==24,"Hen reserved for shipment")
               mill_farm.open_menu(mill_farm.SHIP_SUMMARY_MENU)
               mill_farm.menu_action(mill_farm.CANCEL_ANIMAL_SALE_BASE)
               mill_farm.menu_action(mill_farm.CANCEL_ANIMAL_SALE_BASE)
@@ -1515,6 +1516,7 @@ jobs:
               sheep_farm.breed_sheep(0)
               check(sheep_farm.sheep_data[0].pregnancy==8 and sheep_farm.sheep_data[0].litter in [1,2],"Pregnancy and litter reserved")
               sheep_farm.sheep_data[0].litter=2
+              sheep_farm.sheep_data[0].birth_count=2
               sheep_farm.sheep_data[0].pregnancy=1
               sheep_farm.sheep_refill()
               var sheep_save: Dictionary=sheep_farm.snapshot_state()
@@ -1653,6 +1655,22 @@ jobs:
               check(crop_system.crop_days(mixed,"wheat")==mixed.WHEAT_GROWTH,"Crop service maturity")
               check(trade_system.pending_order_counts(mixed)==mixed.pending_order_counts(),"Trade service orders")
               check(save_system.snapshot_state(mixed)==mixed.snapshot_state(),"Save service shares state")
+              var rules=load("res://LivestockRules.gd")
+              check(rules.birth_count("pig",.299)==1 and rules.birth_count("pig",.30)==2 and rules.birth_count("sheep",.699)==1 and rules.birth_count("sheep",.70)==2 and rules.birth_count("cow",.99)==1,"Exact litter probability boundaries")
+              var legacy_prices: Dictionary=mixed.snapshot_state()
+              legacy_prices.erase("legacy_orders")
+              legacy_prices.ordered_wheat=2
+              legacy_prices.ordered_hens=1
+              legacy_prices.ordered_roosters=1
+              legacy_prices.coop_built=true
+              legacy_prices=mixed.add_progression_defaults(legacy_prices)
+              check(mixed.restore_state(legacy_prices),"Old pending orders migrate")
+              var original_gold: int=mixed.gold
+              check(mixed.order_paid_value(14,2)==8 and mixed.order_paid_value(3,1)==24 and mixed.order_paid_value(5,1)==20,"Legacy paid prices retained")
+              mixed.cancel_order(14,2)
+              mixed.cancel_order(3,1)
+              mixed.cancel_order(5,1)
+              check(mixed.gold==original_gold+52 and mixed.pending_order_value()==0,"Exact original refund")
               var audit_rng := RandomNumberGenerator.new()
               audit_rng.seed=20261210
               for i in range(600):

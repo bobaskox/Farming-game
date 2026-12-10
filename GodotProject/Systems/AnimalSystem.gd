@@ -51,7 +51,8 @@ static func breed_pig(farm: Node, index: int) -> void:
 		farm.notice="Need healthy, fed and watered adult sow and boar, recovery and two free places."
 		return
 	var pig: Dictionary=farm.pig_data[index]
-	pig.litter=randi_range(2,mini(4,farm.pig_capacity()-farm.pig_reserved_places()))
+	pig.litter=2
+	pig.birth_count=LivestockRules.birth_count("pig",randf())
 	pig.pregnancy=farm.PIG_PREGNANCY
 	if bool(pig.fed):
 		pig.feed_credit=farm.PIG_RATION
@@ -178,12 +179,14 @@ static func update_pigs_at_dawn(farm: Node) -> void:
 		if int(pig.pregnancy)>0 and bool(pig.fed):
 			pig.pregnancy=int(pig.pregnancy)-1
 			if int(pig.pregnancy)==0:
-				for j in range(int(pig.litter)):
+				var actual: int=int(pig.get("birth_count",pig.litter))
+				for j in range(actual):
 					var baby = farm.new_pig()
 					baby.mother_id=int(pig.id)
 					newborns.append(baby)
-				pig.lifetime_piglets=int(pig.lifetime_piglets)+int(pig.litter)
+				pig.lifetime_piglets=int(pig.lifetime_piglets)+actual
 				pig.litter=0
+				pig.erase("birth_count")
 				pig.recovery=farm.PIG_RECOVERY
 		pig.fed=false
 		pig.feed_credit=0
@@ -640,15 +643,16 @@ static func sheep_refill(farm: Node) -> void:
 	farm.notice="Added %d feed portions." % count
 
 static func sheep_breed_ready(farm: Node, index: int) -> bool:
-	return not farm.merchant_pending and LivestockRules.breeding_pair_ready("sheep",farm.sheep_data,index,farm.sheep_watered,farm.sheep_capacity()-farm.sheep_reserved_places(),1)
+	return not farm.merchant_pending and LivestockRules.breeding_pair_ready("sheep",farm.sheep_data,index,farm.sheep_watered,farm.sheep_capacity()-farm.sheep_reserved_places(),2)
 
 static func breed_sheep(farm: Node, index: int) -> void:
 	if not farm.sheep_breed_ready(index):
-		farm.notice="Need healthy, fed and watered adult sheep and ram, recovery and a free place."
+		farm.notice="Need healthy, fed and watered adult sheep and ram, recovery and two free places."
 		return
 	var sheep: Dictionary=farm.sheep_data[index]
 	sheep.pregnancy=8
-	sheep.litter=2 if farm.sheep_capacity()-farm.sheep_reserved_places()>=2 and randf()<.5 else 1
+	sheep.litter=2
+	sheep.birth_count=LivestockRules.birth_count("sheep",randf())
 	sheep.fed=false
 	sheep.feed_credit=1
 	farm.feed_sheep_from_reserve()
@@ -678,9 +682,11 @@ static func update_sheep_at_dawn(farm: Node) -> void:
 		if int(sheep.pregnancy)>0 and bool(sheep.fed):
 			sheep.pregnancy=int(sheep.pregnancy)-1
 			if int(sheep.pregnancy)==0:
-				for i in range(int(sheep.litter)): babies.append(farm.new_sheep(randf()<.5,false))
-				farm.sheep_news="%d lambs born!" % int(sheep.litter)
+				var actual: int=int(sheep.get("birth_count",sheep.litter))
+				for i in range(actual): babies.append(farm.new_sheep(randf()<.5,false))
+				farm.sheep_news="%d lambs born!" % actual
 				sheep.litter=0
+				sheep.erase("birth_count")
 				sheep.recovery=3
 		sheep.fed=false
 		sheep.feed_credit=0
