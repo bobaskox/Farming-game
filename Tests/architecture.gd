@@ -77,6 +77,34 @@ func run() -> void:
 	check(farm.shipment_value() == before_quote+14, "Shipment quote across season boundary")
 	check(Trade.pack_product(farm,"fixture:sale",1) == 0 and Trade.place_item_order(farm,"seeds",1) == 0, "Closed merchant blocks mutations")
 	farm.merchant_pending = false
+	# Existing menu actions use the same registry prices, not duplicated constants.
+	farm.day = 1
+	farm.item_registry.by_key["seeds"].buy = 4
+	var menu_gold: int = farm.gold
+	var menu_order: int = farm.ordered_seeds
+	farm.open_menu(farm.ORDER_SEEDS_MENU)
+	farm.quantity = 2
+	farm.menu_action(10)
+	check(farm.gold == menu_gold-8 and farm.ordered_seeds == menu_order+2, "Menu uses registry purchase price")
+	farm.cancel_order(0,2)
+	check(farm.gold == menu_gold and farm.ordered_seeds == menu_order, "Menu order refund uses registry price")
+	farm.item_registry.by_key["seeds"].buy = 2
+	# Empty the bag for deterministic delivery and egg grade tests.
+	for key in farm.item_registry.bag_keys:
+		farm.stock.put(farm,"bag",key,0)
+	for key in Trade.delivery_keys(farm):
+		farm.stock.put(farm,"deliveries",key,0)
+	farm.stock.put(farm,"deliveries","wheat",7)
+	farm.collect_delivery()
+	farm.collect_delivery()
+	check(farm.wheat == 7 and farm.delivery_item_count() == 0, "Repeated delivery cannot duplicate stock")
+	farm.stock.put(farm,"bag","egg_2",4)
+	var prior_grade: int = farm.egg_shipping[2]
+	var prior_eggs: int = farm.shipping_eggs
+	farm.pack_all_eggs()
+	check(farm.eggs == 0 and farm.egg_shipping[2] == prior_grade+4 and farm.shipping_eggs == prior_eggs+4, "Pack all preserves grades and totals")
+	farm.pack_all_eggs()
+	check(farm.shipping_eggs == prior_eggs+4, "Repeated egg packing cannot duplicate stock")
 	for suffix in ["",".tmp",".bak"]:
 		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 	farm.queue_free()

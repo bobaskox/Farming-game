@@ -278,7 +278,7 @@ static func egg_quality(farm: Node, value: int,roll: float) -> int:
 
 static func egg_value(farm: Node, counts: Array[int]) -> int:
 	var result = 0
-	for i in range(4): result+=counts[i]*int(farm.EGG_PRICES[i])
+	for i in range(4): result+=counts[i]*farm.item_registry.price("egg_%d" % i,0)
 	return result
 
 static func visible_egg_quality(farm: Node, index: int) -> int:

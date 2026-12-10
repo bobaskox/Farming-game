@@ -3,12 +3,24 @@ extends RefCounted
 # Stateless service: Farm owns all persisted and runtime fields. No retained Farm reference.
 # Call the stable Farm methods when another subsystem is needed.
 const LivestockRules = preload("res://LivestockRules.gd")
-const CropCatalog = preload("res://Systems/CropCatalog.gd")
 const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 
 # Legacy menu indices remain stable; item IDs and prices come from the registry.
 const ITEM_ORDER_KEYS := {0:"seeds",1:"wheat_seeds",2:"feed",11:"pig_medicine",12:"poultry_medicine",13:"carrots",14:"wheat",19:"cow_medicine",24:"sheep_medicine",25:"potato_seeds",26:"cabbage_seeds",27:"cucumber_seeds",28:"strawberry_seeds",29:"tomato_seeds",30:"pumpkin_seeds"}
 const SHIPMENT_KEYS := ["carrots","wheat","truffles","egg_0","egg_1","egg_2","egg_3","flour","milk","wool","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins"]
+# Stable menu action IDs and display order, separate from prices.
+const SEED_MENU := [["seeds",10],["wheat_seeds",13],["potato_seeds",1602],["cabbage_seeds",1603],["cucumber_seeds",1613],["strawberry_seeds",1614],["tomato_seeds",1615],["pumpkin_seeds",1632]]
+const SUPPLY_MENU := [["feed",11],["pig_medicine",809],["poultry_medicine",810],["cow_medicine",1324],["sheep_medicine",1424]]
+const SHIP_ADD_MENU := [["carrots",20],["wheat",23],["eggs",21],["truffles",138],["flour",817],["milk",1335],["wool",1435],["potatoes",1604],["cabbages",1605],["cucumbers",1616],["strawberries",1617],["tomatoes",1618],["pumpkins",1633]]
+const SHIP_REMOVE_MENU := [["carrots",180],["wheat",181],["truffles",182],["eggs",147],["flour",818],["milk",1336],["wool",1436],["potatoes",1606],["cabbages",1607],["cucumbers",1619],["strawberries",1620],["tomatoes",1621],["pumpkins",1634]]
+const SUMMARY_PRIORITY := ["carrots","wheat","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins","flour","truffles","milk","wool","egg_0","egg_1","egg_2","egg_3"]
+
+static func shipment_summary_keys(farm: Node) -> Array:
+	var keys: Array = SUMMARY_PRIORITY.duplicate()
+	for key in farm.stock.locations.shipment:
+		if key not in keys: keys.append(key)
+	return keys
+
 # Preserve the previous collection priority when the bag is nearly full.
 const DELIVERY_PRIORITY := ["seeds","wheat_seeds","feed","pig_medicine","poultry_medicine","carrots","wheat","cow_medicine","sheep_medicine","potato_seeds","cabbage_seeds","cucumber_seeds","strawberry_seeds","tomato_seeds","pumpkin_seeds"]
 
@@ -260,38 +272,27 @@ static func cancel_order(farm: Node, kind: int,amount: int) -> void:
 	if kind<0 or kind>=counts.size(): return
 	var count = mini(maxi(0,amount),counts[kind])
 	if count==0: return
-	match kind:
-		0: farm.ordered_seeds-=count
-		1: farm.ordered_wheat_seeds-=count
-		2: farm.ordered_feed-=count
-		3: farm.ordered_hens-=count
-		4: farm.ordered_chicks-=count
-		5: farm.ordered_roosters-=count
-		6: farm.ordered_pigs-=count
-		7: farm.ordered_male_chicks-=count
-		8: farm.ordered_male_piglets-=count
-		9: farm.ordered_sows-=count
-		10: farm.ordered_boars-=count
-		11: farm.ordered_pig_medicine-=count
-		12: farm.ordered_poultry_medicine-=count
-		13: farm.ordered_carrots-=count
-		14: farm.ordered_wheat-=count
-		15: farm.ordered_female_calves-=count
-		16: farm.ordered_male_calves-=count
-		17: farm.ordered_cows-=count
-		18: farm.ordered_bulls-=count
-		19: farm.ordered_cow_medicine-=count
-		20: farm.ordered_female_lambs-=count
-		21: farm.ordered_male_lambs-=count
-		22: farm.ordered_ewes-=count
-		23: farm.ordered_rams-=count
-		24: farm.ordered_sheep_medicine-=count
-		25: farm.ordered_potato_seeds-=count
-		26: farm.ordered_cabbage_seeds-=count
-		27: farm.ordered_cucumber_seeds-=count
-		28: farm.ordered_strawberry_seeds-=count
-		29: farm.ordered_tomato_seeds-=count
-		30: farm.ordered_pumpkin_seeds-=count
+	if ITEM_ORDER_KEYS.has(kind):
+		var key: String = ITEM_ORDER_KEYS[kind]
+		farm.stock.put(farm,"orders",key,farm.stock.amount(farm,"orders",key)-count)
+	else:
+		match kind:
+			3: farm.ordered_hens-=count
+			4: farm.ordered_chicks-=count
+			5: farm.ordered_roosters-=count
+			6: farm.ordered_pigs-=count
+			7: farm.ordered_male_chicks-=count
+			8: farm.ordered_male_piglets-=count
+			9: farm.ordered_sows-=count
+			10: farm.ordered_boars-=count
+			15: farm.ordered_female_calves-=count
+			16: farm.ordered_male_calves-=count
+			17: farm.ordered_cows-=count
+			18: farm.ordered_bulls-=count
+			20: farm.ordered_female_lambs-=count
+			21: farm.ordered_male_lambs-=count
+			22: farm.ordered_ewes-=count
+			23: farm.ordered_rams-=count
 	var refund = order_paid_value(farm,kind,count)
 	if kind==13: farm.legacy_carrot_orders=maxi(0,farm.legacy_carrot_orders-count)
 	if farm.legacy_orders.has(str(kind)):

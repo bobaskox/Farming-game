@@ -1336,12 +1336,9 @@ func daily_check_entries(parent: int,complete: bool) -> Array[Vector2i]:
 
 func pack_all_eggs() -> void:
 	if merchant_pending: return
-	var count := eggs
+	var count := 0
 	for k in range(4):
-		egg_shipping[k]+=egg_stock[k]
-		egg_stock[k]=0
-	shipping_eggs+=count
-	eggs=0
+		count += TradeSystem.pack_product(self,"egg_%d" % k,egg_stock[k])
 	notice="Packed %d eggs of all grades." % count
 	menu_buttons.clear()
 	save_progress()
@@ -1760,16 +1757,12 @@ func menu_action(action: int) -> void:
 		elif action>=1632 and merchant_pending:
 			notice="Wait for the merchant to arrive."
 		elif action==1632 and menu==ORDER_SEEDS_MENU:
-			var count: int = mini(quantity,gold/20)
+			var count: int = TradeSystem.place_item_order(self,"pumpkin_seeds",quantity)
 			if count>0:
-				gold-=count*20
-				stock.locations.orders.pumpkin_seeds+=count
 				notice="Ordered %d pumpkin seeds. Delivery tomorrow." % count
 			else: notice="Not enough gold."
 		elif action==1633 and menu==SHIP_ADD_MENU:
-			var count: int = sale_amount(stock.locations.bag.pumpkins)
-			stock.locations.bag.pumpkins-=count
-			stock.locations.shipment.pumpkins+=count
+			var count: int = TradeSystem.pack_product(self,"pumpkins",sale_amount(stock.locations.bag.pumpkins))
 			notice="Packed %d pumpkins." % count
 		elif action==1634 and menu==SHIP_REMOVE_MENU:
 			withdraw_shipment(15,quantity)
@@ -1793,19 +1786,12 @@ func menu_action(action: int) -> void:
 		elif operation>0 and merchant_pending:
 			notice="Wait for the merchant to arrive."
 		elif operation==1 and menu==ORDER_SEEDS_MENU:
-			var price: int = int(rules.seed_price)
-			var count: int = mini(quantity,gold/price)
+			var count: int = TradeSystem.place_item_order(self,seed_key,quantity)
 			if count>0:
-				gold-=count*price
-				var order_key: String = "ordered_"+seed_key
-				set(order_key,int(get(order_key))+count)
 				notice="Ordered %d %s seeds. Delivery tomorrow." % [count,crop]
 			else: notice="Not enough gold."
 		elif operation==2 and menu==SHIP_ADD_MENU:
-			var count: int = sale_amount(int(get(product)))
-			set(product,int(get(product))-count)
-			var shipping_key: String = "shipping_"+product
-			set(shipping_key,int(get(shipping_key))+count)
+			var count: int = TradeSystem.pack_product(self,product,sale_amount(bag_count(product)))
 			notice="Packed %d %s." % [count,product]
 		elif operation==3 and menu==SHIP_REMOVE_MENU:
 			withdraw_shipment((10 if action<1610 else 12)+slot,quantity)
@@ -1877,9 +1863,9 @@ func menu_action(action: int) -> void:
 		return
 	if action==817:
 		if menu==SHIP_ADD_MENU:
-			var count := sale_amount(stock.locations.bag.flour)
-			stock.locations.bag.flour-=count
-			stock.locations.shipment.flour+=count
+			TradeSystem.pack_product(self,"flour",sale_amount(bag_count("flour")))
+			save_progress()
+			queue_redraw()
 		return
 	if action==818:
 		if menu==SHIP_REMOVE_MENU: withdraw_shipment(7,quantity)
@@ -2020,34 +2006,17 @@ func menu_action(action: int) -> void:
 		-6:
 			if menu in [SHIP_ADD_MENU,SHIP_EGGS_MENU,RESOURCE_CHEST_MENU]: quantity_all=not quantity_all
 		10,11:
-			var count := mini(quantity,gold/2)
-			if count<=0:
-				notice="Not enough gold."
-			else:
-				gold-=count*2
-				if action==10:
-					stock.locations.orders.seeds+=count
-				else:
-					stock.locations.orders.feed+=count
-				notice="Ordered %d. Delivery tomorrow." % count
+			var count: int = TradeSystem.place_item_order(self,"seeds" if action==10 else "feed",quantity)
+			notice="Ordered %d. Delivery tomorrow." % count if count>0 else "Not enough gold."
 		13:
-			var count := mini(quantity,gold/WHEAT_SEED_PRICE)
-			if count>0:
-				gold-=count*WHEAT_SEED_PRICE
-				stock.locations.orders.wheat_seeds+=count
-				notice="Ordered %d wheat seeds. Delivery tomorrow." % count
-			else:
-				notice="Not enough gold."
+			var count: int = TradeSystem.place_item_order(self,"wheat_seeds",quantity)
+			notice="Ordered %d wheat seeds. Delivery tomorrow." % count if count>0 else "Not enough gold."
 		12: collect_delivery()
 		20:
-			var count := sale_amount(stock.locations.bag.carrots)
-			stock.locations.bag.carrots-=count
-			stock.locations.shipment.carrots+=count
+			var count: int = TradeSystem.pack_product(self,"carrots",sale_amount(bag_count("carrots")))
 			notice="Packed %d carrots." % count
 		23:
-			var count := sale_amount(stock.locations.bag.wheat)
-			stock.locations.bag.wheat-=count
-			stock.locations.shipment.wheat+=count
+			var count: int = TradeSystem.pack_product(self,"wheat",sale_amount(bag_count("wheat")))
 			notice="Packed %d wheat." % count
 		150: open_menu(4)
 		151: open_menu(5)
@@ -2111,9 +2080,7 @@ func menu_action(action: int) -> void:
 			notice="Collected %d truffles." % count
 			menu_buttons.clear()
 		138:
-			var count := sale_amount(stock.locations.bag.truffles)
-			stock.locations.bag.truffles-=count
-			stock.locations.shipment.truffles+=count
+			var count: int = TradeSystem.pack_product(self,"truffles",sale_amount(bag_count("truffles")))
 			notice="Packed %d truffles." % count
 		95: mill_feed(quantity)
 		96,97:
@@ -2126,11 +2093,7 @@ func menu_action(action: int) -> void:
 				pack_all_eggs()
 				return
 			var quality := action-90
-			var count := sale_amount(egg_stock[quality])
-			egg_stock[quality]-=count
-			egg_shipping[quality]+=count
-			eggs-=count
-			shipping_eggs+=count
+			var count: int = TradeSystem.pack_product(self,"egg_%d" % quality,sale_amount(egg_stock[quality]))
 			notice="Packed %d %s eggs." % [count,EGG_NAMES[quality]]
 		94: open_menu(SHIP_ADD_MENU)
 		22:
@@ -2601,11 +2564,22 @@ func draw_menu() -> void:
 			details=["Gold: %d" % gold,"Carrots ordered: %d | Wheat ordered: %d" % [stock.locations.orders.carrots,stock.locations.orders.wheat]]
 			rows=[{"text":"Carrot | %d G each" % produce_buy_price(0),"id":813,"ok":gold>=produce_buy_price(0) and not merchant_pending},{"text":"Wheat | %d G each" % produce_buy_price(1),"id":814,"ok":gold>=produce_buy_price(1) and not merchant_pending},{"text":"Back","id":87,"ok":true}]
 		ORDER_SEEDS_MENU:
-			details=["Gold: %d" % gold,"Carrot seeds: %d | Ordered: %d" % [stock.locations.bag.seeds,stock.locations.orders.seeds],"Wheat seeds: %d | Ordered: %d" % [stock.locations.bag.wheat_seeds,stock.locations.orders.wheat_seeds],"Potato seeds: %d | Ordered: %d" % [stock.locations.bag.potato_seeds,stock.locations.orders.potato_seeds],"Cabbage seeds: %d | Ordered: %d" % [stock.locations.bag.cabbage_seeds,stock.locations.orders.cabbage_seeds],"Cucumber seeds: %d | Ordered: %d" % [stock.locations.bag.cucumber_seeds,stock.locations.orders.cucumber_seeds],"Strawberry seeds: %d | Ordered: %d" % [stock.locations.bag.strawberry_seeds,stock.locations.orders.strawberry_seeds],"Tomato seeds: %d | Ordered: %d" % [stock.locations.bag.tomato_seeds,stock.locations.orders.tomato_seeds],"Pumpkin seeds: %d | Ordered: %d" % [stock.locations.bag.pumpkin_seeds,stock.locations.orders.pumpkin_seeds]]
-			rows=[{"text":"Order carrot seeds - 2 gold","id":10,"ok":gold>=2},{"text":"Order wheat seeds - 3 gold","id":13,"ok":gold>=3},{"text":"Order potato seeds - 5 G","id":1602,"ok":gold>=5 and not merchant_pending},{"text":"Order cabbage seeds - 7 G","id":1603,"ok":gold>=7 and not merchant_pending},{"text":"Order cucumber seeds - 18 G","id":1613,"ok":gold>=18 and not merchant_pending},{"text":"Order strawberry seeds - 18 G","id":1614,"ok":gold>=18 and not merchant_pending},{"text":"Order tomato seeds - 15 G","id":1615,"ok":gold>=15 and not merchant_pending},{"text":"Order pumpkin seeds - 20 G","id":1632,"ok":gold>=20 and not merchant_pending},{"text":"Back","id":87,"ok":true}]
+			details=["Gold: %d" % gold]
+			for entry in TradeSystem.SEED_MENU:
+				var key: String = entry[0]
+				var name_text: String = tr(item_registry.by_key[key].name)
+				var price: int = TradeSystem.item_buy_price(self,key)
+				details.append("%s: %d | Ordered: %d" % [name_text,bag_count(key),stock.amount(self,"orders",key)])
+				rows.append({"text":"Order %s - %d G" % [name_text.to_lower(),price],"id":entry[1],"ok":gold>=price and not merchant_pending})
+			rows.append({"text":"Back","id":87,"ok":true})
 		ORDER_SUPPLIES_MENU:
 			details=["Gold: %d | Feed in bag: %d" % [gold,stock.locations.bag.feed],"Feed ordered: %d" % stock.locations.orders.feed,"Pig medicine: %d in bag, %d ordered" % [stock.locations.bag.pig_medicine,stock.locations.orders.pig_medicine],"Poultry medicine: %d in bag, %d ordered" % [stock.locations.bag.poultry_medicine,stock.locations.orders.poultry_medicine]]
-			rows=[{"text":"Order feed - 2 gold each","id":11,"ok":gold>=2},{"text":"Pig medicine - 30 G each","id":809,"ok":gold>=30},{"text":"Poultry medicine - 15 G each","id":810,"ok":gold>=15},{"text":"Cow medicine - 50 G","id":1324,"ok":gold>=50 and not merchant_pending},{"text":"Sheep medicine - 30 G","id":1424,"ok":gold>=30 and not merchant_pending},{"text":"Back","id":87,"ok":true}]
+			for entry in TradeSystem.SUPPLY_MENU:
+				var key: String = entry[0]
+				var price: int = TradeSystem.item_buy_price(self,key)
+				var name_text: String = tr(item_registry.by_key[key].name)
+				rows.append({"text":"%s - %d G" % ["Order feed" if key=="feed" else name_text,price],"id":entry[1],"ok":gold>=price and not merchant_pending})
+			rows.append({"text":"Back","id":87,"ok":true})
 		ORDER_DELIVERIES_MENU:
 			details=["Carrot seeds: %d" % stock.locations.deliveries.seeds,"Wheat seeds: %d" % stock.locations.deliveries.wheat_seeds,"Potato seeds: %d" % stock.locations.deliveries.potato_seeds,"Cabbage seeds: %d" % stock.locations.deliveries.cabbage_seeds,"Cucumber seeds: %d" % stock.locations.deliveries.cucumber_seeds,"Strawberry seeds: %d" % stock.locations.deliveries.strawberry_seeds,"Tomato seeds: %d" % stock.locations.deliveries.tomato_seeds,"Pumpkin seeds: %d" % stock.locations.deliveries.pumpkin_seeds,"Feed portions: %d" % stock.locations.deliveries.feed,"Pig medicine: %d" % stock.locations.deliveries.pig_medicine,"Poultry medicine: %d" % stock.locations.deliveries.poultry_medicine,"Carrots: %d | Wheat: %d" % [stock.locations.deliveries.carrots,stock.locations.deliveries.wheat],"Cow medicine: %d" % stock.locations.deliveries.cow_medicine,"Sheep medicine: %d" % stock.locations.deliveries.sheep_medicine,"Animals arrive at their pens when the cart stops."]
 			rows=[{"text":"Collect delivery","id":12,"ok":delivery_item_count()>0},{"text":"Back","id":87,"ok":true}]
@@ -2626,9 +2600,13 @@ func draw_menu() -> void:
 			details=["Gold: %d" % gold,"Pending shipment: %d gold" % (shipment_value()+animal_sale_value()),"Earnings ready: %d gold" % cash_due,"Merchant: "+("On the way" if merchant_pending else "Orders depart tomorrow") ]
 			rows=[{"text":"Add products","id":145,"ok":not merchant_pending},{"text":"Shipment summary","id":819,"ok":true},{"text":"Remove products","id":146,"ok":shipment_value()>0 and not merchant_pending},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
 		SHIP_SUMMARY_MENU:
-			details=["Shipment total: %d G" % (shipment_value()+animal_sale_value()),"Prices: "+("Previous fixed prices" if merchant_pending and legacy_shipment_quote else SeasonSystem.season_name(day-1 if merchant_pending else day)),"Carrots: %d | %d G" % [stock.locations.shipment.carrots,stock.locations.shipment.carrots*crop_sale_price("carrots",true)],"Wheat: %d | %d G" % [stock.locations.shipment.wheat,stock.locations.shipment.wheat*crop_sale_price("wheat",true)],"Potatoes: %d | %d G" % [stock.locations.shipment.potatoes,stock.locations.shipment.potatoes*crop_sale_price("potatoes",true)],"Cabbages: %d | %d G" % [stock.locations.shipment.cabbages,stock.locations.shipment.cabbages*crop_sale_price("cabbages",true)],"Cucumbers: %d | %d G" % [stock.locations.shipment.cucumbers,stock.locations.shipment.cucumbers*crop_sale_price("cucumbers",true)],"Strawberries: %d | %d G" % [stock.locations.shipment.strawberries,stock.locations.shipment.strawberries*crop_sale_price("strawberries",true)],"Tomatoes: %d | %d G" % [stock.locations.shipment.tomatoes,stock.locations.shipment.tomatoes*crop_sale_price("tomatoes",true)],"Pumpkins: %d | %d G" % [stock.locations.shipment.pumpkins,stock.locations.shipment.pumpkins*crop_sale_price("pumpkins",true)],"Flour: %d | %d G" % [stock.locations.shipment.flour,stock.locations.shipment.flour*FLOUR_PRICE],"Truffles: %d | %d G" % [stock.locations.shipment.truffles,stock.locations.shipment.truffles*TRUFFLE_PRICE],"Milk: %d | %d G" % [stock.locations.shipment.milk,stock.locations.shipment.milk*20],"Wool: %d | %d G" % [stock.locations.shipment.wool,stock.locations.shipment.wool*30]]
-			for i in range(4):
-				if egg_shipping[i]>0: details.append("%s eggs: %d | %d G" % [EGG_NAMES[i],egg_shipping[i],egg_shipping[i]*EGG_PRICES[i]])
+			details=["Shipment total: %d G" % (shipment_value()+animal_sale_value()),"Prices: "+("Previous fixed prices" if merchant_pending and legacy_shipment_quote else SeasonSystem.season_name(day-1 if merchant_pending else day))]
+			for key in TradeSystem.shipment_summary_keys(self):
+				var count: int = stock.amount(self,"shipment",key)
+				var item: Dictionary = item_registry.by_key[key]
+				if item.has("egg_grade") and count==0: continue
+				var label: String = EGG_NAMES[int(item.egg_grade)]+" eggs" if item.has("egg_grade") else tr(item.name)
+				details.append("%s: %d | %d G" % [label,count,count*crop_sale_price(key,true)])
 			rows=[{"text":"Remove products","id":146,"ok":shipment_value()>0 and not merchant_pending}]
 			for kind in range(6):
 				var records := animal_records(kind)
@@ -2639,10 +2617,23 @@ func draw_menu() -> void:
 			rows.append({"text":"Back","id":148,"ok":true})
 		SHIP_ADD_MENU:
 			details=["Packed value: %d gold" % shipment_value(),SeasonSystem.label(day),"Prices are fixed when the shipment is dispatched. Choose products from your bag."]
-			rows=[{"text":"Carrots (%d) - %d G each" % [stock.locations.bag.carrots,crop_sale_price("carrots")],"id":20,"ok":stock.locations.bag.carrots>0},{"text":"Wheat (%d) - %d G each" % [stock.locations.bag.wheat,crop_sale_price("wheat")],"id":23,"ok":stock.locations.bag.wheat>0},{"text":"Eggs (%d) - all grades" % eggs if quantity_all else "Eggs (%d) - choose grade" % eggs,"id":21,"ok":eggs>0 and not merchant_pending},{"text":"Truffles (%d) - 20 gold" % stock.locations.bag.truffles,"id":138,"ok":stock.locations.bag.truffles>0},{"text":"Flour (%d) - 3 G" % stock.locations.bag.flour,"id":817,"ok":stock.locations.bag.flour>0},{"text":"Milk (%d) - 20 G" % stock.locations.bag.milk,"id":1335,"ok":stock.locations.bag.milk>0 and not merchant_pending},{"text":"Wool (%d) - 30 G" % stock.locations.bag.wool,"id":1435,"ok":stock.locations.bag.wool>0 and not merchant_pending},{"text":"Potatoes (%d) - %d G each" % [stock.locations.bag.potatoes,crop_sale_price("potatoes")],"id":1604,"ok":stock.locations.bag.potatoes>0 and not merchant_pending},{"text":"Cabbages (%d) - %d G each" % [stock.locations.bag.cabbages,crop_sale_price("cabbages")],"id":1605,"ok":stock.locations.bag.cabbages>0 and not merchant_pending},{"text":"Cucumbers (%d) - %d G each" % [stock.locations.bag.cucumbers,crop_sale_price("cucumbers")],"id":1616,"ok":stock.locations.bag.cucumbers>0 and not merchant_pending},{"text":"Strawberries (%d) - %d G each" % [stock.locations.bag.strawberries,crop_sale_price("strawberries")],"id":1617,"ok":stock.locations.bag.strawberries>0 and not merchant_pending},{"text":"Tomatoes (%d) - %d G each" % [stock.locations.bag.tomatoes,crop_sale_price("tomatoes")],"id":1618,"ok":stock.locations.bag.tomatoes>0 and not merchant_pending},{"text":"Pumpkins (%d) - %d G each" % [stock.locations.bag.pumpkins,crop_sale_price("pumpkins")],"id":1633,"ok":stock.locations.bag.pumpkins>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
+			for entry in TradeSystem.SHIP_ADD_MENU:
+				var key: String = entry[0]
+				if key=="eggs":
+					rows.append({"text":"Eggs (%d) - all grades" % eggs if quantity_all else "Eggs (%d) - choose grade" % eggs,"id":entry[1],"ok":eggs>0 and not merchant_pending})
+					continue
+				var count: int = bag_count(key)
+				var item: Dictionary = item_registry.by_key[key]
+				rows.append({"text":"%s (%d) - %d G each" % [tr(item.name),count,crop_sale_price(key)],"id":entry[1],"ok":count>0 and not merchant_pending})
+			rows.append({"text":"Back","id":148,"ok":true})
 		SHIP_REMOVE_MENU:
 			details=["Return packed products to your bag."]
-			rows=[{"text":"Return carrots (%d)" % stock.locations.shipment.carrots,"id":180,"ok":stock.locations.shipment.carrots>0},{"text":"Return wheat (%d)" % stock.locations.shipment.wheat,"id":181,"ok":stock.locations.shipment.wheat>0},{"text":"Return truffles (%d)" % stock.locations.shipment.truffles,"id":182,"ok":stock.locations.shipment.truffles>0},{"text":"Return eggs (%d)" % shipping_eggs,"id":147,"ok":shipping_eggs>0},{"text":"Return flour (%d)" % stock.locations.shipment.flour,"id":818,"ok":stock.locations.shipment.flour>0},{"text":"Return milk (%d)" % stock.locations.shipment.milk,"id":1336,"ok":stock.locations.shipment.milk>0 and not merchant_pending},{"text":"Return wool (%d)" % stock.locations.shipment.wool,"id":1436,"ok":stock.locations.shipment.wool>0 and not merchant_pending},{"text":"Return potatoes (%d)" % stock.locations.shipment.potatoes,"id":1606,"ok":stock.locations.shipment.potatoes>0 and not merchant_pending},{"text":"Return cabbages (%d)" % stock.locations.shipment.cabbages,"id":1607,"ok":stock.locations.shipment.cabbages>0 and not merchant_pending},{"text":"Return cucumbers (%d)" % stock.locations.shipment.cucumbers,"id":1619,"ok":stock.locations.shipment.cucumbers>0 and not merchant_pending},{"text":"Return strawberries (%d)" % stock.locations.shipment.strawberries,"id":1620,"ok":stock.locations.shipment.strawberries>0 and not merchant_pending},{"text":"Return tomatoes (%d)" % stock.locations.shipment.tomatoes,"id":1621,"ok":stock.locations.shipment.tomatoes>0 and not merchant_pending},{"text":"Return pumpkins (%d)" % stock.locations.shipment.pumpkins,"id":1634,"ok":stock.locations.shipment.pumpkins>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
+			for entry in TradeSystem.SHIP_REMOVE_MENU:
+				var key: String = entry[0]
+				var count: int = shipping_eggs if key=="eggs" else stock.amount(self,"shipment",key)
+				var name_text: String = "eggs" if key=="eggs" else tr(item_registry.by_key[key].name).to_lower()
+				rows.append({"text":"Return %s (%d)" % [name_text,count],"id":entry[1],"ok":count>0 and not merchant_pending})
+			rows.append({"text":"Back","id":148,"ok":true})
 		SHIP_REMOVE_EGGS_MENU:
 			details=["Choose egg grade to return."]
 			for k in range(4): rows.append({"text":"%s (%d)" % [EGG_NAMES[k],egg_shipping[k]],"id":183+k,"ok":egg_shipping[k]>0})
@@ -2747,7 +2738,7 @@ func draw_menu() -> void:
 		SHIP_EGGS_MENU:
 			details=["Packed eggs value: %d gold" % egg_value(egg_shipping)]
 			for i in range(4):
-				rows.append({"text":"%s: %d | %d gold each" % [EGG_NAMES[i],egg_stock[i],EGG_PRICES[i]],"id":90+i,"ok":egg_stock[i]>0})
+				rows.append({"text":"%s: %d | %d gold each" % [EGG_NAMES[i],egg_stock[i],crop_sale_price("egg_%d" % i)],"id":90+i,"ok":egg_stock[i]>0})
 			rows.append({"text":"Back to shipping","id":94,"ok":true})
 		2:
 			details=[SeasonSystem.label(day)+" | "+WeatherSystem.weather_name(weather),"Home %d: %s" % [house_level,HOUSE_NAMES[house_level-1]],"Sleep to grow crops and advance construction. Crews: %d/2" % construction_jobs.size(),"Crops and eggs update at dawn; trade settles when the merchant arrives."]
@@ -3322,9 +3313,7 @@ func cow_menu_action(action: int) -> void:
 		notice="Milk Pail purchased."
 	elif action==1334 and bird_kind()==COW_KIND: collect_cow_milk(bird_index())
 	elif action==1335 and menu==SHIP_ADD_MENU and not merchant_pending:
-		var count := sale_amount(stock.locations.bag.milk)
-		stock.locations.bag.milk-=count
-		stock.locations.shipment.milk+=count
+		TradeSystem.pack_product(self,"milk",sale_amount(bag_count("milk")))
 	elif action==1336 and menu==SHIP_REMOVE_MENU: withdraw_shipment(8,quantity)
 	elif action==1337 and bird_kind()==COW_KIND: breed_cow(bird_index())
 	elif action==1338 and bird_kind()==COW_KIND: toggle_animal_sale(COW_KIND,bird_index())
@@ -3405,9 +3394,7 @@ func sheep_menu_action(action: int) -> void:
 		notice="Shears purchased."
 	elif action==1434 and bird_kind()==SHEEP_KIND: shear_sheep(bird_index())
 	elif action==1435 and menu==SHIP_ADD_MENU and not merchant_pending:
-		var count := sale_amount(stock.locations.bag.wool)
-		stock.locations.bag.wool-=count
-		stock.locations.shipment.wool+=count
+		TradeSystem.pack_product(self,"wool",sale_amount(bag_count("wool")))
 	elif action==1436 and menu==SHIP_REMOVE_MENU: withdraw_shipment(9,quantity)
 	elif action==1437 and bird_kind()==SHEEP_KIND: breed_sheep(bird_index())
 	elif action==1438 and bird_kind()==SHEEP_KIND: toggle_animal_sale(SHEEP_KIND,bird_index())
