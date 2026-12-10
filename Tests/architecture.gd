@@ -13,6 +13,8 @@ const Recipes = preload("res://Content/Hobbit/Recipes.gd")
 const Production = preload("res://Systems/ProductionSystem.gd")
 const ProductionRules = preload("res://Systems/ProductionRules.gd")
 const Tasks = preload("res://Systems/TaskRules.gd")
+const Layout = preload("res://UI/FarmLayout.gd")
+const Motion = preload("res://Systems/GroundMotion.gd")
 
 var failures := 0
 
@@ -102,6 +104,21 @@ func run() -> void:
 	check(BuildingRules.valid_definition(workshop),"Test-only workshop definition")
 	check(BuildingRules.quote(workshop,{"workshop_level":0,"house_level":1})==Vector2i.ZERO,"Workshop locked")
 	check(BuildingRules.quote(workshop,{"workshop_level":1,"house_level":2})==Vector2i(600,4),"Generic workshop level")
+	# Render and input share the historic pixel geometry at phone and desktop sizes.
+	for viewport in [Vector2(420,800),Vector2(960,650),Vector2(800,420)]:
+		var scale: float=clampf(minf(viewport.x/420.0,viewport.y/520.0),0.72,1.6)
+		check(Layout.camera_rect(viewport,scale)==Rect2(Vector2(viewport.x-116*scale,58*scale),Vector2(108,34)*scale),"View hit geometry")
+		check(Layout.pause_rect(viewport,scale)==Rect2(Vector2(viewport.x-116*scale,96*scale),Vector2(108,30)*scale),"Pause hit geometry")
+		check(Layout.use_center(viewport,scale)==Vector2(viewport.x-57*scale,viewport.y-123*scale),"Use center geometry")
+		check(Layout.bottom_tool_y(viewport,scale)==viewport.y-56*scale,"Toolbar priority geometry")
+	var obstacles: Array=[{"center":Vector2(2,2),"half":Vector2(.5,.5),"ellipse":false,"delivery":false}]
+	var no_delivery: Callable=func(): return 0
+	check(not Motion.can_step(obstacles,Vector2(1,2),Vector2(1.7,2),.23,no_delivery),"Blocked wall")
+	check(Motion.can_step(obstacles,Vector2(1.7,2),Vector2(1.5,2),.23,no_delivery),"Escape from obstacle")
+	var stop_at: Vector2=Motion.move_on_ground(obstacles,Vector2(1,2),Vector2(2,0),.23,-8,30,no_delivery)
+	check(stop_at.x<1.5 and stop_at.x>1.0,"Substeps prevent tunneling")
+	obstacles[0].delivery=true
+	check(Motion.can_step(obstacles,Vector2(1,2),Vector2(1.7,2),.23,no_delivery),"Empty delivery spot is traversable")
 	var registry := Registry.new()
 	check(registry.register("hobbit", Items.definitions(), Crops.CROPS) == "", "Register base items")
 	check(registry.bag_keys.size() == 33 and registry.items.size() == 40, "All carried items and equipment")

@@ -1,6 +1,7 @@
 extends Node3D
 const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
+const GroundMotion = preload("res://Systems/GroundMotion.gd")
 # Low-poly storybook assets built from reusable Godot meshes and materials.
 var materials: Dictionary = {}
 var grass_texture: ImageTexture
@@ -122,49 +123,13 @@ func obstacle_box(at: Vector2,half: Vector2,delivery: bool=false) -> void:
 	obstacles.append({"center":at,"half":half,"ellipse":false,"delivery":delivery})
 
 func obstacle_clearance(pt: Vector2,obstacle: Dictionary) -> float:
-	var center: Vector2=obstacle.center
-	var half: Vector2=obstacle.half
-	var local := (pt-center).abs()
-	if obstacle.ellipse:
-		var expanded := half+Vector2.ONE*PLAYER_RADIUS
-		return ((local/expanded).length()-1.0)*minf(expanded.x,expanded.y)
-	var d := local-half
-	var outside := Vector2(maxf(d.x,0.0),maxf(d.y,0.0)).length()
-	return outside+minf(maxf(d.x,d.y),0.0)-PLAYER_RADIUS
+	return GroundMotion.obstacle_clearance(pt,obstacle,PLAYER_RADIUS)
 
 func can_step(from: Vector2,to: Vector2) -> bool:
-	for obstacle in obstacles:
-		var center: Vector2=obstacle.center
-		var half: Vector2=obstacle.half
-		var separation := (to-center).abs()
-		if separation.x>half.x+PLAYER_RADIUS or separation.y>half.y+PLAYER_RADIUS: continue
-		if obstacle.delivery and int(farm.delivery_item_count())==0: continue
-		var clearance := obstacle_clearance(to,obstacle)
-		if clearance<0.0:
-			# Allow escape if a parcel appears under the character.
-			if clearance<=obstacle_clearance(from,obstacle)+.00001:
-				return false
-	return true
+	return GroundMotion.can_step(obstacles,from,to,PLAYER_RADIUS,Callable(farm,"delivery_item_count"))
 
 func move_on_ground(from: Vector2,motion: Vector2) -> Vector2:
-	# Small steps prevent tunneling; independent axes allow wall sliding.
-	var count := maxi(1,ceili(motion.length()/.055))
-	var step := motion/float(count)
-	var pos := from
-	var low := float(farm.MAP_MIN)+PLAYER_RADIUS
-	var limit := float(farm.MAP_MAX)-PLAYER_RADIUS
-	for i in range(count):
-		var dest := (pos+step).clamp(Vector2.ONE*low,Vector2.ONE*limit)
-		if can_step(pos,dest):
-			pos=dest
-			continue
-		var x_step := Vector2(dest.x,pos.y)
-		if can_step(pos,x_step):
-			pos=x_step
-		var y_step := Vector2(pos.x,dest.y)
-		if can_step(pos,y_step):
-			pos=y_step
-	return pos
+	return GroundMotion.move_on_ground(obstacles,from,motion,PLAYER_RADIUS,float(farm.MAP_MIN),float(farm.MAP_MAX),Callable(farm,"delivery_item_count"))
 
 var rooster_models: Array[Dictionary] = []
 var chicks: Array[Node3D] = []

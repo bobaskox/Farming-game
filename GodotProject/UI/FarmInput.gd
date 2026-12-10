@@ -1,0 +1,119 @@
+extends RefCounted
+const Layout = preload("res://UI/FarmLayout.gd")
+# Presentation/input adapter. All draw calls target the existing Farm CanvasItem.
+# Gameplay operations remain in the Farm facade and domain systems.
+
+static func press(farm: Node, pt: Vector2,id: int) -> void:
+	if farm.menu>=0:
+		for button in farm.menu_buttons:
+			var rect: Rect2=button.rect
+			if rect.has_point(pt):
+				farm.menu_action(int(button.action))
+				return
+		return
+	# Bottom tools take priority over other controls on short viewports.
+	if pt.y>Layout.bottom_tool_y(farm.screen,farm.ui) and farm.work_index<0:
+		var b = clampi(int(pt.x/(farm.screen.x/farm.TOOL_SLOTS)),0,farm.TOOL_SLOTS-1)
+		if b==farm.BAG_SLOT: farm.open_menu(6)
+		elif b==0: farm.open_menu(farm.SOW_MENU)
+		elif b==2: farm.open_menu(farm.FIELD_TOOLS_MENU)
+		else:
+			farm.mode=b
+			farm.use_finger=farm.NO_USE_FINGER
+			farm.notice="Pet: approach an animal and press PET." if farm.mode==farm.PET_MODE else ("Selected: Fertilizer" if farm.mode==3 else "Selected: "+farm.names[farm.mode])
+		return
+	if farm.mode==farm.PET_MODE and farm.pet_call_parent>=0 and farm.work_index<0 and farm.call_next_rect().has_point(pt):
+		farm.call_next_animal(farm.pet_call_parent)
+		return
+	if Layout.pause_rect(farm.screen,farm.ui).has_point(pt) and farm.work_index<0:
+		farm.open_menu(farm.TITLE_MENU)
+		return
+	if farm.daily_care_unlocked and farm.work_index<0 and farm.daily_care_rect().has_point(pt):
+		farm.open_menu(farm.DAILY_CARE_MENU)
+		return
+	if farm.camera_button_rect().has_point(pt):
+		farm.cycle_camera()
+		return
+	if pt.distance_to(farm.use_center()) < 43*farm.ui:
+		if farm.work_index<0:
+			var chosen = farm.resolve_use_target()
+			if chosen.y>=0 and (farm.mode<3 or farm.mode>=farm.HOE_MODE):
+				farm.use_finger=id
+			farm.interact_or_pet()
+		return
+	if farm.work_index >= 0:
+		return
+	# Floating stick starts anywhere across the bottom third, outside HUD buttons.
+	if pt.y>=farm.screen.y*2.0/3.0 and pt.y<=Layout.bottom_tool_y(farm.screen,farm.ui) and farm.finger==-99:
+		farm.use_finger=farm.NO_USE_FINGER
+		farm.finger=id
+		farm.joy_origin=pt
+		farm.joy=Vector2.ZERO
+		farm.target=farm.player
+		farm.pending=-1
+		farm.pending_station=-1
+	# All other world taps are intentionally ignored.
+
+static func release(farm: Node, id: int) -> void:
+	if farm.use_finger==id: farm.use_finger=farm.NO_USE_FINGER
+	if farm.finger == id:
+		farm.finger=-99
+		farm.joy=Vector2.ZERO
+
+static func handle_input(farm: Node, event: InputEvent) -> void:
+	if is_instance_valid(farm.rename_dialog) and farm.rename_dialog.visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_ENTER,KEY_KP_ENTER:
+				if farm.menu==farm.TITLE_MENU:
+					if farm.session_active: farm.close_menu()
+					elif farm.save_available: farm.continue_session()
+					else: farm.start_new_session()
+				return
+			KEY_ESCAPE:
+				if not farm.session_active and farm.save_enabled:
+					farm.open_menu(farm.TITLE_MENU)
+					return
+				if farm.menu>=0: farm.close_menu()
+				elif farm.work_index<0: farm.open_menu(farm.TITLE_MENU)
+				return
+			KEY_E,KEY_SPACE:
+				if farm.menu<0: farm.interact_or_pet()
+				return
+			KEY_N:
+				if farm.menu<0 and farm.mode==farm.PET_MODE and farm.pet_call_parent>=0 and farm.work_index<0: farm.call_next_animal(farm.pet_call_parent)
+				return
+			KEY_I,KEY_B:
+				if farm.menu<0 and farm.work_index<0: farm.open_menu(6)
+				return
+			KEY_V:
+				if farm.menu<0: farm.cycle_camera()
+				return
+			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:
+				if farm.menu<0 and farm.work_index<0:
+					var slot = int(event.physical_keycode)-KEY_1
+					if slot==0: farm.open_menu(farm.SOW_MENU)
+					elif slot==2: farm.open_menu(farm.FIELD_TOOLS_MENU)
+					else:
+						farm.mode=slot
+						if farm.mode==farm.PET_MODE: farm.notice="Pet: approach an animal and press PET."
+				return
+	if event is InputEventScreenTouch:
+		if event.canceled:
+			farm.release(event.index)
+		elif event.pressed:
+			farm.press(event.position,event.index)
+		else:
+			farm.release(event.index)
+	elif event is InputEventScreenDrag:
+		if event.index==farm.finger:
+			farm.set_joy(event.position)
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			farm.press(event.position,-1)
+		else:
+			farm.release(-1)
+	elif event is InputEventMouseMotion and farm.finger==-1:
+		farm.set_joy(event.position)
+
