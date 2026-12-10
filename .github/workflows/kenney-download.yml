@@ -9,14 +9,14 @@ jobs:
   download:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch official CC0 archives and validate contents
+      - name: Fetch creator-uploaded OpenGameArt CC0 archives and validate contents
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p assets
-          curl --fail --location --retry 2 --max-time 90 'https://kenney.nl/media/pages/assets/nature-kit/37ac38a37b-1677698939/kenney_nature-kit.zip' -o assets/nature.zip
-          curl --fail --location --retry 2 --max-time 90 'https://kenney.nl/media/pages/assets/fantasy-town-kit/efe948d309-1754222374/kenney_fantasy-town-kit_2.0.zip' -o assets/fantasy-town.zip
-          curl --fail --location --retry 2 --max-time 90 'https://kenney.nl/media/pages/assets/food-kit/719eef5f43-1719418518/kenney_food-kit.zip' -o assets/food.zip
+          curl --fail --location --retry 2 --max-time 90 'https://opengameart.org/sites/default/files/Nature%20Kit%20%282.1%29.zip' -o assets/nature.zip
+          curl --fail --location --retry 2 --max-time 90 'https://opengameart.org/sites/default/files/kenney_fantasy-town-kit_2.0.zip' -o assets/fantasy-town.zip
+          curl --fail --location --retry 2 --max-time 90 'https://opengameart.org/sites/default/files/kenney_food-kit.zip' -o assets/food.zip
           python3 - <<'PY'
           from pathlib import Path
           import zipfile, hashlib
