@@ -4,6 +4,7 @@ extends RefCounted
 # Call the stable Farm methods when another subsystem is needed.
 const Buildings = preload("res://Content/Hobbit/Buildings.gd")
 const Rules = preload("res://Systems/BuildingRules.gd")
+const Tasks = preload("res://Systems/TaskRules.gd")
 
 static func upgrade_pig_pen(farm: Node) -> void:
 	farm.begin_build(6 if farm.pen_built else 2)
@@ -33,10 +34,8 @@ static func valid_saved_job(data: Dictionary, job: Variant) -> bool:
 
 static func can_begin_build(farm: Node, kind: int) -> bool:
 	var quote = farm.build_quote(kind)
-	if quote.x<=0 or farm.gold<quote.x or farm.construction_jobs.size()>=farm.MAX_BUILDS: return false
-	for job in farm.construction_jobs:
-		if farm.construction_site(int(job.kind))==farm.construction_site(kind): return false
-	return true
+	if quote.x<=0 or farm.gold<quote.x: return false
+	return Tasks.can_reserve(Tasks.construction_targets(farm.construction_jobs,Buildings.OPERATIONS),"site:%d" % construction_site(farm,kind),farm.MAX_BUILDS)
 
 static func sync_construction_summary(farm: Node) -> void:
 	farm.construction_kind=0 if farm.construction_jobs.is_empty() else int(farm.construction_jobs[0].kind)
@@ -66,7 +65,7 @@ static func advance_construction(farm: Node) -> bool:
 	for i in range(farm.construction_jobs.size()-1,-1,-1):
 		var job: Dictionary=farm.construction_jobs[i]
 		if farm.day<=int(job.start_day): continue
-		job.remaining=int(job.remaining)-1
+		job.remaining=Tasks.remaining_after_dawn(int(job.remaining),int(job.start_day),farm.day)
 		if int(job.remaining)>0: continue
 		farm.complete_build(int(job.kind))
 		farm.construction_jobs.remove_at(i)

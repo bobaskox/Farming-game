@@ -6,6 +6,8 @@ const LivestockRules = preload("res://LivestockRules.gd")
 const CropCatalog = preload("res://Systems/CropCatalog.gd")
 const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
 const ConstructionSystem = preload("res://Systems/ConstructionSystem.gd")
+const Production = preload("res://Systems/ProductionSystem.gd")
+const Tasks = preload("res://Systems/TaskRules.gd")
 
 static func snapshot_state(farm: Node) -> Dictionary:
 	var data = {}
@@ -54,19 +56,15 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	if int(data.bag_level)<1 or int(data.bag_level)>4 or stored_total>farm.CELLAR_CAP: return false
 	if not bool(data.cellar_built) and stored_total>0: return false
 	if data.construction_jobs.size()>farm.MAX_BUILDS: return false
-	var occupied_sites = {}
+	var occupied_sites: Array=[]
 	for job in data.construction_jobs:
 		if not ConstructionSystem.valid_saved_job(data,job): return false
-		var site = farm.construction_site(int(job.kind))
-		if occupied_sites.has(site): return false
-		occupied_sites[site]=true
+		var target: String="site:%d" % farm.construction_site(int(job.kind))
+		if not Tasks.reserve(occupied_sites,target,farm.MAX_BUILDS): return false
 	if data.construction_jobs.is_empty():
 		if int(data.construction_kind)!=0 or int(data.construction_days)!=0: return false
 	elif int(data.construction_kind)!=int(data.construction_jobs[0].kind) or int(data.construction_days)!=int(data.construction_jobs[0].remaining): return false
-	if not is_finite(float(data.mill_seconds)) or float(data.mill_seconds)<0 or (int(data.mill_pending)==0)!=(float(data.mill_seconds)==0): return false
-	if int(data.mill_kind)>1 or data.mill_queue.size()>farm.MILL_QUEUE_LIMIT or (int(data.mill_pending)==0 and not data.mill_queue.is_empty()): return false
-	for job in data.mill_queue:
-		if not job is Dictionary or not job.has_all(["kind","count"]) or not job.kind is int or not job.count is int or job.kind not in [0,1] or job.count<1: return false
+	if not Production.valid_saved_queue(data): return false
 	if bool(data.merchant_pending) and int(data.merchant_day)!=int(data.day): return false
 	var extra_pantry := 0
 	for n in extra.get("pantry",{}).values(): extra_pantry += n

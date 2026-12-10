@@ -3,6 +3,7 @@ extends RefCounted
 # Stateless service: Farm owns all persisted and runtime fields. No retained Farm reference.
 # Call the stable Farm methods when another subsystem is needed.
 const LivestockRules = preload("res://LivestockRules.gd")
+const Production = preload("res://Systems/ProductionSystem.gd")
 
 static func recovery_available(farm: Node) -> bool:
 	# Only usable seeds, crops and sellable products count as income opportunities.
@@ -29,52 +30,19 @@ static func mill_feed(farm: Node, amount: int) -> void:
 	farm.queue_mill(0,amount)
 
 static func queue_mill(farm: Node, kind: int,amount: int) -> void:
-	if not farm.mill_built or kind not in [0,1] or farm.mill_queue.size()>=farm.MILL_QUEUE_LIMIT: return
-	var count = mini(farm.wheat,maxi(0,amount))
-	if count<=0:
-		farm.notice="Harvest wheat first."
-		return
-	farm.wheat-=count
-	if farm.mill_pending==0:
-		farm.start_mill_job(kind,count)
-	else:
-		farm.mill_queue.append({"kind":kind,"count":count})
-		farm.notice="Added %d wheat to the grinding queue." % count
-	farm.save_progress()
+	Production.queue_mill(farm,kind,amount)
 
 static func start_mill_job(farm: Node, kind: int,count: int) -> void:
-	farm.mill_kind=kind
-	farm.mill_pending=count
-	farm.mill_seconds=3.0+float(count)*.5
-	farm.mill_until=farm.clock+farm.mill_seconds
-	farm.notice="Grinding %d wheat into %s..." % [count,"feed" if kind==0 else "flour"]
+	Production.start_mill_job(farm,kind,count)
 
 static func finish_mill(farm: Node, persist: bool=true) -> void:
-	if farm.mill_pending<=0: return
-	if farm.mill_kind==0: farm.mill_ready+=farm.mill_pending*farm.FEED_PER_WHEAT
-	else: farm.mill_flour_ready+=farm.mill_pending
-	farm.mill_pending=0
-	farm.mill_seconds=0.0
-	farm.mill_until=0.0
-	if not farm.mill_queue.is_empty():
-		var job: Dictionary=farm.mill_queue.pop_front()
-		farm.start_mill_job(int(job.kind),int(job.count))
-	else: farm.notice="Grinding finished. Collect products at the quern."
-	if persist: farm.save_progress()
+	Production.finish_mill(farm,persist)
 
 static func collect_mill_feed(farm: Node) -> void:
-	var count = mini(farm.mill_ready,farm.bag_room("feed"))
-	farm.feed+=count
-	farm.mill_ready-=count
-	farm.notice="Collected %d feed. %d remain at the quern." % [count,farm.mill_ready]
-	farm.save_progress()
+	Production.collect(farm,"feed")
 
 static func collect_mill_flour(farm: Node) -> void:
-	var count = mini(farm.mill_flour_ready,farm.bag_room("flour"))
-	farm.flour+=count
-	farm.mill_flour_ready-=count
-	farm.notice="Collected %d flour. %d remain at the quern." % [count,farm.mill_flour_ready]
-	farm.save_progress()
+	Production.collect(farm,"flour")
 
 static func bag_count(farm: Node, key: String) -> int:
 	return farm.stock.amount(farm, "bag", key)

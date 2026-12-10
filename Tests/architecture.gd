@@ -9,6 +9,10 @@ const Animals = preload("res://LivestockRules.gd")
 const Buildings = preload("res://Content/Hobbit/Buildings.gd")
 const BuildingRules = preload("res://Systems/BuildingRules.gd")
 const Construction = preload("res://Systems/ConstructionSystem.gd")
+const Recipes = preload("res://Content/Hobbit/Recipes.gd")
+const Production = preload("res://Systems/ProductionSystem.gd")
+const ProductionRules = preload("res://Systems/ProductionRules.gd")
+const Tasks = preload("res://Systems/TaskRules.gd")
 
 var failures := 0
 
@@ -103,6 +107,14 @@ func run() -> void:
 	check(registry.bag_keys.size() == 33 and registry.items.size() == 40, "All carried items and equipment")
 	for crop in Crops.CROPS.values():
 		check(registry.by_key.has(crop.product_key) and registry.by_key.has(crop.seed_key), "Catalog references")
+	for kind in Recipes.MILL:
+		check(ProductionRules.valid_definition(Recipes.MILL[kind],registry),"Valid quern recipe")
+	check(ProductionRules.duration(Recipes.MILL[0],3)==4.5 and ProductionRules.duration(Recipes.MILL[1],2)==4.0,"Original grinding durations")
+	var reserved: Array=[]
+	check(Tasks.reserve(reserved,"site:1",2),"First crew")
+	check(not Tasks.reserve(reserved,"site:1",2),"No duplicate target")
+	check(Tasks.reserve(reserved,"site:3",2) and not Tasks.reserve(reserved,"site:9",2),"Crew limit")
+	check(Tasks.remaining_after_dawn(2,5,5)==2 and Tasks.remaining_after_dawn(2,5,6)==1,"Full work days preserved")
 	var sample := {"key":"sample","name":"Sample","category":"metal","icon":"stone","stack":7,"stores":["bag"]}
 	check(registry.register("fixture", [sample, sample], {}) != "" and registry.items.size() == 40, "Atomic duplicate rejection")
 	check(registry.register("fixture", [sample], {}) == "" and registry.items.has("fixture:sample"), "Namespaced extension")
@@ -125,6 +137,30 @@ func run() -> void:
 	var payload: Dictionary = f.get_var(false)
 	f.close()
 	check(payload.schema == 22 and not payload.state.has("cellar_carrots") and payload.state.stores.cellar["hobbit:carrots"] == 17, "Store canonical IDs once")
+	# Finish both jobs from the real migrated fixture without charging wheat again.
+	var wheat_before: int=farm.wheat
+	var feed_expected: int=farm.mill_ready
+	var flour_expected: int=farm.mill_flour_ready
+	var active_recipe: Dictionary=Recipes.MILL[farm.mill_kind]
+	feed_expected+=farm.mill_pending*int(active_recipe.outputs.get("feed",0))
+	flour_expected+=farm.mill_pending*int(active_recipe.outputs.get("flour",0))
+	for job in farm.mill_queue:
+		var recipe: Dictionary=Recipes.MILL[job.kind]
+		feed_expected+=int(job.count)*int(recipe.outputs.get("feed",0))
+		flour_expected+=int(job.count)*int(recipe.outputs.get("flour",0))
+	Production.finish_for_sleep(farm)
+	check(farm.mill_pending==0 and farm.mill_queue.is_empty() and farm.wheat==wheat_before and farm.mill_ready==feed_expected and farm.mill_flour_ready==flour_expected,"Restored production completes once without paying twice")
+	Production.finish_for_sleep(farm)
+	check(farm.mill_ready==feed_expected and farm.mill_flour_ready==flour_expected,"No repeated output")
+	check(farm.restore_state(original),"Restore original scenario after production test")
+	# Generic multi-input fixture uses real stock, but adds no playable recipe.
+	var fixture_recipe := {"id":"fixture:mix","station":"fixture:station","inputs":{"wheat":2,"carrots":1},"outputs":{"flour":1},"output_store":"mill","base_seconds":1.0,"batch_seconds":1.0}
+	farm.stock.put(farm,"bag","wheat",5)
+	farm.stock.put(farm,"bag","carrots",0)
+	check(ProductionRules.reserve_inputs(farm,fixture_recipe,2)==0 and farm.wheat==5,"Missing second input cannot consume first")
+	farm.stock.put(farm,"bag","carrots",1)
+	check(ProductionRules.reserve_inputs(farm,fixture_recipe,2)==1 and farm.wheat==3 and farm.carrots==0,"Atomic multi-input reservation")
+	check(farm.restore_state(original),"Restore stock after isolated recipe test")
 	sample.erase("crop")
 	sample.stores = ["bag","cellar"]
 	check(farm.item_registry.register("fixture",[sample],{}) == "", "Install isolated test item")

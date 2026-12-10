@@ -1,6 +1,8 @@
 extends Node2D
 const LivestockRules = preload("res://LivestockRules.gd")
 const Buildings = preload("res://Content/Hobbit/Buildings.gd")
+const Recipes = preload("res://Content/Hobbit/Recipes.gd")
+const Production = preload("res://Systems/ProductionSystem.gd")
 const CropCatalog = preload("res://Systems/CropCatalog.gd")
 const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
@@ -35,7 +37,7 @@ const FERTILIZED_CARROT_YIELD := CropCatalog.FERTILIZED_CARROT_YIELD
 const WHEAT_GROWTH := CropCatalog.WHEAT_GROWTH
 const WHEAT_YIELD := CropCatalog.WHEAT_YIELD
 const WHEAT_PRICE := CropCatalog.WHEAT_PRICE
-const FEED_PER_WHEAT := 2
+const FEED_PER_WHEAT := Recipes.FEED_PER_WHEAT
 const MILL_POSITION := Vector2(2.95,9.65)
 const MILL_MENU := 206
 const SOW_MENU := 207
@@ -153,7 +155,7 @@ const MERCHANT_ARRIVAL := 8.0
 const CARROT_BUY_PRICE := 7
 const WHEAT_BUY_PRICE := 3
 const FLOUR_PRICE := 3
-const MILL_QUEUE_LIMIT := 20
+const MILL_QUEUE_LIMIT := Recipes.QUEUE_LIMIT
 const ORDER_PRODUCE_MENU := 254
 const SHIP_SUMMARY_MENU := 255
 const CANCEL_ANIMAL_SALE_BASE := 900
@@ -816,10 +818,7 @@ func _process(delta: float) -> void:
 	clock += dt
 	day_elapsed+=dt
 	settle_merchant_arrival()
-	if mill_pending>0:
-		mill_seconds=maxf(0.0,mill_seconds-dt)
-		mill_until=clock+mill_seconds
-		if mill_seconds<=0.0: finish_mill()
+	Production.tick(self,dt)
 	if menu>=0:
 		walking=false
 		update_camera(dt)
@@ -1545,7 +1544,7 @@ func next_day() -> void:
 	feed_cows_from_reserve()
 	feed_sheep_from_reserve()
 	day_elapsed=0.0
-	while mill_pending>0: finish_mill(false)
+	Production.finish_for_sleep(self)
 	var completed_build := advance_construction()
 	fertile_laid_today=false
 	CropSystem.advance_day(self)
@@ -2728,8 +2727,8 @@ func draw_menu() -> void:
 			rows.append({"text":"Back home","id":778,"ok":true})
 		MILL_MENU:
 			details=["Wheat in bag: %d" % stock.locations.bag.wheat,"1 wheat = 2 feed or 1 flour","Ready: %d feed | %d flour" % [stock.locations.mill.feed,stock.locations.mill.flour]]
-			if mill_pending>0: details.append("Grinding %s: %d wheat | %d s" % ["feed" if mill_kind==0 else "flour",mill_pending,ceili(mill_seconds)])
-			for job in mill_queue: details.append("Queued: %s | %d wheat" % ["feed" if int(job.kind)==0 else "flour",int(job.count)])
+			if mill_pending>0: details.append("Grinding %s: %d wheat | %d s" % [Production.output_name(mill_kind),mill_pending,ceili(mill_seconds)])
+			for job in mill_queue: details.append("Queued: %s | %d wheat" % [Production.output_name(int(job.kind)),int(job.count)])
 			rows=[{"text":"Grind %d wheat into %d feed" % [mini(stock.locations.bag.wheat,quantity),mini(stock.locations.bag.wheat,quantity)*FEED_PER_WHEAT],"id":95,"ok":stock.locations.bag.wheat>0 and mill_built and mill_queue.size()<MILL_QUEUE_LIMIT},{"text":"Grind %d wheat into %d flour" % [mini(stock.locations.bag.wheat,quantity),mini(stock.locations.bag.wheat,quantity)],"id":815,"ok":stock.locations.bag.wheat>0 and mill_built and mill_queue.size()<MILL_QUEUE_LIMIT}]
 			if stock.locations.mill.feed>0: rows.append({"text":"Collect feed (%d waiting)" % stock.locations.mill.feed,"id":797,"ok":bag_room("feed")>0})
 			if stock.locations.mill.flour>0: rows.append({"text":"Collect flour (%d waiting)" % stock.locations.mill.flour,"id":816,"ok":bag_room("flour")>0})
