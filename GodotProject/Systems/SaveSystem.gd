@@ -3,6 +3,7 @@ extends RefCounted
 # Stateless service: Farm owns all persisted and runtime fields. No retained Farm reference.
 # Call the stable Farm methods when another subsystem is needed.
 const LivestockRules = preload("res://LivestockRules.gd")
+const CropCatalog = preload("res://Systems/CropCatalog.gd")
 
 static func snapshot_state(farm: Node) -> Dictionary:
 	var data = {}
@@ -28,7 +29,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	if int(data.feeder_level)<1 or int(data.feeder_level)>3 or int(data.pig_feeder_level)<1 or int(data.pig_feeder_level)>3: return false
 	if int(data.graphics_quality)>1 or int(data.sound_level)>100 or float(data.day_elapsed)<0 or not is_finite(float(data.day_elapsed)): return false
 	if not data.player.is_finite() or data.player.x<farm.MAP_MIN or data.player.x>farm.MAP_MAX or data.player.y<farm.MAP_MIN or data.player.y>farm.MAP_MAX: return false
-	if str(data.selected_crop) not in ["carrot","wheat"] or data.plots.size()!=farm.initial_state.plots.size(): return false
+	if not CropCatalog.has_crop(str(data.selected_crop)) or data.plots.size()!=farm.initial_state.plots.size(): return false
 	if int(data.house_level)<1 or int(data.house_level)>4 or int(data.land_level)>2 or int(data.tool_level)<1 or int(data.tool_level)>3: return false
 	for key in farm.TOOL_KEYS:
 		if int(data[key])<1 or int(data[key])>3: return false
@@ -84,9 +85,9 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	for i in range(data.plots.size()):
 		var bed: Variant=data.plots[i]
 		if not bed is Dictionary or not bed.has_all(["uv","age","wet","crop"]): return false
-		if bed.uv!=farm.initial_state.plots[i].uv or int(bed.age)<-1 or str(bed.crop) not in ["","carrot","wheat"]: return false
+		if bed.uv!=farm.initial_state.plots[i].uv or int(bed.age)<-1 or (str(bed.crop)!="" and not CropCatalog.has_crop(str(bed.crop))): return false
 		if int(bed.age)>farm.crop_days(str(bed.crop)) or (int(bed.age)==-1)!=(str(bed.crop)==""): return false
-		if str(bed.crop)=="wheat" and (bool(bed.wet) or bool(bed.get("fertilized",false))): return false
+		if int(bed.age)>=0 and ((not CropCatalog.requires_water(str(bed.crop)) and bool(bed.wet)) or (CropCatalog.fertilizer_cost(str(bed.crop))==0 and bool(bed.get("fertilized",false)))): return false
 		if int(bed.get("debris",0)) not in [0,1,2,3] or int(bed.get("hardness",1)) not in [1,2,3]: return false
 		if int(bed.get("vacant_days",0))<0 or int(bed.get("vacant_days",0))>farm.WEED_DELAY: return false
 		if bool(data.progression) and int(bed.age)>=0 and (int(bed.get("debris",0))>0 or not bool(bed.get("prepared",false))): return false

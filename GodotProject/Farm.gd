@@ -1,5 +1,6 @@
 extends Node2D
 const LivestockRules = preload("res://LivestockRules.gd")
+const CropCatalog = preload("res://Systems/CropCatalog.gd")
 # Native Godot 4 farm prototype. World coordinates are isometric grid cells.
 var player := Vector2(4.5, 6.8)
 var target := player
@@ -27,13 +28,13 @@ var wheat := 0
 var ordered_wheat_seeds := 0
 var delivered_wheat_seeds := 0
 var shipping_wheat := 0
-const WHEAT_SEED_PRICE := 3
-const CARROT_GROWTH := 6
-const CARROT_YIELD := 3
-const FERTILIZED_CARROT_YIELD := 5
-const WHEAT_GROWTH := 8
-const WHEAT_YIELD := 8
-const WHEAT_PRICE := 2
+const WHEAT_SEED_PRICE := CropCatalog.WHEAT_SEED_PRICE
+const CARROT_GROWTH := CropCatalog.CARROT_GROWTH
+const CARROT_YIELD := CropCatalog.CARROT_YIELD
+const FERTILIZED_CARROT_YIELD := CropCatalog.FERTILIZED_CARROT_YIELD
+const WHEAT_GROWTH := CropCatalog.WHEAT_GROWTH
+const WHEAT_YIELD := CropCatalog.WHEAT_YIELD
+const WHEAT_PRICE := CropCatalog.WHEAT_PRICE
 const FEED_PER_WHEAT := 2
 const MILL_POSITION := Vector2(2.95,9.65)
 const MILL_MENU := 206
@@ -1546,10 +1547,7 @@ func next_day() -> void:
 	while mill_pending>0: finish_mill(false)
 	var completed_build := advance_construction()
 	fertile_laid_today=false
-	for bed in plots:
-		if bed.age>=0 and (str(bed.crop)=="wheat" or bool(bed.wet)):
-			bed.age=mini(crop_days(str(bed.crop)),bed.age+1)
-		bed.wet=false
+	CropSystem.advance_day(self)
 	regrow_weeds()
 	if is_instance_valid(scene_3d): scene_3d.refresh_all_beds()
 	for i in range(hens):

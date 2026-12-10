@@ -2,23 +2,47 @@ extends RefCounted
 # Soil, tools, crop work, fertilizer, harvest and weed regrowth.
 # Stateless service: Farm owns all persisted and runtime fields. No retained Farm reference.
 # Call the stable Farm methods when another subsystem is needed.
-const LivestockRules = preload("res://LivestockRules.gd")
+const CropCatalog = preload("res://Systems/CropCatalog.gd")
 
 static func crop_days(farm: Node, crop: String) -> int:
-	return farm.WHEAT_GROWTH if crop=="wheat" else farm.CARROT_GROWTH
+	return CropCatalog.growth_days(crop)
 
 static func crop_seed_count(farm: Node, crop: String) -> int:
-	return farm.wheat_seeds if crop=="wheat" else farm.seeds
+	var key: String = str(CropCatalog.rules(crop).get("seed_key", ""))
+	return 0 if key.is_empty() else int(farm.get(key))
+
+static func can_water(bed: Dictionary) -> bool:
+	var crop: String = str(bed.crop)
+	return CropCatalog.requires_water(crop) and int(bed.age)>=0 and int(bed.age)<CropCatalog.growth_days(crop) and not bool(bed.wet)
+
+static func can_fertilize(farm: Node, bed: Dictionary) -> bool:
+	var crop: String = str(bed.crop)
+	var cost: int = CropCatalog.fertilizer_cost(crop)
+	return cost>0 and farm.manure>=cost and int(bed.age)>=0 and int(bed.age)<CropCatalog.growth_days(crop) and not bool(bed.get("fertilized",false))
+
+static func can_harvest(farm: Node, bed: Dictionary, kind: String) -> bool:
+	var crop: String = str(bed.crop)
+	var rules: Dictionary = CropCatalog.rules(crop)
+	if rules.is_empty() or str(rules.harvest_kind)!=kind or int(bed.age)<CropCatalog.growth_days(crop): return false
+	return farm.bag_room(str(rules.product_key))>=CropCatalog.harvest_amount(crop,bool(bed.get("fertilized",false)))
+
+static func advance_day(farm: Node) -> void:
+	for bed in farm.plots:
+		var crop: String = str(bed.crop)
+		if int(bed.age)>=0 and CropCatalog.has_crop(crop) and (not CropCatalog.requires_water(crop) or bool(bed.wet)):
+			bed.age=mini(CropCatalog.growth_days(crop),int(bed.age)+1)
+		bed.wet=false
 
 static func fertilize_plot(farm: Node, index: int) -> void:
 	if index<0 or index>=farm.plots.size() or farm.manure<=0: return
 	var bed: Dictionary=farm.plots[index]
-	if str(bed.crop)!="carrot" or int(bed.age)<0 or int(bed.age)>=farm.crop_days(str(bed.crop)) or bool(bed.get("fertilized",false)):
+	if not can_fertilize(farm,bed):
 		farm.notice="Fertilizer is only for growing carrots, once per crop."
 		return
-	farm.manure-=1
+	var crop: String = str(bed.crop)
+	farm.manure-=CropCatalog.fertilizer_cost(crop)
 	bed.fertilized=true
-	farm.notice="Fertilized. Harvest will yield 5 carrots."
+	farm.notice="Fertilized. Harvest will yield %d %s." % [CropCatalog.harvest_amount(crop,true),CropCatalog.rules(crop).product_key]
 	if is_instance_valid(farm.scene_3d): farm.scene_3d.sync_bed(index)
 
 static func start_work(farm: Node, index: int,tool: int) -> void:
@@ -37,7 +61,7 @@ static func start_work(farm: Node, index: int,tool: int) -> void:
 	if tool==0 and (bed.age>=0 or farm.crop_seed_count(crop)<=0):
 		farm.notice="Already planted or no %s seeds." % crop
 		return
-	if tool==1 and (crop!="carrot" or bed.age<0 or bed.age>=maturity or bed.wet):
+	if tool==1 and not can_water(bed):
 		farm.notice="Only growing carrots need watering."
 		return
 	if tool in [2,farm.HARVEST_MODE] and bed.age<maturity:
@@ -131,11 +155,12 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 			bed.crop=crop
 			bed.wet=false
 			bed.fertilized=false
-			if crop=="wheat": farm.wheat_seeds-=1
-			else: farm.seeds-=1
-			farm.notice="Wheat planted. Grows in 8 days without watering." if crop=="wheat" else "Carrots planted. Water for 6 growing days."
+			var rules: Dictionary = CropCatalog.rules(crop)
+			var seed_key: String = str(rules.seed_key)
+			farm.set(seed_key,int(farm.get(seed_key))-1)
+			farm.notice=str(rules.plant_notice)
 		1:
-			if str(bed.crop)!="carrot" or bed.age<0 or bed.age>=farm.crop_days(str(bed.crop)) or bed.wet:
+			if not can_water(bed):
 				farm.notice="Only growing carrots need watering."
 				return
 			bed.wet=true
@@ -144,13 +169,11 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 			if bed.age<farm.crop_days(str(bed.crop)):
 				farm.notice="Not ready for harvest."
 				return
-			if bed.crop=="wheat":
-				farm.wheat+=farm.WHEAT_YIELD
-				farm.harvest_feedback="+%d wheat" % farm.WHEAT_YIELD
-			else:
-				var amount = farm.FERTILIZED_CARROT_YIELD if bool(bed.get("fertilized",false)) else farm.CARROT_YIELD
-				farm.carrots+=amount
-				farm.harvest_feedback="+%d carrots" % amount
+			var crop: String = str(bed.crop)
+			var product: String = str(CropCatalog.rules(crop).product_key)
+			var amount: int = CropCatalog.harvest_amount(crop,bool(bed.get("fertilized",false)))
+			farm.set(product,int(farm.get(product))+amount)
+			farm.harvest_feedback="+%d %s" % [amount,product]
 			bed.age=-1
 			bed.vacant_days=0
 			bed.wet=false
@@ -167,7 +190,6 @@ static func plot_can_use(farm: Node, index: int,tool: int) -> bool:
 	if index<0 or index>=farm.plots.size(): return false
 	var bed: Dictionary=farm.plots[index]
 	var age: int=bed.age
-	var maturity = farm.crop_days(str(bed.crop))
 	if farm.progression:
 		var debris = int(bed.get("debris",0))
 		if tool==farm.HOE_MODE: return age<0 and ((debris==1 and farm.bag_room("fiber")>=1) or (debris==0 and not bool(bed.get("prepared",false))))
@@ -175,10 +197,10 @@ static func plot_can_use(farm: Node, index: int,tool: int) -> bool:
 		if debris>0 or (tool==0 and not bool(bed.get("prepared",false))): return false
 	match tool:
 		0: return age<0 and farm.crop_seed_count(farm.selected_crop)>0
-		1: return str(bed.crop)=="carrot" and age>=0 and age<maturity and not bool(bed.wet)
-		2: return str(bed.crop)=="wheat" and age>=maturity and farm.bag_room("wheat")>=farm.WHEAT_YIELD
-		farm.HARVEST_MODE: return str(bed.crop)=="carrot" and age>=maturity and farm.bag_room("carrots")>=(farm.FERTILIZED_CARROT_YIELD if bool(bed.get("fertilized",false)) else farm.CARROT_YIELD)
-		3: return farm.manure>0 and str(bed.crop)=="carrot" and age>=0 and age<maturity and not bool(bed.get("fertilized",false))
+		1: return can_water(bed)
+		2: return can_harvest(farm,bed,"sickle")
+		farm.HARVEST_MODE: return can_harvest(farm,bed,"hand")
+		3: return can_fertilize(farm,bed)
 	return false
 
 static func nearest_work_plot(farm: Node) -> int:
