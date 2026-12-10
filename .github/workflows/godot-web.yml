@@ -812,10 +812,11 @@ jobs:
               menu_farm.open_menu(menu_farm.SHIP_EGGS_MENU)
               check(not menu_farm.quantity_all,"New menu resets All")
               menu_farm.egg_stock[0]=110
-              menu_farm.eggs=110
+              menu_farm.egg_stock[3]=3
+              menu_farm.eggs=113
               menu_farm.menu_action(-6)
               menu_farm.menu_action(90)
-              check(menu_farm.egg_stock[0]==0 and menu_farm.egg_shipping[0]==110 and menu_farm.eggs==0,"All ships entire selected egg grade")
+              check(menu_farm.egg_stock[0]==0 and menu_farm.egg_shipping[0]==110 and menu_farm.egg_shipping[3]==3 and menu_farm.eggs==0,"All ships all egg grades")
               menu_farm.menu_action(-3)
               check(not menu_farm.quantity_all and menu_farm.quantity==2,"Plus exits All mode")
               menu_farm.queue_free()
@@ -1192,6 +1193,7 @@ jobs:
               check(pet_farm.menu==6,"Backpack remains last toolbar slot")
               pet_farm.close_menu()
               check(pet_farm.petting_entries(3,true).size()==4 and pet_farm.petting_entries(3,false).size()==3,"Daily poultry list partitions all birds")
+              check(pet_farm.daily_check_entries(3,true).is_empty(),"Petting alone is not full care")
               check(pet_farm.petting_entries(pet_farm.PIG_PEN_MENU,true).size()==1 and pet_farm.petting_entries(pet_farm.PIG_PEN_MENU,false).size()==1,"Daily pig list partitions both pigs")
               pet_farm.open_menu(3)
               pet_farm.menu_action(244)

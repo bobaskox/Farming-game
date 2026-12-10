@@ -91,3 +91,6 @@ Extracted 175 functions into six stateless services under GodotProject/Systems: 
 
 ## Alpha 0.21.1 — Dawn production
 Eggs and truffles can be produced only during the explicit dawn transaction, from the prior day care, before growth. Existing laid_day/truffle_day prevent duplicate production when upgrading an existing save. Milk, manure and wool retain dawn semantics. Neglect loses two trust points once per day; petting unchanged. Breeding blocker descriptions include sick/hungry male and female recovery. No price or schema changes.
+
+## Alpha 0.21.2 — UI playtest corrections
+Daily Check sorts food, water, affection and treated illness; Call next still selects unpetted animals. Back actions pinned to header, including individual pigs and poultry. Remove visible Farmland entry; show chick remaining cared days in animal list instead of sales. Direct Collect Delivery. All egg shipping packs all grades; individual quantity still supports grading. Truffle button invalidates after collection and requires bag room. Call selects Pet. No change to save schema or prices.

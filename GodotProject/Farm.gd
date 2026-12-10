@@ -1045,6 +1045,7 @@ func open_menu(index: int) -> void:
 	menu_content_pages=1
 	use_finger=NO_USE_FINGER
 	menu=index
+	menu_buttons.clear()
 	menu_animal_id=-1
 	if bird_kind()>=0:
 		var selected := bird_record(bird_kind(),bird_index())
@@ -1311,6 +1312,34 @@ func petting_entries(parent: int,already_petted: bool) -> Array[Vector2i]:
 				result.append(Vector2i(kind,index))
 	return result
 
+func fully_cared(kind: int,index: int) -> bool:
+	var record := bird_record(kind,index)
+	if record.is_empty(): return false
+	var food: bool=bool(record.get("fed",false)) if kind>=3 else [index<fed,index<fed_chicks,index<fed_roosters][kind]
+	var water: bool= sheep_watered if kind==SHEEP_KIND else (cow_watered if kind==COW_KIND else (pig_watered if kind==3 else [index<drunk_hens,index<drunk_chicks,index<drunk_roosters][kind]))
+	return food and water and bool(record.petted) and (not animal_is_sick(record) or int(record.get("treatment_days",0))>0)
+
+func daily_check_entries(parent: int,complete: bool) -> Array[Vector2i]:
+	var result: Array[Vector2i]=[]
+	var kinds := [5] if parent==SHEEP_LEDGER else ([4] if parent==COW_LEDGER else ([3] if parent==PIG_PEN_MENU else [0,1,2]))
+	for kind in kinds:
+		for index in range(animal_records(kind).size()):
+			if fully_cared(kind,index)==complete: result.append(Vector2i(kind,index))
+	return result
+
+func pack_all_eggs() -> void:
+	if merchant_pending: return
+	var count := eggs
+	for k in range(4):
+		egg_shipping[k]+=egg_stock[k]
+		egg_stock[k]=0
+	shipping_eggs+=count
+	eggs=0
+	notice="Packed %d eggs of all grades." % count
+	menu_buttons.clear()
+	save_progress()
+	queue_redraw()
+
 func call_next_animal(parent: int) -> void:
 	if parent not in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER] or work_index>=0: return
 	var entries := petting_entries(parent,false)
@@ -1339,6 +1368,7 @@ func call_animal(kind: int,index: int) -> void:
 	call_until=clock+40.0
 	call_target=player
 	close_menu()
+	mode=PET_MODE
 	notice="Calling %s. Wait inside the pen or near its gate." % record.name
 
 func pet_animal(kind: int,index: int) -> void:
@@ -1709,6 +1739,11 @@ func menu_action(action: int) -> void:
 			var record := bird_record(kind,index)
 			if not record.is_empty() and not bool(record.petted): call_animal(kind,index)
 		return
+	if action==1581 and bird_kind() in [0,1,2,3]:
+		animal_group=bird_kind()
+		animal_parent=PIG_PEN_MENU if animal_group==3 else 3
+		open_menu(ANIMAL_LIST_MENU)
+		return
 	if action==1580 and bird_kind() in [COW_KIND,SHEEP_KIND]:
 		open_menu(COW_LEDGER if bird_kind()==COW_KIND else SHEEP_LEDGER)
 		return
@@ -1948,7 +1983,7 @@ func menu_action(action: int) -> void:
 		164: open_menu(ANIMAL_GROUP_MENU)
 		140: open_menu(ORDER_SEEDS_MENU)
 		141: open_menu(ORDER_SUPPLIES_MENU)
-		142: open_menu(ORDER_DELIVERIES_MENU)
+		142: collect_delivery()
 		143: open_menu(ORDER_SUMMARY_MENU)
 		144: open_menu(ORDER_CANCEL_MENU)
 		145: open_menu(SHIP_ADD_MENU)
@@ -1956,7 +1991,9 @@ func menu_action(action: int) -> void:
 		147: open_menu(SHIP_REMOVE_EGGS_MENU)
 		148: open_menu(1)
 		149: open_menu(ORDER_SUMMARY_MENU)
-		21: open_menu(SHIP_EGGS_MENU)
+		21:
+			if quantity_all and menu==SHIP_ADD_MENU: pack_all_eggs()
+			else: open_menu(SHIP_EGGS_MENU)
 		98: order_pig()
 		804: order_pig(true,false)
 		805: order_pig(false,true)
@@ -1984,6 +2021,7 @@ func menu_action(action: int) -> void:
 			truffles+=count
 			truffles_ready-=count
 			notice="Collected %d truffles." % count
+			menu_buttons.clear()
 		138:
 			var count := sale_amount(truffles)
 			truffles-=count
@@ -1996,6 +2034,9 @@ func menu_action(action: int) -> void:
 			notice="Selected: %s seeds" % selected_crop
 			close_menu()
 		90,91,92,93:
+			if quantity_all and menu==SHIP_EGGS_MENU:
+				pack_all_eggs()
+				return
 			var quality := action-90
 			var count := sale_amount(egg_stock[quality])
 			egg_stock[quality]-=count
@@ -2214,7 +2255,7 @@ func rounded_panel(rect: Rect2,fill: Color,border: Color,radius: int=10,thicknes
 func menu_action_icon(action: int) -> String:
 	if action==1500: return "crate"
 	if action>=1540 and action<1578: return "call"
-	if action==1580: return "back"
+	if action in [1580,1581]: return "back"
 	if action>=1510 and action<1526: return RESOURCE_ICONS[(action-1510)%8]
 	if action>=1530 and action<=1534: return ["hen","pig","cow","sheep","back"][action-1530]
 	if action in [1420,1421,1422,1423,1437,1438] or action>=1450 and action<1468: return "sheep"
@@ -2389,12 +2430,10 @@ func draw_menu() -> void:
 	var special_icons := {BUILD_MENU:"hammer",LAND_MENU:"land",TOOLS_MENU:"toolkit",FIELD_TOOLS_MENU:"toolkit",PANTRY_MENU:"pantry",CELLAR_MENU:"cellar",BAG_UPGRADE_MENU:"bag",DAILY_CARE_MENU:"book",RESOURCE_CHEST_MENU:"crate",TITLE_MENU:"home",SETTINGS_MENU:"settings",NEW_GAME_MENU:"home",HELP_MENU:"book",ORDER_BIRDS:"animals",SELL_HENS:"hen",SELL_CHICKS:"chick",SELL_ROOSTERS:"rooster",SELL_MENU:"animals",ANIMAL_GROUP_MENU:"animals",PIG_FEED_MENU:"feeder",PIG_WATER_MENU:"trough",ORDER_PRODUCE_MENU:"carrot",SHIP_SUMMARY_MENU:"book",ORDER_SEEDS_MENU:"seed",ORDER_SUPPLIES_MENU:"feed_sack",ORDER_DELIVERIES_MENU:"parcel",ORDER_SUMMARY_MENU:"book",ORDER_CANCEL_MENU:"cancel"}
 	title_icon=str(special_icons.get(menu,title_icon))
 	icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
-	var heading_width := w-(145*m if menu==TOOLS_MENU else 103*m)
+	var heading_width := w-145*m
 	var heading_size := mini(int(24*m),maxi(15,int(heading_width/maxf(1.0,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
 	draw_string(font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,heading_width,heading_size,COZY_LIGHT)
-	if menu==TOOLS_MENU:
-		menu_button(Rect2(origin+Vector2(w-88*m,7*m),Vector2(37,34)*m),"",778)
-	menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
+		menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
 	if menu==6:
 		draw_bag_items(origin,w,h)
 		return
@@ -2460,7 +2499,7 @@ func draw_menu() -> void:
 			rows=[{"text":"Back","id":234,"ok":true}]
 		0:
 			details=["Gold: %d | Orders arrive tomorrow" % gold,"Pending order value: %d gold" % pending_order_value(),"Deliveries ready: %d items" % delivery_item_count()]
-			rows=[{"text":"Seeds","id":140,"ok":true},{"text":"Produce","id":812,"ok":true},{"text":"Animal supplies","id":141,"ok":true},{"text":"Animals","id":46,"ok":true},{"text":"Deliveries","id":142,"ok":true},{"text":"Order summary","id":143,"ok":true}]
+			rows=[{"text":"Seeds","id":140,"ok":true},{"text":"Produce","id":812,"ok":true},{"text":"Animal supplies","id":141,"ok":true},{"text":"Animals","id":46,"ok":true},{"text":"Collect Delivery (%d)" % delivery_item_count(),"id":142,"ok":delivery_item_count()>0},{"text":"Order summary","id":143,"ok":true}]
 			if recovery_available(): rows.append({"text":"Request 3 emergency seeds","id":237,"ok":true})
 		ORDER_PRODUCE_MENU:
 			details=["Gold: %d" % gold,"Carrots ordered: %d | Wheat ordered: %d" % [ordered_carrots,ordered_wheat]]
@@ -2504,7 +2543,7 @@ func draw_menu() -> void:
 			rows.append({"text":"Back","id":148,"ok":true})
 		SHIP_ADD_MENU:
 			details=["Packed value: %d gold" % shipment_value(),"Choose products from your bag."]
-			rows=[{"text":"Carrots (%d) - 5 gold" % carrots,"id":20,"ok":carrots>0},{"text":"Wheat (%d) - 2 gold" % wheat,"id":23,"ok":wheat>0},{"text":"Eggs (%d) - choose grade" % eggs,"id":21,"ok":eggs>0},{"text":"Truffles (%d) - 20 gold" % truffles,"id":138,"ok":truffles>0},{"text":"Flour (%d) - 3 G" % flour,"id":817,"ok":flour>0},{"text":"Milk (%d) - 20 G" % milk,"id":1335,"ok":milk>0 and not merchant_pending},{"text":"Wool (%d) - 30 G" % wool,"id":1435,"ok":wool>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
+			rows=[{"text":"Carrots (%d) - 5 gold" % carrots,"id":20,"ok":carrots>0},{"text":"Wheat (%d) - 2 gold" % wheat,"id":23,"ok":wheat>0},{"text":"Eggs (%d) - all grades" % eggs if quantity_all else "Eggs (%d) - choose grade" % eggs,"id":21,"ok":eggs>0 and not merchant_pending},{"text":"Truffles (%d) - 20 gold" % truffles,"id":138,"ok":truffles>0},{"text":"Flour (%d) - 3 G" % flour,"id":817,"ok":flour>0},{"text":"Milk (%d) - 20 G" % milk,"id":1335,"ok":milk>0 and not merchant_pending},{"text":"Wool (%d) - 30 G" % wool,"id":1435,"ok":wool>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
 		SHIP_REMOVE_MENU:
 			details=["Return packed products to your bag."]
 			rows=[{"text":"Return carrots (%d)" % shipping_carrots,"id":180,"ok":shipping_carrots>0},{"text":"Return wheat (%d)" % shipping_wheat,"id":181,"ok":shipping_wheat>0},{"text":"Return truffles (%d)" % shipping_truffles,"id":182,"ok":shipping_truffles>0},{"text":"Return eggs (%d)" % shipping_eggs,"id":147,"ok":shipping_eggs>0},{"text":"Return flour (%d)" % shipping_flour,"id":818,"ok":shipping_flour>0},{"text":"Return milk (%d)" % shipping_milk,"id":1336,"ok":shipping_milk>0 and not merchant_pending},{"text":"Return wool (%d)" % shipping_wool,"id":1436,"ok":shipping_wool>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
@@ -2527,7 +2566,7 @@ func draw_menu() -> void:
 			var records := animal_records(animal_group)
 			details=["Choose an animal to view or call.","Page %d/%d" % [sale_page+1,maxi(1,ceili(float(records.size())/4.0))]]
 			for k in range(sale_page*4,mini(records.size(),sale_page*4+4)):
-				rows.append({"text":"%s | Trust %d%s" % [records[k].name,records[k].trust,(" | For sale" if bool(records[k].get("for_sale",false)) else "")+(" | "+health_status(records[k]) if animal_is_sick(records[k]) else "")],"id":190+k%4,"ok":true})
+				rows.append({"text":"%s | Trust %d%s" % [records[k].name,records[k].trust,(" | For sale" if bool(records[k].get("for_sale",false)) else "")+(" | "+health_status(records[k]) if animal_is_sick(records[k]) else "")+(" | %d cared days left" % (6-chick_ages[k]) if animal_group==1 else "")],"id":190+k%4,"ok":true})
 			if sale_page>0: rows.append({"text":"Previous","id":86,"ok":true})
 			if (sale_page+1)*4<records.size(): rows.append({"text":"Next","id":85,"ok":true})
 			rows.append({"text":"Back","id":159 if animal_group==3 else 164,"ok":true})
@@ -2538,7 +2577,7 @@ func draw_menu() -> void:
 			rows.append({"text":"Back","id":102,"ok":true})
 		PIG_PRODUCTS_MENU:
 			details=["Fertilizer: %d ready | %d in bag" % [manure_ready,manure],"Truffles: %d ready | %d in bag" % [truffles_ready,truffles],"Cared adults produce fertilizer.","Trusted adults may find truffles."]
-			rows=[{"text":"Collect fertilizer","id":136,"ok":manure_ready>0},{"text":"Collect truffles","id":137,"ok":truffles_ready>0},{"text":"Back","id":102,"ok":true}]
+			rows=[{"text":"Collect fertilizer","id":136,"ok":manure_ready>0},{"text":"Collect truffles","id":137,"ok":truffles_ready>0 and bag_room("truffles")>0},{"text":"Back","id":102,"ok":true}]
 		SELL_PIGS_MENU,PIG_BREED_MENU:
 			var breeding := menu==PIG_BREED_MENU
 			details=["Adult boar: %s | Free places: %d" % ["Yes" if has_boar() else "No",pig_capacity()-pig_reserved_places()] if breeding else "Choose an individual pig to sell.","Page %d/%d" % [sale_page+1,maxi(1,ceili(float(pig_data.size())/4.0))]]
@@ -2618,8 +2657,6 @@ func draw_menu() -> void:
 			details=["Day %d | Home %d: %s" % [day,house_level,HOUSE_NAMES[house_level-1]],"Sleep to grow crops and advance construction. Crews: %d/2" % construction_jobs.size(),"Crops and eggs update at dawn; trade settles when the merchant arrives."]
 			rows=[{"text":"Sleep until tomorrow","id":30,"ok":not merchant_pending},{"text":"Build & expand","id":769,"ok":true}]
 			if not daily_care_unlocked: rows.append({"text":"Unlock Daily Care | %d G" % DAILY_CARE_PRICE,"id":808,"ok":gold>=DAILY_CARE_PRICE})
-			if progression:
-				rows.append({"text":"Farmland","id":770,"ok":true})
 			rows.append({"text":"Tools & upgrades","id":772,"ok":true})
 			rows.append({"text":"Resource Chest","id":1500,"ok":true})
 			if house_level>=2: rows.append({"text":"Pantry","id":777,"ok":true})
@@ -2682,7 +2719,7 @@ func draw_menu() -> void:
 				if menu==SELL_HENS:
 					extra=" | Trust %d" % int(hen_data[i].trust)
 				elif menu==SELL_CHICKS:
-					extra=" | %s, growth %d days" % ["M" if chick_male[i] else "F",chick_ages[i]]
+					extra=" | %s" % ("M" if chick_male[i] else "F")
 				var record := bird_record(0 if menu==SELL_HENS else (1 if menu==SELL_CHICKS else 2),i)
 				rows.append({"text":"Cancel sale: %s" % record.name if bool(record.get("for_sale",false)) else "Sell %s%s" % [record.name,extra],"id":80+i%4,"ok":menu!=SELL_HENS or hen_brooding_slot(i)<0})
 			if sale_page>0:
@@ -2751,6 +2788,7 @@ func draw_menu() -> void:
 				if int(record.get("treatment_days",0))==0: rows.append({"text":"Give medicine (%d available)" % int(get(medicine)),"id":811,"ok":int(get(medicine))>0})
 			rows.append({"text":"Call to me","id":161,"ok":true})
 			if bird_kind() in [COW_KIND,SHEEP_KIND]: rows.append({"text":"Back to barn","id":1580,"ok":true})
+			else: rows.append({"text":"Back to animals","id":1581,"ok":true})
 	# Persistent husbandry tabs reduce long lists while retaining existing actions.
 	if menu in [0,1,ORDER_PRODUCE_MENU,ORDER_SEEDS_MENU,ORDER_SUPPLIES_MENU,ORDER_BIRDS,ORDER_DELIVERIES_MENU,ORDER_SUMMARY_MENU,ORDER_CANCEL_MENU,SHIP_SUMMARY_MENU,SHIP_ADD_MENU,SHIP_REMOVE_MENU,SHIP_EGGS_MENU,SHIP_REMOVE_EGGS_MENU] and merchant_pending:
 		details.push_front("Merchant on the way. New trade unlocks on arrival.")
@@ -2762,17 +2800,17 @@ func draw_menu() -> void:
 		for job in construction_jobs:
 			if construction_site(int(job.kind))==site: details.append("%s | %s" % [BUILD_NAMES[int(job.kind)],build_status(job)])
 	if menu in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER] and husbandry_tab==PET_LIST_TAB:
-		var remaining := petting_entries(menu,false)
-		var completed := petting_entries(menu,true)
+		var remaining := daily_check_entries(menu,false)
+		var completed := daily_check_entries(menu,true)
 		var total := remaining.size()+completed.size()
 		details=[]
 		rows=[]
-		rows.append({"text":"Call next","id":PET_CALL_NEXT,"ok":not remaining.is_empty()})
-		rows.append({"text":"Not petted (%d)" % remaining.size(),"id":-10,"ok":false,"section":true})
+		rows.append({"text":"Call next","id":PET_CALL_NEXT,"ok":not petting_entries(menu,false).is_empty()})
+		rows.append({"text":"Needs care (%d)" % remaining.size(),"id":-10,"ok":false,"section":true})
 		for entry in remaining:
 			var record := bird_record(entry.x,entry.y)
-			rows.append({"text":"%s | %s" % [record.name,care_line(entry.x,entry.y)],"id":1540+(entry.x-4)*20+entry.y if entry.x>=4 else PET_CALL_BASE+entry.x*64+entry.y,"ok":true})
-		rows.append({"text":"Already petted (%d)" % completed.size(),"id":-11,"ok":false,"section":true})
+			rows.append({"text":"%s | %s" % [record.name,care_line(entry.x,entry.y)],"id":1540+(entry.x-4)*20+entry.y if entry.x>=4 else PET_CALL_BASE+entry.x*64+entry.y,"ok":not bool(record.petted)})
+		rows.append({"text":"Fully cared (%d)" % completed.size(),"id":-11,"ok":false,"section":true})
 		for entry in completed:
 			var record := bird_record(entry.x,entry.y)
 			rows.append({"text":"%s | %s" % [record.name,care_line(entry.x,entry.y)],"id":-12,"ok":false,"done":true})
@@ -2815,7 +2853,13 @@ func draw_menu() -> void:
 		var tab_w := (w-24*m)/4.0
 		for k in range(4):
 			var rect := Rect2(origin+Vector2(12*m+float(k)*tab_w,49*m),Vector2(tab_w-3*m,35*m))
-			draw_modern_tab(rect,["Care","Animals","Products","Petting"][k],241+k,k==husbandry_tab)
+			draw_modern_tab(rect,["Care","Animals","Products","Daily Check"][k],241+k,k==husbandry_tab)
+	# Keep Back in the header on every content page; remove the duplicate bottom row.
+	for k in range(rows.size()-1,-1,-1):
+		if str(rows[k].text).begins_with("Back"):
+			menu_button(Rect2(origin+Vector2(w-88*m,7*m),Vector2(37,34)*m),"",int(rows[k].id))
+			rows.remove_at(k)
+			break
 	# Build pages of readable blocks. Never compress buttons to fit a crowded menu.
 	var blocks: Array[Dictionary]=[]
 	var detail_size := maxi(15,int(18*m))
@@ -2835,11 +2879,11 @@ func draw_menu() -> void:
 	var pages: Array[Array]=[[]]
 	var top := 88*m if menu in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER] else 50*m
 	if menu in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER] and husbandry_tab==PET_LIST_TAB:
-		var total := petting_entries(menu,true).size()+petting_entries(menu,false).size()
-		var done := petting_entries(menu,true).size()
+		var total := daily_check_entries(menu,true).size()+daily_check_entries(menu,false).size()
+		var done := daily_check_entries(menu,true).size()
 		var summary := Rect2(origin+Vector2(12*m,90*m),Vector2(w-24*m,42*m))
 		rounded_panel(summary,Color("#f9e9c5"),COZY_EDGE,int(8*m))
-		draw_string(font,summary.position+Vector2(10*m,17*m),"Petted today   %d/%d" % [done,total],HORIZONTAL_ALIGNMENT_LEFT,summary.size.x-20*m,int(15*m),COZY_INK)
+		draw_string(font,summary.position+Vector2(10*m,17*m),"Fully cared   %d/%d" % [done,total],HORIZONTAL_ALIGNMENT_LEFT,summary.size.x-20*m,int(15*m),COZY_INK)
 		var bar := Rect2(summary.position+Vector2(10*m,25*m),Vector2(summary.size.x-20*m,8*m))
 		rounded_panel(bar,Color("#d1ba8a"),Color.TRANSPARENT,int(4*m),0)
 		if done>0 and total>0:
