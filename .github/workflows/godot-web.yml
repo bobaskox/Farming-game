@@ -1682,8 +1682,8 @@ jobs:
               root.add_child(veg)
               veg.start_new_session()
               veg.gold=100
-              veg.quantity=2
               veg.open_menu(veg.ORDER_SEEDS_MENU)
+              veg.quantity=2
               veg.menu_action(1602)
               veg.menu_action(1603)
               check(veg.ordered_potato_seeds==2 and veg.ordered_cabbage_seeds==2 and veg.gold==76 and veg.pending_order_value()==24,"New seed orders and prices")
