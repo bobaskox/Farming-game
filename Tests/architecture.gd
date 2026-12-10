@@ -1,5 +1,10 @@
 extends SceneTree
 
+const Content = preload("res://Core/ContentRegistry.gd")
+const BasePack = preload("res://Content/Hobbit/Pack.gd")
+const Map = preload("res://Content/Hobbit/GreenhillMap.gd")
+const Save = preload("res://Systems/SaveSystem.gd")
+
 const Registry = preload("res://Core/ItemRegistry.gd")
 const Items = preload("res://Content/Hobbit/Items.gd")
 const Crops = preload("res://Systems/CropCatalog.gd")
@@ -119,6 +124,21 @@ func run() -> void:
 	check(stop_at.x<1.5 and stop_at.x>1.0,"Substeps prevent tunneling")
 	obstacles[0].delivery=true
 	check(Motion.can_step(obstacles,Vector2(1,2),Vector2(1.7,2),.23,no_delivery),"Empty delivery spot is traversable")
+	# Verify dependency ordering and ownership without installing a playable DLC.
+	var content := Content.new()
+	var dlc := {"id":"fixture","version":1,"free":false,"dependencies":["hobbit"],"maps":["fixture:valley"],"races":["fixture:farmer"]}
+	check(content.register_batch([dlc,BasePack.manifest()])=="" and content.load_order==["hobbit","fixture"],"Dependency order")
+	check(content.accessible("hobbit") and not content.accessible("fixture"),"Installed is not owned")
+	content.owned.append("fixture")
+	check(content.accessible("fixture"),"Explicit ownership")
+	var missing := {"id":"missing_test","version":1,"free":true,"dependencies":["absent"],"maps":[],"races":[]}
+	check(content.register_batch([missing])!="" and not content.packs.has("missing_test"),"Missing dependency atomic rejection")
+	var cycle_a := {"id":"cycle_a","version":1,"free":true,"dependencies":["cycle_b"],"maps":[],"races":[]}
+	var cycle_b := {"id":"cycle_b","version":1,"free":true,"dependencies":["cycle_a"],"maps":[],"races":[]}
+	check(content.register_batch([cycle_a,cycle_b])!="" and not content.packs.has("cycle_a"),"Cycle atomic rejection")
+	check(content.compatibility_error({"map":"fixture:valley","race":"fixture:farmer","packs":{"fixture":1,"hobbit":1}},Map.ID,Map.RACE_ID)!="","Unimplemented map is never loaded")
+	var positions := Map.plot_positions()
+	check(positions.size()==24 and positions[0]==Vector2(5,3) and positions[11]==Vector2(8,5) and positions[12]==Vector2(10,3) and positions[23]==Vector2(13,5),"Stable base plot indices")
 	var registry := Registry.new()
 	check(registry.register("hobbit", Items.definitions(), Crops.CROPS) == "", "Register base items")
 	check(registry.bag_keys.size() == 33 and registry.items.size() == 40, "All carried items and equipment")
@@ -153,7 +173,7 @@ func run() -> void:
 	var f := FileAccess.open(path,FileAccess.READ)
 	var payload: Dictionary = f.get_var(false)
 	f.close()
-	check(payload.schema == 22 and not payload.state.has("cellar_carrots") and payload.state.stores.cellar["hobbit:carrots"] == 17, "Store canonical IDs once")
+	check(payload.schema == 23 and payload.content.map==Map.ID and payload.content.race==Map.RACE_ID and payload.content.packs=={"hobbit":1} and not payload.state.has("cellar_carrots") and payload.state.stores.cellar["hobbit:carrots"] == 17, "Store canonical IDs once")
 	# Finish both jobs from the real migrated fixture without charging wheat again.
 	var wheat_before: int=farm.wheat
 	var feed_expected: int=farm.mill_ready
@@ -180,6 +200,8 @@ func run() -> void:
 	check(farm.restore_state(original),"Restore stock after isolated recipe test")
 	sample.erase("crop")
 	sample.stores = ["bag","cellar"]
+	check(farm.content_registry.register_batch([dlc])=="","Install fixture manifest")
+	farm.content_registry.owned.append("fixture")
 	check(farm.item_registry.register("fixture",[sample],{}) == "", "Install isolated test item")
 	farm.stock.configure(farm.item_registry)
 	farm.stock.put(farm,"cellar","fixture:sample",80)
@@ -189,6 +211,28 @@ func run() -> void:
 	check(farm.write_save(path), "Write extension stock")
 	farm.stock.put(farm,"bag","fixture:sample",0)
 	check(farm.restore_state(farm.read_save(path)) and farm.bag_count("fixture:sample") == 4, "Restore registered extension stock")
+	# A missing pack must block fallback and preserve primary AND backup bytes.
+	var primary_bytes:=FileAccess.get_file_as_bytes(path)
+	var backup_bytes:=FileAccess.get_file_as_bytes(path+".bak")
+	farm.content_registry.owned.erase("fixture")
+	check(farm.read_save(path).is_empty() and not Save.refresh_block(farm,path).is_empty(),"Unavailable DLC blocks fallback")
+	check(not farm.write_save(path),"Unavailable DLC blocks overwrite")
+	check(FileAccess.get_file_as_bytes(path)==primary_bytes and FileAccess.get_file_as_bytes(path+".bak")==backup_bytes,"Both save copies unchanged")
+	farm.content_registry.owned.append("fixture")
+	check(not farm.read_save(path).is_empty(),"Reinstated content restores access")
+	# Migrate a real schema-22 payload, preserving all quantities.
+	var old22: Dictionary=Save.read_payload(path)
+	old22.erase("content")
+	old22.schema=22
+	var old22_path: String=path+".v22"
+	var old22_file:=FileAccess.open(old22_path,FileAccess.WRITE)
+	old22_file.store_var(old22,false)
+	old22_file.close()
+	check(farm.read_single_save(old22_path)==farm.read_single_save(path),"Schema 22 compatibility")
+	farm.content_registry.owned.erase("fixture")
+	check(farm.read_save(old22_path).is_empty() and not farm.write_save(old22_path),"Schema 22 unavailable items protected")
+	farm.content_registry.owned.append("fixture")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(old22_path))
 	# Compare catalog prices with every legacy item order index.
 	farm.day = 1
 	farm.merchant_pending = false

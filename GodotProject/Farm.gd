@@ -1,4 +1,7 @@
 extends Node2D
+const GreenhillMap = preload("res://Content/Hobbit/GreenhillMap.gd")
+const ACTIVE_MAP := GreenhillMap.ID
+const ACTIVE_RACE := GreenhillMap.RACE_ID
 const LivestockRules = preload("res://LivestockRules.gd")
 const Buildings = preload("res://Content/Hobbit/Buildings.gd")
 const Recipes = preload("res://Content/Hobbit/Recipes.gd")
@@ -11,7 +14,7 @@ const CropCatalog = preload("res://Systems/CropCatalog.gd")
 const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
 # Native Godot 4 farm prototype. World coordinates are isometric grid cells.
-var player := Vector2(4.5, 6.8)
+var player := GreenhillMap.PLAYER_START
 var target := player
 var plots: Array[Dictionary] = []
 var trees := [Vector2(.3,1.1),Vector2(1.2,.4),Vector2(3.5,.4),Vector2(8.7,.3),Vector2(10.4,1.8),Vector2(10.5,4.7),Vector2(10,8.5),Vector2(7.8,10.2),Vector2(1,9.5),Vector2(.4,6.6)]
@@ -89,8 +92,8 @@ var ordered_boars := 0
 const ADULT_PIG_PRICE := LivestockRules.SPECIES.pig.female_buy
 var pig_feed_reserve := 0
 var pig_watered := false
-const MAP_MIN := -8.0
-const MAP_MAX := 30.0
+const MAP_MIN := GreenhillMap.MAP_MIN
+const MAP_MAX := GreenhillMap.MAP_MAX
 const MAP_SIZE := MAP_MAX-MAP_MIN
 const STATIONS := [Vector2(3.8,4.2),Vector2(5.5,7.6),Vector2(2.3,4.25),Vector2(8.1,8.85),Vector2(7.0,9.25),Vector2(9.8,9.25)]
 const STATION_NAMES := ["Trading Post","Shipping Station","Home","Chicken Coop","Feed","Water"]
@@ -205,7 +208,7 @@ const SETTINGS_MENU := 226
 const NEW_GAME_MENU := 227
 const HELP_MENU := 228
 const SAVE_PATH := "user://greenhill.save"
-const SAVE_SCHEMA := 22
+const SAVE_SCHEMA := 23
 const SAVE_FIELDS := ["legacy_orders","resource_chest","sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","sheep_watered","shears","sheep_data","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","cow_watered","milk_pail","cow_data","construction_jobs","merchant_pending","mill_queue","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","daily_care_unlocked","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","incubating_hen_ids","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop","potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes","pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins","pumpkin_vertical","weather","cellar_potatoes","cellar_cabbages","cellar_cucumbers","cellar_strawberries","cellar_tomatoes","cellar_pumpkins","legacy_shipment_quote","legacy_carrot_orders"]
 const SAVE_INT_FIELDS := ["sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes","pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins","weather","cellar_potatoes","cellar_cabbages","cellar_cucumbers","cellar_strawberries","cellar_tomatoes","cellar_pumpkins","legacy_carrot_orders"]
 const SAVE_ARRAY_FIELDS := ["sheep_data","cow_data","construction_jobs","mill_queue","incubating_hen_ids","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
@@ -329,6 +332,7 @@ var session_active := false
 var save_enabled := false
 var save_tick := 0.0
 var save_status := ""
+var save_blocked := ""
 var husbandry_tab := 0
 var pet_call_parent := -1
 var menu_styles: Dictionary={}
@@ -474,7 +478,9 @@ var scene_3d: Node3D
 var names := ["Sow","Water","Sickle"]
 
 const ItemRegistry = preload("res://Core/ItemRegistry.gd")
-const HobbitItems = preload("res://Content/Hobbit/Items.gd")
+const HobbitPack = preload("res://Content/Hobbit/Pack.gd")
+const ContentRegistry = preload("res://Core/ContentRegistry.gd")
+var content_registry := ContentRegistry.new()
 var item_registry := ItemRegistry.new()
 var stock := preload("res://Core/ItemStorage.gd").new()
 
@@ -492,7 +498,7 @@ func _set(property: StringName, value: Variant) -> bool:
 	return false
 
 func _ready() -> void:
-	var registration_error := item_registry.register("hobbit", HobbitItems.definitions(), CropCatalog.CROPS)
+	var registration_error := HobbitPack.install(content_registry,item_registry)
 	if not registration_error.is_empty():
 		push_error(registration_error)
 		return
@@ -530,10 +536,8 @@ func _ready() -> void:
 	for i in range(650):
 		grass.append(Vector2(rng.randf()*11,rng.randf()*11))
 	# Preserve the original twelve plot indexes for existing saves.
-	for start_x in [5,10]:
-		for u in range(start_x,start_x+4):
-			for v in range(3,6):
-				plots.append({"uv":Vector2(u,v),"age":-1,"wet":false,"crop":"","fertilized":false})
+	for uv in GreenhillMap.plot_positions():
+		plots.append({"uv":uv,"age":-1,"wet":false,"crop":"","fertilized":false})
 	initial_state=snapshot_state()
 	save_enabled=DisplayServer.get_name()!="headless"
 	save_available=not read_save(save_path).is_empty()
@@ -594,6 +598,9 @@ func apply_settings() -> void:
 	if is_instance_valid(scene_3d): scene_3d.set_quality(graphics_quality)
 
 func start_new_session() -> void:
+	if not SaveSystem.refresh_block(self,save_path).is_empty():
+		notice=save_blocked
+		return
 	var fresh := initial_state.duplicate(true)
 	fresh.progression=true
 	fresh.coop_built=false
@@ -627,7 +634,7 @@ func start_new_session() -> void:
 func continue_session() -> void:
 	var data := read_save(save_path)
 	if data.is_empty():
-		notice="No valid save found."
+		notice=save_blocked if not save_blocked.is_empty() else "No valid save found."
 		save_available=false
 		return
 	if restore_state(data):

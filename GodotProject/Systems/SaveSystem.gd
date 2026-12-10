@@ -303,34 +303,77 @@ static func migrate_legacy_state(farm: Node, old: Dictionary) -> Dictionary:
 	data.manure=int(data.manure)+refunded_manure
 	return data
 
-static func read_single_save(farm: Node, path: String) -> Dictionary:
-	if not FileAccess.file_exists(path): return {}
+static func read_payload(path: String) -> Variant:
+	if not FileAccess.file_exists(path): return null
 	var file = FileAccess.open(path,FileAccess.READ)
-	if file==null or file.get_length()>2000000: return {}
+	if file==null or file.get_length()>2000000: return null
 	var payload: Variant=file.get_var(false)
 	file.close()
+	return payload
+
+# An unsupported but structurally recognizable save is NOT a corrupt file.
+# Preserve both copies rather than falling back to an older save and overwriting it.
+static func content_block(farm: Node, payload: Variant) -> String:
+	if not payload is Dictionary or not payload.get("state") is Dictionary: return ""
+	if not payload.get("schema") is int: return ""
+	var schema: int=payload.schema
+	if schema>farm.SAVE_SCHEMA: return "Save requires a newer game version"
+	if schema==23:
+		var error: String=farm.content_registry.compatibility_error(payload.get("content"),farm.ACTIVE_MAP,farm.ACTIVE_RACE)
+		if not error.is_empty(): return error
+	if schema not in [22,23]: return ""
+	var stores: Variant=payload.state.get("stores")
+	if not stores is Dictionary: return ""
+	for contents in stores.values():
+		if not contents is Dictionary: continue
+		for id in contents:
+			if not id is String or not contents[id] is int or int(contents[id])<0: continue
+			if not farm.item_registry.items.has(id): return "Required item unavailable: "+id
+			var pack: String=farm.item_registry.items[id].pack
+			if not farm.content_registry.accessible(pack): return "Required content unavailable: "+pack
+			if schema==23 and not payload.content.packs.has(pack): return "Incomplete required content: "+pack
+	if schema==23:
+		var required: Dictionary=farm.content_registry.required_content(farm.ACTIVE_MAP,farm.ACTIVE_RACE,payload.state,farm.item_registry)
+		if not required.is_empty():
+			for id in required.packs:
+				if not payload.content.packs.has(id): return "Incomplete required dependency: "+id
+	return ""
+
+static func refresh_block(farm: Node,path: String) -> String:
+	var reason: String=content_block(farm,read_payload(path))
+	if reason.is_empty(): reason=content_block(farm,read_payload(path+".bak"))
+	if path==farm.save_path: farm.save_blocked=reason
+	return reason
+
+static func read_single_save(farm: Node, path: String) -> Dictionary:
+	var payload: Variant=read_payload(path)
+	if not content_block(farm,payload).is_empty(): return {}
 	if payload is Dictionary and payload.get("state") is Dictionary:
 		var schema = int(payload.get("schema",0))
 		var data: Dictionary=payload.state
-		if schema == 22: data = farm.stock.unpack_state(farm, data)
+		if schema in [22,23]: data = farm.stock.unpack_state(farm, data)
 		if schema==1: data=farm.migrate_legacy_state(data)
 		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
 	return {}
 
 static func read_save(farm: Node, path: String) -> Dictionary:
+	if not refresh_block(farm,path).is_empty(): return {}
 	var primary = farm.read_single_save(path)
 	return farm.read_single_save(path+".bak") if primary.is_empty() else primary
 
 static func write_save(farm: Node, path: String) -> bool:
-	if farm.work_index>=0: return false
+	if farm.work_index>=0 or not refresh_block(farm,path).is_empty(): return false
 	var state = farm.snapshot_state()
 	# Never replace a good save/backup with an invalid intermediate state.
 	if not farm.validate_state(state): return false
+	var packed: Dictionary=farm.stock.pack_state(farm,state)
+	var metadata: Dictionary=farm.content_registry.required_content(farm.ACTIVE_MAP,farm.ACTIVE_RACE,packed,farm.item_registry)
+	if metadata.is_empty(): return false
 	var file = FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if file==null: return false
-	file.store_var({"schema":farm.SAVE_SCHEMA,"state":farm.stock.pack_state(farm, state)},false)
+	file.store_var({"schema":farm.SAVE_SCHEMA,"content":metadata,"state":packed},false)
 	file.flush()
 	var error = file.get_error()
 	file.close()
@@ -355,7 +398,7 @@ static func save_progress(farm: Node) -> void:
 	if not farm.save_enabled or not farm.session_active or farm.work_index>=0: return
 	var saved = farm.write_save(farm.save_path)
 	farm.save_available=saved or not farm.read_save(farm.save_path).is_empty()
-	farm.save_status="Saved locally" if saved else "Save failed - try again"
+	farm.save_status=farm.save_blocked if not farm.save_blocked.is_empty() else ("Saved locally" if saved else "Save failed - try again")
 	if OS.has_feature("web") and not OS.is_userfs_persistent():
 		farm.save_status="Browser storage unavailable - progress may be lost"
 	farm.save_tick=0.0

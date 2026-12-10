@@ -299,16 +299,17 @@ static func draw_menu(farm: Node) -> void:
 				var quote = farm.build_quote(k)
 				if quote.x>0: rows.append({"text":"Upgrade %s | %d G | %d days" % [farm.BUILD_NAMES[k],quote.x,quote.y],"id":1400+k,"ok":farm.can_begin_build(k)})
 		farm.TITLE_MENU:
-			details=[farm.save_status if not farm.save_status.is_empty() else ("Local save available" if farm.save_available else "Welcome to Greenhill Farm")]
+			details=[farm.save_blocked if not farm.save_blocked.is_empty() else (farm.save_status if not farm.save_status.is_empty() else ("Local save available" if farm.save_available else "Welcome to Greenhill Farm"))]
+			if not farm.save_blocked.is_empty(): details.append("Save preserved. Restore required content before playing.")
 			if farm.session_active: rows.append({"text":"Resume farm","id":240,"ok":true})
 			elif farm.save_available: rows.append({"text":"Continue saved game","id":230,"ok":true})
-			rows.append({"text":"New game","id":231,"ok":true})
+			rows.append({"text":"New game","id":231,"ok":farm.save_blocked.is_empty()})
 			rows.append({"text":"Settings","id":233,"ok":true})
 			rows.append({"text":"Controls","id":238,"ok":true})
 			if farm.session_active: rows.append({"text":"Save now","id":239,"ok":true})
 		farm.NEW_GAME_MENU:
 			details=["Start over? Your current local save will be replaced."]
-			rows=[{"text":"Start new farm","id":232,"ok":true},{"text":"Cancel","id":234,"ok":true}]
+			rows=[{"text":"Start new farm","id":232,"ok":farm.save_blocked.is_empty()},{"text":"Cancel","id":234,"ok":true}]
 		farm.SETTINGS_MENU:
 			details=["Graphics: %s" % ("Standard" if farm.graphics_quality==1 else "Low (no shadows)"),"Sound: %d%%" % farm.sound_level]
 			rows=[{"text":"Toggle graphics quality","id":235,"ok":true},{"text":"Change sound volume","id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
