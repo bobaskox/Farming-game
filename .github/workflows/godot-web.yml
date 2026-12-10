@@ -1669,7 +1669,7 @@ jobs:
               check(animal_system.cow_capacity(mixed)==mixed.cow_capacity(),"Animal service capacity")
               check(crop_system.crop_days(mixed,"wheat")==mixed.WHEAT_GROWTH,"Crop service maturity")
               var crop_catalog = load("res://Systems/CropCatalog.gd")
-              check(crop_catalog.CROPS.size()==4 and crop_catalog.has_crop("potato") and crop_catalog.has_crop("cabbage"),"Stage two enables four crops")
+              check(crop_catalog.CROPS.size()==7 and crop_catalog.has_crop("potato") and crop_catalog.has_crop("cabbage") and crop_catalog.has_crop("tomato"),"Stage three enables seven crops")
               check(crop_system.crop_seed_count(mixed,"unknown")==0,"Unknown crop cannot consume carrot seeds")
               check(crop_catalog.requires_water("carrot") and not crop_catalog.requires_water("wheat"),"Crop catalog watering rules")
               check(crop_catalog.harvest_amount("carrot",false)==3 and crop_catalog.harvest_amount("carrot",true)==5 and crop_catalog.harvest_amount("wheat",true)==8,"Crop catalog harvest quantities")
@@ -1724,6 +1724,77 @@ jobs:
               var migrated_veg: Dictionary=veg.add_progression_defaults(old_veg)
               check(veg.validate_state(migrated_veg) and migrated_veg.potato_seeds==0 and migrated_veg.cabbages==0,"Legacy crop inventory defaults")
               veg.queue_free()
+              await process_frame
+              var fruit_farm=load("res://Farm.tscn").instantiate()
+              root.add_child(fruit_farm)
+              fruit_farm.start_new_session()
+              fruit_farm.bag_level=4
+              fruit_farm.gold=200
+              fruit_farm.open_menu(fruit_farm.ORDER_SEEDS_MENU)
+              fruit_farm.quantity=2
+              for action in [1613,1614,1615]: fruit_farm.menu_action(action)
+              check(fruit_farm.gold==98 and fruit_farm.pending_order_value()==102,"Repeat crop seed prices and orders")
+              fruit_farm.cancel_order(28,1)
+              check(fruit_farm.gold==116 and fruit_farm.ordered_strawberry_seeds==1,"Repeat crop order refund")
+              advance_day(fruit_farm)
+              fruit_farm.collect_delivery()
+              check(fruit_farm.cucumber_seeds==2 and fruit_farm.strawberry_seeds==1 and fruit_farm.tomato_seeds==2,"Repeat crop seed deliveries")
+              fruit_farm.manure=3
+              for i in range(3):
+                  var crop: String=["cucumber","strawberry","tomato"][i]
+                  var config: Dictionary=crop_catalog.rules(crop)
+                  var bed: Dictionary=fruit_farm.plots[i]
+                  bed.age=-1
+                  bed.crop=""
+                  bed.prepared=true
+                  bed.debris=0
+                  fruit_farm.selected_crop=crop
+                  fruit_farm.apply_tool(i,0)
+                  fruit_farm.fertilize_plot(i)
+                  check(int(bed.get("harvest_count",-1))==0 and bed.fertilized,"Repeat crop planting and fertilizer "+crop)
+                  crop_system.advance_day(fruit_farm)
+                  check(bed.age==0,"Dry repeat crop stalls "+crop)
+                  for k in range(int(config.growth_days)):
+                      fruit_farm.apply_tool(i,1)
+                      crop_system.advance_day(fruit_farm)
+                  check(bed.age==int(config.growth_days) and fruit_farm.plot_can_use(i,fruit_farm.HARVEST_MODE),"First harvest ready "+crop)
+                  for k in range(3): crop_system.advance_day(fruit_farm)
+                  check(bed.age==int(config.growth_days) and not fruit_farm.plot_can_use(i,1),"Ripe fruit waits without accumulating "+crop)
+                  var product: String=str(config.product_key)
+                  var amount: int=int(config.fertilized_yield)
+                  for harvest in range(int(config.max_harvests)):
+                      fruit_farm.apply_tool(i,fruit_farm.HARVEST_MODE)
+                      check(int(fruit_farm.get(product))==(harvest+1)*amount,"Repeat harvest exact yield "+crop)
+                      if harvest+1<int(config.max_harvests):
+                          check(bed.crop==crop and bed.fertilized and bed.prepared and int(bed.harvest_count)==harvest+1,"Plant persists with fertilizer "+crop)
+                          check(not fruit_farm.plot_can_use(i,fruit_farm.HARVEST_MODE),"No immediate duplicate harvest "+crop)
+                          check(fruit_farm.validate_state(fruit_farm.snapshot_state()),"Regrowth state validates "+crop)
+                          if harvest==0:
+                              var fruit_snapshot: Dictionary=fruit_farm.snapshot_state()
+                              check(fruit_farm.restore_state(fruit_snapshot),"Regrowth save round trip "+crop)
+                              bed=fruit_farm.plots[i]
+                              check(int(bed.harvest_count)==1 and bed.fertilized,"Regrowth and fertilizer saved "+crop)
+                          var regrowth_age: int=int(bed.age)
+                          crop_system.advance_day(fruit_farm)
+                          check(bed.age==regrowth_age,"Dry regrowth stalls "+crop)
+                          for k in range(int(config.regrowth_days)):
+                              fruit_farm.apply_tool(i,1)
+                              crop_system.advance_day(fruit_farm)
+                          check(fruit_farm.plot_can_use(i,fruit_farm.HARVEST_MODE),"Fruit regrowth ready "+crop)
+                      else:
+                          check(bed.age==-1 and bed.crop=="" and not bed.fertilized and not bed.prepared and int(bed.harvest_count)==0,"Last harvest clears plot "+crop)
+              check(fruit_farm.cucumbers==30 and fruit_farm.strawberries==24 and fruit_farm.tomatoes==20 and fruit_farm.manure==0,"Full fertilized repeat crop totals")
+              fruit_farm.open_menu(fruit_farm.SHIP_ADD_MENU)
+              fruit_farm.quantity=2
+              for action in [1616,1617,1618]: fruit_farm.menu_action(action)
+              check(fruit_farm.shipment_value()==28,"Repeat crop shipping prices")
+              fruit_farm.withdraw_shipment(13,1)
+              check(fruit_farm.shipping_strawberries==1 and fruit_farm.shipment_value()==23,"Repeat crop shipment return")
+              var old_fruit: Dictionary=fruit_farm.snapshot_state()
+              for key in ["cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes"]: old_fruit.erase(key)
+              var migrated_fruit: Dictionary=fruit_farm.add_progression_defaults(old_fruit)
+              check(fruit_farm.validate_state(migrated_fruit) and migrated_fruit.cucumbers==0,"Legacy schema gets new crop defaults")
+              fruit_farm.queue_free()
               await process_frame
               check(trade_system.pending_order_counts(mixed)==mixed.pending_order_counts(),"Trade service orders")
               check(save_system.snapshot_state(mixed)==mixed.snapshot_state(),"Save service shares state")

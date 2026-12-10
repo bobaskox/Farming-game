@@ -9,8 +9,7 @@ const WHEAT_YIELD := 8
 const WHEAT_PRICE := 2
 const WHEAT_SEED_PRICE := 3
 
-# regrowth_days, max_harvests and footprint describe future crop capabilities;
-# no multi-harvest or multi-tile gameplay is activated in this stage.
+# regrowth_days and max_harvests control repeated harvests. Footprint is reserved for stage 4.
 const CROPS := {
 	"carrot": {
 		"growth_days": CARROT_GROWTH, "yield": CARROT_YIELD,
@@ -41,6 +40,27 @@ const CROPS := {
 		"product_key": "cabbages", "seed_icon": "cabbage_seed", "seed_price": 7,
 		"sale_price": 30, "regrowth_days": 0, "max_harvests": 1, "footprint": 1,
 		"plant_notice": "Cabbages planted. Water for 12 growing days."
+	},
+	"cucumber": {
+		"growth_days": 10, "yield": 4, "fertilized_yield": 6, "water": true,
+		"fertilizer_cost": 1, "harvest_kind": "hand", "seed_key": "cucumber_seeds",
+		"product_key": "cucumbers", "seed_icon": "cucumber_seed", "seed_price": 18,
+		"sale_price": 4, "regrowth_days": 3, "max_harvests": 5, "footprint": 1,
+		"plant_notice": "Cucumber planted. First harvest after 10 watered days."
+	},
+	"strawberry": {
+		"growth_days": 12, "yield": 4, "fertilized_yield": 6, "water": true,
+		"fertilizer_cost": 1, "harvest_kind": "hand", "seed_key": "strawberry_seeds",
+		"product_key": "strawberries", "seed_icon": "strawberry_seed", "seed_price": 18,
+		"sale_price": 5, "regrowth_days": 4, "max_harvests": 4, "footprint": 1,
+		"plant_notice": "Strawberry planted. First harvest after 12 watered days."
+	},
+	"tomato": {
+		"growth_days": 9, "yield": 3, "fertilized_yield": 5, "water": true,
+		"fertilizer_cost": 1, "harvest_kind": "hand", "seed_key": "tomato_seeds",
+		"product_key": "tomatoes", "seed_icon": "tomato_seed", "seed_price": 15,
+		"sale_price": 5, "regrowth_days": 3, "max_harvests": 4, "footprint": 1,
+		"plant_notice": "Tomato planted. First harvest after 9 watered days."
 	}
 }
 
@@ -62,3 +82,10 @@ static func fertilizer_cost(crop: String) -> int:
 
 static func harvest_amount(crop: String, fertilized: bool) -> int:
 	return int(rules(crop).get("fertilized_yield" if fertilized else "yield", 0))
+
+
+static func max_harvests(crop: String) -> int:
+	return int(rules(crop).get("max_harvests", 1))
+
+static func regrowth_days(crop: String) -> int:
+	return int(rules(crop).get("regrowth_days", 0))

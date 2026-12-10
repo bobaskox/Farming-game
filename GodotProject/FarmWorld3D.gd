@@ -1341,8 +1341,8 @@ func update_merchant() -> void:
 		wheel.rotation.x=distance/.27
 
 func update_trade_displays() -> void:
-	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots)+int(farm.delivered_potato_seeds)+int(farm.delivered_cabbage_seeds),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)+int(farm.delivered_cow_medicine)+int(farm.delivered_sheep_medicine)]
-	var shipments := [int(farm.shipping_carrots)+int(farm.shipping_potatoes)+int(farm.shipping_cabbages),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour)+int(farm.shipping_milk)+int(farm.shipping_wool),int(farm.shipping_truffles)]
+	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots)+int(farm.delivered_potato_seeds)+int(farm.delivered_cabbage_seeds)+int(farm.delivered_cucumber_seeds)+int(farm.delivered_strawberry_seeds)+int(farm.delivered_tomato_seeds),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)+int(farm.delivered_cow_medicine)+int(farm.delivered_sheep_medicine)]
+	var shipments := [int(farm.shipping_carrots)+int(farm.shipping_potatoes)+int(farm.shipping_cabbages)+int(farm.shipping_cucumbers)+int(farm.shipping_strawberries)+int(farm.shipping_tomatoes),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour)+int(farm.shipping_milk)+int(farm.shipping_wool),int(farm.shipping_truffles)]
 	var visual_state: Array[int]=[]
 	for amount in deliveries+shipments: visual_state.append(mini(3,ceili(float(amount)/6.0)))
 	if visual_state!=trade_display_state:
@@ -1913,8 +1913,8 @@ func sync_bed(i: int) -> void:
 	var prepared: bool=not farm.progression or bool(data.get("prepared",false))
 	var debris: int=int(data.get("debris",0)) if farm.progression else 0
 	var hardness: int=int(data.get("hardness",1))
-	var crop_code: int = ["","carrot","wheat","potato","cabbage"].find(crop)
-	var key := (age+1) | (int(wet)<<5) | (crop_code<<6) | (int(fertilized)<<9) | (int(prepared)<<10) | (debris<<11) | (hardness<<13)
+	var crop_code: int = ["","carrot","wheat","potato","cabbage","cucumber","strawberry","tomato"].find(crop)
+	var key := (age+1) | (int(wet)<<5) | (crop_code<<6) | (int(fertilized)<<9) | (int(prepared)<<10) | (debris<<11) | (hardness<<13) | (int(data.get("harvest_count",0))<<15)
 	if key==bed_state[i]:
 		return
 	bed_state[i]=key
@@ -1944,6 +1944,55 @@ func sync_bed(i: int) -> void:
 			3:
 				var scale_factor := 1.0+float(hardness-1)*.52
 				ball(root,Vector3(.03,.12*scale_factor,0),Vector3(.43,.29,.37)*scale_factor,"#858b80")
+		return
+	if crop in ["cucumber","strawberry","tomato"]:
+		var days: int = farm.crop_days(crop)
+		var count: int = int(data.get("harvest_count",0))
+		var growth: float = 1.0 if count>0 else clampf(float(age)/float(days),0.0,1.0)
+		var fruit: float = 0.0
+		var regrow: int = 4 if crop=="strawberry" else 3
+		if count>0:
+			fruit=clampf(float(age-(days-regrow))/float(regrow),0.0,1.0)
+		else:
+			fruit=clampf((growth-.62)/.38,0.0,1.0)
+		var ripe: bool = age>=days
+		if crop=="strawberry":
+			var h: float = .08+.22*growth
+			for x in [-.23,.23]:
+				for z in [-.23,.23]:
+					var at := Vector3(x,0,z)
+					for k in range(3):
+						var angle: float = k*TAU/3.0
+						var leaf := ball(root,at+Vector3(cos(angle)*h*.44,h*.65,sin(angle)*h*.44),Vector3(h*.75,.04,h*.55),"#78ad50" if k%2==0 else "#4b8b46")
+						leaf.rotation.y=angle
+					if fruit>0.0:
+						var berry_size: float = .035+.095*fruit
+						cone(root,at+Vector3(.06,h*.42,.10),Vector3(berry_size,berry_size*1.35,berry_size),"#dc493b" if ripe else "#acd080").rotation_degrees.z=180
+		else:
+			var h: float = .09+.63*growth
+			if growth>.22:
+				rod(root,Vector3(-.25,0,0),Vector3(-.25,.78,0),.035,"#9c7850")
+				if crop=="cucumber":
+					rod(root,Vector3(.25,0,0),Vector3(.25,.78,0),.035,"#9c7850")
+					for k in range(3):
+						var y: float = .25+float(k)*.22
+						rod(root,Vector3(-.25,y,0),Vector3(.25,y,0),.025,"#b58e5e")
+			rod(root,Vector3.ZERO,Vector3(0,h,0),.028,"#4c873c")
+			for k in range(5):
+				var side: float = -1.0 if k%2==0 else 1.0
+				var y: float = h*(.30+float(k)*.14)
+				var leaf := ball(root,Vector3(side*h*.20,y,.035),Vector3(h*.46,.055,h*.27),"#6da54b" if k%2==0 else "#498741")
+				leaf.rotation_degrees.z=side*20.0
+			if fruit>0.0:
+				for k in range(3):
+					var side: float = -1.0 if k%2==0 else 1.0
+					var at := Vector3(side*.15,h*(.42+float(k)*.17),.10)
+					var size: float = .035+.105*fruit
+					if crop=="cucumber":
+						ball(root,at,Vector3(size*.70,size*1.9,size*.72),"#5d9d3e" if ripe else "#a5c66f")
+					else:
+						ball(root,at,Vector3(size,size*.89,size),"#d94c3e" if ripe else "#a5bc64")
+		batch_static(root,root.get_children())
 		return
 	if crop in ["potato","cabbage"]:
 		var progress: float = clampf(float(age)/float(farm.crop_days(crop)),0.0,1.0)

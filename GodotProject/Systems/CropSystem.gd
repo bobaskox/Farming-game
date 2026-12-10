@@ -155,6 +155,7 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 			bed.crop=crop
 			bed.wet=false
 			bed.fertilized=false
+			bed.harvest_count=0
 			var rules: Dictionary = CropCatalog.rules(crop)
 			var seed_key: String = str(rules.seed_key)
 			farm.set(seed_key,int(farm.get(seed_key))-1)
@@ -174,15 +175,24 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 			var amount: int = CropCatalog.harvest_amount(crop,bool(bed.get("fertilized",false)))
 			farm.set(product,int(farm.get(product))+amount)
 			farm.harvest_feedback="+%d %s" % [amount,product]
-			bed.age=-1
+			var completed: int = int(bed.get("harvest_count",0))+1
+			var limit: int = CropCatalog.max_harvests(crop)
 			bed.vacant_days=0
 			bed.wet=false
-			bed.crop=""
-			bed.fertilized=false
-			bed.prepared=false
+			if completed<limit:
+				# Keep the mature plant, restart only the fruit growth interval.
+				bed.harvest_count=completed
+				bed.age=CropCatalog.growth_days(crop)-CropCatalog.regrowth_days(crop)
+				farm.notice="Harvested! %s | Harvest %d/%d." % [farm.harvest_feedback,completed,limit]
+			else:
+				bed.age=-1
+				bed.crop=""
+				bed.fertilized=false
+				bed.prepared=false
+				bed.harvest_count=0
+				farm.notice="Harvested! %s in your bag." % farm.harvest_feedback
 			farm.harvest_feedback_plot=index
 			farm.harvest_feedback_until=farm.clock+1.6
-			farm.notice="Harvested! %s in your bag." % farm.harvest_feedback
 	farm.plots[index]=bed
 	if is_instance_valid(farm.scene_3d): farm.scene_3d.sync_bed(index)
 
