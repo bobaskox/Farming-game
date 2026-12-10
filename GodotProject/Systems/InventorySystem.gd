@@ -82,7 +82,7 @@ static func bag_count(farm: Node, key: String) -> int:
 	return int(farm.get(key))
 
 static func bag_keys(farm: Node) -> Array[String]:
-	return ["seeds","wheat_seeds","carrots","wheat","feed","manure","truffles","egg_0","egg_1","egg_2","egg_3","wood","stone","fiber","pig_medicine","poultry_medicine","flour","milk","cow_medicine","wool","sheep_medicine","potato_seeds","cabbage_seeds","potatoes","cabbages","cucumber_seeds","cucumbers","strawberry_seeds","strawberries","tomato_seeds","tomatoes","pumpkin_seeds","pumpkins"]
+	return farm.item_registry.bag_keys
 
 static func stack_slots(farm: Node, count: int) -> int:
 	return ceili(float(maxi(0,count))/float(farm.STACK_SIZE))

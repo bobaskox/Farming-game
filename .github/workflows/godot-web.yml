@@ -76,6 +76,13 @@ jobs:
           timeout 180s godot --headless --verbose --path GodotProject --script "$GITHUB_WORKSPACE/Tests/farm_regression.gd" 2>&1 | tee /tmp/poultry.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/poultry.log; then exit 1; fi
           grep -q 'POULTRY_STAGE_1_TEST: PASS' /tmp/poultry.log
+      - name: Architecture regression test
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 180s godot --headless --path GodotProject --script "$GITHUB_WORKSPACE/Tests/architecture.gd" 2>&1 | tee /tmp/architecture.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/architecture.log; then exit 1; fi
+          grep -q 'ARCHITECTURE PASS' /tmp/architecture.log
       - name: Export Web
         shell: bash
         run: |

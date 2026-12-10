@@ -548,7 +548,15 @@ const AnimalSystem = preload("res://Systems/AnimalSystem.gd")
 var scene_3d: Node3D
 var names := ["Sow","Water","Sickle"]
 
+const ItemRegistry = preload("res://Core/ItemRegistry.gd")
+const HobbitItems = preload("res://Content/Hobbit/Items.gd")
+var item_registry := ItemRegistry.new()
+
 func _ready() -> void:
+	var registration_error := item_registry.register("hobbit", HobbitItems.definitions(), CropCatalog.CROPS)
+	if not registration_error.is_empty():
+		push_error(registration_error)
+		return
 	illness_rolls_enabled=DisplayServer.get_name()!="headless"
 	font = ThemeDB.fallback_font
 	load_menu_icons()
@@ -2490,9 +2498,7 @@ func menu_button(rect: Rect2,label: String,action: int,enabled: bool=true) -> vo
 		menu_buttons.append({"rect":rect,"action":action})
 
 func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
-	var keys := ["carrot_seed","carrot","feed_sack","wheat_seed","wheat","egg","egg_good","egg_high","egg_excellent","manure","truffle","wood","stone","fiber","medicine","medicine","flour","milk","medicine","wool","medicine","potato_seed","potato","cabbage_seed","cabbage","cucumber_seed","cucumber","strawberry_seed","strawberry","tomato_seed","tomato","pumpkin_seed","pumpkin"]
-	var labels := ["Carrot seeds","Carrots","Feed","Wheat seeds","Wheat","Regular eggs","Good eggs","High quality eggs","Excellent eggs","Fertilizer","Truffles","Wood","Stone","Plant fiber","Pig medicine","Poultry medicine","Flour","Milk","Cow medicine","Wool","Sheep medicine","Potato seeds","Potatoes","Cabbage seeds","Cabbages","Cucumber seeds","Cucumbers","Strawberry seeds","Strawberries","Tomato seeds","Tomatoes","Pumpkin seeds","Pumpkins"]
-	var values := [seeds,carrots,feed,wheat_seeds,wheat,egg_stock[0],egg_stock[1],egg_stock[2],egg_stock[3],manure,truffles,wood,stone,fiber,pig_medicine,poultry_medicine,flour,milk,cow_medicine,wool,sheep_medicine,potato_seeds,potatoes,cabbage_seeds,cabbages,cucumber_seeds,cucumbers,strawberry_seeds,strawberries,tomato_seeds,tomatoes,pumpkin_seeds,pumpkins]
+	var keys := item_registry.bag_keys
 	var m := menu_ui
 	var cols := 2 if w>=350*m else 1
 	var cell_w := (w-24*m-float(cols-1)*8*m)/float(cols)
@@ -2506,15 +2512,18 @@ func draw_bag_items(origin: Vector2,w: float,h: float) -> void:
 	menu_content_page=clampi(menu_content_page,0,menu_content_pages-1)
 	var first := menu_content_page*per_page
 	for i in range(first,mini(keys.size(),first+per_page)):
+		var item: Dictionary = item_registry.by_key[keys[i]]
+		var amount := bag_count(keys[i])
+		var display_name := tr(str(item.name))
 		var local := i-first
 		var pos := origin+Vector2(12*m+float(local%cols)*(cell_w+8*m),110*m+floorf(float(local)/float(cols))*(cell_h+5*m))
 		var rect := Rect2(pos,Vector2(cell_w,cell_h))
 		rounded_panel(rect,Color("#fff0cf"),Color("#cfaa72"),int(9*m))
 		var icon_size := 33*m
-		icon_at(keys[i],pos+Vector2(icon_size*.5+6*m,cell_h*.5),icon_size*(float(EGG_SCALES[i-5])/1.45 if i>=5 and i<9 else 1.0))
-		var label_size := mini(int(16*m),maxi(10,int((cell_w-icon_size-14*m)/maxf(1.0,float(labels[i].length())*.54))))
-		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.38),labels[i],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,label_size,Color("#805c3a"))
-		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.82),"%d (%d slots)" % [values[i],stack_slots(int(values[i]))],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,int(15*m),Color("#52713d"))
+		icon_at(item.icon,pos+Vector2(icon_size*.5+6*m,cell_h*.5),icon_size*(float(EGG_SCALES[item.egg_grade])/1.45 if item.has("egg_grade") else 1.0))
+		var label_size := mini(int(16*m),maxi(10,int((cell_w-icon_size-14*m)/maxf(1.0,float(display_name.length())*.54))))
+		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.38),display_name,HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,label_size,Color("#805c3a"))
+		draw_string(font,pos+Vector2(icon_size+11*m,cell_h*.82),"%d (%d slots)" % [amount,stack_slots(amount)],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,int(15*m),Color("#52713d"))
 	draw_menu_pagination(origin,w,h)
 
 func draw_menu_pagination(origin: Vector2,w: float,h: float) -> void:

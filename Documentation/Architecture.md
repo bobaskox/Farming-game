@@ -48,3 +48,7 @@ godot --headless --path GodotProject --script "$PWD/Tests/farm_regression.gd"
 ```
 
 Wymagany jest komunikat PASS i brak błędów skryptu. Testy znajdują się poza GodotProject, więc scenariusze testowe nie wchodzą do eksportu gry.
+
+## 0.23.1 — katalog i plecak
+
+Content/Hobbit/Items.gd opisuje przedmioty w kolejności dotychczasowego widoku plecaka. Istniejące narzędzia mają magazyn equipment. Nasiona i plony pobierają ceny z CropCatalog. Core/ItemRegistry.gd rejestruje całą partię dopiero po walidacji. Publiczne ID ma postać pakiet:klucz. Dotychczasowe klucze bazowe pozostają aliasami magazynowymi. UI pobiera nazwę z tr(), ikonę i jakość jaja z rekordu. Dodawanie pozycji do okna plecaka wymaga definicji z magazynem bag. Testy izolowanego rejestru znajdują się w Tests/architecture.gd.
