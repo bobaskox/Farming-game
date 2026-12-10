@@ -6,6 +6,41 @@ const LivestockRules = preload("res://LivestockRules.gd")
 const CropCatalog = preload("res://Systems/CropCatalog.gd")
 const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 
+# Legacy menu indices remain stable; item IDs and prices come from the registry.
+const ITEM_ORDER_KEYS := {0:"seeds",1:"wheat_seeds",2:"feed",11:"pig_medicine",12:"poultry_medicine",13:"carrots",14:"wheat",19:"cow_medicine",24:"sheep_medicine",25:"potato_seeds",26:"cabbage_seeds",27:"cucumber_seeds",28:"strawberry_seeds",29:"tomato_seeds",30:"pumpkin_seeds"}
+const SHIPMENT_KEYS := ["carrots","wheat","truffles","egg_0","egg_1","egg_2","egg_3","flour","milk","wool","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins"]
+# Preserve the previous collection priority when the bag is nearly full.
+const DELIVERY_PRIORITY := ["seeds","wheat_seeds","feed","pig_medicine","poultry_medicine","carrots","wheat","cow_medicine","sheep_medicine","potato_seeds","cabbage_seeds","cucumber_seeds","strawberry_seeds","tomato_seeds","pumpkin_seeds"]
+
+static func delivery_keys(farm: Node) -> Array:
+	var keys: Array = DELIVERY_PRIORITY.duplicate()
+	for key in farm.stock.locations.deliveries:
+		if key not in keys: keys.append(key)
+	return keys
+
+static func item_buy_price(farm: Node, key: String) -> int:
+	var order_day: int = farm.day-1 if farm.merchant_pending else farm.day
+	return farm.item_registry.price(key, SeasonSystem.season(order_day), true)
+
+static func item_order_price(farm: Node, kind: int) -> int:
+	if ITEM_ORDER_KEYS.has(kind): return item_buy_price(farm, ITEM_ORDER_KEYS[kind])
+	return int(farm.ORDER_PRICES[kind])
+
+static func place_item_order(farm: Node, key: String, requested: int) -> int:
+	if farm.merchant_pending or key not in ITEM_ORDER_KEYS.values(): return 0
+	var price: int = item_buy_price(farm,key)
+	if price <= 0: return 0
+	var count: int = mini(maxi(0,requested), mini(farm.gold/price, farm.stock.room(farm,"orders",key)))
+	if count <= 0: return 0
+	farm.stock.put(farm,"orders",key,farm.stock.amount(farm,"orders",key)+count)
+	farm.gold -= count*price
+	return count
+
+static func pack_product(farm: Node, key: String, requested: int) -> int:
+	if farm.merchant_pending: return 0
+	return farm.stock.transfer(farm,"bag","shipment",key,requested)
+
+
 static func order_pig(farm: Node, male: bool=false,adult: bool=false) -> void:
 	if farm.merchant_pending: return
 	var price = farm.ADULT_PIG_PRICE if adult else farm.PIGLET_PRICE
@@ -106,14 +141,10 @@ static func settle_animal_sales(farm: Node) -> void:
 
 static func order_medicine(farm: Node, kind: int) -> void:
 	if farm.merchant_pending: return
-	var key = "ordered_"+farm.medicine_key(kind)
-	var price = 30 if kind==farm.SHEEP_KIND else (50 if kind==farm.COW_KIND else (farm.PIG_MEDICINE_PRICE if kind==3 else farm.POULTRY_MEDICINE_PRICE))
-	var count = mini(farm.quantity,farm.gold/price)
+	var count: int = place_item_order(farm,farm.medicine_key(kind),farm.quantity)
 	if count<=0:
 		farm.notice="Not enough gold."
 		return
-	farm.gold-=count*price
-	farm.set(key,int(farm.get(key))+count)
 	farm.notice="Ordered %d medicine. Arrives tomorrow." % count
 	farm.save_progress()
 
@@ -139,53 +170,13 @@ static func settle_merchant_arrival(farm: Node) -> void:
 	farm.deliver_pigs()
 	farm.deliver_cows()
 	farm.deliver_sheep()
-	farm.delivered_sheep_medicine+=farm.ordered_sheep_medicine
-	farm.ordered_sheep_medicine=0
-	farm.delivered_cow_medicine+=farm.ordered_cow_medicine
-	farm.ordered_cow_medicine=0
-	farm.delivered_wheat_seeds+=farm.ordered_wheat_seeds
-	farm.ordered_wheat_seeds=0
-	farm.delivered_potato_seeds+=farm.ordered_potato_seeds
-	farm.delivered_cabbage_seeds+=farm.ordered_cabbage_seeds
-	farm.ordered_potato_seeds=0
-	farm.ordered_cabbage_seeds=0
-	farm.delivered_cucumber_seeds+=farm.ordered_cucumber_seeds
-	farm.ordered_cucumber_seeds=0
-	farm.delivered_strawberry_seeds+=farm.ordered_strawberry_seeds
-	farm.ordered_strawberry_seeds=0
-	farm.delivered_tomato_seeds+=farm.ordered_tomato_seeds
-	farm.ordered_tomato_seeds=0
-	farm.delivered_pumpkin_seeds+=farm.ordered_pumpkin_seeds
-	farm.ordered_pumpkin_seeds=0
-	farm.delivered_seeds+=farm.ordered_seeds
-	farm.delivered_feed+=farm.ordered_feed
-	farm.delivered_pig_medicine+=farm.ordered_pig_medicine
-	farm.delivered_poultry_medicine+=farm.ordered_poultry_medicine
-	farm.ordered_pig_medicine=0
-	farm.ordered_poultry_medicine=0
-	farm.delivered_carrots+=farm.ordered_carrots
-	farm.delivered_wheat+=farm.ordered_wheat
-	farm.ordered_carrots=0
-	farm.ordered_wheat=0
-	farm.ordered_seeds=0
-	farm.ordered_feed=0
+	for key in delivery_keys(farm):
+		farm.stock.transfer(farm,"orders","deliveries",key,farm.stock.amount(farm,"orders",key))
 	farm.cash_due+=quoted_shipment
 	farm.legacy_shipment_quote=false
 	farm.legacy_carrot_orders=0
-	farm.shipping_flour=0
-	farm.shipping_milk=0
-	farm.shipping_wool=0
-	farm.shipping_truffles=0
-	farm.shipping_wheat=0
-	farm.egg_shipping.fill(0)
-	farm.shipping_carrots=0
-	farm.shipping_potatoes=0
-	farm.shipping_cabbages=0
-	farm.shipping_cucumbers=0
-	farm.shipping_strawberries=0
-	farm.shipping_tomatoes=0
-	farm.shipping_pumpkins=0
-	farm.shipping_eggs=0
+	for key in farm.stock.locations.shipment:
+		farm.stock.put(farm,"shipment",key,0)
 	var arrivals = farm.pending_birds()
 	for i in range(farm.ordered_hens):
 		farm.hens+=1
@@ -241,12 +232,8 @@ static func sell_bird(farm: Node, index: int) -> void:
 
 static func order_produce(farm: Node, kind: int) -> void:
 	if farm.merchant_pending: return
-	var price: int = produce_buy_price(farm,kind)
-	var count = mini(farm.quantity,farm.gold/price)
+	var count: int = place_item_order(farm,"carrots" if kind==0 else "wheat",farm.quantity)
 	if count<=0: return
-	farm.gold-=count*price
-	if kind==0: farm.ordered_carrots+=count
-	else: farm.ordered_wheat+=count
 	farm.notice="Ordered %d produce. Arrives tomorrow." % count
 	farm.save_progress()
 
@@ -258,7 +245,8 @@ static func order_paid_value(farm: Node,kind: int,count: int) -> int:
 		var old_count: int=mini(count,int(farm.legacy_carrot_orders))
 		return old_count*farm.CARROT_BUY_PRICE+(count-old_count)*produce_buy_price(farm,0)
 	var legacy: int=mini(count,int(farm.legacy_orders.get(str(kind),0)))
-	return (count-legacy)*int(farm.ORDER_PRICES[kind])+legacy*int(farm.OLD_ORDER_PRICES.get(str(kind),farm.ORDER_PRICES[kind]))
+	var price: int = item_order_price(farm,kind)
+	return (count-legacy)*price+legacy*int(farm.OLD_ORDER_PRICES.get(str(kind),price))
 
 static func pending_order_value(farm: Node) -> int:
 	var counts = farm.pending_order_counts()
@@ -318,78 +306,31 @@ static func quote_season(farm: Node) -> int:
 	return SeasonSystem.season(farm.day-1 if farm.merchant_pending else farm.day)
 
 static func crop_sale_price(farm: Node, product: String, quoted: bool=false) -> int:
-	return CropCatalog.product_price(product,quote_season(farm) if quoted else SeasonSystem.season(farm.day))
+	return farm.item_registry.price(product,quote_season(farm) if quoted else SeasonSystem.season(farm.day))
 
 static func produce_buy_price(farm: Node, kind: int) -> int:
-	# Keep wheat milling cheaper than buying feed (3 G vs 4 G for two portions).
-	# Carrots must not be cheaper to purchase than to ship in winter.
-	if kind!=0: return farm.WHEAT_BUY_PRICE
-	var order_day: int=farm.day-1 if farm.merchant_pending else farm.day
-	return 9 if SeasonSystem.season(order_day)==3 else farm.CARROT_BUY_PRICE
+	return item_buy_price(farm,"carrots" if kind==0 else "wheat")
 
 static func shipment_value(farm: Node) -> int:
-	var total: int=farm.egg_value(farm.egg_shipping)+farm.shipping_truffles*farm.TRUFFLE_PRICE+farm.shipping_flour*farm.FLOUR_PRICE+farm.shipping_milk*20+farm.shipping_wool*30
-	for product in farm.CELLAR_KEYS:
-		total+=int(farm.get("shipping_"+product))*crop_sale_price(farm,product,true)
+	var total: int = 0
+	var season: int = quote_season(farm)
+	for key in farm.stock.locations.shipment:
+		total += farm.stock.amount(farm,"shipment",key)*farm.item_registry.price(key,season)
 	return total
 
 static func withdraw_shipment(farm: Node, kind: int,amount: int) -> void:
-	if farm.merchant_pending: return
-	var count = maxi(0,amount)
-	match kind:
-		0:
-			count=mini(count,mini(farm.shipping_carrots,farm.bag_room("carrots")))
-			farm.shipping_carrots-=count
-			farm.carrots+=count
-		1:
-			count=mini(count,mini(farm.shipping_wheat,farm.bag_room("wheat")))
-			farm.shipping_wheat-=count
-			farm.wheat+=count
-		2:
-			count=mini(count,mini(farm.shipping_truffles,farm.bag_room("truffles")))
-			farm.shipping_truffles-=count
-			farm.truffles+=count
-		9:
-			count=mini(count,mini(farm.shipping_wool,farm.bag_room("wool")))
-			farm.shipping_wool-=count
-			farm.wool+=count
-		8:
-			count=mini(count,mini(farm.shipping_milk,farm.bag_room("milk")))
-			farm.shipping_milk-=count
-			farm.milk+=count
-		7:
-			count=mini(count,mini(farm.shipping_flour,farm.bag_room("flour")))
-			farm.shipping_flour-=count
-			farm.flour+=count
-		10,11,12,13,14,15:
-			var product: String = ["potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins"][kind-10]
-			var source: String = "shipping_"+product
-			count=mini(count,mini(int(farm.get(source)),farm.bag_room(product)))
-			farm.set(source,int(farm.get(source))-count)
-			farm.set(product,int(farm.get(product))+count)
-		3,4,5,6:
-			var quality = kind-3
-			count=mini(count,mini(farm.egg_shipping[quality],farm.bag_room("egg_%d" % quality)))
-			farm.egg_shipping[quality]-=count
-			farm.egg_stock[quality]+=count
-			farm.shipping_eggs-=count
-			farm.eggs+=count
-		_: return
+	if farm.merchant_pending or kind<0 or kind>=SHIPMENT_KEYS.size(): return
+	var count: int = farm.stock.transfer(farm,"shipment","bag",SHIPMENT_KEYS[kind],amount)
 	farm.notice="Returned %d products to your bag." % count
 	farm.save_progress()
 
 static func delivery_item_count(farm: Node) -> int:
-	return farm.delivered_seeds+farm.delivered_wheat_seeds+farm.delivered_feed+farm.delivered_pig_medicine+farm.delivered_poultry_medicine+farm.delivered_carrots+farm.delivered_wheat+farm.delivered_cow_medicine+farm.delivered_sheep_medicine+farm.delivered_potato_seeds+farm.delivered_cabbage_seeds+farm.delivered_cucumber_seeds+farm.delivered_strawberry_seeds+farm.delivered_tomato_seeds+farm.delivered_pumpkin_seeds
+	return farm.stock.total(farm,"deliveries")
 
 static func collect_delivery(farm: Node) -> void:
-	var moved = 0
-	for pair in [["seeds","delivered_seeds"],["wheat_seeds","delivered_wheat_seeds"],["feed","delivered_feed"],["pig_medicine","delivered_pig_medicine"],["poultry_medicine","delivered_poultry_medicine"],["carrots","delivered_carrots"],["wheat","delivered_wheat"],["cow_medicine","delivered_cow_medicine"],["sheep_medicine","delivered_sheep_medicine"],["potato_seeds","delivered_potato_seeds"],["cabbage_seeds","delivered_cabbage_seeds"],["cucumber_seeds","delivered_cucumber_seeds"],["strawberry_seeds","delivered_strawberry_seeds"],["tomato_seeds","delivered_tomato_seeds"],["pumpkin_seeds","delivered_pumpkin_seeds"]]:
-		var key: String=pair[0]
-		var source: String=pair[1]
-		var count = mini(int(farm.get(source)),farm.bag_room(key))
-		farm.set(key,int(farm.get(key))+count)
-		farm.set(source,int(farm.get(source))-count)
-		moved+=count
+	var moved: int = 0
+	for key in delivery_keys(farm):
+		moved += farm.stock.transfer(farm,"deliveries","bag",key,farm.stock.amount(farm,"deliveries",key))
 	farm.notice="Collected %d items. Remaining supplies stay here." % moved if farm.delivery_item_count()>0 else "Deliveries collected."
 	farm.save_progress()
 

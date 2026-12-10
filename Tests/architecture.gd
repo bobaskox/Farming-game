@@ -3,6 +3,7 @@ extends SceneTree
 const Registry = preload("res://Core/ItemRegistry.gd")
 const Items = preload("res://Content/Hobbit/Items.gd")
 const Crops = preload("res://Systems/CropCatalog.gd")
+const Trade = preload("res://Systems/TradeSystem.gd")
 
 var failures := 0
 
@@ -53,6 +54,29 @@ func run() -> void:
 	check(farm.write_save(path), "Write extension stock")
 	farm.stock.put(farm,"bag","fixture:sample",0)
 	check(farm.restore_state(farm.read_save(path)) and farm.bag_count("fixture:sample") == 4, "Restore registered extension stock")
+	# Compare catalog prices with every legacy item order index.
+	farm.day = 1
+	farm.merchant_pending = false
+	for kind in Trade.ITEM_ORDER_KEYS:
+		check(Trade.item_order_price(farm,kind) == farm.ORDER_PRICES[kind], "Base order price %d" % kind)
+	var before_gold: int = farm.gold
+	var before_order: int = farm.stock.amount(farm,"orders","seeds")
+	check(Trade.place_item_order(farm,"seeds",3) == 3, "Catalog order")
+	check(farm.gold == before_gold-6 and farm.stock.amount(farm,"orders","seeds") == before_order+3, "Order reserves money once")
+	farm.cancel_order(0,2)
+	check(farm.gold == before_gold-2 and farm.stock.amount(farm,"orders","seeds") == before_order+1, "Partial refund")
+	var sale_fixture := {"key":"sale","name":"Sale fixture","category":"crop","icon":"stone","stack":20,"stores":["bag","shipment"],"sell":7,"season_prices":[7,8,9,10]}
+	check(farm.item_registry.register("fixture",[sale_fixture],{}) == "", "Register isolated sale item")
+	farm.stock.configure(farm.item_registry)
+	farm.stock.put(farm,"bag","fixture:sale",3)
+	var before_quote: int = farm.shipment_value()
+	check(Trade.pack_product(farm,"fixture:sale",2) == 2, "Generic packing")
+	check(farm.shipment_value() == before_quote+14, "Registry shipment valuation")
+	farm.day = 31
+	farm.merchant_pending = true
+	check(farm.shipment_value() == before_quote+14, "Shipment quote across season boundary")
+	check(Trade.pack_product(farm,"fixture:sale",1) == 0 and Trade.place_item_order(farm,"seeds",1) == 0, "Closed merchant blocks mutations")
+	farm.merchant_pending = false
 	for suffix in ["",".tmp",".bak"]:
 		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 	farm.queue_free()
