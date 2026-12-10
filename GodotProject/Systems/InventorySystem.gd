@@ -131,13 +131,16 @@ static func collect_eggs(farm: Node) -> void:
 	farm.save_progress()
 
 static func cellar_total(farm: Node) -> int:
-	return farm.cellar_carrots+farm.cellar_wheat
+	var total: int=0
+	for key in farm.CELLAR_KEYS: total+=int(farm.get("cellar_"+key))
+	return total
 
 static func cellar_move(farm: Node, index: int,deposit: bool) -> void:
-	if not farm.cellar_built or index<0 or index>1: return
-	var key: String=["carrots","wheat"][index]
-	var stored = "cellar_"+key
-	var count = mini(farm.quantity,mini(int(farm.get(key)),farm.CELLAR_CAP-farm.cellar_total())) if deposit else mini(farm.quantity,mini(int(farm.get(stored)),farm.bag_room(key)))
+	if not farm.cellar_built or index<0 or index>=farm.CELLAR_KEYS.size(): return
+	var key: String=farm.CELLAR_KEYS[index]
+	var stored: String="cellar_"+key
+	var available: int=mini(int(farm.get(key)),maxi(0,farm.CELLAR_CAP-farm.cellar_total())) if deposit else mini(int(farm.get(stored)),farm.bag_room(key))
+	var count: int=mini(maxi(0,farm.quantity),available)
 	if count<=0:
 		farm.notice="No room or no items to move."
 		return

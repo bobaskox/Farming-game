@@ -2072,6 +2072,74 @@ jobs:
               check(visual_farm.restore_state(visual_farm.snapshot_state()) and visual_farm.scene_3d.visual_season==3 and visual_farm.scene_3d.snow_caps[0].visible,"Restoring winter rebuilds matching graphics")
               visual_farm.queue_free()
               await process_frame
+              var storage_farm=load("res://Farm.tscn").instantiate()
+              root.add_child(storage_farm)
+              storage_farm.start_new_session()
+              storage_farm.bag_level=4
+              storage_farm.cellar_built=true
+              storage_farm.open_menu(storage_farm.CELLAR_MENU)
+              storage_farm.quantity=5
+              check(storage_farm.CELLAR_KEYS.size()==8 and storage_farm.STACK_SIZE==20 and storage_farm.CELLAR_CAP==200,"Cellar supports eight crops with existing limits")
+              for i in range(8):
+                  var product: String=storage_farm.CELLAR_KEYS[i]
+                  storage_farm.set(product,5)
+                  storage_farm.menu_action(storage_farm.CELLAR_STORE_BASE+i)
+                  check(int(storage_farm.get(product))==0 and int(storage_farm.get("cellar_"+product))==5,"Cellar stores "+product)
+                  check(storage_farm.icon_textures.has(storage_farm.menu_action_icon(storage_farm.CELLAR_STORE_BASE+i)),"Cellar icon "+product)
+              check(storage_farm.cellar_total()==40,"Cellar total includes all eight crops")
+              storage_farm.open_menu(storage_farm.SHIP_ADD_MENU)
+              for action in [1604,1605,1616,1617,1618,1633]: storage_farm.menu_action(action)
+              check(storage_farm.shipment_value()==0 and storage_farm.cellar_total()==40,"Stored new crops cannot be sold")
+              storage_farm.day=120
+              advance_day(storage_farm)
+              check(storage_farm.cellar_total()==40,"Stored crops never spoil across year change")
+              check(storage_farm.restore_state(storage_farm.snapshot_state()) and storage_farm.cellar_total()==40,"All cellar crops survive save and load")
+              storage_farm.open_menu(storage_farm.CELLAR_MENU)
+              storage_farm.quantity=2
+              for i in range(8):
+                  var product: String=storage_farm.CELLAR_KEYS[i]
+                  storage_farm.menu_action(storage_farm.CELLAR_TAKE_BASE+i)
+                  check(int(storage_farm.get(product))==2 and int(storage_farm.get("cellar_"+product))==3,"Cellar withdraws "+product)
+              storage_farm.cellar_carrots=179
+              storage_farm.pumpkins=10
+              check(storage_farm.cellar_total()==200,"Shared cellar capacity")
+              storage_farm.cellar_move(7,true)
+              check(storage_farm.pumpkins==10 and storage_farm.cellar_pumpkins==3,"Full cellar refuses deposit")
+              storage_farm.cellar_carrots=178
+              storage_farm.cellar_move(7,true)
+              check(storage_farm.cellar_total()==200 and storage_farm.pumpkins==9 and storage_farm.cellar_pumpkins==4,"Partial deposit respects shared capacity")
+              var legacy_cellar: Dictionary=storage_farm.snapshot_state()
+              for key in ["cellar_potatoes","cellar_cabbages","cellar_cucumbers","cellar_strawberries","cellar_tomatoes","cellar_pumpkins"]: legacy_cellar.erase(key)
+              var migrated_cellar: Dictionary=storage_farm.add_progression_defaults(legacy_cellar)
+              check(storage_farm.validate_state(migrated_cellar) and migrated_cellar.cellar_carrots==178 and migrated_cellar.cellar_wheat==3 and migrated_cellar.cellar_pumpkins==0,"Old cellar stocks retained on migration")
+              var invalid_cellar: Dictionary=storage_farm.snapshot_state()
+              invalid_cellar.cellar_pumpkins+=1
+              check(not storage_farm.validate_state(invalid_cellar),"Reject excess cellar capacity")
+              invalid_cellar=storage_farm.snapshot_state()
+              invalid_cellar.cellar_built=false
+              check(not storage_farm.validate_state(invalid_cellar),"Reject stock in unbuilt cellar")
+              # Fill every backpack slot, including existing partial stacks.
+              for key in storage_farm.bag_keys():
+                  if key.begins_with("egg_"):
+                      storage_farm.egg_stock[int(key.get_slice("_",1))]=0
+                  else: storage_farm.set(key,0)
+              storage_farm.eggs=0
+              storage_farm.seeds=storage_farm.bag_capacity()*storage_farm.STACK_SIZE
+              storage_farm.cellar_move(7,false)
+              check(storage_farm.pumpkins==0 and storage_farm.cellar_pumpkins==4,"Full backpack preserves cellar stock")
+              storage_farm.day=31
+              storage_farm.plots[0].crop="tomato"
+              storage_farm.plots[0].age=9
+              storage_farm.plots[0].prepared=true
+              storage_farm.plots[0].debris=0
+              storage_farm.plots[0].harvest_count=0
+              storage_farm.apply_tool(0,storage_farm.HARVEST_MODE)
+              check(storage_farm.tomatoes==0 and storage_farm.plots[0].age==9 and storage_farm.plots[0].harvest_count==0,"Full backpack leaves ripe crop and harvest count intact")
+              storage_farm.seeds-=storage_farm.STACK_SIZE
+              storage_farm.apply_tool(0,storage_farm.HARVEST_MODE)
+              check(storage_farm.tomatoes==3 and storage_farm.plots[0].harvest_count==1,"Harvest succeeds after freeing space")
+              storage_farm.queue_free()
+              await process_frame
               check(trade_system.pending_order_counts(mixed)==mixed.pending_order_counts(),"Trade service orders")
               check(save_system.snapshot_state(mixed)==mixed.snapshot_state(),"Save service shares state")
               var litter_rules=load("res://LivestockRules.gd")
