@@ -1449,7 +1449,7 @@ func build_pig_pen() -> void:
 	else:
 		build_temporary_shelter(pen,Vector3(0,0,-depth+.65))
 	for i in range(level-1):
-		build_pig_shelter(pen,Vector3(-1.55,0,14.9+float(i)*3.2-pig_pen_center.z),3.6,3.0)
+		build_pig_shelter(pen,Vector3(-2.0,0,14.1+float(i)*3.2-pig_pen_center.z),2.8,3.0)
 	# Rebuild the access route with the pen so it never ends behind a moved fence.
 	var access := group(pen,-pig_pen_center)
 	access.name="PigAccessPath"
@@ -1643,7 +1643,7 @@ func pig_sleep_position(index: int) -> Vector3:
 		return pig_pen_center+Vector3(-1.65+float(index)*1.10,0,-pig_pen_depth+1.23)
 	var shelter_index := mini(int(farm.pig_pen_level)-2,int((index-4)/6))
 	var slot := (index-4)%6
-	return Vector3(pig_pen_center.x-1.55+float(slot%3-1)*.92,0,14.9+float(maxi(0,shelter_index))*3.2+(-.50 if slot<3 else .85))
+	return Vector3(pig_pen_center.x-2.0+(-.52 if slot%2==0 else .52),0,14.1+float(maxi(0,shelter_index))*3.2+(-.50+float(slot/2)*.85))
 
 func update_pigs(delta: float) -> void:
 	while pigs.size()<farm.pig_data.size():
@@ -2486,7 +2486,9 @@ func update_construction_crews() -> void:
 				direction=Vector3(farm.player.x,0,farm.player.y)-position
 				waving=true
 			elif elapsed<(26.0 if first_day else 16.0):
-				var route: Array[Vector3]=[greeting,greet_road,road,work_at] if first_day else [entry,road,work_at]
+				var route: Array[Vector3]=[]
+				if first_day: route.assign([greeting,greet_road,road,work_at])
+				else: route.assign([entry,road,work_at])
 				var progress := (elapsed-12.5)/13.5 if first_day else elapsed/16.0
 				position=crew_route(route,progress)
 				direction=crew_route(route,progress+.01)-position

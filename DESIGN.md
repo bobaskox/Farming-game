@@ -100,3 +100,5 @@ Hen buy/sell 30/24, rooster 28/23, chick 9/6, wheat purchase 3. Feed remains 2; 
 
 ## Alpha 0.21.4 — Playtest visuals
 Chicks keep their initial size until maturity. Wheat/carrot harvesting base duration 0.65s. Remove tree in front of house. Pig pen upgrades extend 3.2 world units per level and widen 0.9 total, with larger shelters and aligned sleep positions, fence/ledger/access route synchronized. Builders enter from road, greet near the player on their first working day, travel to construction, then leave each evening. Routes are cosmetic waypoints, not physical navigation; construction progress unchanged. Tests cover new dimensions, gates, ledger and builder phases.
+
+Final playtest follow-up: widened sleeping shelter moved west to keep the middle gate route clear; typed crew route construction corrected. Added end-to-end chick maturity, full care, mature crop fertilizer guard, harvest duration, header back, hen call mode, bulk eggs, saved singleton births and release of reserved slots tests.

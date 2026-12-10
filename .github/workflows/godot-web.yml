@@ -1706,6 +1706,103 @@ jobs:
               mixed.queue_free()
               await process_frame
               await process_frame
+              var playtest = load("res://Farm.tscn").instantiate()
+              root.add_child(playtest)
+              playtest.start_new_session()
+              playtest.coop_built=true
+              playtest.pen_built=true
+              playtest.pig_pen_level=2
+              playtest.cow_level=1
+              playtest.sheep_level=1
+              playtest.chick_data.append(playtest.new_bird("Chick",5))
+              playtest.chick_male.append(false)
+              playtest.chick_ages.append(5)
+              playtest.rebuild_world()
+              playtest.scene_3d.update_scene(0.0)
+              check(playtest.scene_3d.chicks[0].scale==Vector3.ONE,"Chick size fixed even before adulthood")
+              playtest.fed_chicks=1
+              playtest.drunk_chicks=1
+              playtest.chick_data[0].petted=true
+              check(playtest.fully_cared(1,0),"All three care actions count")
+              playtest.chick_data[0].sick=true
+              check(not playtest.fully_cared(1,0),"Untreated illness needs care")
+              playtest.chick_data[0].treatment_days=2
+              check(playtest.fully_cared(1,0),"Treated and cared chick complete")
+              playtest.chick_data[0].sick=false
+              playtest.chick_data[0].treatment_days=0
+              advance_day(playtest)
+              check(playtest.hens==1 and playtest.nest_eggs==0,"New adult hen has no egg on maturation dawn")
+              playtest.fed=1
+              playtest.drunk_hens=1
+              check(not playtest.lay_hen_egg(0) and playtest.nest_eggs==0,"Adult hen no daytime egg")
+              advance_day(playtest)
+              check(playtest.nest_eggs==1,"First egg after first cared adult day")
+              playtest.manure=1
+              playtest.plots[0].crop="carrot"
+              playtest.plots[0].age=playtest.CARROT_GROWTH
+              playtest.plots[0].prepared=true
+              playtest.plots[0].debris=0
+              playtest.fertilize_plot(0)
+              check(playtest.manure==1 and not bool(playtest.plots[0].fertilized),"No fertilizer for ripe crop")
+              playtest.start_work(0,playtest.HARVEST_MODE)
+              check(is_equal_approx(playtest.work_duration,.65),"Carrot harvest base duration")
+              playtest.work_index=-1
+              playtest.work_tool=-1
+              playtest.plots[0].crop="wheat"
+              playtest.plots[0].age=playtest.WHEAT_GROWTH
+              playtest.start_work(0,2)
+              check(is_equal_approx(playtest.work_duration,.65),"Wheat harvest base duration")
+              playtest.work_index=-1
+              playtest.work_tool=-1
+              playtest.open_menu(playtest.PIG_MENU_BASE)
+              await process_frame
+              var back_at: Vector2=Vector2.ZERO
+              for btn in playtest.menu_buttons:
+                  if int(btn.action)==1581: back_at=btn.rect.get_center()
+              check(back_at!=Vector2.ZERO and back_at.y<playtest.screen.y*.5,"Individual pig Back is in header")
+              playtest.menu_action(1581)
+              check(playtest.menu==playtest.ANIMAL_LIST_MENU and playtest.animal_group==3,"Pig Back returns to animals")
+              playtest.mode=0
+              playtest.call_animal(0,0)
+              check(playtest.mode==playtest.PET_MODE,"Calling a hen selects Pet")
+              playtest.open_menu(playtest.SHIP_ADD_MENU)
+              playtest.egg_stock[0]=2
+              playtest.egg_stock[3]=3
+              playtest.eggs=5
+              playtest.quantity_all=true
+              playtest.menu_action(21)
+              check(playtest.eggs==0 and playtest.egg_shipping[0]==2 and playtest.egg_shipping[3]==3,"All eggs from product menu without grade submenu")
+              playtest.pig_data[0].growth=6
+              playtest.pig_data[0].male=false
+              playtest.pig_data[0].fed=true
+              var new_boar: Dictionary=playtest.purchased_pig(true,true)
+              new_boar.fed=true
+              playtest.pig_data.append(new_boar)
+              playtest.pig_watered=true
+              playtest.breed_pig(0)
+              playtest.pig_data[0].birth_count=1
+              playtest.pig_data[0].pregnancy=1
+              playtest.pig_data[0].fed=true
+              playtest.pig_data[0].feed_credit=0
+              check(playtest.pig_reserved_places()==4,"Single piglet still reserves two")
+              playtest.sheep_data.append(playtest.new_sheep(false,true))
+              playtest.sheep_data.append(playtest.new_sheep(true,true))
+              for record in playtest.sheep_data: record.fed=true
+              playtest.sheep_watered=true
+              playtest.breed_sheep(0)
+              playtest.sheep_data[0].birth_count=1
+              playtest.sheep_data[0].pregnancy=1
+              playtest.sheep_data[0].fed=true
+              playtest.sheep_data[0].feed_credit=0
+              check(playtest.sheep_reserved_places()==4,"Single lamb still reserves two")
+              var birth_state: Dictionary=playtest.snapshot_state()
+              check(playtest.restore_state(birth_state),"Pending singleton counts survive save")
+              advance_day(playtest)
+              check(playtest.pig_data.size()==3 and playtest.pig_reserved_places()==3,"Unused piglet slot released")
+              check(playtest.sheep_data.size()==3 and playtest.sheep_reserved_places()==3,"Unused lamb slot released")
+              playtest.queue_free()
+              await process_frame
+              await process_frame
               print("MEMORY_AUDIT orphan nodes after fixture cleanup: ",int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
