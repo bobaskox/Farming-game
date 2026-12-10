@@ -52,3 +52,9 @@ Wymagany jest komunikat PASS i brak błędów skryptu. Testy znajdują się poza
 ## 0.23.1 — katalog i plecak
 
 Content/Hobbit/Items.gd opisuje przedmioty w kolejności dotychczasowego widoku plecaka. Istniejące narzędzia mają magazyn equipment. Nasiona i plony pobierają ceny z CropCatalog. Core/ItemRegistry.gd rejestruje całą partię dopiero po walidacji. Publiczne ID ma postać pakiet:klucz. Dotychczasowe klucze bazowe pozostają aliasami magazynowymi. UI pobiera nazwę z tr(), ikonę i jakość jaja z rekordu. Dodawanie pozycji do okna plecaka wymaga definicji z magazynem bag. Testy izolowanego rejestru znajdują się w Tests/architecture.gd.
+
+## 0.23.2 — magazyny i migracja
+
+ItemStorage utrzymuje ilości według lokalizacji oraz klucza katalogowego. Transfer sprawdza kategorię, limit sztuk lub stosów i dostępne źródło przed zmianą obu stron. Otwarte interfejsy farmy używają mapy aliasów starych nazw. Tablice czterech jakości jaj zachowują semantykę istniejących wywołań. Zamknięta przesyłka rezerwuje fizyczną ilość w osobnym magazynie. W pliku schematu 22 towar zapisuje się raz, pod pełnym ID i magazynem. Płaski snapshot jest widokiem zgodności dla starych migracji i testów.
+
+Plik Tests/fixtures/alpha-0.22.9.save został wygenerowany silnikiem Godot 4.4.1 na niezmienionym commicie f70ea46. Zawiera budowę kurnika, dwie partie mielenia, jaja klasy drugiej (indeks 2), zapasy w piwnicy oraz nieodebraną paszę. Test porównuje cały stan po migracji, zapisaniu go na dysk i ponownym wczytaniu. To zapis scenariusza kontrolowanego, nie prywatny plik gracza.

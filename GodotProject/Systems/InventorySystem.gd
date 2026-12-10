@@ -77,9 +77,7 @@ static func collect_mill_flour(farm: Node) -> void:
 	farm.save_progress()
 
 static func bag_count(farm: Node, key: String) -> int:
-	if key.begins_with("egg_"):
-		return farm.egg_stock[int(key.get_slice("_",1))]
-	return int(farm.get(key))
+	return farm.stock.amount(farm, "bag", key)
 
 static func bag_keys(farm: Node) -> Array[String]:
 	return farm.item_registry.bag_keys
@@ -88,16 +86,13 @@ static func stack_slots(farm: Node, count: int) -> int:
 	return ceili(float(maxi(0,count))/float(farm.STACK_SIZE))
 
 static func bag_used(farm: Node) -> int:
-	var total = 0
-	for key in farm.bag_keys(): total+=farm.stack_slots(farm.bag_count(key))
-	return total
+	return farm.stock.used_slots(farm)
 
 static func bag_capacity(farm: Node) -> int:
 	return farm.BAG_CAPS[farm.bag_level-1]
 
 static func bag_room(farm: Node, key: String) -> int:
-	var count = farm.bag_count(key)
-	return maxi(0,(farm.bag_capacity()-farm.bag_used()+farm.stack_slots(count))*farm.STACK_SIZE-count)
+	return farm.stock.room(farm, "bag", key)
 
 static func upgrade_bag(farm: Node) -> void:
 	if farm.bag_level>=4 or farm.gold<farm.BAG_PRICES[farm.bag_level-1]: return
@@ -131,49 +126,36 @@ static func collect_eggs(farm: Node) -> void:
 	farm.save_progress()
 
 static func cellar_total(farm: Node) -> int:
-	var total: int=0
-	for key in farm.CELLAR_KEYS: total+=int(farm.get("cellar_"+key))
-	return total
+	return farm.stock.total(farm, "cellar")
 
 static func cellar_move(farm: Node, index: int,deposit: bool) -> void:
-	if not farm.cellar_built or index<0 or index>=farm.CELLAR_KEYS.size(): return
-	var key: String=farm.CELLAR_KEYS[index]
-	var stored: String="cellar_"+key
-	var available: int=mini(int(farm.get(key)),maxi(0,farm.CELLAR_CAP-farm.cellar_total())) if deposit else mini(int(farm.get(stored)),farm.bag_room(key))
-	var count: int=mini(maxi(0,farm.quantity),available)
-	if count<=0:
-		farm.notice="No room or no items to move."
+	var keys: Array = farm.CELLAR_KEYS
+	if not farm.cellar_built or index < 0 or index >= keys.size(): return
+	var moved: int = farm.stock.transfer(farm, "bag" if deposit else "cellar", "cellar" if deposit else "bag", keys[index], farm.quantity)
+	if moved == 0:
+		farm.notice = "No room or no items to move."
 		return
-	farm.set(key,int(farm.get(key))+(-count if deposit else count))
-	farm.set(stored,int(farm.get(stored))+(count if deposit else -count))
-	farm.notice="Stored %d safely." % count if deposit else "Returned %d to backpack." % count
+	farm.notice = "Stored %d safely." % moved if deposit else "Returned %d to backpack." % moved
 	farm.save_progress()
 
 static func pantry_total(farm: Node) -> int:
-	return farm.pantry_carrots+farm.pantry_wheat+farm.pantry_feed+farm.pantry_seeds
+	return farm.stock.total(farm, "pantry")
 
 static func pantry_move(farm: Node, index: int,deposit: bool) -> void:
-	if farm.house_level<2 or index<0 or index>3: return
-	var key: String=["carrots","wheat","feed","seeds"][index]
-	var stored = "pantry_"+key
-	var n = mini(farm.quantity,mini(int(farm.get(key)),farm.PANTRY_CAPS[farm.house_level-1]-farm.pantry_total())) if deposit else mini(farm.quantity,mini(int(farm.get(stored)),farm.bag_room(key)))
-	if n<=0:
-		farm.notice="No room or no items to move."
+	var keys: Array = ["carrots","wheat","feed","seeds"]
+	if farm.house_level < 2 or index < 0 or index >= keys.size(): return
+	var moved: int = farm.stock.transfer(farm, "bag" if deposit else "pantry", "pantry" if deposit else "bag", keys[index], farm.quantity)
+	if moved == 0:
+		farm.notice = "No room or no items to move."
 		return
-	farm.set(key,int(farm.get(key))+(-n if deposit else n))
-	farm.set(stored,int(farm.get(stored))+(n if deposit else -n))
 	farm.save_progress()
 
 static func resource_chest_move(farm: Node, index: int,deposit: bool) -> void:
-	if index<0 or index>=farm.RESOURCE_KEYS.size(): return
-	var key: String=farm.RESOURCE_KEYS[index]
-	var available = int(farm.get(key)) if deposit else mini(int(farm.resource_chest[key]),farm.bag_room(key))
-	var count = available if farm.quantity_all else mini(farm.quantity,available)
-	if count<=0:
-		farm.notice="No items or backpack space."
+	var keys: Array = farm.RESOURCE_KEYS
+	if index < 0 or index >= keys.size(): return
+	var moved: int = farm.stock.transfer(farm, "bag" if deposit else "resource_chest", "resource_chest" if deposit else "bag", keys[index], 9223372036854775807 if farm.quantity_all else farm.quantity)
+	if moved == 0:
+		farm.notice = "No items or backpack space."
 		return
-	farm.set(key,int(farm.get(key))+(-count if deposit else count))
-	farm.resource_chest[key]=int(farm.resource_chest[key])+(count if deposit else -count)
-	farm.notice="Stored %d safely." % count if deposit else "Returned %d to backpack." % count
+	farm.notice = "Stored %d safely." % moved if deposit else "Returned %d to backpack." % moved
 	farm.save_progress()
-

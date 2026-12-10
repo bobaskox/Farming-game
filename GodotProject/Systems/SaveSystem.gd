@@ -11,9 +11,19 @@ static func snapshot_state(farm: Node) -> Dictionary:
 	for key in farm.SAVE_FIELDS:
 		var value: Variant=farm.get(key)
 		data[key]=value.duplicate(true) if value is Array or value is Dictionary else value
+	data.resource_chest = {}
+	for key in farm.RESOURCE_KEYS: data.resource_chest[key] = farm.resource_chest[key]
+	data.extra_stock = farm.stock.extra_snapshot(farm)
 	return data
 
 static func validate_state(farm: Node, data: Dictionary) -> bool:
+	var extra: Variant = data.get("extra_stock", {})
+	if not extra is Dictionary: return false
+	for place in extra:
+		if not place is String or not extra[place] is Dictionary: return false
+		for key in extra[place]:
+			if not key is String or not farm.stock.is_extra(farm,place,key): return false
+			if not extra[place][key] is int or extra[place][key] < 0: return false
 	for key in farm.SAVE_FIELDS:
 		if not data.has(key): return false
 		if typeof(data[key])!=typeof(farm.initial_state[key]): return false
@@ -38,6 +48,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	for key in farm.TOOL_KEYS:
 		if int(data[key])<1 or int(data[key])>3: return false
 	var stored_total: int=0
+	for n in extra.get("cellar",{}).values(): stored_total += n
 	for key in farm.CELLAR_KEYS: stored_total+=int(data["cellar_"+key])
 	if int(data.bag_level)<1 or int(data.bag_level)>4 or stored_total>farm.CELLAR_CAP: return false
 	if not bool(data.cellar_built) and stored_total>0: return false
@@ -85,7 +96,9 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	for job in data.mill_queue:
 		if not job is Dictionary or not job.has_all(["kind","count"]) or not job.kind is int or not job.count is int or job.kind not in [0,1] or job.count<1: return false
 	if bool(data.merchant_pending) and int(data.merchant_day)!=int(data.day): return false
-	if int(data.pantry_carrots)+int(data.pantry_wheat)+int(data.pantry_feed)+int(data.pantry_seeds)>farm.PANTRY_CAPS[int(data.house_level)-1]: return false
+	var extra_pantry := 0
+	for n in extra.get("pantry",{}).values(): extra_pantry += n
+	if extra_pantry + int(data.pantry_carrots)+int(data.pantry_wheat)+int(data.pantry_feed)+int(data.pantry_seeds)>farm.PANTRY_CAPS[int(data.house_level)-1]: return false
 	if not bool(data.coop_built) and int(data.hens)+int(data.rooster_count)+data.chick_ages.size()+data.incubating.size()+int(data.ordered_hens)+int(data.ordered_chicks)+int(data.ordered_male_chicks)+int(data.ordered_roosters)>0: return false
 	if not bool(data.pen_built) and data.pig_data.size()+int(data.ordered_pigs)+int(data.ordered_male_piglets)+int(data.ordered_sows)+int(data.ordered_boars)>1: return false
 	for i in range(data.plots.size()):
@@ -329,10 +342,11 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 	if payload is Dictionary and payload.get("state") is Dictionary:
 		var schema = int(payload.get("schema",0))
 		var data: Dictionary=payload.state
+		if schema == 22: data = farm.stock.unpack_state(farm, data)
 		if schema==1: data=farm.migrate_legacy_state(data)
 		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
 	return {}
 
 static func read_save(farm: Node, path: String) -> Dictionary:
@@ -346,7 +360,7 @@ static func write_save(farm: Node, path: String) -> bool:
 	if not farm.validate_state(state): return false
 	var file = FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if file==null: return false
-	file.store_var({"schema":farm.SAVE_SCHEMA,"state":state},false)
+	file.store_var({"schema":farm.SAVE_SCHEMA,"state":farm.stock.pack_state(farm, state)},false)
 	file.flush()
 	var error = file.get_error()
 	file.close()
@@ -383,6 +397,10 @@ static func restore_state(farm: Node, data: Dictionary) -> bool:
 			var destination: Array=farm.get(key)
 			destination.assign(data[key].duplicate(true))
 		else: farm.set(key,data[key].duplicate(true) if data[key] is Dictionary else data[key])
+	for place in farm.stock.locations:
+		for key in farm.stock.locations[place]:
+			if farm.stock.is_extra(farm,place,key):
+				farm.stock.put(farm,place,key,int(data.get("extra_stock",{}).get(place,{}).get(key,0)))
 	farm.target=farm.player
 	farm.menu_animal_id=-1
 	farm.work_index=-1

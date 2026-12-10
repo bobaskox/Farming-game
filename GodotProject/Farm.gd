@@ -24,44 +24,8 @@ var cluck_sound: AudioStreamWAV
 var chick_sound: AudioStreamWAV
 var next_flock_sound := 5.0
 var gold := 20
-var seeds := 12
 const START_WHEAT_SEEDS := 12
 const START_FEED := 100
-var wheat_seeds := START_WHEAT_SEEDS
-var wheat := 0
-var ordered_wheat_seeds := 0
-var delivered_wheat_seeds := 0
-var shipping_wheat := 0
-var potato_seeds := 0
-var cabbage_seeds := 0
-var potatoes := 0
-var cabbages := 0
-var ordered_potato_seeds := 0
-var ordered_cabbage_seeds := 0
-var delivered_potato_seeds := 0
-var delivered_cabbage_seeds := 0
-var shipping_potatoes := 0
-var shipping_cabbages := 0
-var cucumber_seeds := 0
-var cucumbers := 0
-var ordered_cucumber_seeds := 0
-var delivered_cucumber_seeds := 0
-var shipping_cucumbers := 0
-var strawberry_seeds := 0
-var strawberries := 0
-var ordered_strawberry_seeds := 0
-var delivered_strawberry_seeds := 0
-var shipping_strawberries := 0
-var tomato_seeds := 0
-var tomatoes := 0
-var ordered_tomato_seeds := 0
-var delivered_tomato_seeds := 0
-var shipping_tomatoes := 0
-var pumpkin_seeds := 0
-var pumpkins := 0
-var ordered_pumpkin_seeds := 0
-var delivered_pumpkin_seeds := 0
-var shipping_pumpkins := 0
 var pumpkin_vertical := false
 const WHEAT_SEED_PRICE := CropCatalog.WHEAT_SEED_PRICE
 const CARROT_GROWTH := CropCatalog.CARROT_GROWTH
@@ -96,11 +60,8 @@ const PIG_PRODUCTS_MENU := 212
 const TRUFFLE_PRICE := 20
 var pig_pen_level := 1
 var pig_feeder_level := 1
-var manure := 0
 var manure_ready := 0
-var truffles := 0
 var truffles_ready := 0
-var shipping_truffles := 0
 var pig_birth_notice := ""
 var pig_audio: AudioStreamPlayer
 var pig_grunt: AudioStreamWAV
@@ -126,14 +87,7 @@ const MAP_MAX := 30.0
 const MAP_SIZE := MAP_MAX-MAP_MIN
 const STATIONS := [Vector2(3.8,4.2),Vector2(5.5,7.6),Vector2(2.3,4.25),Vector2(8.1,8.85),Vector2(7.0,9.25),Vector2(9.8,9.25)]
 const STATION_NAMES := ["Trading Post","Shipping Station","Home","Chicken Coop","Feed","Water"]
-var carrots := 0
 var eggs := 0
-var feed := START_FEED
-var ordered_seeds := 0
-var ordered_feed := 0
-var delivered_seeds := 0
-var delivered_feed := 0
-var shipping_carrots := 0
 var legacy_shipment_quote := false
 var legacy_carrot_orders := 0
 var shipping_eggs := 0
@@ -203,14 +157,7 @@ const ORDER_PRODUCE_MENU := 254
 const SHIP_SUMMARY_MENU := 255
 const CANCEL_ANIMAL_SALE_BASE := 900
 var mill_queue: Array[Dictionary]=[]
-var flour := 0
-var shipping_flour := 0
-var mill_flour_ready := 0
 var mill_kind := 0
-var ordered_carrots := 0
-var ordered_wheat := 0
-var delivered_carrots := 0
-var delivered_wheat := 0
 var sale_page := 0
 const CHICK_MENU_BASE := 100
 const CHICK_SELL_PRICE := 6
@@ -251,7 +198,7 @@ const SETTINGS_MENU := 226
 const NEW_GAME_MENU := 227
 const HELP_MENU := 228
 const SAVE_PATH := "user://greenhill.save"
-const SAVE_SCHEMA := 21
+const SAVE_SCHEMA := 22
 const SAVE_FIELDS := ["legacy_orders","resource_chest","sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","sheep_watered","shears","sheep_data","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","cow_watered","milk_pail","cow_data","construction_jobs","merchant_pending","mill_queue","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","daily_care_unlocked","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","incubating_hen_ids","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop","potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes","pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins","pumpkin_vertical","weather","cellar_potatoes","cellar_cabbages","cellar_cucumbers","cellar_strawberries","cellar_tomatoes","cellar_pumpkins","legacy_shipment_quote","legacy_carrot_orders"]
 const SAVE_INT_FIELDS := ["sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes","pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins","weather","cellar_potatoes","cellar_cabbages","cellar_cucumbers","cellar_strawberries","cellar_tomatoes","cellar_pumpkins","legacy_carrot_orders"]
 const SAVE_ARRAY_FIELDS := ["sheep_data","cow_data","construction_jobs","mill_queue","incubating_hen_ids","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
@@ -268,7 +215,10 @@ const RESOURCE_CHEST_MENU := 258
 const RESOURCE_KEYS := ["wood","stone","fiber","manure","pig_medicine","poultry_medicine","cow_medicine","sheep_medicine"]
 const RESOURCE_LABELS := ["Wood","Stone","Plant fiber","Fertilizer","Pig medicine","Poultry medicine","Cow medicine","Sheep medicine"]
 const RESOURCE_ICONS := ["wood","stone","fiber","manure","medicine","medicine","medicine","medicine"]
-var resource_chest := {"wood":0,"stone":0,"fiber":0,"manure":0,"pig_medicine":0,"poultry_medicine":0,"cow_medicine":0,"sheep_medicine":0}
+var resource_chest: Dictionary:
+	get: return stock.locations.resource_chest
+	set(value):
+		for key in RESOURCE_KEYS: stock.locations.resource_chest[key] = value.get(key, 0)
 var order_animal_group := -1
 const SHEEP_KIND := 5
 const SHEEP_LEDGER := 257
@@ -281,11 +231,6 @@ var sheep_level := 0
 var sheep_feeder_level := 1
 var sheep_feed_reserve := 0
 var sheep_manure_ready := 0
-var wool := 0
-var shipping_wool := 0
-var sheep_medicine := 0
-var ordered_sheep_medicine := 0
-var delivered_sheep_medicine := 0
 var ordered_female_lambs := 0
 var ordered_male_lambs := 0
 var ordered_ewes := 0
@@ -305,11 +250,6 @@ var cow_level := 0
 var cow_feeder_level := 1
 var cow_feed_reserve := 0
 var cow_manure_ready := 0
-var milk := 0
-var shipping_milk := 0
-var cow_medicine := 0
-var ordered_cow_medicine := 0
-var delivered_cow_medicine := 0
 var ordered_female_calves := 0
 var ordered_male_calves := 0
 var ordered_cows := 0
@@ -324,12 +264,6 @@ const POULTRY_MEDICINE_PRICE := 15
 const ILLNESS_CHANCE := .02
 const TREATMENT_DAYS := 2
 var daily_care_unlocked := false
-var pig_medicine := 0
-var poultry_medicine := 0
-var ordered_pig_medicine := 0
-var ordered_poultry_medicine := 0
-var delivered_pig_medicine := 0
-var delivered_poultry_medicine := 0
 # Headless regression fixtures use explicit rolls; live games use random dawn rolls.
 var illness_rolls_enabled := true
 const CELLAR_POSITION := Vector2(-5.65,5.1)
@@ -343,15 +277,6 @@ const CELLAR_STORE_BASE := 1640
 const CELLAR_TAKE_BASE := 1648
 var bag_level := 1
 var cellar_built := false
-var cellar_carrots := 0
-var cellar_wheat := 0
-var cellar_potatoes := 0
-var cellar_cabbages := 0
-var cellar_cucumbers := 0
-var cellar_strawberries := 0
-var cellar_tomatoes := 0
-var cellar_pumpkins := 0
-var mill_ready := 0
 const HOE_MODE := 5
 const AXE_MODE := 6
 const PICK_MODE := 7
@@ -382,19 +307,12 @@ var watering_level := 1
 var sickle_level := 1
 var axe_level := 1
 var pick_level := 1
-var wood := 0
-var stone := 0
-var fiber := 0
 var construction_kind := 0 # Compatibility mirror of first job.
 var construction_days := 0
 const MAX_BUILDS := 2
 var construction_jobs: Array[Dictionary]=[]
 var mill_pending := 0
 var mill_seconds := 0.0
-var pantry_carrots := 0
-var pantry_wheat := 0
-var pantry_feed := 0
-var pantry_seeds := 0
 var relief_day := 0
 var graphics_quality := 1
 var sound_level := 100
@@ -551,12 +469,30 @@ var names := ["Sow","Water","Sickle"]
 const ItemRegistry = preload("res://Core/ItemRegistry.gd")
 const HobbitItems = preload("res://Content/Hobbit/Items.gd")
 var item_registry := ItemRegistry.new()
+var stock := preload("res://Core/ItemStorage.gd").new()
+
+func _get(property: StringName) -> Variant:
+	if stock != null and stock.aliases.has(property):
+		var address: Array = stock.aliases[property]
+		return stock.locations[address[0]][address[1]]
+	return null
+
+func _set(property: StringName, value: Variant) -> bool:
+	if stock != null and stock.aliases.has(property):
+		var address: Array = stock.aliases[property]
+		stock.locations[address[0]][address[1]] = value
+		return true
+	return false
 
 func _ready() -> void:
 	var registration_error := item_registry.register("hobbit", HobbitItems.definitions(), CropCatalog.CROPS)
 	if not registration_error.is_empty():
 		push_error(registration_error)
 		return
+	stock.configure(item_registry)
+	stock.locations.bag.seeds = 12
+	stock.locations.bag.wheat_seeds = START_WHEAT_SEEDS
+	stock.locations.bag.feed = START_FEED
 	illness_rolls_enabled=DisplayServer.get_name()!="headless"
 	font = ThemeDB.fallback_font
 	load_menu_icons()
@@ -1827,13 +1763,13 @@ func menu_action(action: int) -> void:
 			var count: int = mini(quantity,gold/20)
 			if count>0:
 				gold-=count*20
-				ordered_pumpkin_seeds+=count
+				stock.locations.orders.pumpkin_seeds+=count
 				notice="Ordered %d pumpkin seeds. Delivery tomorrow." % count
 			else: notice="Not enough gold."
 		elif action==1633 and menu==SHIP_ADD_MENU:
-			var count: int = sale_amount(pumpkins)
-			pumpkins-=count
-			shipping_pumpkins+=count
+			var count: int = sale_amount(stock.locations.bag.pumpkins)
+			stock.locations.bag.pumpkins-=count
+			stock.locations.shipment.pumpkins+=count
 			notice="Packed %d pumpkins." % count
 		elif action==1634 and menu==SHIP_REMOVE_MENU:
 			withdraw_shipment(15,quantity)
@@ -1941,9 +1877,9 @@ func menu_action(action: int) -> void:
 		return
 	if action==817:
 		if menu==SHIP_ADD_MENU:
-			var count := sale_amount(flour)
-			flour-=count
-			shipping_flour+=count
+			var count := sale_amount(stock.locations.bag.flour)
+			stock.locations.bag.flour-=count
+			stock.locations.shipment.flour+=count
 		return
 	if action==818:
 		if menu==SHIP_REMOVE_MENU: withdraw_shipment(7,quantity)
@@ -2090,28 +2026,28 @@ func menu_action(action: int) -> void:
 			else:
 				gold-=count*2
 				if action==10:
-					ordered_seeds+=count
+					stock.locations.orders.seeds+=count
 				else:
-					ordered_feed+=count
+					stock.locations.orders.feed+=count
 				notice="Ordered %d. Delivery tomorrow." % count
 		13:
 			var count := mini(quantity,gold/WHEAT_SEED_PRICE)
 			if count>0:
 				gold-=count*WHEAT_SEED_PRICE
-				ordered_wheat_seeds+=count
+				stock.locations.orders.wheat_seeds+=count
 				notice="Ordered %d wheat seeds. Delivery tomorrow." % count
 			else:
 				notice="Not enough gold."
 		12: collect_delivery()
 		20:
-			var count := sale_amount(carrots)
-			carrots-=count
-			shipping_carrots+=count
+			var count := sale_amount(stock.locations.bag.carrots)
+			stock.locations.bag.carrots-=count
+			stock.locations.shipment.carrots+=count
 			notice="Packed %d carrots." % count
 		23:
-			var count := sale_amount(wheat)
-			wheat-=count
-			shipping_wheat+=count
+			var count := sale_amount(stock.locations.bag.wheat)
+			stock.locations.bag.wheat-=count
+			stock.locations.shipment.wheat+=count
 			notice="Packed %d wheat." % count
 		150: open_menu(4)
 		151: open_menu(5)
@@ -2165,19 +2101,19 @@ func menu_action(action: int) -> void:
 		135: open_menu(PIG_PRODUCTS_MENU)
 		136:
 			var count := mini(manure_ready,bag_room("manure"))
-			manure+=count
+			stock.locations.bag.manure+=count
 			manure_ready-=count
 			notice="Collected %d fertilizer." % count
 		137:
 			var count := mini(truffles_ready,bag_room("truffles"))
-			truffles+=count
+			stock.locations.bag.truffles+=count
 			truffles_ready-=count
 			notice="Collected %d truffles." % count
 			menu_buttons.clear()
 		138:
-			var count := sale_amount(truffles)
-			truffles-=count
-			shipping_truffles+=count
+			var count := sale_amount(stock.locations.bag.truffles)
+			stock.locations.bag.truffles-=count
+			stock.locations.shipment.truffles+=count
 			notice="Packed %d truffles." % count
 		95: mill_feed(quantity)
 		96,97:
@@ -2617,7 +2553,7 @@ func draw_menu() -> void:
 						details.append("%s (%s)\n%s" % [records[i].name,["Hen","Chick","Rooster","Pig","Cattle","Sheep"][kind],care_line(kind,i)])
 			else: details=["Purchase Daily Care at home first."]
 		COW_LEDGER:
-			details=["Level %d | Places %d/%d" % [cow_level,cow_reserved_places(),cow_capacity()],"Feed: %d/%d | Water: %s" % [cow_feed_reserve,cow_feeder_capacity(),"Fresh" if cow_watered else "Empty"],"Sick: %d | Fertilizer ready: %d" % [cow_sick_count(),cow_manure_ready],"Feed in bag: %d" % feed]
+			details=["Level %d | Places %d/%d" % [cow_level,cow_reserved_places(),cow_capacity()],"Feed: %d/%d | Water: %s" % [cow_feed_reserve,cow_feeder_capacity(),"Fresh" if cow_watered else "Empty"],"Sick: %d | Fertilizer ready: %d" % [cow_sick_count(),cow_manure_ready],"Feed in bag: %d" % stock.locations.bag.feed]
 			for job in construction_jobs:
 				if construction_site(int(job.kind))==10: details.append(build_status(job))
 			rows=[{"text":"Add feed (%d)" % cow_refill_amount(),"id":1330,"ok":cow_refill_amount()>0},{"text":"Fill water trough","id":1331,"ok":not cow_watered},{"text":"Collect fertilizer (%d)" % cow_manure_ready,"id":1332,"ok":cow_manure_ready>0 and bag_room("manure")>0}]
@@ -2629,7 +2565,7 @@ func draw_menu() -> void:
 				var quote := build_quote(k)
 				if quote.x>0: rows.append({"text":"Upgrade %s | %d G | %d days" % [BUILD_NAMES[k],quote.x,quote.y],"id":1300+k,"ok":can_begin_build(k)})
 		SHEEP_LEDGER:
-			details=["Level %d | Places %d/%d" % [sheep_level,sheep_reserved_places(),sheep_capacity()],"Feed: %d/%d | Water: %s" % [sheep_feed_reserve,sheep_feeder_capacity(),"Fresh" if sheep_watered else "Empty"],"Sick: %d | Fertilizer ready: %d" % [sheep_sick_count(),sheep_manure_ready],"Feed in bag: %d" % feed]
+			details=["Level %d | Places %d/%d" % [sheep_level,sheep_reserved_places(),sheep_capacity()],"Feed: %d/%d | Water: %s" % [sheep_feed_reserve,sheep_feeder_capacity(),"Fresh" if sheep_watered else "Empty"],"Sick: %d | Fertilizer ready: %d" % [sheep_sick_count(),sheep_manure_ready],"Feed in bag: %d" % stock.locations.bag.feed]
 			for job in construction_jobs:
 				if construction_site(int(job.kind))==12: details.append(build_status(job))
 			rows=[{"text":"Add feed (%d)" % sheep_refill_amount(),"id":1430,"ok":sheep_refill_amount()>0},{"text":"Fill water trough","id":1431,"ok":not sheep_watered},{"text":"Collect fertilizer (%d)" % sheep_manure_ready,"id":1432,"ok":sheep_manure_ready>0 and bag_room("manure")>0}]
@@ -2662,16 +2598,16 @@ func draw_menu() -> void:
 			rows=[{"text":"Seeds","id":140,"ok":true},{"text":"Produce","id":812,"ok":true},{"text":"Animal supplies","id":141,"ok":true},{"text":"Animals","id":46,"ok":true},{"text":"Collect Delivery (%d)" % delivery_item_count(),"id":142,"ok":delivery_item_count()>0},{"text":"Order summary","id":143,"ok":true}]
 			if recovery_available(): rows.append({"text":"Request 3 emergency seeds","id":237,"ok":true})
 		ORDER_PRODUCE_MENU:
-			details=["Gold: %d" % gold,"Carrots ordered: %d | Wheat ordered: %d" % [ordered_carrots,ordered_wheat]]
+			details=["Gold: %d" % gold,"Carrots ordered: %d | Wheat ordered: %d" % [stock.locations.orders.carrots,stock.locations.orders.wheat]]
 			rows=[{"text":"Carrot | %d G each" % produce_buy_price(0),"id":813,"ok":gold>=produce_buy_price(0) and not merchant_pending},{"text":"Wheat | %d G each" % produce_buy_price(1),"id":814,"ok":gold>=produce_buy_price(1) and not merchant_pending},{"text":"Back","id":87,"ok":true}]
 		ORDER_SEEDS_MENU:
-			details=["Gold: %d" % gold,"Carrot seeds: %d | Ordered: %d" % [seeds,ordered_seeds],"Wheat seeds: %d | Ordered: %d" % [wheat_seeds,ordered_wheat_seeds],"Potato seeds: %d | Ordered: %d" % [potato_seeds,ordered_potato_seeds],"Cabbage seeds: %d | Ordered: %d" % [cabbage_seeds,ordered_cabbage_seeds],"Cucumber seeds: %d | Ordered: %d" % [cucumber_seeds,ordered_cucumber_seeds],"Strawberry seeds: %d | Ordered: %d" % [strawberry_seeds,ordered_strawberry_seeds],"Tomato seeds: %d | Ordered: %d" % [tomato_seeds,ordered_tomato_seeds],"Pumpkin seeds: %d | Ordered: %d" % [pumpkin_seeds,ordered_pumpkin_seeds]]
+			details=["Gold: %d" % gold,"Carrot seeds: %d | Ordered: %d" % [stock.locations.bag.seeds,stock.locations.orders.seeds],"Wheat seeds: %d | Ordered: %d" % [stock.locations.bag.wheat_seeds,stock.locations.orders.wheat_seeds],"Potato seeds: %d | Ordered: %d" % [stock.locations.bag.potato_seeds,stock.locations.orders.potato_seeds],"Cabbage seeds: %d | Ordered: %d" % [stock.locations.bag.cabbage_seeds,stock.locations.orders.cabbage_seeds],"Cucumber seeds: %d | Ordered: %d" % [stock.locations.bag.cucumber_seeds,stock.locations.orders.cucumber_seeds],"Strawberry seeds: %d | Ordered: %d" % [stock.locations.bag.strawberry_seeds,stock.locations.orders.strawberry_seeds],"Tomato seeds: %d | Ordered: %d" % [stock.locations.bag.tomato_seeds,stock.locations.orders.tomato_seeds],"Pumpkin seeds: %d | Ordered: %d" % [stock.locations.bag.pumpkin_seeds,stock.locations.orders.pumpkin_seeds]]
 			rows=[{"text":"Order carrot seeds - 2 gold","id":10,"ok":gold>=2},{"text":"Order wheat seeds - 3 gold","id":13,"ok":gold>=3},{"text":"Order potato seeds - 5 G","id":1602,"ok":gold>=5 and not merchant_pending},{"text":"Order cabbage seeds - 7 G","id":1603,"ok":gold>=7 and not merchant_pending},{"text":"Order cucumber seeds - 18 G","id":1613,"ok":gold>=18 and not merchant_pending},{"text":"Order strawberry seeds - 18 G","id":1614,"ok":gold>=18 and not merchant_pending},{"text":"Order tomato seeds - 15 G","id":1615,"ok":gold>=15 and not merchant_pending},{"text":"Order pumpkin seeds - 20 G","id":1632,"ok":gold>=20 and not merchant_pending},{"text":"Back","id":87,"ok":true}]
 		ORDER_SUPPLIES_MENU:
-			details=["Gold: %d | Feed in bag: %d" % [gold,feed],"Feed ordered: %d" % ordered_feed,"Pig medicine: %d in bag, %d ordered" % [pig_medicine,ordered_pig_medicine],"Poultry medicine: %d in bag, %d ordered" % [poultry_medicine,ordered_poultry_medicine]]
+			details=["Gold: %d | Feed in bag: %d" % [gold,stock.locations.bag.feed],"Feed ordered: %d" % stock.locations.orders.feed,"Pig medicine: %d in bag, %d ordered" % [stock.locations.bag.pig_medicine,stock.locations.orders.pig_medicine],"Poultry medicine: %d in bag, %d ordered" % [stock.locations.bag.poultry_medicine,stock.locations.orders.poultry_medicine]]
 			rows=[{"text":"Order feed - 2 gold each","id":11,"ok":gold>=2},{"text":"Pig medicine - 30 G each","id":809,"ok":gold>=30},{"text":"Poultry medicine - 15 G each","id":810,"ok":gold>=15},{"text":"Cow medicine - 50 G","id":1324,"ok":gold>=50 and not merchant_pending},{"text":"Sheep medicine - 30 G","id":1424,"ok":gold>=30 and not merchant_pending},{"text":"Back","id":87,"ok":true}]
 		ORDER_DELIVERIES_MENU:
-			details=["Carrot seeds: %d" % delivered_seeds,"Wheat seeds: %d" % delivered_wheat_seeds,"Potato seeds: %d" % delivered_potato_seeds,"Cabbage seeds: %d" % delivered_cabbage_seeds,"Cucumber seeds: %d" % delivered_cucumber_seeds,"Strawberry seeds: %d" % delivered_strawberry_seeds,"Tomato seeds: %d" % delivered_tomato_seeds,"Pumpkin seeds: %d" % delivered_pumpkin_seeds,"Feed portions: %d" % delivered_feed,"Pig medicine: %d" % delivered_pig_medicine,"Poultry medicine: %d" % delivered_poultry_medicine,"Carrots: %d | Wheat: %d" % [delivered_carrots,delivered_wheat],"Cow medicine: %d" % delivered_cow_medicine,"Sheep medicine: %d" % delivered_sheep_medicine,"Animals arrive at their pens when the cart stops."]
+			details=["Carrot seeds: %d" % stock.locations.deliveries.seeds,"Wheat seeds: %d" % stock.locations.deliveries.wheat_seeds,"Potato seeds: %d" % stock.locations.deliveries.potato_seeds,"Cabbage seeds: %d" % stock.locations.deliveries.cabbage_seeds,"Cucumber seeds: %d" % stock.locations.deliveries.cucumber_seeds,"Strawberry seeds: %d" % stock.locations.deliveries.strawberry_seeds,"Tomato seeds: %d" % stock.locations.deliveries.tomato_seeds,"Pumpkin seeds: %d" % stock.locations.deliveries.pumpkin_seeds,"Feed portions: %d" % stock.locations.deliveries.feed,"Pig medicine: %d" % stock.locations.deliveries.pig_medicine,"Poultry medicine: %d" % stock.locations.deliveries.poultry_medicine,"Carrots: %d | Wheat: %d" % [stock.locations.deliveries.carrots,stock.locations.deliveries.wheat],"Cow medicine: %d" % stock.locations.deliveries.cow_medicine,"Sheep medicine: %d" % stock.locations.deliveries.sheep_medicine,"Animals arrive at their pens when the cart stops."]
 			rows=[{"text":"Collect delivery","id":12,"ok":delivery_item_count()>0},{"text":"Back","id":87,"ok":true}]
 		ORDER_SUMMARY_MENU:
 			var counts := pending_order_counts()
@@ -2690,7 +2626,7 @@ func draw_menu() -> void:
 			details=["Gold: %d" % gold,"Pending shipment: %d gold" % (shipment_value()+animal_sale_value()),"Earnings ready: %d gold" % cash_due,"Merchant: "+("On the way" if merchant_pending else "Orders depart tomorrow") ]
 			rows=[{"text":"Add products","id":145,"ok":not merchant_pending},{"text":"Shipment summary","id":819,"ok":true},{"text":"Remove products","id":146,"ok":shipment_value()>0 and not merchant_pending},{"text":"Collect earnings","id":22,"ok":cash_due>0}]
 		SHIP_SUMMARY_MENU:
-			details=["Shipment total: %d G" % (shipment_value()+animal_sale_value()),"Prices: "+("Previous fixed prices" if merchant_pending and legacy_shipment_quote else SeasonSystem.season_name(day-1 if merchant_pending else day)),"Carrots: %d | %d G" % [shipping_carrots,shipping_carrots*crop_sale_price("carrots",true)],"Wheat: %d | %d G" % [shipping_wheat,shipping_wheat*crop_sale_price("wheat",true)],"Potatoes: %d | %d G" % [shipping_potatoes,shipping_potatoes*crop_sale_price("potatoes",true)],"Cabbages: %d | %d G" % [shipping_cabbages,shipping_cabbages*crop_sale_price("cabbages",true)],"Cucumbers: %d | %d G" % [shipping_cucumbers,shipping_cucumbers*crop_sale_price("cucumbers",true)],"Strawberries: %d | %d G" % [shipping_strawberries,shipping_strawberries*crop_sale_price("strawberries",true)],"Tomatoes: %d | %d G" % [shipping_tomatoes,shipping_tomatoes*crop_sale_price("tomatoes",true)],"Pumpkins: %d | %d G" % [shipping_pumpkins,shipping_pumpkins*crop_sale_price("pumpkins",true)],"Flour: %d | %d G" % [shipping_flour,shipping_flour*FLOUR_PRICE],"Truffles: %d | %d G" % [shipping_truffles,shipping_truffles*TRUFFLE_PRICE],"Milk: %d | %d G" % [shipping_milk,shipping_milk*20],"Wool: %d | %d G" % [shipping_wool,shipping_wool*30]]
+			details=["Shipment total: %d G" % (shipment_value()+animal_sale_value()),"Prices: "+("Previous fixed prices" if merchant_pending and legacy_shipment_quote else SeasonSystem.season_name(day-1 if merchant_pending else day)),"Carrots: %d | %d G" % [stock.locations.shipment.carrots,stock.locations.shipment.carrots*crop_sale_price("carrots",true)],"Wheat: %d | %d G" % [stock.locations.shipment.wheat,stock.locations.shipment.wheat*crop_sale_price("wheat",true)],"Potatoes: %d | %d G" % [stock.locations.shipment.potatoes,stock.locations.shipment.potatoes*crop_sale_price("potatoes",true)],"Cabbages: %d | %d G" % [stock.locations.shipment.cabbages,stock.locations.shipment.cabbages*crop_sale_price("cabbages",true)],"Cucumbers: %d | %d G" % [stock.locations.shipment.cucumbers,stock.locations.shipment.cucumbers*crop_sale_price("cucumbers",true)],"Strawberries: %d | %d G" % [stock.locations.shipment.strawberries,stock.locations.shipment.strawberries*crop_sale_price("strawberries",true)],"Tomatoes: %d | %d G" % [stock.locations.shipment.tomatoes,stock.locations.shipment.tomatoes*crop_sale_price("tomatoes",true)],"Pumpkins: %d | %d G" % [stock.locations.shipment.pumpkins,stock.locations.shipment.pumpkins*crop_sale_price("pumpkins",true)],"Flour: %d | %d G" % [stock.locations.shipment.flour,stock.locations.shipment.flour*FLOUR_PRICE],"Truffles: %d | %d G" % [stock.locations.shipment.truffles,stock.locations.shipment.truffles*TRUFFLE_PRICE],"Milk: %d | %d G" % [stock.locations.shipment.milk,stock.locations.shipment.milk*20],"Wool: %d | %d G" % [stock.locations.shipment.wool,stock.locations.shipment.wool*30]]
 			for i in range(4):
 				if egg_shipping[i]>0: details.append("%s eggs: %d | %d G" % [EGG_NAMES[i],egg_shipping[i],egg_shipping[i]*EGG_PRICES[i]])
 			rows=[{"text":"Remove products","id":146,"ok":shipment_value()>0 and not merchant_pending}]
@@ -2703,10 +2639,10 @@ func draw_menu() -> void:
 			rows.append({"text":"Back","id":148,"ok":true})
 		SHIP_ADD_MENU:
 			details=["Packed value: %d gold" % shipment_value(),SeasonSystem.label(day),"Prices are fixed when the shipment is dispatched. Choose products from your bag."]
-			rows=[{"text":"Carrots (%d) - %d G each" % [carrots,crop_sale_price("carrots")],"id":20,"ok":carrots>0},{"text":"Wheat (%d) - %d G each" % [wheat,crop_sale_price("wheat")],"id":23,"ok":wheat>0},{"text":"Eggs (%d) - all grades" % eggs if quantity_all else "Eggs (%d) - choose grade" % eggs,"id":21,"ok":eggs>0 and not merchant_pending},{"text":"Truffles (%d) - 20 gold" % truffles,"id":138,"ok":truffles>0},{"text":"Flour (%d) - 3 G" % flour,"id":817,"ok":flour>0},{"text":"Milk (%d) - 20 G" % milk,"id":1335,"ok":milk>0 and not merchant_pending},{"text":"Wool (%d) - 30 G" % wool,"id":1435,"ok":wool>0 and not merchant_pending},{"text":"Potatoes (%d) - %d G each" % [potatoes,crop_sale_price("potatoes")],"id":1604,"ok":potatoes>0 and not merchant_pending},{"text":"Cabbages (%d) - %d G each" % [cabbages,crop_sale_price("cabbages")],"id":1605,"ok":cabbages>0 and not merchant_pending},{"text":"Cucumbers (%d) - %d G each" % [cucumbers,crop_sale_price("cucumbers")],"id":1616,"ok":cucumbers>0 and not merchant_pending},{"text":"Strawberries (%d) - %d G each" % [strawberries,crop_sale_price("strawberries")],"id":1617,"ok":strawberries>0 and not merchant_pending},{"text":"Tomatoes (%d) - %d G each" % [tomatoes,crop_sale_price("tomatoes")],"id":1618,"ok":tomatoes>0 and not merchant_pending},{"text":"Pumpkins (%d) - %d G each" % [pumpkins,crop_sale_price("pumpkins")],"id":1633,"ok":pumpkins>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
+			rows=[{"text":"Carrots (%d) - %d G each" % [stock.locations.bag.carrots,crop_sale_price("carrots")],"id":20,"ok":stock.locations.bag.carrots>0},{"text":"Wheat (%d) - %d G each" % [stock.locations.bag.wheat,crop_sale_price("wheat")],"id":23,"ok":stock.locations.bag.wheat>0},{"text":"Eggs (%d) - all grades" % eggs if quantity_all else "Eggs (%d) - choose grade" % eggs,"id":21,"ok":eggs>0 and not merchant_pending},{"text":"Truffles (%d) - 20 gold" % stock.locations.bag.truffles,"id":138,"ok":stock.locations.bag.truffles>0},{"text":"Flour (%d) - 3 G" % stock.locations.bag.flour,"id":817,"ok":stock.locations.bag.flour>0},{"text":"Milk (%d) - 20 G" % stock.locations.bag.milk,"id":1335,"ok":stock.locations.bag.milk>0 and not merchant_pending},{"text":"Wool (%d) - 30 G" % stock.locations.bag.wool,"id":1435,"ok":stock.locations.bag.wool>0 and not merchant_pending},{"text":"Potatoes (%d) - %d G each" % [stock.locations.bag.potatoes,crop_sale_price("potatoes")],"id":1604,"ok":stock.locations.bag.potatoes>0 and not merchant_pending},{"text":"Cabbages (%d) - %d G each" % [stock.locations.bag.cabbages,crop_sale_price("cabbages")],"id":1605,"ok":stock.locations.bag.cabbages>0 and not merchant_pending},{"text":"Cucumbers (%d) - %d G each" % [stock.locations.bag.cucumbers,crop_sale_price("cucumbers")],"id":1616,"ok":stock.locations.bag.cucumbers>0 and not merchant_pending},{"text":"Strawberries (%d) - %d G each" % [stock.locations.bag.strawberries,crop_sale_price("strawberries")],"id":1617,"ok":stock.locations.bag.strawberries>0 and not merchant_pending},{"text":"Tomatoes (%d) - %d G each" % [stock.locations.bag.tomatoes,crop_sale_price("tomatoes")],"id":1618,"ok":stock.locations.bag.tomatoes>0 and not merchant_pending},{"text":"Pumpkins (%d) - %d G each" % [stock.locations.bag.pumpkins,crop_sale_price("pumpkins")],"id":1633,"ok":stock.locations.bag.pumpkins>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
 		SHIP_REMOVE_MENU:
 			details=["Return packed products to your bag."]
-			rows=[{"text":"Return carrots (%d)" % shipping_carrots,"id":180,"ok":shipping_carrots>0},{"text":"Return wheat (%d)" % shipping_wheat,"id":181,"ok":shipping_wheat>0},{"text":"Return truffles (%d)" % shipping_truffles,"id":182,"ok":shipping_truffles>0},{"text":"Return eggs (%d)" % shipping_eggs,"id":147,"ok":shipping_eggs>0},{"text":"Return flour (%d)" % shipping_flour,"id":818,"ok":shipping_flour>0},{"text":"Return milk (%d)" % shipping_milk,"id":1336,"ok":shipping_milk>0 and not merchant_pending},{"text":"Return wool (%d)" % shipping_wool,"id":1436,"ok":shipping_wool>0 and not merchant_pending},{"text":"Return potatoes (%d)" % shipping_potatoes,"id":1606,"ok":shipping_potatoes>0 and not merchant_pending},{"text":"Return cabbages (%d)" % shipping_cabbages,"id":1607,"ok":shipping_cabbages>0 and not merchant_pending},{"text":"Return cucumbers (%d)" % shipping_cucumbers,"id":1619,"ok":shipping_cucumbers>0 and not merchant_pending},{"text":"Return strawberries (%d)" % shipping_strawberries,"id":1620,"ok":shipping_strawberries>0 and not merchant_pending},{"text":"Return tomatoes (%d)" % shipping_tomatoes,"id":1621,"ok":shipping_tomatoes>0 and not merchant_pending},{"text":"Return pumpkins (%d)" % shipping_pumpkins,"id":1634,"ok":shipping_pumpkins>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
+			rows=[{"text":"Return carrots (%d)" % stock.locations.shipment.carrots,"id":180,"ok":stock.locations.shipment.carrots>0},{"text":"Return wheat (%d)" % stock.locations.shipment.wheat,"id":181,"ok":stock.locations.shipment.wheat>0},{"text":"Return truffles (%d)" % stock.locations.shipment.truffles,"id":182,"ok":stock.locations.shipment.truffles>0},{"text":"Return eggs (%d)" % shipping_eggs,"id":147,"ok":shipping_eggs>0},{"text":"Return flour (%d)" % stock.locations.shipment.flour,"id":818,"ok":stock.locations.shipment.flour>0},{"text":"Return milk (%d)" % stock.locations.shipment.milk,"id":1336,"ok":stock.locations.shipment.milk>0 and not merchant_pending},{"text":"Return wool (%d)" % stock.locations.shipment.wool,"id":1436,"ok":stock.locations.shipment.wool>0 and not merchant_pending},{"text":"Return potatoes (%d)" % stock.locations.shipment.potatoes,"id":1606,"ok":stock.locations.shipment.potatoes>0 and not merchant_pending},{"text":"Return cabbages (%d)" % stock.locations.shipment.cabbages,"id":1607,"ok":stock.locations.shipment.cabbages>0 and not merchant_pending},{"text":"Return cucumbers (%d)" % stock.locations.shipment.cucumbers,"id":1619,"ok":stock.locations.shipment.cucumbers>0 and not merchant_pending},{"text":"Return strawberries (%d)" % stock.locations.shipment.strawberries,"id":1620,"ok":stock.locations.shipment.strawberries>0 and not merchant_pending},{"text":"Return tomatoes (%d)" % stock.locations.shipment.tomatoes,"id":1621,"ok":stock.locations.shipment.tomatoes>0 and not merchant_pending},{"text":"Return pumpkins (%d)" % stock.locations.shipment.pumpkins,"id":1634,"ok":stock.locations.shipment.pumpkins>0 and not merchant_pending},{"text":"Back","id":148,"ok":true}]
 		SHIP_REMOVE_EGGS_MENU:
 			details=["Choose egg grade to return."]
 			for k in range(4): rows.append({"text":"%s (%d)" % [EGG_NAMES[k],egg_shipping[k]],"id":183+k,"ok":egg_shipping[k]>0})
@@ -2731,12 +2667,12 @@ func draw_menu() -> void:
 			if (sale_page+1)*4<records.size(): rows.append({"text":"Next","id":85,"ok":true})
 			rows.append({"text":"Back","id":159 if animal_group==3 else 164,"ok":true})
 		PIG_FEED_MENU:
-			details=["Feeder level %d | Stored %d/%d" % [pig_feeder_level,pig_feed_reserve,pig_feeder_capacity()],"Bag: %d feed | %d carrots" % [feed,carrots],"1 carrot = 2 feed portions","Piglet: 1 portion | Adult: 2 | Pregnant sow: 4."]
+			details=["Feeder level %d | Stored %d/%d" % [pig_feeder_level,pig_feed_reserve,pig_feeder_capacity()],"Bag: %d feed | %d carrots" % [stock.locations.bag.feed,stock.locations.bag.carrots],"1 carrot = 2 feed portions","Piglet: 1 portion | Adult: 2 | Pregnant sow: 4."]
 			rows=[{"text":"Add %d feed" % pig_refill_amount(),"id":99,"ok":pig_refill_amount()>0},{"text":"Add %d carrots" % pig_carrot_amount(),"id":134,"ok":pig_carrot_amount()>0}]
 			if pen_built and pig_feeder_level<3: rows.append({"text":"Upgrade feeder - %d gold" % PIG_FEED_PRICES[pig_feeder_level-1],"id":133,"ok":can_begin_build(8)})
 			rows.append({"text":"Back","id":102,"ok":true})
 		PIG_PRODUCTS_MENU:
-			details=["Fertilizer: %d ready | %d in bag" % [manure_ready,manure],"Truffles: %d ready | %d in bag" % [truffles_ready,truffles],"Cared adults produce fertilizer.","Trusted adults may find truffles."]
+			details=["Fertilizer: %d ready | %d in bag" % [manure_ready,stock.locations.bag.manure],"Truffles: %d ready | %d in bag" % [truffles_ready,stock.locations.bag.truffles],"Cared adults produce fertilizer.","Trusted adults may find truffles."]
 			rows=[{"text":"Collect fertilizer","id":136,"ok":manure_ready>0},{"text":"Collect truffles","id":137,"ok":truffles_ready>0 and bag_room("truffles")>0},{"text":"Back","id":102,"ok":true}]
 		SELL_PIGS_MENU,PIG_BREED_MENU:
 			var breeding := menu==PIG_BREED_MENU
@@ -2799,15 +2735,15 @@ func draw_menu() -> void:
 				rows.append({"text":"Take %s (%d)" % [key,int(get("pantry_"+key))],"id":784+k,"ok":int(get("pantry_"+key))>0 and bag_room(key)>0})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		MILL_MENU:
-			details=["Wheat in bag: %d" % wheat,"1 wheat = 2 feed or 1 flour","Ready: %d feed | %d flour" % [mill_ready,mill_flour_ready]]
+			details=["Wheat in bag: %d" % stock.locations.bag.wheat,"1 wheat = 2 feed or 1 flour","Ready: %d feed | %d flour" % [stock.locations.mill.feed,stock.locations.mill.flour]]
 			if mill_pending>0: details.append("Grinding %s: %d wheat | %d s" % ["feed" if mill_kind==0 else "flour",mill_pending,ceili(mill_seconds)])
 			for job in mill_queue: details.append("Queued: %s | %d wheat" % ["feed" if int(job.kind)==0 else "flour",int(job.count)])
-			rows=[{"text":"Grind %d wheat into %d feed" % [mini(wheat,quantity),mini(wheat,quantity)*FEED_PER_WHEAT],"id":95,"ok":wheat>0 and mill_built and mill_queue.size()<MILL_QUEUE_LIMIT},{"text":"Grind %d wheat into %d flour" % [mini(wheat,quantity),mini(wheat,quantity)],"id":815,"ok":wheat>0 and mill_built and mill_queue.size()<MILL_QUEUE_LIMIT}]
-			if mill_ready>0: rows.append({"text":"Collect feed (%d waiting)" % mill_ready,"id":797,"ok":bag_room("feed")>0})
-			if mill_flour_ready>0: rows.append({"text":"Collect flour (%d waiting)" % mill_flour_ready,"id":816,"ok":bag_room("flour")>0})
+			rows=[{"text":"Grind %d wheat into %d feed" % [mini(stock.locations.bag.wheat,quantity),mini(stock.locations.bag.wheat,quantity)*FEED_PER_WHEAT],"id":95,"ok":stock.locations.bag.wheat>0 and mill_built and mill_queue.size()<MILL_QUEUE_LIMIT},{"text":"Grind %d wheat into %d flour" % [mini(stock.locations.bag.wheat,quantity),mini(stock.locations.bag.wheat,quantity)],"id":815,"ok":stock.locations.bag.wheat>0 and mill_built and mill_queue.size()<MILL_QUEUE_LIMIT}]
+			if stock.locations.mill.feed>0: rows.append({"text":"Collect feed (%d waiting)" % stock.locations.mill.feed,"id":797,"ok":bag_room("feed")>0})
+			if stock.locations.mill.flour>0: rows.append({"text":"Collect flour (%d waiting)" % stock.locations.mill.flour,"id":816,"ok":bag_room("flour")>0})
 		SOW_MENU:
 			details=[SeasonSystem.label(day)+" | "+WeatherSystem.weather_name(weather),"Seasons: Sp = Spring, Su = Summer, Au = Autumn.","Choose what to plant on empty beds.","Carrots: 6 watered days, yield 3 (5 fertilized)","Wheat: 8 days, yield 8, no water or fertilizer","Potatoes: 10 watered days, yield 4 (6 fertilized)","Cabbages: 12 watered days, yield 1 (2 fertilized)","Cucumber: 10 days + 3 regrowth, 5 harvests, yield 4 (6 fertilized)","Strawberry: 12 days + 4 regrowth, 4 harvests, yield 4 (6 fertilized)","Tomato: 9 days + 3 regrowth, 4 harvests, yield 3 (5 fertilized)","Pumpkin: 14 watered days, 2 adjacent prepared plots, yield 1 (2 fertilized)"]
-			rows=[{"text":"Carrot seeds (%d) | Sp/Su/Au" % seeds,"id":96,"ok":true},{"text":"Wheat seeds (%d) | Sp/Su" % wheat_seeds,"id":97,"ok":true},{"text":"Potato seeds (%d) | Sp/Su/Au" % potato_seeds,"id":1600,"ok":true},{"text":"Cabbage seeds (%d) | Sp/Au" % cabbage_seeds,"id":1601,"ok":true},{"text":"Cucumber seeds (%d) | Su" % cucumber_seeds,"id":1610,"ok":true},{"text":"Strawberry seeds (%d) | Sp/Su" % strawberry_seeds,"id":1611,"ok":true},{"text":"Tomato seeds (%d) | Su" % tomato_seeds,"id":1612,"ok":true},{"text":"Pumpkin (%d) | H | Su/Au" % pumpkin_seeds,"id":1630,"ok":true},{"text":"Pumpkin (%d) | V | Su/Au" % pumpkin_seeds,"id":1631,"ok":true}]
+			rows=[{"text":"Carrot seeds (%d) | Sp/Su/Au" % stock.locations.bag.seeds,"id":96,"ok":true},{"text":"Wheat seeds (%d) | Sp/Su" % stock.locations.bag.wheat_seeds,"id":97,"ok":true},{"text":"Potato seeds (%d) | Sp/Su/Au" % stock.locations.bag.potato_seeds,"id":1600,"ok":true},{"text":"Cabbage seeds (%d) | Sp/Au" % stock.locations.bag.cabbage_seeds,"id":1601,"ok":true},{"text":"Cucumber seeds (%d) | Su" % stock.locations.bag.cucumber_seeds,"id":1610,"ok":true},{"text":"Strawberry seeds (%d) | Sp/Su" % stock.locations.bag.strawberry_seeds,"id":1611,"ok":true},{"text":"Tomato seeds (%d) | Su" % stock.locations.bag.tomato_seeds,"id":1612,"ok":true},{"text":"Pumpkin (%d) | H | Su/Au" % stock.locations.bag.pumpkin_seeds,"id":1630,"ok":true},{"text":"Pumpkin (%d) | V | Su/Au" % stock.locations.bag.pumpkin_seeds,"id":1631,"ok":true}]
 		SHIP_EGGS_MENU:
 			details=["Packed eggs value: %d gold" % egg_value(egg_shipping)]
 			for i in range(4):
@@ -2830,7 +2766,7 @@ func draw_menu() -> void:
 			if nest_eggs>=nest_storage_capacity(): details.append("Nest storage full. Collect eggs to resume laying.")
 			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":incubatable_egg_index()>=0},{"text":"Collect eggs (as many as fit)","id":40,"ok":nest_eggs>0},{"text":"Back","id":153,"ok":true}]
 		4:
-			details=["Level %d | Bag: %d portions" % [feeder_level,feed],"Fed today: %d/%d" % [total_fed(),flock_size()],"Stored: %d/%d portions" % [stored_feed,feeder_capacity()],"Daily refill only" if feeder_level==1 else "Auto feeds each morning"]
+			details=["Level %d | Bag: %d portions" % [feeder_level,stock.locations.bag.feed],"Fed today: %d/%d" % [total_fed(),flock_size()],"Stored: %d/%d portions" % [stored_feed,feeder_capacity()],"Daily refill only" if feeder_level==1 else "Auto feeds each morning"]
 			rows=[{"text":"Add %d portions" % refill_amount(),"id":50,"ok":refill_amount()>0}]
 			if feeder_level<3: rows.append({"text":"Upgrade feeder - %d gold" % FEEDER_PRICES[feeder_level-1],"id":51,"ok":can_begin_build(7)})
 			rows.append({"text":"Back","id":153,"ok":true})
@@ -2838,7 +2774,7 @@ func draw_menu() -> void:
 			details=["Water: "+("Fresh" if watered else "Empty"),"Drank today: %d/%d" % [total_drunk(),flock_size()],"Refill once every morning."]
 			rows=[{"text":"Fill water trough","id":60,"ok":not watered},{"text":"Back","id":153,"ok":true}]
 		6:
-			details=["Gold: %d" % gold,"Seeds: %d    Carrots: %d" % [seeds,carrots],"Feed: %d    Eggs: %d" % [feed,eggs],"Visit the mailbox to order supplies.","Visit the shipping crate to sell.","Sleep at the house to advance the day."]
+			details=["Gold: %d" % gold,"Seeds: %d    Carrots: %d" % [stock.locations.bag.seeds,stock.locations.bag.carrots],"Feed: %d    Eggs: %d" % [stock.locations.bag.feed,eggs],"Visit the mailbox to order supplies.","Visit the shipping crate to sell.","Sleep at the house to advance the day."]
 		ORDER_BIRDS:
 			details=["Gold: %d" % gold]
 			match order_animal_group:
@@ -3378,7 +3314,7 @@ func cow_menu_action(action: int) -> void:
 		notice="Water trough filled."
 	elif action==1332 and menu==COW_LEDGER:
 		var count := mini(cow_manure_ready,bag_room("manure"))
-		manure+=count
+		stock.locations.bag.manure+=count
 		cow_manure_ready-=count
 	elif action==1333 and menu==TOOLS_MENU and not milk_pail and gold>=150:
 		gold-=150
@@ -3386,9 +3322,9 @@ func cow_menu_action(action: int) -> void:
 		notice="Milk Pail purchased."
 	elif action==1334 and bird_kind()==COW_KIND: collect_cow_milk(bird_index())
 	elif action==1335 and menu==SHIP_ADD_MENU and not merchant_pending:
-		var count := sale_amount(milk)
-		milk-=count
-		shipping_milk+=count
+		var count := sale_amount(stock.locations.bag.milk)
+		stock.locations.bag.milk-=count
+		stock.locations.shipment.milk+=count
 	elif action==1336 and menu==SHIP_REMOVE_MENU: withdraw_shipment(8,quantity)
 	elif action==1337 and bird_kind()==COW_KIND: breed_cow(bird_index())
 	elif action==1338 and bird_kind()==COW_KIND: toggle_animal_sale(COW_KIND,bird_index())
@@ -3461,7 +3397,7 @@ func sheep_menu_action(action: int) -> void:
 		notice="Water trough filled."
 	elif action==1432 and menu==SHEEP_LEDGER:
 		var count := mini(sheep_manure_ready,bag_room("manure"))
-		manure+=count
+		stock.locations.bag.manure+=count
 		sheep_manure_ready-=count
 	elif action==1433 and menu==TOOLS_MENU and not shears and gold>=100:
 		gold-=100
@@ -3469,9 +3405,9 @@ func sheep_menu_action(action: int) -> void:
 		notice="Shears purchased."
 	elif action==1434 and bird_kind()==SHEEP_KIND: shear_sheep(bird_index())
 	elif action==1435 and menu==SHIP_ADD_MENU and not merchant_pending:
-		var count := sale_amount(wool)
-		wool-=count
-		shipping_wool+=count
+		var count := sale_amount(stock.locations.bag.wool)
+		stock.locations.bag.wool-=count
+		stock.locations.shipment.wool+=count
 	elif action==1436 and menu==SHIP_REMOVE_MENU: withdraw_shipment(9,quantity)
 	elif action==1437 and bird_kind()==SHEEP_KIND: breed_sheep(bird_index())
 	elif action==1438 and bird_kind()==SHEEP_KIND: toggle_animal_sale(SHEEP_KIND,bird_index())
