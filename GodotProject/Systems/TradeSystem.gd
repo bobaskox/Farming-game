@@ -3,6 +3,8 @@ extends RefCounted
 # Stateless service: Farm owns all persisted and runtime fields. No retained Farm reference.
 # Call the stable Farm methods when another subsystem is needed.
 const LivestockRules = preload("res://LivestockRules.gd")
+const CropCatalog = preload("res://Systems/CropCatalog.gd")
+const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 
 static func order_pig(farm: Node, male: bool=false,adult: bool=false) -> void:
 	if farm.merchant_pending: return
@@ -117,7 +119,8 @@ static func order_medicine(farm: Node, kind: int) -> void:
 
 static func settle_merchant_arrival(farm: Node) -> void:
 	if not farm.merchant_pending or farm.merchant_day!=farm.day or farm.day_elapsed<farm.MERCHANT_ARRIVAL: return
-	# Lock the transaction before mutating stock; it cannot settle twice.
+	# Snapshot the quoted value before clearing the pending flag, which selects yesterday\'s prices.
+	var quoted_shipment: int=shipment_value(farm)
 	farm.merchant_pending=false
 	farm.settle_animal_sales()
 	# Index-based list buttons must be rebuilt before another touch is accepted.
@@ -166,7 +169,9 @@ static func settle_merchant_arrival(farm: Node) -> void:
 	farm.ordered_wheat=0
 	farm.ordered_seeds=0
 	farm.ordered_feed=0
-	farm.cash_due+=farm.shipment_value()
+	farm.cash_due+=quoted_shipment
+	farm.legacy_shipment_quote=false
+	farm.legacy_carrot_orders=0
 	farm.shipping_flour=0
 	farm.shipping_milk=0
 	farm.shipping_wool=0
@@ -236,7 +241,7 @@ static func sell_bird(farm: Node, index: int) -> void:
 
 static func order_produce(farm: Node, kind: int) -> void:
 	if farm.merchant_pending: return
-	var price = farm.CARROT_BUY_PRICE if kind==0 else farm.WHEAT_BUY_PRICE
+	var price: int = produce_buy_price(farm,kind)
 	var count = mini(farm.quantity,farm.gold/price)
 	if count<=0: return
 	farm.gold-=count*price
@@ -249,6 +254,9 @@ static func pending_order_counts(farm: Node) -> Array[int]:
 	return [farm.ordered_seeds,farm.ordered_wheat_seeds,farm.ordered_feed,farm.ordered_hens,farm.ordered_chicks,farm.ordered_roosters,farm.ordered_pigs,farm.ordered_male_chicks,farm.ordered_male_piglets,farm.ordered_sows,farm.ordered_boars,farm.ordered_pig_medicine,farm.ordered_poultry_medicine,farm.ordered_carrots,farm.ordered_wheat,farm.ordered_female_calves,farm.ordered_male_calves,farm.ordered_cows,farm.ordered_bulls,farm.ordered_cow_medicine,farm.ordered_female_lambs,farm.ordered_male_lambs,farm.ordered_ewes,farm.ordered_rams,farm.ordered_sheep_medicine,farm.ordered_potato_seeds,farm.ordered_cabbage_seeds,farm.ordered_cucumber_seeds,farm.ordered_strawberry_seeds,farm.ordered_tomato_seeds,farm.ordered_pumpkin_seeds]
 
 static func order_paid_value(farm: Node,kind: int,count: int) -> int:
+	if kind==13:
+		var old_count: int=mini(count,int(farm.legacy_carrot_orders))
+		return old_count*farm.CARROT_BUY_PRICE+(count-old_count)*produce_buy_price(farm,0)
 	var legacy: int=mini(count,int(farm.legacy_orders.get(str(kind),0)))
 	return (count-legacy)*int(farm.ORDER_PRICES[kind])+legacy*int(farm.OLD_ORDER_PRICES.get(str(kind),farm.ORDER_PRICES[kind]))
 
@@ -297,14 +305,33 @@ static func cancel_order(farm: Node, kind: int,amount: int) -> void:
 		29: farm.ordered_tomato_seeds-=count
 		30: farm.ordered_pumpkin_seeds-=count
 	var refund = order_paid_value(farm,kind,count)
+	if kind==13: farm.legacy_carrot_orders=maxi(0,farm.legacy_carrot_orders-count)
 	if farm.legacy_orders.has(str(kind)):
 		farm.legacy_orders[str(kind)]=maxi(0,int(farm.legacy_orders[str(kind)])-count)
 	farm.gold+=refund
 	farm.notice="Cancelled %d | Refunded %d gold." % [count,refund]
 	farm.save_progress()
 
+# Prices are quoted on packing day and retained until the next morning's arrival.
+static func quote_season(farm: Node) -> int:
+	if farm.merchant_pending and farm.legacy_shipment_quote: return 4
+	return SeasonSystem.season(farm.day-1 if farm.merchant_pending else farm.day)
+
+static func crop_sale_price(farm: Node, product: String, quoted: bool=false) -> int:
+	return CropCatalog.product_price(product,quote_season(farm) if quoted else SeasonSystem.season(farm.day))
+
+static func produce_buy_price(farm: Node, kind: int) -> int:
+	# Keep wheat milling cheaper than buying feed (3 G vs 4 G for two portions).
+	# Carrots must not be cheaper to purchase than to ship in winter.
+	if kind!=0: return farm.WHEAT_BUY_PRICE
+	var order_day: int=farm.day-1 if farm.merchant_pending else farm.day
+	return 9 if SeasonSystem.season(order_day)==3 else farm.CARROT_BUY_PRICE
+
 static func shipment_value(farm: Node) -> int:
-	return farm.shipping_carrots*5+farm.shipping_wheat*farm.WHEAT_PRICE+farm.egg_value(farm.egg_shipping)+farm.shipping_truffles*farm.TRUFFLE_PRICE+farm.shipping_flour*farm.FLOUR_PRICE+farm.shipping_milk*20+farm.shipping_wool*30+farm.shipping_potatoes*8+farm.shipping_cabbages*30+farm.shipping_cucumbers*4+farm.shipping_strawberries*5+farm.shipping_tomatoes*5+farm.shipping_pumpkins*80
+	var total: int=farm.egg_value(farm.egg_shipping)+farm.shipping_truffles*farm.TRUFFLE_PRICE+farm.shipping_flour*farm.FLOUR_PRICE+farm.shipping_milk*20+farm.shipping_wool*30
+	for product in farm.CELLAR_KEYS:
+		total+=int(farm.get("shipping_"+product))*crop_sale_price(farm,product,true)
+	return total
 
 static func withdraw_shipment(farm: Node, kind: int,amount: int) -> void:
 	if farm.merchant_pending: return

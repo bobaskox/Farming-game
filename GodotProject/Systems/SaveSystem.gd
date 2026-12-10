@@ -19,6 +19,8 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if typeof(data[key])!=typeof(farm.initial_state[key]): return false
 	for key in farm.SAVE_INT_FIELDS:
 		if int(data[key])<0: return false
+	if int(data.legacy_carrot_orders)>int(data.ordered_carrots): return false
+	if bool(data.legacy_shipment_quote) and not bool(data.merchant_pending): return false
 	if data.legacy_orders.size()!=3: return false
 	for pair in [["3","ordered_hens"],["5","ordered_roosters"],["14","ordered_wheat"]]:
 		if not data.legacy_orders.has(pair[0]) or not data.legacy_orders[pair[0]] is int or int(data.legacy_orders[pair[0]])<0 or int(data.legacy_orders[pair[0]])>int(data[pair[1]]): return false
@@ -222,6 +224,8 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 
 static func add_progression_defaults(farm: Node, old: Dictionary) -> Dictionary:
 	var data = old.duplicate(true)
+	if not data.has("legacy_shipment_quote"): data.legacy_shipment_quote=bool(data.get("merchant_pending",false))
+	if not data.has("legacy_carrot_orders"): data.legacy_carrot_orders=int(data.get("ordered_carrots",0))
 	for key in ["cellar_potatoes","cellar_cabbages","cellar_cucumbers","cellar_strawberries","cellar_tomatoes","cellar_pumpkins"]:
 		if not data.has(key): data[key]=0
 	if not data.has("weather"): data.weather=WeatherSystem.SUNNY
@@ -321,9 +325,9 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		var schema = int(payload.get("schema",0))
 		var data: Dictionary=payload.state
 		if schema==1: data=farm.migrate_legacy_state(data)
-		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]: data=farm.add_progression_defaults(data)
+		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
 	return {}
 
 static func read_save(farm: Node, path: String) -> Dictionary:

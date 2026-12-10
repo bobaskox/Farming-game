@@ -2140,6 +2140,65 @@ jobs:
               check(storage_farm.tomatoes==3 and storage_farm.plots[0].harvest_count==1,"Harvest succeeds after freeing space")
               storage_farm.queue_free()
               await process_frame
+              var econ_farm=load("res://Farm.tscn").instantiate()
+              root.add_child(econ_farm)
+              econ_farm.start_new_session()
+              var expected_prices: Dictionary={"carrots":[5,5,5,8],"wheat":[2,2,3,3],"potatoes":[8,8,8,12],"cabbages":[30,40,30,45],"cucumbers":[6,4,6,8],"strawberries":[5,5,7,9],"tomatoes":[7,5,7,9],"pumpkins":[100,80,80,120]}
+              for season in range(4):
+                  econ_farm.day=1+season*30
+                  for product in expected_prices:
+                      check(econ_farm.crop_sale_price(product)==expected_prices[product][season],"Seasonal crop price "+product+" "+str(season))
+              econ_farm.day=90
+              econ_farm.carrots=10
+              econ_farm.pumpkins=2
+              econ_farm.milk=1
+              econ_farm.open_menu(econ_farm.SHIP_ADD_MENU)
+              econ_farm.quantity=10
+              econ_farm.menu_action(20)
+              econ_farm.menu_action(1633)
+              econ_farm.menu_action(1335)
+              check(econ_farm.shipment_value()==230,"Autumn shipment quote includes fixed milk price")
+              econ_farm.next_day()
+              check(econ_farm.day==91 and econ_farm.merchant_pending and econ_farm.shipment_value()==230 and econ_farm.crop_sale_price("carrots")==8,"Winter starts but pending shipment retains autumn quote")
+              check(econ_farm.restore_state(econ_farm.snapshot_state()) and econ_farm.shipment_value()==230,"Pending quote survives save and load")
+              econ_farm.day_elapsed=econ_farm.MERCHANT_ARRIVAL
+              econ_farm.settle_merchant_arrival()
+              econ_farm.settle_merchant_arrival()
+              check(econ_farm.cash_due==230 and econ_farm.shipment_value()==0,"Boundary shipment paid once at quoted value")
+              econ_farm.gold=100
+              econ_farm.open_menu(econ_farm.ORDER_PRODUCE_MENU)
+              econ_farm.quantity=3
+              econ_farm.order_produce(0)
+              check(econ_farm.gold==73 and econ_farm.pending_order_value()==27 and econ_farm.produce_buy_price(1)==3,"Winter carrot purchase blocks direct arbitrage; wheat remains 3")
+              econ_farm.cancel_order(13,1)
+              check(econ_farm.gold==82 and econ_farm.ordered_carrots==2 and econ_farm.pending_order_value()==18,"Winter carrot refund uses paid price")
+              var old_econ: Dictionary=econ_farm.snapshot_state()
+              old_econ.erase("legacy_carrot_orders")
+              old_econ.erase("legacy_shipment_quote")
+              var migrated_econ: Dictionary=econ_farm.add_progression_defaults(old_econ)
+              check(econ_farm.restore_state(migrated_econ) and econ_farm.pending_order_value()==14,"Legacy winter carrot order retains original paid price")
+              econ_farm.quantity=1
+              econ_farm.order_produce(0)
+              check(econ_farm.pending_order_value()==23,"Mixed old and new carrot orders valued correctly")
+              econ_farm.cancel_order(13,3)
+              check(econ_farm.pending_order_value()==0,"Mixed orders cancelled without overrefund")
+              econ_farm.cellar_built=true
+              econ_farm.cellar_pumpkins=2
+              econ_farm.open_menu(econ_farm.CELLAR_MENU)
+              econ_farm.quantity=2
+              econ_farm.cellar_move(7,false)
+              econ_farm.open_menu(econ_farm.SHIP_ADD_MENU)
+              econ_farm.quantity=2
+              econ_farm.menu_action(1633)
+              check(econ_farm.shipment_value()==240 and econ_farm.cellar_pumpkins==0,"Winter cellar sale uses winter price")
+              econ_farm.day=120
+              econ_farm.next_day()
+              check(econ_farm.day==121 and econ_farm.shipment_value()==240,"Year boundary preserves winter shipment quote")
+              econ_farm.day_elapsed=econ_farm.MERCHANT_ARRIVAL
+              econ_farm.settle_merchant_arrival()
+              check(econ_farm.cash_due==470,"Winter sale settled at original quote")
+              econ_farm.queue_free()
+              await process_frame
               check(trade_system.pending_order_counts(mixed)==mixed.pending_order_counts(),"Trade service orders")
               check(save_system.snapshot_state(mixed)==mixed.snapshot_state(),"Save service shares state")
               var litter_rules=load("res://LivestockRules.gd")
