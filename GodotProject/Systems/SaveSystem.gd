@@ -194,10 +194,10 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if not cow.male is bool or not cow.fed is bool: return false
 		for field in ["growth","pregnancy","litter","recovery","milk_ready"]:
 			if not cow[field] is int or int(cow[field])<0: return false
-		if int(cow.growth)>8 or int(cow.pregnancy)>10 or int(cow.recovery)>5 or int(cow.milk_ready)>3: return false
+		if int(cow.growth)>LivestockRules.SPECIES.cow.growth or int(cow.pregnancy)>LivestockRules.SPECIES.cow.gestation or int(cow.recovery)>LivestockRules.SPECIES.cow.recovery or int(cow.milk_ready)>3: return false
 		if int(cow.litter)!=(1 if int(cow.pregnancy)>0 else 0): return false
 		if bool(cow.male) and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
-		if int(cow.growth)<8 and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
+		if int(cow.growth)<LivestockRules.SPECIES.cow.growth and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
 		if int(cow.pregnancy)>0 and bool(cow.get("for_sale",false)): return false
 	if int(data.sheep_level)>3 or int(data.sheep_feeder_level)<1 or int(data.sheep_feeder_level)>3: return false
 	var sheep_cap = 0 if int(data.sheep_level)==0 else int(LivestockRules.SPECIES.sheep.capacity[int(data.sheep_level)-1])
@@ -211,20 +211,20 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if not sheep.male is bool or not sheep.fed is bool: return false
 		for field in ["growth","pregnancy","litter","recovery","wool_days"]:
 			if not sheep[field] is int or int(sheep[field])<0: return false
-		if int(sheep.growth)>6 or int(sheep.pregnancy)>8 or int(sheep.recovery)>3 or int(sheep.wool_days)>3: return false
+		if int(sheep.growth)>LivestockRules.SPECIES.sheep.growth or int(sheep.pregnancy)>LivestockRules.SPECIES.sheep.gestation or int(sheep.recovery)>LivestockRules.SPECIES.sheep.recovery or int(sheep.wool_days)>LivestockRules.SPECIES.sheep.wool_days: return false
 		if int(sheep.litter) not in ([1,2] if int(sheep.pregnancy)>0 else [0]): return false
 		if sheep.has("birth_count") and (not sheep.birth_count is int or int(sheep.litter)!=2 or int(sheep.birth_count) not in [1,2]): return false
 		if bool(sheep.male) and int(sheep.pregnancy)>0: return false
-		if int(sheep.growth)<6 and (int(sheep.pregnancy)>0 or int(sheep.wool_days)>0): return false
+		if int(sheep.growth)<LivestockRules.SPECIES.sheep.growth and (int(sheep.pregnancy)>0 or int(sheep.wool_days)>0): return false
 		if int(sheep.pregnancy)>0 and bool(sheep.get("for_sale",false)): return false
 	if protected_count!=1 or data.pig_data.size()+data.ordered_pigs+data.ordered_male_piglets+data.ordered_sows+data.ordered_boars+litter_count>farm.PIG_CAPACITIES[data.pig_pen_level-1]: return false
 	if int(data.fed)>int(data.hens) or int(data.drunk_hens)>int(data.hens) or int(data.fed_roosters)>int(data.rooster_count) or int(data.drunk_roosters)>int(data.rooster_count) or int(data.fed_chicks)>data.chick_ages.size() or int(data.drunk_chicks)>data.chick_ages.size(): return false
 	for age in data.chick_ages:
-		if not age is int or age<0 or age>=6: return false
+		if not age is int or age<0 or age>=LivestockRules.POULTRY.growth: return false
 	for sex in data.chick_male+data.incubating_male:
 		if not sex is bool: return false
 	for remaining in data.incubating:
-		if not remaining is int or remaining<1 or remaining>3: return false
+		if not remaining is int or remaining<1 or remaining>LivestockRules.POULTRY.incubation: return false
 	for quality in data.incubation_quality:
 		if not quality is int or quality<0 or quality>3: return false
 	var egg_total = 0

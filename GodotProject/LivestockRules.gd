@@ -1,24 +1,51 @@
 extends RefCounted
 # Shared, deterministic mammal rules. The farm owns stock, transactions and save data.
 # Cow and sheep share these rules with the pig system.
-const SPECIES := {
-	"pig":{"growth":6,"gestation":5,"recovery":3,"young_ration":1,"adult_ration":2,"pregnant_ration":4,"young_buy":30,"female_buy":120,"male_buy":120,"young_sell":18,"female_sell":75,"male_sell":75,"manure":1,"medicine_price":30,"capacity":[4,8,12,20]},
-	"cow":{"growth":8,"gestation":10,"recovery":5,"young_ration":1,"adult_ration":2,"pregnant_ration":4,"young_buy":250,"female_buy":500,"male_buy":450,"young_sell":150,"female_sell":350,"male_sell":300,"manure":2,"medicine_price":50,"capacity":[4,8,12],"build_prices":[1500,2500,4000],"build_days":[3,4,5],"birth_reserve":1,"product":"milk","product_price":20,"tool_price":150,"site":Vector2(20,12)},
-	"sheep":{"growth":6,"gestation":8,"recovery":3,"young_ration":1,"adult_ration":1,"pregnant_ration":2,"young_buy":150,"female_buy":300,"male_buy":250,"young_sell":100,"female_sell":220,"male_sell":180,"manure":1,"medicine_price":30,"capacity":[6,12,18],"build_prices":[1000,1800,3000],"build_days":[3,4,5],"birth_reserve":2,"product":"wool","product_price":30,"tool_price":100,"wool_days":3,"site":Vector2(20,23)}
-}
-const ILLNESS_CHANCE := .02
-const TREATMENT_DAYS := 2
-const TRUST_MAX := 10
+const Base = preload("res://Content/Hobbit/Animals.gd")
+const SPECIES := Base.SPECIES
+const POULTRY := Base.POULTRY
+const ILLNESS_CHANCE := Base.ILLNESS_CHANCE
+const TREATMENT_DAYS := Base.TREATMENT_DAYS
+const TRUST_MAX := Base.TRUST_MAX
 
-static func adult(species: String,record: Dictionary) -> bool:
-	return int(record.get("growth",0))>=int(SPECIES[species].growth)
+static func valid_mammal(spec: Dictionary) -> bool:
+	if not spec.has_all(["growth","gestation","recovery","young_ration","adult_ration","pregnant_ration","birth_reserve","birth_weights","manure","male_name","young_sell","female_sell","male_sell"]): return false
+	for key in ["growth","gestation","recovery","young_ration","adult_ration","pregnant_ration","birth_reserve","manure","young_sell","female_sell","male_sell"]:
+		if not spec[key] is int or spec[key]<0: return false
+	if spec.growth<1 or spec.gestation<1 or spec.birth_reserve<1 or not spec.male_name is String: return false
+	if not spec.birth_weights is Array or spec.birth_weights.is_empty() or spec.birth_weights.size()>spec.birth_reserve: return false
+	var total: float=0.0
+	for weight in spec.birth_weights:
+		if not (weight is float or weight is int) or float(weight)<0.0: return false
+		total+=float(weight)
+	return is_equal_approx(total,1.0)
 
-static func ration(species: String,record: Dictionary) -> int:
-	var spec: Dictionary=SPECIES[species]
+static func adult_for(spec: Dictionary,record: Dictionary) -> bool:
+	return int(record.get("growth",0))>=int(spec.growth)
+
+static func ration_for(spec: Dictionary,record: Dictionary) -> int:
 	var amount: int=int(spec.young_ration)
-	if adult(species,record):
+	if adult_for(spec,record):
 		amount=int(spec.pregnant_ration) if int(record.get("pregnancy",0))>0 else int(spec.adult_ration)
 	return maxi(0,amount-int(record.get("feed_credit",0)))
+
+static func growth_for(spec: Dictionary,record: Dictionary,cared: bool) -> int:
+	var growth: int=int(record.get("growth",0))
+	return mini(int(spec.growth),growth+1) if cared else growth
+
+static func birth_count_for(spec: Dictionary,roll: float) -> int:
+	var cumulative: float=0.0
+	for i in range(spec.birth_weights.size()):
+		cumulative+=float(spec.birth_weights[i])
+		if roll<cumulative: return i+1
+	return spec.birth_weights.size()
+
+
+static func adult(species: String,record: Dictionary) -> bool:
+	return adult_for(SPECIES[species],record)
+
+static func ration(species: String,record: Dictionary) -> int:
+	return ration_for(SPECIES[species],record)
 
 static func sale_price(species: String,record: Dictionary) -> int:
 	var spec: Dictionary=SPECIES[species]
@@ -38,8 +65,7 @@ static func production_allowed(species: String,record: Dictionary,watered: bool)
 	return adult(species,record) and cared_today(bool(record.get("fed",false)),watered) and not bool(record.get("sick",false))
 
 static func growth_after_day(species: String,record: Dictionary,cared: bool) -> int:
-	var growth := int(record.get("growth",0))
-	return mini(int(SPECIES[species].growth),growth+1) if cared else growth
+	return growth_for(SPECIES[species],record,cared)
 
 static func yield_for_trust(trust: int) -> int:
 	return 3 if trust>=TRUST_MAX else (2 if trust>=5 else 1)
@@ -84,7 +110,7 @@ static func breeding_blockers(species: String,records: Array,index: int,watered:
 	if index<0 or index>=records.size(): return "Select an animal."
 	var female: Dictionary=records[index]
 	var problems: PackedStringArray=[]
-	var male_name: String={"pig":"Boar","cow":"Bull","sheep":"Ram"}[species]
+	var male_name: String=SPECIES[species].male_name
 	if bool(female.get("male",false)): return male_name
 	if not adult(species,female): problems.append("Not adult")
 	if bool(female.get("sick",false)): problems.append("Female sick")
@@ -119,6 +145,4 @@ static func breeding_blockers(species: String,records: Array,index: int,watered:
 
 # Fixed distribution, independent of capacity once two places are reserved.
 static func birth_count(species: String,roll: float) -> int:
-	if species=="pig": return 1 if roll<.30 else 2
-	if species=="sheep": return 1 if roll<.70 else 2
-	return 1
+	return birth_count_for(SPECIES[species],roll)

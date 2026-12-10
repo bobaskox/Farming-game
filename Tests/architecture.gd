@@ -4,6 +4,8 @@ const Registry = preload("res://Core/ItemRegistry.gd")
 const Items = preload("res://Content/Hobbit/Items.gd")
 const Crops = preload("res://Systems/CropCatalog.gd")
 const Trade = preload("res://Systems/TradeSystem.gd")
+const Plants = preload("res://Systems/PlantLifecycle.gd")
+const Animals = preload("res://LivestockRules.gd")
 
 var failures := 0
 
@@ -16,6 +18,47 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
+	# Validate production definitions and exercise test-only species/lifecycle.
+	for key in Crops.CROPS:
+		check(Plants.valid_annual(Crops.CROPS[key]),"Valid annual: "+key)
+	var annual: Dictionary = Crops.CROPS.cucumber.duplicate(true)
+	check(Plants.advance_annual(annual,0,false)==0 and Plants.advance_annual(annual,0,true)==1,"Annual water requirement")
+	check(Plants.annual_after_harvest(annual,1)==7 and Plants.annual_after_harvest(annual,5)==-1,"Annual regrowth and final harvest")
+	var perennial := {"growth_days":2,"growth_seasons":[0,1,2],"fruit_seasons":[1,2],"fruit_days":2,"regrowth_days":1,"max_harvests":2,"water_young":true,"yield":3,"fertilized_yield":5,"fertilizer_cost":1}
+	check(Plants.valid_perennial(perennial),"Valid test-only perennial")
+	var plant := Plants.perennial_state()
+	Plants.advance_perennial(perennial,plant,0,0,false)
+	check(plant.age==0,"Dry juvenile pauses")
+	plant.wet=true
+	Plants.advance_perennial(perennial,plant,2,3,false)
+	plant.wet=true
+	Plants.advance_perennial(perennial,plant,3,3,false)
+	check(plant.age==1,"Winter preserves juvenile growth")
+	Plants.advance_perennial(perennial,plant,3,0,true)
+	plant.wet=true
+	Plants.advance_perennial(perennial,plant,0,1,false)
+	check(plant.age==2 and plant.fruit_progress==0,"Maturity independent of fruit growth")
+	Plants.advance_perennial(perennial,plant,1,1,false)
+	Plants.advance_perennial(perennial,plant,1,2,false)
+	check(Plants.perennial_yield(perennial,plant,2)==3,"Fruit crosses consecutive eligible seasons")
+	plant.fertilized=true
+	check(Plants.harvest_perennial(perennial,plant,2,4)==0 and plant.harvest_count==0,"Full bag retains fruit")
+	check(Plants.harvest_perennial(perennial,plant,2,5)==5 and Plants.harvest_perennial(perennial,plant,2,5)==0,"Harvest cannot duplicate fruit")
+	Plants.advance_perennial(perennial,plant,2,2,false)
+	check(Plants.harvest_perennial(perennial,plant,2,5)==5,"Perennial regrowth")
+	Plants.advance_perennial(perennial,plant,2,3,false)
+	Plants.advance_perennial(perennial,plant,3,0,true)
+	check(plant.age==2 and plant.harvest_count==0 and not plant.fertilized,"Annual reset retains mature plant")
+	for key in Animals.SPECIES:
+		check(Animals.valid_mammal(Animals.SPECIES[key]),"Valid mammal: "+key)
+	check(Animals.birth_count("pig",.29)==1 and Animals.birth_count("pig",.30)==2 and Animals.birth_count("sheep",.69)==1 and Animals.birth_count("sheep",.70)==2,"Accepted birth distributions")
+	var mammal: Dictionary = Animals.SPECIES.sheep.duplicate(true)
+	mammal.growth=4
+	mammal.birth_reserve=3
+	mammal.birth_weights=[.2,.3,.5]
+	check(Animals.valid_mammal(mammal),"Test-only species definition")
+	check(Animals.growth_for(mammal,{"growth":3},true)==4 and Animals.growth_for(mammal,{"growth":3},false)==3,"Generic mammal care growth")
+	check(Animals.ration_for(mammal,{"growth":4,"pregnancy":2,"feed_credit":1})==1 and Animals.birth_count_for(mammal,.9)==3,"Generic ration and litter")
 	var registry := Registry.new()
 	check(registry.register("hobbit", Items.definitions(), Crops.CROPS) == "", "Register base items")
 	check(registry.bag_keys.size() == 33 and registry.items.size() == 40, "All carried items and equipment")

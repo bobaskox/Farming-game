@@ -44,14 +44,14 @@ static func has_boar(farm: Node) -> bool:
 	return false
 
 static func sow_ready(farm: Node, index: int) -> bool:
-	return not farm.merchant_pending and LivestockRules.breeding_pair_ready("pig",farm.pig_data,index,farm.pig_watered,farm.pig_capacity()-farm.pig_reserved_places(),2)
+	return not farm.merchant_pending and LivestockRules.breeding_pair_ready("pig",farm.pig_data,index,farm.pig_watered,farm.pig_capacity()-farm.pig_reserved_places(),LivestockRules.SPECIES.pig.birth_reserve)
 
 static func breed_pig(farm: Node, index: int) -> void:
 	if not farm.sow_ready(index):
 		farm.notice="Need healthy, fed and watered adult sow and boar, recovery and two free places."
 		return
 	var pig: Dictionary=farm.pig_data[index]
-	pig.litter=2
+	pig.litter=LivestockRules.SPECIES.pig.birth_reserve
 	pig.birth_count=LivestockRules.birth_count("pig",randf())
 	pig.pregnancy=farm.PIG_PREGNANCY
 	if bool(pig.fed):
@@ -152,9 +152,9 @@ static func search_pig_truffle(farm: Node, index: int) -> bool:
 	if not farm.pen_built: return false
 	if index<0 or index>=farm.pig_data.size(): return false
 	var pig: Dictionary=farm.pig_data[index]
-	if farm.animal_is_sick(pig) or int(pig.growth)<farm.PIG_GROWTH or int(pig.trust)<4 or not bool(pig.fed) or not farm.pig_watered or int(pig.truffle_day)==farm.day: return false
+	if farm.animal_is_sick(pig) or int(pig.growth)<farm.PIG_GROWTH or int(pig.trust)<LivestockRules.SPECIES.pig.truffle_trust or not bool(pig.fed) or not farm.pig_watered or int(pig.truffle_day)==farm.day: return false
 	pig.truffle_day=farm.day
-	if randf()<.20:
+	if randf()<LivestockRules.SPECIES.pig.truffle_chance:
 		farm.truffles_ready+=1
 		return true
 	return false
@@ -167,7 +167,7 @@ static func update_pigs_at_dawn(farm: Node) -> void:
 		var pig: Dictionary=farm.pig_data[i]
 		var cared = bool(pig.fed) and farm.pig_watered
 		if LivestockRules.production_allowed("pig",pig,farm.pig_watered):
-			farm.manure_ready+=1
+			farm.manure_ready+=LivestockRules.SPECIES.pig.manure
 			if farm.pen_built: farm.search_pig_truffle(i)
 		farm.daily_bird_update(pig,cared)
 		if cared and int(pig.growth)<farm.PIG_GROWTH:
@@ -417,13 +417,13 @@ static func start_incubation(farm: Node) -> void:
 	farm.nest_records.remove_at(selected)
 	farm.fertile_eggs-=1
 	farm.nest_eggs-=1
-	farm.incubating.append(3)
+	farm.incubating.append(LivestockRules.POULTRY.incubation)
 	farm.incubating_male.append(randf()<.5)
 	farm.notice="%s is brooding for 3 fed days." % farm.hen_data[parent].name
 	farm.save_progress()
 
 static func nest_storage_capacity(farm: Node) -> int:
-	return farm.coop_capacity()*3
+	return farm.coop_capacity()*LivestockRules.POULTRY.nest_per_place
 
 static func hen_can_lay(farm: Node, index: int) -> bool:
 	if not farm.dawn_production: return false
@@ -471,8 +471,8 @@ static func cow_type(farm: Node, cow: Dictionary) -> String:
 	return ("Bull" if bool(cow.male) else "Cow") if LivestockRules.adult("cow",cow) else "Calf"
 
 static func new_cow(farm: Node, male: bool,adult: bool) -> Dictionary:
-	var record = farm.new_bird("Bull" if male and adult else ("Cow" if adult else "Calf"),8 if adult else 0)
-	record.merge({"male":male,"growth":8 if adult else 0,"fed":false,"pregnancy":0,"litter":0,"recovery":0,"milk_ready":0,"feed_credit":0},true)
+	var record = farm.new_bird("Bull" if male and adult else ("Cow" if adult else "Calf"),int(LivestockRules.SPECIES.cow.growth) if adult else 0)
+	record.merge({"male":male,"growth":int(LivestockRules.SPECIES.cow.growth) if adult else 0,"fed":false,"pregnancy":0,"litter":0,"recovery":0,"milk_ready":0,"feed_credit":0},true)
 	return record
 
 static func deliver_cows(farm: Node) -> void:
@@ -514,17 +514,17 @@ static func cow_refill(farm: Node) -> void:
 	farm.notice="Added %d feed portions." % count
 
 static func cow_breed_ready(farm: Node, index: int) -> bool:
-	return not farm.merchant_pending and LivestockRules.breeding_pair_ready("cow",farm.cow_data,index,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),1)
+	return not farm.merchant_pending and LivestockRules.breeding_pair_ready("cow",farm.cow_data,index,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),LivestockRules.SPECIES.cow.birth_reserve)
 
 static func breed_cow(farm: Node, index: int) -> void:
 	if not farm.cow_breed_ready(index):
 		farm.notice="Need healthy, fed and watered adult cow and bull, recovery and a free place."
 		return
 	var cow: Dictionary=farm.cow_data[index]
-	cow.pregnancy=10
-	cow.litter=1
+	cow.pregnancy=LivestockRules.SPECIES.cow.gestation
+	cow.litter=LivestockRules.SPECIES.cow.birth_reserve
 	cow.fed=false
-	cow.feed_credit=2
+	cow.feed_credit=LivestockRules.SPECIES.cow.adult_ration
 	farm.feed_cows_from_reserve()
 	farm.notice="%s is expecting a calf." % cow.name
 	farm.save_progress()
@@ -541,7 +541,7 @@ static func update_cows_at_dawn(farm: Node) -> void:
 		var was_sick = farm.animal_is_sick(cow)
 		cow.milk_ready=0
 		if LivestockRules.production_allowed("cow",cow,farm.cow_watered):
-			farm.cow_manure_ready+=2
+			farm.cow_manure_ready+=LivestockRules.SPECIES.cow.manure
 			if not bool(cow.male): cow.milk_ready=LivestockRules.yield_for_trust(int(cow.trust))
 		var grown = LivestockRules.adult("cow",cow)
 		farm.daily_bird_update(cow,cared)
@@ -558,7 +558,7 @@ static func update_cows_at_dawn(farm: Node) -> void:
 			if int(cow.pregnancy)==0:
 				babies.append(farm.new_cow(randf()<.5,false))
 				cow.litter=0
-				cow.recovery=5
+				cow.recovery=LivestockRules.SPECIES.cow.recovery
 				farm.cow_news="A calf was born!"
 		cow.fed=false
 		cow.feed_credit=0
@@ -600,8 +600,8 @@ static func sheep_type(farm: Node, sheep: Dictionary) -> String:
 	return ("Ram" if bool(sheep.male) else "Ewe") if LivestockRules.adult("sheep",sheep) else "Lamb"
 
 static func new_sheep(farm: Node, male: bool,adult: bool) -> Dictionary:
-	var record = farm.new_bird("Ram" if male and adult else ("Ewe" if adult else "Lamb"),6 if adult else 0)
-	record.merge({"male":male,"growth":6 if adult else 0,"fed":false,"pregnancy":0,"litter":0,"recovery":0,"wool_days":3 if adult else 0,"feed_credit":0},true)
+	var record = farm.new_bird("Ram" if male and adult else ("Ewe" if adult else "Lamb"),int(LivestockRules.SPECIES.sheep.growth) if adult else 0)
+	record.merge({"male":male,"growth":int(LivestockRules.SPECIES.sheep.growth) if adult else 0,"fed":false,"pregnancy":0,"litter":0,"recovery":0,"wool_days":int(LivestockRules.SPECIES.sheep.wool_days) if adult else 0,"feed_credit":0},true)
 	return record
 
 static func deliver_sheep(farm: Node) -> void:
@@ -643,18 +643,18 @@ static func sheep_refill(farm: Node) -> void:
 	farm.notice="Added %d feed portions." % count
 
 static func sheep_breed_ready(farm: Node, index: int) -> bool:
-	return not farm.merchant_pending and LivestockRules.breeding_pair_ready("sheep",farm.sheep_data,index,farm.sheep_watered,farm.sheep_capacity()-farm.sheep_reserved_places(),2)
+	return not farm.merchant_pending and LivestockRules.breeding_pair_ready("sheep",farm.sheep_data,index,farm.sheep_watered,farm.sheep_capacity()-farm.sheep_reserved_places(),LivestockRules.SPECIES.sheep.birth_reserve)
 
 static func breed_sheep(farm: Node, index: int) -> void:
 	if not farm.sheep_breed_ready(index):
 		farm.notice="Need healthy, fed and watered adult sheep and ram, recovery and two free places."
 		return
 	var sheep: Dictionary=farm.sheep_data[index]
-	sheep.pregnancy=8
-	sheep.litter=2
+	sheep.pregnancy=LivestockRules.SPECIES.sheep.gestation
+	sheep.litter=LivestockRules.SPECIES.sheep.birth_reserve
 	sheep.birth_count=LivestockRules.birth_count("sheep",randf())
 	sheep.fed=false
-	sheep.feed_credit=1
+	sheep.feed_credit=LivestockRules.SPECIES.sheep.adult_ration
 	farm.feed_sheep_from_reserve()
 	farm.notice="%s is expecting lambs." % sheep.name
 	farm.save_progress()
@@ -669,8 +669,8 @@ static func update_sheep_at_dawn(farm: Node) -> void:
 	for sheep in farm.sheep_data:
 		var cared = LivestockRules.cared_today(bool(sheep.fed),farm.sheep_watered)
 		if LivestockRules.production_allowed("sheep",sheep,farm.sheep_watered):
-			farm.sheep_manure_ready+=1
-			sheep.wool_days=mini(3,int(sheep.wool_days)+1)
+			farm.sheep_manure_ready+=LivestockRules.SPECIES.sheep.manure
+			sheep.wool_days=mini(LivestockRules.SPECIES.sheep.wool_days,int(sheep.wool_days)+1)
 		var grown = LivestockRules.adult("sheep",sheep)
 		farm.daily_bird_update(sheep,cared)
 		sheep.growth=LivestockRules.growth_after_day("sheep",sheep,cared)
@@ -687,7 +687,7 @@ static func update_sheep_at_dawn(farm: Node) -> void:
 				farm.sheep_news="%d lambs born!" % actual
 				sheep.litter=0
 				sheep.erase("birth_count")
-				sheep.recovery=3
+				sheep.recovery=LivestockRules.SPECIES.sheep.recovery
 		sheep.fed=false
 		sheep.feed_credit=0
 	farm.sheep_data.append_array(babies)
@@ -699,7 +699,7 @@ static func shear_sheep(farm: Node, index: int) -> void:
 		farm.notice="Buy Shears in Tools first."
 		return
 	var sheep: Dictionary=farm.sheep_data[index]
-	if farm.animal_is_sick(sheep) or not LivestockRules.adult("sheep",sheep) or int(sheep.wool_days)<3: return
+	if farm.animal_is_sick(sheep) or not LivestockRules.adult("sheep",sheep) or int(sheep.wool_days)<LivestockRules.SPECIES.sheep.wool_days: return
 	var count = LivestockRules.yield_for_trust(int(sheep.trust))
 	if farm.bag_room("wool")<count:
 		farm.notice="Backpack full. Fleece stays on the sheep."

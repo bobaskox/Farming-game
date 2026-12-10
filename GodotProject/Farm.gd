@@ -48,12 +48,12 @@ const PIG_PEN_MENU := 208
 const SELL_PIGS_MENU := 209
 const PIG_MENU_BASE := 300
 const PIG_CAPACITY := 20
-const PIG_CAPACITIES := [4,8,12,20]
+const PIG_CAPACITIES := LivestockRules.SPECIES.pig.capacity
 const PIG_PEN_PRICES := [300,700,1400]
 const PIG_FEED_PRICES := [150,350]
 const PIG_FEED_CAPACITIES := [0,48,112]
-const PIG_PREGNANCY := 5
-const PIG_RECOVERY := 3
+const PIG_PREGNANCY := LivestockRules.SPECIES.pig.gestation
+const PIG_RECOVERY := LivestockRules.SPECIES.pig.recovery
 const PIG_BREED_MENU := 210
 const PIG_FEED_MENU := 211
 const PIG_PRODUCTS_MENU := 212
@@ -67,11 +67,11 @@ var pig_audio: AudioStreamPlayer
 var pig_grunt: AudioStreamWAV
 var pig_squeal: AudioStreamWAV
 var next_pig_sound := 0.0
-const PIGLET_PRICE := 30
-const PIGLET_SELL := 18
-const PIG_SELL := 75
-const PIG_GROWTH := 6
-const PIG_RATION := 2
+const PIGLET_PRICE := LivestockRules.SPECIES.pig.young_buy
+const PIGLET_SELL := LivestockRules.SPECIES.pig.young_sell
+const PIG_SELL := LivestockRules.SPECIES.pig.female_sell
+const PIG_GROWTH := LivestockRules.SPECIES.pig.growth
+const PIG_RATION := LivestockRules.SPECIES.pig.adult_ration
 const PIG_PEN_POSITION := Vector2(-3.8,13.0)
 var pig_data: Array[Dictionary] = []
 var ordered_pigs := 0
@@ -79,7 +79,7 @@ var ordered_male_chicks := 0
 var ordered_male_piglets := 0
 var ordered_sows := 0
 var ordered_boars := 0
-const ADULT_PIG_PRICE := 120
+const ADULT_PIG_PRICE := LivestockRules.SPECIES.pig.female_buy
 var pig_feed_reserve := 0
 var pig_watered := false
 const MAP_MIN := -8.0
@@ -110,8 +110,8 @@ var chick_ages: Array[int] = [0,0]
 var chick_male: Array[bool] = []
 var hens := 4
 var rooster_count := 1
-const COOP_CAPACITIES := [8,16,24,36]
-const INCUBATION_CAPACITIES := [1,3,6,10]
+const COOP_CAPACITIES := LivestockRules.POULTRY.capacity
+const INCUBATION_CAPACITIES := LivestockRules.POULTRY.incubation_capacity
 const COOP_PRICES := [200,500,1000]
 const FEEDER_PRICES := [100,250]
 const FEEDER_CAPACITIES := [0,24,56]
@@ -145,7 +145,7 @@ const ORDER_NAMES := ["Carrot seeds","Wheat seeds","Feed","Hens","Female chicks"
 const ORDER_PRICES := [2,3,2,30,9,28,30,9,30,120,120,30,15,7,3,250,250,500,450,50,150,150,300,250,30,5,7,18,18,15,20]
 const OLD_ORDER_PRICES := {"3":24,"5":20,"14":4}
 var legacy_orders := {"3":0,"5":0,"14":0}
-const BIRD_SALE_PRICES := [24,6,23]
+const BIRD_SALE_PRICES := LivestockRules.POULTRY.sell
 var merchant_day := 0
 var merchant_pending := false
 const MERCHANT_ARRIVAL := 8.0
@@ -160,7 +160,7 @@ var mill_queue: Array[Dictionary]=[]
 var mill_kind := 0
 var sale_page := 0
 const CHICK_MENU_BASE := 100
-const CHICK_SELL_PRICE := 6
+const CHICK_SELL_PRICE := LivestockRules.POULTRY.sell[1]
 var fed_chicks := 0
 var fed_roosters := 0
 var ordered_hens := 0
@@ -259,10 +259,10 @@ var milk_pail := false
 var cow_data: Array[Dictionary]=[]
 var cow_news := ""
 const DAILY_CARE_PRICE := 100
-const PIG_MEDICINE_PRICE := 30
-const POULTRY_MEDICINE_PRICE := 15
-const ILLNESS_CHANCE := .02
-const TREATMENT_DAYS := 2
+const PIG_MEDICINE_PRICE := LivestockRules.SPECIES.pig.medicine_price
+const POULTRY_MEDICINE_PRICE := LivestockRules.POULTRY.medicine_price
+const ILLNESS_CHANCE := LivestockRules.ILLNESS_CHANCE
+const TREATMENT_DAYS := LivestockRules.TREATMENT_DAYS
 var daily_care_unlocked := false
 # Headless regression fixtures use explicit rolls; live games use random dawn rolls.
 var illness_rolls_enabled := true
@@ -497,9 +497,9 @@ func _ready() -> void:
 	font = ThemeDB.fallback_font
 	load_menu_icons()
 	for i in range(hens):
-		hen_data.append(new_bird("Hen",6))
+		hen_data.append(new_bird("Hen",LivestockRules.POULTRY.growth))
 	for i in range(rooster_count):
-		rooster_data.append(new_bird("Rooster",6))
+		rooster_data.append(new_bird("Rooster",LivestockRules.POULTRY.growth))
 	for i in range(chick_ages.size()):
 		chick_male.append(randf()<.5)
 		chick_data.append(new_bird("Chick",0))
@@ -1568,7 +1568,7 @@ func next_day() -> void:
 		if i>=fed_chicks or i>=drunk_chicks:
 			continue
 		chick_ages[i]+=1
-		if chick_ages[i]>=6:
+		if chick_ages[i]>=LivestockRules.POULTRY.growth:
 			var male: bool=chick_male[i]
 			var grown: Dictionary=chick_data[i]
 			chick_data.remove_at(i)
@@ -2653,7 +2653,7 @@ func draw_menu() -> void:
 			var records := animal_records(animal_group)
 			details=["Choose an animal to view or call.","Page %d/%d" % [sale_page+1,maxi(1,ceili(float(records.size())/4.0))]]
 			for k in range(sale_page*4,mini(records.size(),sale_page*4+4)):
-				rows.append({"text":"%s | Trust %d%s" % [records[k].name,records[k].trust,(" | For sale" if bool(records[k].get("for_sale",false)) else "")+(" | "+health_status(records[k]) if animal_is_sick(records[k]) else "")+(" | %d cared days left" % (6-chick_ages[k]) if animal_group==1 else "")],"id":190+k%4,"ok":true})
+				rows.append({"text":"%s | Trust %d%s" % [records[k].name,records[k].trust,(" | For sale" if bool(records[k].get("for_sale",false)) else "")+(" | "+health_status(records[k]) if animal_is_sick(records[k]) else "")+(" | %d cared days left" % (LivestockRules.POULTRY.growth-chick_ages[k]) if animal_group==1 else "")],"id":190+k%4,"ok":true})
 			if sale_page>0: rows.append({"text":"Previous","id":86,"ok":true})
 			if (sale_page+1)*4<records.size(): rows.append({"text":"Next","id":85,"ok":true})
 			rows.append({"text":"Back","id":159 if animal_group==3 else 164,"ok":true})

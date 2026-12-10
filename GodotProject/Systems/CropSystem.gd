@@ -3,6 +3,7 @@ extends RefCounted
 # Stateless service: Farm owns all persisted and runtime fields. No retained Farm reference.
 # Call the stable Farm methods when another subsystem is needed.
 const CropCatalog = preload("res://Systems/CropCatalog.gd")
+const PlantLifecycle = preload("res://Systems/PlantLifecycle.gd")
 const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
 
@@ -106,8 +107,7 @@ static func apply_rain(farm: Node, refresh: bool=true) -> void:
 static func advance_day(farm: Node) -> void:
 	for bed in farm.plots:
 		var crop: String = str(bed.crop)
-		if int(bed.age)>=0 and CropCatalog.has_crop(crop) and (not CropCatalog.requires_water(crop) or bool(bed.wet)):
-			bed.age=mini(CropCatalog.growth_days(crop),int(bed.age)+1)
+		bed.age=PlantLifecycle.advance_annual(CropCatalog.rules(crop),int(bed.age),bool(bed.wet))
 		bed.wet=false
 
 static func fertilize_plot(farm: Node, index: int) -> void:
@@ -265,7 +265,7 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 			if completed<limit:
 				# Keep the mature plant, restart only the fruit growth interval.
 				bed.harvest_count=completed
-				bed.age=CropCatalog.growth_days(crop)-CropCatalog.regrowth_days(crop)
+				bed.age=PlantLifecycle.annual_after_harvest(CropCatalog.rules(crop),completed)
 				bed.wet=farm.weather==WeatherSystem.RAINY and CropCatalog.requires_water(crop)
 				farm.notice="Harvested! %s | Harvest %d/%d." % [farm.harvest_feedback,completed,limit]
 			else:

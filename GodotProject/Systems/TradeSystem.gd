@@ -192,13 +192,13 @@ static func settle_merchant_arrival(farm: Node) -> void:
 	var arrivals = farm.pending_birds()
 	for i in range(farm.ordered_hens):
 		farm.hens+=1
-		farm.hen_data.append(farm.new_bird("Hen",6))
+		farm.hen_data.append(farm.new_bird("Hen",LivestockRules.POULTRY.growth))
 	for i in range(farm.ordered_chicks+farm.ordered_male_chicks):
 		farm.chick_ages.append(0)
 		farm.chick_male.append(i>=farm.ordered_chicks)
 		farm.chick_data.append(farm.new_bird("Chick",0))
 	for i in range(farm.ordered_roosters):
-		farm.rooster_data.append(farm.new_bird("Rooster",6))
+		farm.rooster_data.append(farm.new_bird("Rooster",LivestockRules.POULTRY.growth))
 	farm.rooster_count+=farm.ordered_roosters
 	farm.ordered_hens=0
 	farm.ordered_chicks=0
@@ -217,7 +217,7 @@ static func settle_merchant_arrival(farm: Node) -> void:
 
 static func order_bird(farm: Node, kind: int,male: bool=false) -> void:
 	if farm.merchant_pending: return
-	var price: int=farm.ORDER_PRICES[[3,4,5][kind]]
+	var price: int=LivestockRules.POULTRY.buy[kind]
 	if farm.gold<price or farm.reserved_places()>=farm.coop_capacity():
 		farm.notice="Not enough gold or coop space."
 		return
