@@ -1,0 +1,39 @@
+name: Kenney asset download test
+on:
+  push:
+    branches: ['graphics/kenney-test']
+    paths: ['.github/workflows/kenney-download.yml']
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch official CC0 archives and validate contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          curl --fail --location --retry 2 --max-time 90 'https://kenney.nl/media/pages/assets/nature-kit/37ac38a37b-1677698939/kenney_nature-kit.zip' -o assets/nature.zip
+          curl --fail --location --retry 2 --max-time 90 'https://kenney.nl/media/pages/assets/fantasy-town-kit/efe948d309-1754222374/kenney_fantasy-town-kit_2.0.zip' -o assets/fantasy-town.zip
+          curl --fail --location --retry 2 --max-time 90 'https://kenney.nl/media/pages/assets/food-kit/719eef5f43-1719418518/kenney_food-kit.zip' -o assets/food.zip
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile, hashlib
+          for p in sorted(Path('assets').glob('*.zip')):
+              with zipfile.ZipFile(p) as z:
+                  assert z.testzip() is None
+                  names = z.namelist()
+                  models = [n for n in names if n.lower().endswith(('.glb','.gltf'))]
+                  licenses = [n for n in names if 'license' in n.lower() and n.lower().endswith('.txt')]
+                  assert models and licenses, p
+                  print(p.name, 'bytes=',p.stat().st_size,'GLB/glTF=',len(models),'sha256=',hashlib.sha256(p.read_bytes()).hexdigest())
+                  for name in licenses:
+                      print(z.read(name).decode('utf-8',errors='replace')[:2000])
+                  print('Model examples:', models[:12])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kenney-cc0-archives
+          path: assets/*.zip
+          retention-days: 30
