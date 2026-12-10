@@ -1728,6 +1728,7 @@ jobs:
               var fruit_farm=load("res://Farm.tscn").instantiate()
               root.add_child(fruit_farm)
               fruit_farm.start_new_session()
+              fruit_farm.day=31 # All three repeat crops grow in summer.
               fruit_farm.bag_level=4
               fruit_farm.gold=200
               fruit_farm.open_menu(fruit_farm.ORDER_SEEDS_MENU)
@@ -1799,6 +1800,7 @@ jobs:
               var pumpkin_farm=load("res://Farm.tscn").instantiate()
               root.add_child(pumpkin_farm)
               pumpkin_farm.start_new_session()
+              pumpkin_farm.day=31 # Pumpkin is a summer/autumn crop.
               pumpkin_farm.gold=100
               pumpkin_farm.open_menu(pumpkin_farm.ORDER_SEEDS_MENU)
               pumpkin_farm.quantity=3
@@ -1886,6 +1888,91 @@ jobs:
               var migrated_pumpkin: Dictionary=pumpkin_farm.add_progression_defaults(old_pumpkin)
               check(pumpkin_farm.validate_state(migrated_pumpkin) and migrated_pumpkin.pumpkins==0,"Older save defaults for pumpkins")
               pumpkin_farm.queue_free()
+              await process_frame
+              var calendar=load("res://Systems/SeasonSystem.gd")
+              check(calendar.year(1)==1 and calendar.season(1)==0 and calendar.season_day(1)==1,"Calendar starts in spring")
+              check(calendar.season(30)==0 and calendar.season_day(30)==30 and calendar.season(31)==1 and calendar.season_day(31)==1,"Spring to summer after 30 days")
+              check(calendar.season(60)==1 and calendar.season(61)==2 and calendar.season(90)==2 and calendar.season(91)==3,"Summer and autumn boundaries")
+              check(calendar.year(120)==1 and calendar.season_day(120)==30 and calendar.year(121)==2 and calendar.season(121)==0 and calendar.season_day(121)==1,"Year changes after 120 days")
+              var season_rules: Dictionary={"carrot":[0,1,2],"wheat":[0,1],"potato":[0,1,2],"cabbage":[0,2],"cucumber":[1],"strawberry":[0,1],"tomato":[1],"pumpkin":[1,2]}
+              for crop in season_rules:
+                  for season in range(4):
+                      check(crop_catalog.in_season(crop,season)==(season in season_rules[crop]),"Crop season matrix "+crop+" "+str(season))
+              var season_farm=load("res://Farm.tscn").instantiate()
+              root.add_child(season_farm)
+              season_farm.start_new_session()
+              season_farm.bag_level=4
+              season_farm.day=30
+              season_farm.carrots=7
+              season_farm.cabbage_seeds=2
+              season_farm.cucumber_seeds=1
+              season_farm.pumpkin_seeds=1
+              season_farm.wheat_seeds=2
+              season_farm.manure=3
+              for i in range(6):
+                  season_farm.plots[i].age=-1
+                  season_farm.plots[i].crop=""
+                  season_farm.plots[i].prepared=true
+                  season_farm.plots[i].debris=0
+              season_farm.selected_crop="cucumber"
+              season_farm.apply_tool(0,0)
+              check(season_farm.cucumber_seeds==1 and season_farm.plots[0].age==-1,"Out-of-season sowing consumes nothing")
+              season_farm.selected_crop="carrot"
+              season_farm.apply_tool(0,0)
+              season_farm.apply_tool(0,1)
+              season_farm.selected_crop="cabbage"
+              season_farm.apply_tool(1,0)
+              season_farm.fertilize_plot(1)
+              season_farm.plots[1].age=12
+              check(season_farm.plots[1].age==12 and season_farm.cabbage_seeds==1,"Late sowing permitted and ripe cabbage fixture")
+              advance_day(season_farm)
+              check(season_farm.day==31 and season_farm.plots[0].crop=="carrot" and season_farm.plots[0].age==1,"Carrot continues across seasons")
+              check(season_farm.plots[1].crop=="" and season_farm.plots[1].age==-1 and season_farm.cabbages==0 and season_farm.manure==2,"Ripe cabbage expires without refund")
+              season_farm.plots[1].prepared=true
+              season_farm.plots[1].debris=0
+              season_farm.selected_crop="cucumber"
+              season_farm.apply_tool(1,0)
+              season_farm.selected_crop="wheat"
+              season_farm.apply_tool(2,0)
+              season_farm.selected_crop="pumpkin"
+              season_farm.pumpkin_vertical=false
+              season_farm.apply_tool(3,0)
+              # A horizontal pumpkin needs plots 3 and 6; use a vertical free pair instead.
+              if season_farm.plots[3].crop!="pumpkin":
+                  season_farm.pumpkin_vertical=true
+                  season_farm.apply_tool(3,0)
+              var season_partner: int=int(season_farm.plots[3].get("crop_partner",-1))
+              check(season_partner>=0,"Summer pumpkin planted on two cells")
+              season_farm.day=60
+              season_farm.plots[1].age=10
+              season_farm.plots[1].harvest_count=1
+              advance_day(season_farm)
+              check(season_farm.day==61 and season_farm.plots[1].crop=="" and season_farm.plots[2].crop=="","Cucumber and wheat expire in autumn")
+              check(season_farm.plots[3].crop=="pumpkin" and season_partner>=0 and season_farm.plots[season_partner].crop=="pumpkin","Pumpkin survives into autumn")
+              season_farm.day=90
+              advance_day(season_farm)
+              check(season_farm.day==91 and season_farm.plots[0].crop=="" and season_farm.plots[3].crop=="" and season_partner>=0 and season_farm.plots[season_partner].crop=="","Winter clears all remaining crops and both pumpkin cells")
+              check(season_farm.carrots==7 and season_farm.pig_data.size()==1,"Winter preserves stored crops and livestock")
+              season_farm.gold=100
+              season_farm.open_menu(season_farm.ORDER_SEEDS_MENU)
+              season_farm.menu_action(1613)
+              check(season_farm.ordered_cucumber_seeds==1 and season_farm.gold==82,"Seeds can be purchased outside season")
+              season_farm.plots[0].prepared=true
+              season_farm.plots[0].debris=0
+              season_farm.selected_crop="carrot"
+              check(not season_farm.plot_can_use(0,0),"Winter prevents standard planting")
+              season_farm.day=120
+              advance_day(season_farm)
+              check(season_farm.day==121 and calendar.year(season_farm.day)==2,"New year preserves absolute day")
+              var old_calendar: Dictionary=season_farm.snapshot_state()
+              old_calendar.day=91
+              old_calendar.plots[0].crop="carrot"
+              old_calendar.plots[0].age=3
+              old_calendar.plots[0].prepared=true
+              old_calendar.plots[0].debris=0
+              old_calendar.plots[0].vacant_days=0
+              check(season_farm.restore_state(season_farm.add_progression_defaults(old_calendar)) and season_farm.plots[0].crop=="carrot" and season_farm.plots[0].age==3,"Old out-of-season crop survives loading")
+              season_farm.queue_free()
               await process_frame
               check(trade_system.pending_order_counts(mixed)==mixed.pending_order_counts(),"Trade service orders")
               check(save_system.snapshot_state(mixed)==mixed.snapshot_state(),"Save service shares state")

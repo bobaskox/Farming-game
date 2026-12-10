@@ -12,6 +12,7 @@ const WHEAT_SEED_PRICE := 3
 # regrowth_days and max_harvests control repeated harvests; footprint is the number of grid cells.
 const CROPS := {
 	"carrot": {
+		"seasons": [0,1,2],
 		"growth_days": CARROT_GROWTH, "yield": CARROT_YIELD,
 		"fertilized_yield": FERTILIZED_CARROT_YIELD, "water": true,
 		"fertilizer_cost": 1, "harvest_kind": "hand",
@@ -20,6 +21,7 @@ const CROPS := {
 		"plant_notice": "Carrots planted. Water for 6 growing days."
 	},
 	"wheat": {
+		"seasons": [0,1],
 		"growth_days": WHEAT_GROWTH, "yield": WHEAT_YIELD,
 		"fertilized_yield": WHEAT_YIELD, "water": false,
 		"fertilizer_cost": 0, "harvest_kind": "sickle",
@@ -28,6 +30,7 @@ const CROPS := {
 		"plant_notice": "Wheat planted. Grows in 8 days without watering."
 	},
 	"potato": {
+		"seasons": [0,1,2],
 		"growth_days": 10, "yield": 4, "fertilized_yield": 6, "water": true,
 		"fertilizer_cost": 1, "harvest_kind": "hand", "seed_key": "potato_seeds",
 		"product_key": "potatoes", "seed_icon": "potato_seed", "seed_price": 5,
@@ -35,6 +38,7 @@ const CROPS := {
 		"plant_notice": "Potatoes planted. Water for 10 growing days."
 	},
 	"cabbage": {
+		"seasons": [0,2],
 		"growth_days": 12, "yield": 1, "fertilized_yield": 2, "water": true,
 		"fertilizer_cost": 1, "harvest_kind": "hand", "seed_key": "cabbage_seeds",
 		"product_key": "cabbages", "seed_icon": "cabbage_seed", "seed_price": 7,
@@ -42,6 +46,7 @@ const CROPS := {
 		"plant_notice": "Cabbages planted. Water for 12 growing days."
 	},
 	"cucumber": {
+		"seasons": [1],
 		"growth_days": 10, "yield": 4, "fertilized_yield": 6, "water": true,
 		"fertilizer_cost": 1, "harvest_kind": "hand", "seed_key": "cucumber_seeds",
 		"product_key": "cucumbers", "seed_icon": "cucumber_seed", "seed_price": 18,
@@ -49,6 +54,7 @@ const CROPS := {
 		"plant_notice": "Cucumber planted. First harvest after 10 watered days."
 	},
 	"strawberry": {
+		"seasons": [0,1],
 		"growth_days": 12, "yield": 4, "fertilized_yield": 6, "water": true,
 		"fertilizer_cost": 1, "harvest_kind": "hand", "seed_key": "strawberry_seeds",
 		"product_key": "strawberries", "seed_icon": "strawberry_seed", "seed_price": 18,
@@ -56,6 +62,7 @@ const CROPS := {
 		"plant_notice": "Strawberry planted. First harvest after 12 watered days."
 	},
 	"tomato": {
+		"seasons": [1],
 		"growth_days": 9, "yield": 3, "fertilized_yield": 5, "water": true,
 		"fertilizer_cost": 1, "harvest_kind": "hand", "seed_key": "tomato_seeds",
 		"product_key": "tomatoes", "seed_icon": "tomato_seed", "seed_price": 15,
@@ -63,6 +70,7 @@ const CROPS := {
 		"plant_notice": "Tomato planted. First harvest after 9 watered days."
 	},
 	"pumpkin": {
+		"seasons": [1,2],
 		"growth_days": 14, "yield": 1, "fertilized_yield": 2, "water": true,
 		"fertilizer_cost": 2, "harvest_kind": "hand", "seed_key": "pumpkin_seeds",
 		"product_key": "pumpkins", "seed_icon": "pumpkin_seed", "seed_price": 20,
@@ -99,3 +107,6 @@ static func regrowth_days(crop: String) -> int:
 
 static func footprint(crop: String) -> int:
 	return int(rules(crop).get("footprint",1))
+
+static func in_season(crop: String, season: int) -> bool:
+	return season in rules(crop).get("seasons",[])

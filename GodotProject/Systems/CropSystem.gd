@@ -3,6 +3,7 @@ extends RefCounted
 # Stateless service: Farm owns all persisted and runtime fields. No retained Farm reference.
 # Call the stable Farm methods when another subsystem is needed.
 const CropCatalog = preload("res://Systems/CropCatalog.gd")
+const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 
 static func crop_days(farm: Node, crop: String) -> int:
 	return CropCatalog.growth_days(crop)
@@ -22,7 +23,7 @@ static func pumpkin_partner(farm: Node, index: int) -> int:
 	return -1
 
 static func can_plant_on(farm: Node, index: int, crop: String) -> bool:
-	if index<0 or index>=farm.plots.size() or not CropCatalog.has_crop(crop): return false
+	if index<0 or index>=farm.plots.size() or not CropCatalog.in_season(crop,SeasonSystem.season(farm.day)): return false
 	var bed: Dictionary = farm.plots[index]
 	if int(bed.age)>=0 or int(bed.get("crop_partner",-1))!=-1: return false
 	if farm.progression or CropCatalog.footprint(crop)>1:
@@ -74,6 +75,19 @@ static func can_harvest(farm: Node, bed: Dictionary, kind: String) -> bool:
 	var rules: Dictionary = CropCatalog.rules(crop)
 	if rules.is_empty() or str(rules.harvest_kind)!=kind or int(bed.age)<CropCatalog.growth_days(crop): return false
 	return farm.bag_room(str(rules.product_key))>=CropCatalog.harvest_amount(crop,bool(bed.get("fertilized",false)))
+
+# Only expire crops on a season boundary, never on loading an older save.
+# Count whole plants rather than occupied cells; clear_crop releases both pumpkin tiles.
+static func expire_for_season(farm: Node, previous_day: int) -> int:
+	if SeasonSystem.season(previous_day)==SeasonSystem.season(farm.day) and SeasonSystem.year(previous_day)==SeasonSystem.year(farm.day): return 0
+	var expired: int = 0
+	var season: int = SeasonSystem.season(farm.day)
+	for i in range(farm.plots.size()):
+		var bed: Dictionary = farm.plots[i]
+		if int(bed.age)>=0 and not CropCatalog.in_season(str(bed.crop),season):
+			clear_crop(farm,i)
+			expired+=1
+	return expired
 
 static func advance_day(farm: Node) -> void:
 	for bed in farm.plots:

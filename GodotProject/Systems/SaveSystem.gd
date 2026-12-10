@@ -314,9 +314,9 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		var schema = int(payload.get("schema",0))
 		var data: Dictionary=payload.state
 		if schema==1: data=farm.migrate_legacy_state(data)
-		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]: data=farm.add_progression_defaults(data)
+		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
 	return {}
 
 static func read_save(farm: Node, path: String) -> Dictionary:

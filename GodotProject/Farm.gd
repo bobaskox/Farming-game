@@ -1,6 +1,7 @@
 extends Node2D
 const LivestockRules = preload("res://LivestockRules.gd")
 const CropCatalog = preload("res://Systems/CropCatalog.gd")
+const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 # Native Godot 4 farm prototype. World coordinates are isometric grid cells.
 var player := Vector2(4.5, 6.8)
 var target := player
@@ -245,7 +246,7 @@ const SETTINGS_MENU := 226
 const NEW_GAME_MENU := 227
 const HELP_MENU := 228
 const SAVE_PATH := "user://greenhill.save"
-const SAVE_SCHEMA := 17
+const SAVE_SCHEMA := 18
 const SAVE_FIELDS := ["legacy_orders","resource_chest","sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","sheep_watered","shears","sheep_data","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","cow_watered","milk_pail","cow_data","construction_jobs","merchant_pending","mill_queue","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","daily_care_unlocked","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","incubating_hen_ids","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop","potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes","pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins","pumpkin_vertical"]
 const SAVE_INT_FIELDS := ["sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes","pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins"]
 const SAVE_ARRAY_FIELDS := ["sheep_data","cow_data","construction_jobs","mill_queue","incubating_hen_ids","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
@@ -1083,7 +1084,7 @@ func use_nearby() -> void:
 		start_work(chosen.y,mode)
 	else:
 		use_finger=NO_USE_FINGER
-		notice="Backpack is full. Store or sell items first." if bag_used()>=bag_capacity() and mode in [2,HARVEST_MODE] else "No suitable plot or object nearby."
+		notice="This crop cannot be planted in "+SeasonSystem.season_name(day)+"." if mode==0 and not CropCatalog.in_season(selected_crop,SeasonSystem.season(day)) else ("Backpack is full. Store or sell items first." if bag_used()>=bag_capacity() and mode in [2,HARVEST_MODE] else "No suitable plot or object nearby.")
 
 func open_menu(index: int) -> void:
 	if index==ORDER_BIRDS: order_animal_group=-1
@@ -1591,6 +1592,7 @@ func next_day() -> void:
 	var completed_build := advance_construction()
 	fertile_laid_today=false
 	CropSystem.advance_day(self)
+	var expired_crops: int = CropSystem.expire_for_season(self,day-1)
 	regrow_weeds()
 	if is_instance_valid(scene_3d): scene_3d.refresh_all_beds()
 	for i in range(hens):
@@ -1649,6 +1651,8 @@ func next_day() -> void:
 	if not pig_birth_notice.is_empty(): notice=pig_birth_notice
 	if not cow_news.is_empty(): notice=cow_news
 	if not sheep_news.is_empty(): notice=sheep_news
+	if SeasonSystem.season_day(day)==1:
+		notice=SeasonSystem.season_name(day)+" has begun."+((" %d crops withered." % expired_crops) if expired_crops>0 else "")
 	# New arrivals are counted before the daily automatic feeder queue starts.
 	feeding_requested=stored_feed>0 and flock_size()>0
 	if rooster_count>0:
@@ -2564,7 +2568,7 @@ func draw_menu() -> void:
 			rows.append({"text":"Back home","id":778,"ok":true})
 		DAILY_CARE_MENU:
 			if daily_care_unlocked:
-				details=["Day %d | Read-only overview" % day,"Sick animals: %d" % (sick_count()+sick_count(true)+cow_sick_count()+sheep_sick_count())]
+				details=[SeasonSystem.label(day)+" | Read-only overview","Sick animals: %d" % (sick_count()+sick_count(true)+cow_sick_count()+sheep_sick_count())]
 				for kind in range(6):
 					var records := animal_records(kind)
 					for i in range(records.size()):
@@ -2760,15 +2764,15 @@ func draw_menu() -> void:
 			if mill_ready>0: rows.append({"text":"Collect feed (%d waiting)" % mill_ready,"id":797,"ok":bag_room("feed")>0})
 			if mill_flour_ready>0: rows.append({"text":"Collect flour (%d waiting)" % mill_flour_ready,"id":816,"ok":bag_room("flour")>0})
 		SOW_MENU:
-			details=["Choose what to plant on empty beds.","Carrots: 6 watered days, yield 3 (5 fertilized)","Wheat: 8 days, yield 8, no water or fertilizer","Potatoes: 10 watered days, yield 4 (6 fertilized)","Cabbages: 12 watered days, yield 1 (2 fertilized)","Cucumber: 10 days + 3 regrowth, 5 harvests, yield 4 (6 fertilized)","Strawberry: 12 days + 4 regrowth, 4 harvests, yield 4 (6 fertilized)","Tomato: 9 days + 3 regrowth, 4 harvests, yield 3 (5 fertilized)","Pumpkin: 14 watered days, 2 adjacent prepared plots, yield 1 (2 fertilized)"]
-			rows=[{"text":"Carrot seeds (%d)" % seeds,"id":96,"ok":true},{"text":"Wheat seeds (%d)" % wheat_seeds,"id":97,"ok":true},{"text":"Potato seeds (%d)" % potato_seeds,"id":1600,"ok":true},{"text":"Cabbage seeds (%d)" % cabbage_seeds,"id":1601,"ok":true},{"text":"Cucumber seeds (%d)" % cucumber_seeds,"id":1610,"ok":true},{"text":"Strawberry seeds (%d)" % strawberry_seeds,"id":1611,"ok":true},{"text":"Tomato seeds (%d)" % tomato_seeds,"id":1612,"ok":true},{"text":"Pumpkin seeds (%d) | Horizontal" % pumpkin_seeds,"id":1630,"ok":true},{"text":"Pumpkin seeds (%d) | Vertical" % pumpkin_seeds,"id":1631,"ok":true}]
+			details=[SeasonSystem.label(day),"Seasons: Sp = Spring, Su = Summer, Au = Autumn.","Choose what to plant on empty beds.","Carrots: 6 watered days, yield 3 (5 fertilized)","Wheat: 8 days, yield 8, no water or fertilizer","Potatoes: 10 watered days, yield 4 (6 fertilized)","Cabbages: 12 watered days, yield 1 (2 fertilized)","Cucumber: 10 days + 3 regrowth, 5 harvests, yield 4 (6 fertilized)","Strawberry: 12 days + 4 regrowth, 4 harvests, yield 4 (6 fertilized)","Tomato: 9 days + 3 regrowth, 4 harvests, yield 3 (5 fertilized)","Pumpkin: 14 watered days, 2 adjacent prepared plots, yield 1 (2 fertilized)"]
+			rows=[{"text":"Carrot seeds (%d) | Sp/Su/Au" % seeds,"id":96,"ok":true},{"text":"Wheat seeds (%d) | Sp/Su" % wheat_seeds,"id":97,"ok":true},{"text":"Potato seeds (%d) | Sp/Su/Au" % potato_seeds,"id":1600,"ok":true},{"text":"Cabbage seeds (%d) | Sp/Au" % cabbage_seeds,"id":1601,"ok":true},{"text":"Cucumber seeds (%d) | Su" % cucumber_seeds,"id":1610,"ok":true},{"text":"Strawberry seeds (%d) | Sp/Su" % strawberry_seeds,"id":1611,"ok":true},{"text":"Tomato seeds (%d) | Su" % tomato_seeds,"id":1612,"ok":true},{"text":"Pumpkin (%d) | H | Su/Au" % pumpkin_seeds,"id":1630,"ok":true},{"text":"Pumpkin (%d) | V | Su/Au" % pumpkin_seeds,"id":1631,"ok":true}]
 		SHIP_EGGS_MENU:
 			details=["Packed eggs value: %d gold" % egg_value(egg_shipping)]
 			for i in range(4):
 				rows.append({"text":"%s: %d | %d gold each" % [EGG_NAMES[i],egg_stock[i],EGG_PRICES[i]],"id":90+i,"ok":egg_stock[i]>0})
 			rows.append({"text":"Back to shipping","id":94,"ok":true})
 		2:
-			details=["Day %d | Home %d: %s" % [day,house_level,HOUSE_NAMES[house_level-1]],"Sleep to grow crops and advance construction. Crews: %d/2" % construction_jobs.size(),"Crops and eggs update at dawn; trade settles when the merchant arrives."]
+			details=[SeasonSystem.label(day),"Home %d: %s" % [house_level,HOUSE_NAMES[house_level-1]],"Sleep to grow crops and advance construction. Crews: %d/2" % construction_jobs.size(),"Crops and eggs update at dawn; trade settles when the merchant arrives."]
 			rows=[{"text":"Sleep until tomorrow","id":30,"ok":not merchant_pending},{"text":"Build & expand","id":769,"ok":true}]
 			if not daily_care_unlocked: rows.append({"text":"Unlock Daily Care | %d G" % DAILY_CARE_PRICE,"id":808,"ok":gold>=DAILY_CARE_PRICE})
 			rows.append({"text":"Tools & upgrades","id":772,"ok":true})
@@ -3131,7 +3135,7 @@ func _draw() -> void:
 		draw_string(font,banner_rect.position+Vector2(34,22)*ui,banner,HORIZONTAL_ALIGNMENT_LEFT,banner_w-40*ui,int(12*ui),Color("#fff2cf"))
 	var hud_x := 10*ui
 	var hud_keys := ["sun","coin","carrot_seed"]
-	var hud_values := ["Day %d" % day,str(gold),str(crop_seed_count(selected_crop))]
+	var hud_values := [SeasonSystem.short_label(day),str(gold),str(crop_seed_count(selected_crop))]
 	hud_keys[2]=str(CropCatalog.rules(selected_crop).get("seed_icon","carrot_seed"))
 	for i in range(3):
 		icon_at(hud_keys[i],Vector2(hud_x+8*ui,31*ui),16*ui)
