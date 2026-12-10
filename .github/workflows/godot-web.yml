@@ -2032,6 +2032,46 @@ jobs:
               check(not weather_farm.plots[1].wet,"Wheat stays unaffected by weather")
               weather_farm.queue_free()
               await process_frame
+              var visual_farm=load("res://Farm.tscn").instantiate()
+              root.add_child(visual_farm)
+              visual_farm.start_new_session()
+              var visual_world=visual_farm.scene_3d
+              var grass_mat: StandardMaterial3D=visual_world.material("#91b963")
+              var tree_mat: StandardMaterial3D=visual_world.material("tree_mid")
+              var spring_grass: Color=grass_mat.albedo_color
+              var spring_tree: Color=tree_mat.albedo_color
+              check(visual_world.visual_season==0 and visual_world.snow_caps.size()>0 and not visual_world.snow_caps[0].visible,"Spring visuals and hidden snow caps")
+              visual_farm.day=31
+              visual_world.update_scene(0.0)
+              check(visual_world.visual_season==1 and grass_mat.albedo_color!=spring_grass and tree_mat.albedo_color!=spring_tree,"Summer changes existing materials")
+              visual_farm.day=61
+              visual_world.update_scene(0.0)
+              check(tree_mat.albedo_color.r>tree_mat.albedo_color.g and not visual_world.snow_caps[0].visible,"Autumn golden foliage")
+              visual_farm.day=91
+              visual_farm.weather=3
+              visual_world.update_scene(0.0)
+              check(grass_mat.albedo_color.r>.85 and grass_mat.albedo_color.b>.85 and visual_world.snow_caps[0].visible,"Winter snow on ground and roof")
+              visual_farm.graphics_quality=1
+              check(visual_farm.precipitation_count()==65,"Standard snow budget")
+              visual_farm.graphics_quality=0
+              check(visual_farm.precipitation_count()==26,"Low graphics snow budget")
+              visual_farm.day=121
+              visual_farm.weather=0
+              visual_world.update_scene(0.0)
+              check(grass_mat.albedo_color==spring_grass and tree_mat.albedo_color==spring_tree and not visual_world.snow_caps[0].visible,"Spring removes snow and restores foliage")
+              var clear_energy: float=visual_world.daylight.light_energy
+              visual_farm.weather=2
+              visual_world.update_scene(0.0)
+              check(visual_world.daylight.light_energy<clear_energy and visual_farm.precipitation_count()==38,"Rain reduces light and low graphics particle count")
+              visual_farm.graphics_quality=1
+              check(visual_farm.precipitation_count()==90,"Standard rain budget")
+              visual_farm.weather=1
+              check(visual_farm.precipitation_count()==0,"No particles on cloudy days")
+              visual_farm.day=91
+              visual_farm.weather=3
+              check(visual_farm.restore_state(visual_farm.snapshot_state()) and visual_farm.scene_3d.visual_season==3 and visual_farm.scene_3d.snow_caps[0].visible,"Restoring winter rebuilds matching graphics")
+              visual_farm.queue_free()
+              await process_frame
               check(trade_system.pending_order_counts(mixed)==mixed.pending_order_counts(),"Trade service orders")
               check(save_system.snapshot_state(mixed)==mixed.snapshot_state(),"Save service shares state")
               var litter_rules=load("res://LivestockRules.gd")

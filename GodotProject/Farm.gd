@@ -3096,6 +3096,29 @@ func draw_plot_target(index: int) -> void:
 	draw_polyline(corners,Color("#263f31"),4*ui,true)
 	draw_polyline(corners,Color("#fff0a0"),2*ui,true)
 
+# A bounded screen-space overlay avoids particle nodes, physics, and allocations
+# proportional to the size of the farm. The HUD is drawn on top.
+func precipitation_count() -> int:
+	if weather==WeatherSystem.RAINY: return 90 if graphics_quality>0 else 38
+	if weather==WeatherSystem.SNOWY: return 65 if graphics_quality>0 else 26
+	return 0
+
+func draw_precipitation() -> void:
+	var count: int=precipitation_count()
+	if count==0 or screen.x<=0 or screen.y<=0: return
+	var raining: bool=weather==WeatherSystem.RAINY
+	var t: float=clock
+	for i in range(count):
+		var seed: float=float(i)
+		var x: float=fposmod(seed*137.31+(t*34.0 if raining else sin(t*.9+seed)*18.0),screen.x+24.0)-12.0
+		var speed: float=(340.0+fposmod(seed*19.7,140.0)) if raining else (26.0+fposmod(seed*11.3,36.0))
+		var y: float=fposmod(seed*89.73+t*speed,screen.y+40.0)-20.0
+		var at:=Vector2(x,y)
+		if raining:
+			draw_line(at,at+Vector2(-3.5,13.0)*ui,Color(.70,.83,.97,.48),maxf(1.0,ui),true)
+		else:
+			draw_circle(at,(1.2+fposmod(seed*.37,1.4))*ui,Color(.98,.99,1.0,.88),true,-1.0,true)
+
 func _draw() -> void:
 	if font==null:
 		return
@@ -3122,6 +3145,7 @@ func _draw() -> void:
 		draw_string_outline(font,at,harvest_feedback,HORIZONTAL_ALIGNMENT_LEFT,-1,feedback_size,maxi(3,int(4*ui)),Color("#fff4d8"))
 		draw_string(font,at,harvest_feedback,HORIZONTAL_ALIGNMENT_LEFT,-1,feedback_size,Color("#15120e"))
 	draw_set_transform(Vector2.ZERO)
+	if menu<0: draw_precipitation()
 	rounded_panel(Rect2(Vector2(3,2)*ui,Vector2(screen.x-6*ui,53*ui)),Color("#805133"),Color("#c9995d"),int(10*ui),1)
 	label_at("GREENHILL FARM",Vector2(11,18)*ui,14,COZY_LIGHT)
 	var weather_width: float = maxf(0.0,screen.x-270*ui)

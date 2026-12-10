@@ -1,4 +1,6 @@
 extends Node3D
+const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
+const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
 # Low-poly storybook assets built from reusable Godot meshes and materials.
 var materials: Dictionary = {}
 var grass_texture: ImageTexture
@@ -20,6 +22,56 @@ const COZY_PALETTE := {
 }
 const WOOD_COLORS := ["#805637","#916943","#b38758","#795136","#b48a58","#815b3b","#997348","#785135","#c79a65","#af8050","#a48153","#bd9b68","#a88857","#c1a06d","#94683e","#b18c60","#b47749","#925734","#ae8556","#795435","#b88754","#a27447","#8c603c","#b88d5a","#8a603e","#b48a58"]
 const ROOF_COLORS := ["#a45d40","#854830","#9c6443","#b47a4c","#97613d"]
+
+# Seasonal materials are shared and recolored in place, not rebuilt each frame.
+const SEASON_PALETTES := {
+	"#789f59": ["#95bb69","#7ba64c","#b2a065","#dce7e9"],
+	"#91b963": ["#b4d77b","#9cc960","#bba66b","#f1f5f4"],
+	"#719648": ["#8eb45b","#729a43","#a99358","#d7e5e9"],
+	"#a3c16b": ["#b5d77b","#9dc95b","#cfb26b","#f5f8f6"],
+	"#86ae69": ["#a0c17b","#86ae69","#b0a378","#d0dfe4"],
+	"#8eb473": ["#a8c987","#8eb473","#b9aa81","#dce6e9"],
+	"#80aa56": ["#a0c96d","#80aa56","#ba9e56","#d9e5e4"],
+	"#759e4f": ["#9cbe65","#759e4f","#af9253","#d6e3e3"],
+	"tree_dark": ["#8bb65a","#568c41","#a06532","#a5b8b8"],
+	"tree_mid": ["#a8cc70","#77ad44","#cf8439","#c5d5d7"],
+	"tree_light": ["#c2df8d","#a8cd5d","#e9b64d","#eff5f5"],
+	"tree_tip": ["#b2d27b","#77ad44","#d79a40","#d7e4e6"],
+	"tree_bright": ["#cde9a2","#a8cd5d","#e9c363","#f3f7f7"],
+	"#81b64f": ["#a6d274","#81b64f","#bb9b51","#e1ebeb"],
+	"#a6cf63": ["#c0de85","#a6cf63","#d3b369","#f0f5f4"],
+	"#6c9f43": ["#96bf63","#6c9f43","#a9904d","#d3e2e4"]
+}
+var visual_season := -1
+var snow_caps: Array[Node3D] = []
+var seasonal_flowers: Array[Node3D] = []
+
+func seasonal_color(key: String, season: int) -> Color:
+	if SEASON_PALETTES.has(key):
+		return Color(SEASON_PALETTES[key][clampi(season,0,3)])
+	return Color(str(COZY_PALETTE.get(key,key)))
+
+func update_season_visuals() -> void:
+	var season: int = SeasonSystem.season(farm.day)
+	if season==visual_season: return
+	visual_season=season
+	for key in SEASON_PALETTES:
+		if materials.has(key):
+			materials[key].albedo_color=seasonal_color(key,season)
+	for i in range(snow_caps.size()-1,-1,-1):
+		if not is_instance_valid(snow_caps[i]): snow_caps.remove_at(i)
+		else: snow_caps[i].visible=season==3
+	for i in range(seasonal_flowers.size()-1,-1,-1):
+		if not is_instance_valid(seasonal_flowers[i]): seasonal_flowers.remove_at(i)
+		else: seasonal_flowers[i].visible=season<2
+
+func add_snow_cap(roof: MeshInstance3D, height: float=.64) -> void:
+	# Local dimensions follow the roof slope and scale, without collision.
+	var cap := box(roof,Vector3(0,height,0),Vector3(.96,.24,.96),"#f3f7f7")
+	cap.name="SeasonalSnowCap"
+	cap.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cap.visible=SeasonSystem.season(farm.day)==3
+	snow_caps.append(cap)
 
 var farmer: Node3D
 var torso: Node3D
@@ -201,7 +253,7 @@ func material(hex: String) -> StandardMaterial3D:
 	if materials.has(hex):
 		return materials[hex]
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color=Color(str(COZY_PALETTE.get(hex,hex)))
+	mat.albedo_color=seasonal_color(hex,SeasonSystem.season(farm.day))
 	mat.roughness=.92
 	mat.specular_mode=BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	mat.metallic_specular=.20
@@ -764,20 +816,24 @@ func build_tree(at: Vector3) -> void:
 	rod(root,Vector3(0,.65,0),Vector3(.45,1.42,.12),.10,"#916943")
 	rod(root,Vector3(0,.75,0),Vector3(-.43,1.42,-.15),.085,"#916943")
 	var crown := group(root,Vector3(0,1.35,0))
-	ball(crown,Vector3(-.37,.10,0),Vector3(1.35,1.30,1.35),"#598a43")
-	ball(crown,Vector3(.38,.14,.12),Vector3(1.35,1.34,1.27),"#72a14c")
-	ball(crown,Vector3(0,.57,-.15),Vector3(1.40,1.35,1.35),"#9bbf65")
-	ball(crown,Vector3(.08,.14,.42),Vector3(1.21,.97,1.05),"#77ad44")
-	ball(crown,Vector3(-.12,.37,-.48),Vector3(1.10,1.18,1.15),"#77ad44")
+	var fruit_group := group(crown)
+	fruit_group.visible=SeasonSystem.season(farm.day)<2
+	seasonal_flowers.append(fruit_group)
+	ball(crown,Vector3(-.37,.10,0),Vector3(1.35,1.30,1.35),"tree_dark")
+	ball(crown,Vector3(.38,.14,.12),Vector3(1.35,1.34,1.27),"tree_mid")
+	ball(crown,Vector3(0,.57,-.15),Vector3(1.40,1.35,1.35),"tree_light")
+	ball(crown,Vector3(.08,.14,.42),Vector3(1.21,.97,1.05),"tree_tip")
+	ball(crown,Vector3(-.12,.37,-.48),Vector3(1.10,1.18,1.15),"tree_tip")
 	for i in range(5):
 		var a := float(i)*2.4
-		var tuft := ball(crown,Vector3(cos(a)*.54,.48+sin(a*2.0)*.15,sin(a)*.54),Vector3(.47,.32,.49),"#a8cd5d" if i%2==0 else "#77ad44")
+		var tuft := ball(crown,Vector3(cos(a)*.54,.48+sin(a*2.0)*.15,sin(a)*.54),Vector3(.47,.32,.49),"tree_bright" if i%2==0 else "tree_tip")
 		tuft.rotation.y=a
 		if at.x>=16.0 and at.x<24.0 and at.z<5.0:
-			ball(crown,Vector3(cos(a)*.73,.19+sin(a)*.17,sin(a)*.67),Vector3(.17,.16,.17),"#d96543")
+			ball(fruit_group,Vector3(cos(a)*.73,.19+sin(a)*.17,sin(a)*.67),Vector3(.17,.16,.17),"#d96543")
 	for k in range(3):
 		var a := float(k)*TAU/3.0
 		rod(root,Vector3(0,.14,0),Vector3(cos(a)*.31,.04,sin(a)*.31),.075,"#916943")
+	batch_static(fruit_group,fruit_group.get_children())
 	batch_static(crown,crown.get_children())
 	tree_crowns.append(crown)
 
@@ -1002,6 +1058,7 @@ func cozy_roof_tiles(roof: MeshInstance3D) -> void:
 	for side in [-1,1]:
 		box(roof,Vector3(float(side)*.47,.56,0),Vector3(.06,.32,1.02),"#8c4c35")
 	batch_static(roof,roof.get_children())
+	add_snow_cap(roof,.88)
 
 func build_coop() -> void:
 	chicken_nav_dirty=true
@@ -1171,8 +1228,10 @@ func build_economy_stations() -> void:
 	box(mail,Vector3(0,.82,0),Vector3(.55,.35,.37),"#547b58")
 	var roof_a := box(mail,Vector3(-.14,1.03,0),Vector3(.36,.09,.46),"#b47749")
 	roof_a.rotation_degrees.z=28
+	add_snow_cap(roof_a)
 	var roof_b := box(mail,Vector3(.14,1.03,0),Vector3(.36,.09,.46),"#925734")
 	roof_b.rotation_degrees.z=-28
+	add_snow_cap(roof_b)
 	box(mail,Vector3(0,.88,.197),Vector3(.32,.045,.02),"#303e31")
 	# Flag is raised only while supplies are waiting.
 	delivery_flag=group(mail,Vector3(.30,.83,0))
@@ -1207,6 +1266,7 @@ func build_economy_stations() -> void:
 		box(shipping,Vector3(k*.62,.58,.34),Vector3(.10,1.12,.10),"#795435")
 		var roof := box(shipping,Vector3(0,1.23,k*.26),Vector3(1.54,.12,.62),"#b47a4c" if side<0 else "#97613d")
 		roof.rotation_degrees.x=k*18
+		add_snow_cap(roof)
 	box(shipping,Vector3(0,1.34,0),Vector3(1.60,.09,.10),"#795033")
 	# Merchant's sign on the front and a low loading shelf.
 	box(shipping,Vector3(0,.98,.44),Vector3(.50,.21,.08),"#8c603c")
@@ -1529,6 +1589,7 @@ func build_temporary_shelter(pen: Node3D,at: Vector3) -> void:
 	for k in range(5):
 		var plank := box(shelter,Vector3(-.69+float(k)*.345,.90,0),Vector3(.32,.08,1.32),"#a88857" if k%2==0 else "#c1a06d")
 		plank.rotation_degrees.x=-14
+		add_snow_cap(plank)
 	for k in range(8):
 		var straw := box(shelter,Vector3(-.51+float(k)*.14,.045,.02),Vector3(.14,.035,.80),"#d9b675")
 		straw.rotation.y=sin(float(k))*.24
@@ -1547,6 +1608,7 @@ func build_pig_shelter(pen: Node3D,at: Vector3,width: float,depth: float) -> voi
 		box(shelter,Vector3(float(side)*(width*.5-.06),.89,depth*.44),Vector3(.15,1.78,.15),"#785135")
 	var roof := box(shelter,Vector3(0,1.88,0),Vector3(width+.3,.17,depth+.29),"#9c6443")
 	roof.rotation_degrees.x=-9
+	add_snow_cap(roof)
 	var count := ceili(width/.27)
 	for i in range(count):
 		var straw := box(shelter,Vector3(-width*.45+float(i)*width*.9/float(count),.13,.06),Vector3(.18,.04,depth*.75),"#dabb76")
@@ -2624,6 +2686,7 @@ func update_construction_crews() -> void:
 func update_scene(delta: float) -> void:
 	if not is_instance_valid(farmer):
 		return
+	update_season_visuals()
 	cosmetic_frame=(cosmetic_frame+1)%4
 	var uv: Vector2=farm.player
 	farmer.position=Vector3(uv.x,0,uv.y)
@@ -2714,11 +2777,21 @@ func update_scene(delta: float) -> void:
 	# Gentle morning light, then normal daylight and cosmetic dusk.
 	var morning := smoothstep(0.0,25.0,float(farm.day_elapsed))
 	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
-	daylight.light_energy=lerpf(lerpf(.72,1.12,morning),.16,dusk)
-	daylight.light_color=Color("#fff1d2").lerp(Color("#9eb6e9"),dusk)
-	farm_environment.ambient_light_energy=lerpf(lerpf(.50,.78,morning),.44,dusk)
-	farm_environment.ambient_light_color=Color("#fff1df").lerp(Color("#abc2ee"),dusk)
-	farm_environment.background_color=Color("#b4dce7").lerp(Color("#354d75"),dusk)
+	var seasonal_light: Array[Color]=[Color("#fff1d2"),Color("#ffe6b4"),Color("#ffddb7"),Color("#e2efff")]
+	var seasonal_sky: Array[Color]=[Color("#b4dce7"),Color("#a8d9f2"),Color("#c4d6db"),Color("#dce8f1")]
+	var weather: int=int(farm.weather)
+	var overcast: bool=weather!=WeatherSystem.SUNNY
+	var light_factor: float=1.0 if not overcast else (.66 if weather==WeatherSystem.RAINY else .80)
+	var light_color: Color=seasonal_light[visual_season]
+	var sky_color: Color=seasonal_sky[visual_season]
+	if overcast:
+		light_color=light_color.lerp(Color("#c5d4e5"),.50)
+		sky_color=sky_color.lerp(Color("#899eaf" if weather==WeatherSystem.RAINY else "#b8c5d1"),.65)
+	daylight.light_energy=lerpf(lerpf(.72,1.12,morning)*light_factor,.16,dusk)
+	daylight.light_color=light_color.lerp(Color("#9eb6e9"),dusk)
+	farm_environment.ambient_light_energy=lerpf(lerpf(.50,.78,morning)*(.90 if overcast else 1.0),.44,dusk)
+	farm_environment.ambient_light_color=Color("#fff1df").lerp(Color("#c3d5eb"),.35 if overcast else 0.0).lerp(Color("#abc2ee"),dusk)
+	farm_environment.background_color=sky_color.lerp(Color("#354d75"),dusk)
 	if is_instance_valid(window_material):
 		window_material.emission_energy_multiplier=lerpf(.12,.85,dusk)
 	for i in range(pond_ripples.size()):
@@ -2807,7 +2880,8 @@ func build_cowshed() -> void:
 	box(barn,Vector3(0,.8,-1.17),Vector3(width-.45,1.55,.14),"#8c6544")
 	for x in [-1.6,1.6]:
 		box(barn,Vector3(x,.75,-1.06),Vector3(.8,1.15,.12),"#533f2e")
-	box(barn,Vector3(0,1.93,-2.15),Vector3(width+.1,.30,2.38),"#78935b")
+	var roof := box(barn,Vector3(0,1.93,-2.15),Vector3(width+.1,.30,2.38),"#78935b")
+	add_snow_cap(roof)
 	for k in range(8):
 		var x := -width*.5+float(k)*width/7.0
 		if absf(x)<.8: continue
@@ -2921,7 +2995,8 @@ func build_sheep_barn() -> void:
 	box(barn,Vector3(0,.8,-1.17),Vector3(width-.45,1.55,.14),"#8c6544")
 	for x in [-1.6,1.6]:
 		box(barn,Vector3(x,.75,-1.06),Vector3(.8,1.15,.12),"#533f2e")
-	box(barn,Vector3(0,1.93,-2.15),Vector3(width+.1,.30,2.38),"#8b744f")
+	var roof := box(barn,Vector3(0,1.93,-2.15),Vector3(width+.1,.30,2.38),"#8b744f")
+	add_snow_cap(roof)
 	for k in range(8):
 		var x := -width*.5+float(k)*width/7.0
 		if absf(x)<.8: continue
