@@ -1610,7 +1610,7 @@ func next_day() -> void:
 	var expired_crops: int = CropSystem.expire_for_season(self,day-1)
 	regrow_weeds()
 	weather=WeatherSystem.roll_for_day(day)
-	CropSystem.apply_rain(self)
+	CropSystem.apply_rain(self,false)
 	if is_instance_valid(scene_3d): scene_3d.refresh_all_beds()
 	for i in range(hens):
 		daily_bird_update(hen_data[i],i<fed and i<drunk_hens)

@@ -92,7 +92,7 @@ static func expire_for_season(farm: Node, previous_day: int) -> int:
 
 # Rain is a single daily benefit. It never advances growth itself.
 # Wheat is deliberately excluded from wet-state changes.
-static func apply_rain(farm: Node) -> void:
+static func apply_rain(farm: Node, refresh: bool=true) -> void:
 	if farm.weather!=WeatherSystem.RAINY: return
 	for i in range(farm.plots.size()):
 		var bed: Dictionary = farm.plots[i]
@@ -101,7 +101,7 @@ static func apply_rain(farm: Node) -> void:
 			bed.wet=true
 		elif int(bed.age)<0 and bool(bed.get("prepared",false)) and int(bed.get("debris",0))==0:
 			bed.wet=true
-	if is_instance_valid(farm.scene_3d): farm.scene_3d.refresh_all_beds()
+	if refresh and is_instance_valid(farm.scene_3d): farm.scene_3d.refresh_all_beds()
 
 static func advance_day(farm: Node) -> void:
 	for bed in farm.plots:

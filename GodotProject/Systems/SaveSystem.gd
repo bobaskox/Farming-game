@@ -91,6 +91,11 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	for i in range(data.plots.size()):
 		var bed: Variant=data.plots[i]
 		if not bed is Dictionary or not bed.has_all(["uv","age","wet","crop"]): return false
+		if not bed.uv is Vector2 or not bed.age is int or not bed.wet is bool or not bed.crop is String: return false
+		for key in ["prepared","fertilized"]:
+			if bed.has(key) and not bed[key] is bool: return false
+		for key in ["debris","hardness","vacant_days"]:
+			if bed.has(key) and not bed[key] is int: return false
 		if bed.uv!=farm.initial_state.plots[i].uv or int(bed.age)<-1 or (str(bed.crop)!="" and not CropCatalog.has_crop(str(bed.crop))): return false
 		if int(bed.age)>farm.crop_days(str(bed.crop)) or (int(bed.age)==-1)!=(str(bed.crop)==""): return false
 		var partner: Variant = bed.get("crop_partner",-1)

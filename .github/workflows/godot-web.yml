@@ -2217,6 +2217,161 @@ jobs:
               mixed.cancel_order(3,1)
               mixed.cancel_order(5,1)
               check(mixed.gold==original_gold+52 and mixed.pending_order_value()==0,"Exact original refund")
+              # A real 360-dawn mixed farm integration test, with deterministic illnesses
+              # disabled only in this fixture. Independent illness tests remain above.
+              var long_farm=load("res://Farm.tscn").instantiate()
+              root.add_child(long_farm)
+              long_farm.start_new_session()
+              long_farm.save_enabled=false
+              long_farm.illness_rolls_enabled=false
+              long_farm.bag_level=4
+              long_farm.gold=5000
+              long_farm.cellar_built=true
+              long_farm.pen_built=true
+              long_farm.cow_level=1
+              long_farm.sheep_level=1
+              long_farm.milk_pail=true
+              long_farm.shears=true
+              long_farm.cow_data.append(long_farm.new_cow(false,true))
+              long_farm.sheep_data.append(long_farm.new_sheep(false,true))
+              long_farm.pig_data[0].growth=6
+              for record in [long_farm.cow_data[0],long_farm.sheep_data[0],long_farm.pig_data[0]]:
+                  record.trust=10
+              long_farm.rebuild_world()
+              var audit_calendar=load("res://Systems/SeasonSystem.gd")
+              var audit_keys: Array=["carrots","wheat","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins"]
+              var audit_crops: Array=["carrot","wheat","potato","cabbage","cucumber","strawberry","tomato","pumpkin"]
+              var seed_actions: Array=[10,13,1602,1603,1613,1614,1615,1632]
+              var ship_actions: Array=[20,23,1604,1605,1616,1617,1618,1633]
+              var planted_total: Dictionary={}
+              var harvested_total: Dictionary={}
+              var sold_total: Dictionary={}
+              var winter_milk: int=0
+              var winter_wool: int=0
+              var seasonal_days: Array=[0,0,0,0]
+              var audit_path_long: String="user://three_year_audit.save"
+              for crop in audit_crops: planted_total[crop]=0
+              for product in audit_keys:
+                  harvested_total[product]=0
+                  sold_total[product]=0
+              for simulated_day in range(360):
+                  var season: int=audit_calendar.season(long_farm.day)
+                  seasonal_days[season]+=1
+                  # Real trader orders, deliveries, cash collection and purchased feed.
+                  long_farm.collect_delivery()
+                  long_farm.open_menu(1)
+                  long_farm.menu_action(22)
+                  long_farm.open_menu(long_farm.ORDER_SEEDS_MENU)
+                  long_farm.quantity=6
+                  for i in range(8):
+                      var crop: String=audit_crops[i]
+                      if crop_catalog.in_season(crop,season) and long_farm.crop_seed_count(crop)<2:
+                          long_farm.menu_action(seed_actions[i])
+                  long_farm.open_menu(long_farm.ORDER_SUPPLIES_MENU)
+                  long_farm.quantity=20
+                  if long_farm.feed<10: long_farm.menu_action(11)
+                  long_farm.cow_refill()
+                  long_farm.sheep_refill()
+                  long_farm.refill_pigs()
+                  long_farm.cow_watered=true
+                  long_farm.sheep_watered=true
+                  long_farm.pig_watered=true
+                  var previous_milk: int=long_farm.milk
+                  var previous_wool: int=long_farm.wool
+                  long_farm.collect_cow_milk(0)
+                  long_farm.shear_sheep(0)
+                  if season==3:
+                      winter_milk+=long_farm.milk-previous_milk
+                      winter_wool+=long_farm.wool-previous_wool
+                  if long_farm.manure<10:
+                      long_farm.open_menu(long_farm.COW_LEDGER)
+                      long_farm.menu_action(1332)
+                      long_farm.open_menu(long_farm.SHEEP_LEDGER)
+                      long_farm.menu_action(1432)
+                  var schedule: Array=[["carrot","wheat","potato","cabbage","strawberry","carrot"],["pumpkin","","cucumber","tomato","strawberry","wheat"],["pumpkin","","potato","cabbage","carrot","potato"],["","","","","",""]][season]
+                  for i in range(6):
+                      var bed: Dictionary=long_farm.plots[i]
+                      var crop: String=str(bed.crop)
+                      if not crop.is_empty():
+                          if int(bed.get("crop_partner",-1))>=0 and int(bed.crop_partner)<i: continue
+                          var product: String=str(crop_catalog.rules(crop).product_key)
+                          var tool: int=2 if crop=="wheat" else long_farm.HARVEST_MODE
+                          if long_farm.plot_can_use(i,tool):
+                              var previous: int=int(long_farm.get(product))
+                              long_farm.apply_tool(i,tool)
+                              harvested_total[product]+=int(long_farm.get(product))-previous
+                      if int(bed.age)<0 and not str(schedule[i]).is_empty():
+                          long_farm.selected_crop=str(schedule[i])
+                          long_farm.pumpkin_vertical=true
+                          # Use actual hoe/debris actions on the six accessible plots.
+                          if int(bed.debris)==1: long_farm.apply_tool(i,long_farm.HOE_MODE)
+                          if long_farm.plot_can_use(i,long_farm.HOE_MODE): long_farm.apply_tool(i,long_farm.HOE_MODE)
+                          if long_farm.selected_crop=="pumpkin":
+                              var neighbor: int=crop_system.pumpkin_partner(long_farm,i)
+                              if neighbor>=0 and long_farm.plot_can_use(neighbor,long_farm.HOE_MODE): long_farm.apply_tool(neighbor,long_farm.HOE_MODE)
+                              if neighbor>=0 and long_farm.plot_can_use(neighbor,long_farm.HOE_MODE): long_farm.apply_tool(neighbor,long_farm.HOE_MODE)
+                          if long_farm.plot_can_use(i,0):
+                              long_farm.apply_tool(i,0)
+                              planted_total[long_farm.selected_crop]+=1
+                      if long_farm.plot_can_use(i,3): long_farm.fertilize_plot(i)
+                      if long_farm.plot_can_use(i,1): long_farm.apply_tool(i,1)
+                  long_farm.open_menu(long_farm.CELLAR_MENU)
+                  for i in range(8):
+                      var product: String=audit_keys[i]
+                      if season==3:
+                          long_farm.quantity=20
+                          long_farm.cellar_move(i,false)
+                      elif int(long_farm.get("cellar_"+product))<20:
+                          long_farm.quantity=20-int(long_farm.get("cellar_"+product))
+                          long_farm.cellar_move(i,true)
+                  long_farm.open_menu(long_farm.SHIP_ADD_MENU)
+                  long_farm.quantity_all=true
+                  for i in range(8):
+                      var product: String=audit_keys[i]
+                      long_farm.menu_action(ship_actions[i])
+                      sold_total[product]+=int(long_farm.get("shipping_"+product))
+                  long_farm.menu_action(1335)
+                  long_farm.menu_action(1435)
+                  var quoted: int=long_farm.shipment_value()
+                  var cash_before: int=long_farm.cash_due
+                  var before_day: int=long_farm.day
+                  long_farm.next_day()
+                  check(long_farm.day==before_day+1,"Three-year simulation advances one day")
+                  check(long_farm.shipment_value()==quoted,"Three-year simulation retains shipment quote")
+                  if long_farm.merchant_pending:
+                      long_farm.day_elapsed=long_farm.MERCHANT_ARRIVAL
+                      long_farm.settle_merchant_arrival()
+                      long_farm.settle_merchant_arrival()
+                      long_farm.day_elapsed=0.0
+                  check(long_farm.cash_due==cash_before+quoted,"Three-year simulation settles exactly once")
+                  check(long_farm.cellar_total()<=long_farm.CELLAR_CAP and long_farm.bag_used()<=long_farm.bag_capacity(),"Three-year storage bounds")
+                  check(long_farm.validate_state(long_farm.snapshot_state()),"Three-year daily save validates")
+                  for product in audit_keys:
+                      check(int(harvested_total[product])==int(sold_total[product])+int(long_farm.get(product))+int(long_farm.get("cellar_"+product)),"Three-year crop conservation "+product)
+                  if simulated_day%120==119:
+                      check(long_farm.write_save(audit_path_long),"Annual save writes to disk")
+                      var annual: Dictionary=long_farm.read_save(audit_path_long)
+                      check(not annual.is_empty() and long_farm.restore_state(annual),"Annual disk save round trip")
+                      print("YEAR_AUDIT year=",audit_calendar.year(long_farm.day)-1," gold=",long_farm.gold," harvests=",harvested_total)
+                  await process_frame
+              check(long_farm.day==361 and seasonal_days==[90,90,90,90],"Three complete years and equal season lengths")
+              for product in audit_keys: check(int(harvested_total[product])>0,"Three-year simulation harvested "+product)
+              check(winter_milk>0 and winter_wool>0 and long_farm.pig_data.size()==1,"Winter livestock production and survival")
+              print("THREE_YEAR_AUDIT days=360 harvested=",harvested_total," sold=",sold_total," winter milk=",winter_milk," winter wool=",winter_wool)
+              for suffix in ["",".bak",".tmp"]:
+                  if FileAccess.file_exists(audit_path_long+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(audit_path_long+suffix))
+              long_farm.queue_free()
+              await process_frame
+              await process_frame
+              var invalid_crop_types: Dictionary=mixed.snapshot_state()
+              invalid_crop_types.plots[0].age="0"
+              check(not mixed.validate_state(invalid_crop_types),"Reject noninteger crop age")
+              invalid_crop_types=mixed.snapshot_state()
+              invalid_crop_types.plots[0].wet=1
+              check(not mixed.validate_state(invalid_crop_types),"Reject nonboolean watered flag")
+              invalid_crop_types=mixed.snapshot_state()
+              invalid_crop_types.plots[0].fertilized="false"
+              check(not mixed.validate_state(invalid_crop_types),"Reject nonboolean fertilizer flag")
               var audit_rng := RandomNumberGenerator.new()
               audit_rng.seed=20261210
               for i in range(600):
@@ -2338,7 +2493,7 @@ jobs:
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
-          timeout 60s godot --headless --verbose --path GodotProject --script /tmp/poultry-test.gd 2>&1 | tee /tmp/poultry.log
+          timeout 180s godot --headless --verbose --path GodotProject --script /tmp/poultry-test.gd 2>&1 | tee /tmp/poultry.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/poultry.log; then exit 1; fi
           grep -q 'POULTRY_STAGE_1_TEST: PASS' /tmp/poultry.log
       - name: Export Web

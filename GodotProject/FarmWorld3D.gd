@@ -42,6 +42,8 @@ const SEASON_PALETTES := {
 	"#a6cf63": ["#c0de85","#a6cf63","#d3b369","#f0f5f4"],
 	"#6c9f43": ["#96bf63","#6c9f43","#a9904d","#d3e2e4"]
 }
+const SEASON_LIGHT := [Color("#fff1d2"),Color("#ffe6b4"),Color("#ffddb7"),Color("#e2efff")]
+const SEASON_SKY := [Color("#b4dce7"),Color("#a8d9f2"),Color("#c4d6db"),Color("#dce8f1")]
 var visual_season := -1
 var snow_caps: Array[Node3D] = []
 var seasonal_flowers: Array[Node3D] = []
@@ -524,6 +526,10 @@ func build_dirt_path(parent: Node3D,points: PackedVector2Array,width: float,heig
 	if flecks>0: path_mesh(parent,scatter,"PathFlecks")
 
 func build_ground() -> void:
+	var flowers := group(self)
+	flowers.name="SeasonalMeadowFlowers"
+	flowers.visible=SeasonSystem.season(farm.day)<2
+	seasonal_flowers.append(flowers)
 	var extent: float=farm.MAP_SIZE
 	var center: float=(float(farm.MAP_MIN)+float(farm.MAP_MAX))*.5
 	box(self,Vector3(center,-.32,center),Vector3(extent+18,.55,extent+18),"#789f59")
@@ -549,7 +555,7 @@ func build_ground() -> void:
 			continue
 		ball(self,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
 		if i%3==0:
-			ball(self,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
+			ball(flowers,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
 	for at in [Vector3(-5.6,0,-4.8),Vector3(-2.8,0,-5.7),Vector3(7.5,0,-4.5),Vector3(23.7,0,3.8),Vector3(26.0,0,10.7),Vector3(25.0,0,23.5),Vector3(17.5,0,26.8),Vector3(5.0,0,27.0),Vector3(-6.5,0,26.0)]:
 		build_tree(at)
 	# Low orchard away from the hens.
@@ -562,7 +568,7 @@ func build_ground() -> void:
 			continue
 		ball(self,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
 		if i%3==0:
-			ball(self,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
+			ball(flowers,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
 	# Small flowers and grass along the existing paths, clear of the crops.
 	for i in range(12):
 		var x := 3.1+float(i)*.63
@@ -573,8 +579,8 @@ func build_ground() -> void:
 		var at := Vector3(x,.022,z)
 		ball(self,at+Vector3(0,.028,0),Vector3(.13,.065,.09),"#a69b83")
 		if i%3==0:
-			rod(self,at,at+Vector3(.12,.16,0),.014,"#4f813d")
-			ball(self,at+Vector3(.12,.17,0),Vector3(.105,.075,.105),"#f3d37e" if i%2==0 else "#e5a1b0")
+			rod(flowers,at,at+Vector3(.12,.16,0),.014,"#4f813d")
+			ball(flowers,at+Vector3(.12,.17,0),Vector3(.105,.075,.105),"#f3d37e" if i%2==0 else "#e5a1b0")
 	for i in range(90):
 		var x := rng.randf_range(.15,10.8)
 		var z := rng.randf_range(.15,10.8)
@@ -584,13 +590,14 @@ func build_ground() -> void:
 			continue
 		var at := Vector3(x,.065,z)
 		if i%4==0:
-			rod(self,at,at+Vector3(.03,.16,0),.018,"#4f813d")
-			ball(self,at+Vector3(.03,.19,0),Vector3(.15,.09,.15),"#f3d37e" if i%2==0 else "#e5a1b0")
+			rod(flowers,at,at+Vector3(.03,.16,0),.018,"#4f813d")
+			ball(flowers,at+Vector3(.03,.19,0),Vector3(.15,.09,.15),"#f3d37e" if i%2==0 else "#e5a1b0")
 		else:
 			ball(self,at,Vector3(.18,.09,.11),"#759e4f")
 	# Curated low flower clumps away from roads, buildings and crop beds.
 	for at in [Vector3(.45,.02,3.8),Vector3(.40,.02,4.2),Vector3(1.15,.02,5.45),Vector3(3.24,.02,5.85),Vector3(1.12,.02,9.20),Vector3(2.10,.02,10.6),Vector3(4.0,.02,1.6),Vector3(5.15,.02,2.25),Vector3(14.05,.02,2.2),Vector3(15.85,.02,5.1),Vector3(-.8,.02,5.6),Vector3(-1.55,.02,7.0)]:
 		flower_patch(self,at,3,int(absf(at.x*101.0+at.z*97.0)))
+	batch_static(flowers,flowers.get_children())
 	# Distant, low hills are behind the farm, never above the chickens.
 	for i in range(15):
 		var x := -10.0+i*2.7
@@ -612,6 +619,8 @@ func meadow_flower(parent: Node3D,at: Vector3,tone: String,height: float=.20) ->
 func flower_patch(parent: Node3D,at: Vector3,count: int,seed_value: int) -> void:
 	var patch := group(parent,at)
 	patch.name="Wildflowers"
+	patch.visible=SeasonSystem.season(farm.day)<2
+	seasonal_flowers.append(patch)
 	var random := RandomNumberGenerator.new()
 	random.seed=seed_value
 	for k in range(count):
@@ -2777,13 +2786,11 @@ func update_scene(delta: float) -> void:
 	# Gentle morning light, then normal daylight and cosmetic dusk.
 	var morning := smoothstep(0.0,25.0,float(farm.day_elapsed))
 	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
-	var seasonal_light: Array[Color]=[Color("#fff1d2"),Color("#ffe6b4"),Color("#ffddb7"),Color("#e2efff")]
-	var seasonal_sky: Array[Color]=[Color("#b4dce7"),Color("#a8d9f2"),Color("#c4d6db"),Color("#dce8f1")]
 	var weather: int=int(farm.weather)
 	var overcast: bool=weather!=WeatherSystem.SUNNY
 	var light_factor: float=1.0 if not overcast else (.66 if weather==WeatherSystem.RAINY else .80)
-	var light_color: Color=seasonal_light[visual_season]
-	var sky_color: Color=seasonal_sky[visual_season]
+	var light_color: Color=SEASON_LIGHT[visual_season]
+	var sky_color: Color=SEASON_SKY[visual_season]
 	if overcast:
 		light_color=light_color.lerp(Color("#c5d4e5"),.50)
 		sky_color=sky_color.lerp(Color("#899eaf" if weather==WeatherSystem.RAINY else "#b8c5d1"),.65)
