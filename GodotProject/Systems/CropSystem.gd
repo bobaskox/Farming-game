@@ -47,7 +47,7 @@ static func start_work(farm: Node, index: int,tool: int) -> void:
 	farm.work_tool=tool
 	farm.work_crop=crop
 	farm.work_elapsed=0.0
-	farm.work_duration=([.95,1.35,1.15][tool] if tool<3 else (1.15 if tool==farm.HARVEST_MODE else 1.2))/float(farm.tool_tier(tool))
+	farm.work_duration=([.95,1.35,.65][tool] if tool<3 else (.65 if tool==farm.HARVEST_MODE else 1.2))/float(farm.tool_tier(tool))
 	farm.work_applied=false
 	farm.work_position=farm.p(Vector2(bed.uv)+Vector2(.5,.5))
 	var direction = Vector2(bed.uv)+Vector2(.5,.5)-farm.player

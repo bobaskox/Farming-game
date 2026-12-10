@@ -97,3 +97,6 @@ Daily Check sorts food, water, affection and treated illness; Call next still se
 
 ## Alpha 0.21.3 — Economy and litter balance
 Hen buy/sell 30/24, rooster 28/23, chick 9/6, wheat purchase 3. Feed remains 2; 1 wheat produces 2 feed. Schema 14 records pending quantities purchased at legacy prices; cancellations refund the original payment, oldest first; existing sale quotes and pregnancies remain unchanged. New pig and sheep pregnancies reserve two slots, with actual count drawn at conception (pig 30/70%, sheep 70/30%), unused slot released at birth. No increase to old pregnancies. Fixed distribution boundaries tested.
+
+## Alpha 0.21.4 — Playtest visuals
+Chicks keep their initial size until maturity. Wheat/carrot harvesting base duration 0.65s. Remove tree in front of house. Pig pen upgrades extend 3.2 world units per level and widen 0.9 total, with larger shelters and aligned sleep positions, fence/ledger/access route synchronized. Builders enter from road, greet near the player on their first working day, travel to construction, then leave each evening. Routes are cosmetic waypoints, not physical navigation; construction progress unchanged. Tests cover new dimensions, gates, ledger and builder phases.

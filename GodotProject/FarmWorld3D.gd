@@ -377,7 +377,7 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	if int(farm.sheep_level)>0: build_sheep_barn()
 	if farm.coop_built: ball(self,Vector3(7.5,.015,10.45),Vector3(.94,.025,.69),"#c8af83")
 	# No tall vegetation in or in front of the chicken yard.
-	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2),Vector2(.35,5.1)]:
+	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2)]:
 		if int(farm.house_level)>1 and uv.x<1.8 and uv.y<2.0: continue
 		build_tree(Vector3(uv.x,0,uv.y))
 	for i in range(int(farm.hens)):
@@ -498,7 +498,7 @@ func build_ground() -> void:
 		ball(self,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
 		if i%3==0:
 			ball(self,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
-	for at in [Vector3(-5.6,0,-4.8),Vector3(-2.8,0,-5.7),Vector3(7.5,0,-4.5),Vector3(23.7,0,3.8),Vector3(26.0,0,10.7),Vector3(25.0,0,23.5),Vector3(17.5,0,26.8),Vector3(5.0,0,27.0),Vector3(-4.9,0,23.0)]:
+	for at in [Vector3(-5.6,0,-4.8),Vector3(-2.8,0,-5.7),Vector3(7.5,0,-4.5),Vector3(23.7,0,3.8),Vector3(26.0,0,10.7),Vector3(25.0,0,23.5),Vector3(17.5,0,26.8),Vector3(5.0,0,27.0),Vector3(-6.5,0,26.0)]:
 		build_tree(at)
 	# Low orchard away from the hens.
 	for i in range(7):
@@ -1403,9 +1403,9 @@ func build_pig_pen() -> void:
 	pig_wall_blocks.clear()
 	var start_obstacles := obstacles.size()
 	var level: int=farm.pig_pen_level
-	pig_pen_depth=PIG_PEN_HALF_DEPTH+1.2*float(level-1) if farm.pen_built else 2.0
-	pig_pen_width=PIG_PEN_HALF_WIDTH if farm.pen_built else 1.75
-	pig_pen_center=PIG_PEN_ORIGIN+Vector3(0,0,1.2*float(level-1))
+	pig_pen_depth=PIG_PEN_HALF_DEPTH+1.6*float(level-1) if farm.pen_built else 2.0
+	pig_pen_width=(PIG_PEN_HALF_WIDTH+.45 if level>1 else PIG_PEN_HALF_WIDTH) if farm.pen_built else 1.75
+	pig_pen_center=PIG_PEN_ORIGIN+Vector3(0,0,1.6*float(level-1))
 	pig_feed_at=PIG_FEED_AT if farm.pen_built else PIG_PEN_ORIGIN+Vector3(-1.12,0,.15)
 	pig_water_at=PIG_WATER_AT if farm.pen_built else PIG_PEN_ORIGIN+Vector3(1.12,0,.15)
 	var pen := group(self,pig_pen_center)
@@ -1445,11 +1445,11 @@ func build_pig_pen() -> void:
 	obstacle_box(Vector2(pig_pen_center.x,pig_pen_center.z-depth),Vector2(width,.065))
 	# Additional open shelters extend down the western edge as the yard expands.
 	if farm.pen_built:
-		build_pig_shelter(pen,Vector3(0,0,-depth+.95),3.0 if level==1 else 4.8,1.55)
+		build_pig_shelter(pen,Vector3(0,0,-depth+1.10),4.8,2.0)
 	else:
 		build_temporary_shelter(pen,Vector3(0,0,-depth+.65))
 	for i in range(level-1):
-		build_pig_shelter(pen,Vector3(-2.05,0,14.1+float(i)*2.1-pig_pen_center.z),1.85,1.90)
+		build_pig_shelter(pen,Vector3(-1.55,0,14.9+float(i)*3.2-pig_pen_center.z),3.6,3.0)
 	# Rebuild the access route with the pen so it never ends behind a moved fence.
 	var access := group(pen,-pig_pen_center)
 	access.name="PigAccessPath"
@@ -1488,7 +1488,7 @@ func build_pig_pen() -> void:
 		box(hopper,Vector3(0,tall+.04,0),Vector3(.98,.12,.72),"#775539")
 		box(hopper,Vector3(0,tall*.52,.32),Vector3(.37,tall*.75,.04),"#5d482e")
 		pig_hopper_fill=box(hopper,Vector3(0,tall*.15,.35),Vector3(.29,tall*.60,.035),"#e0be76")
-	pig_mud_at=PIG_MUD_AT+Vector3(0,0,1.1*float(level-1))
+	pig_mud_at=PIG_MUD_AT+Vector3(0,0,1.5*float(level-1))
 	if farm.pen_built:
 		ball(pen,pig_mud_at-pig_pen_center+Vector3(0,.034,0),Vector3(1.85+.22*level,.045,1.42+.2*level),"#74513c")
 		ball(pen,pig_mud_at-pig_pen_center+Vector3(.12,.060,.08),Vector3(1.10,.021,.85),"#906b4d")
@@ -1636,6 +1636,15 @@ func pig_walk(model: Dictionary,target: Vector3,speed: float,delta: float) -> bo
 		model.feet[j].rotation.x=sin(float(farm.clock)*12.0+float(j%2)*PI+float(j/2)*PI)*.43
 	return root.position.distance_to(target)<.05
 
+func pig_sleep_position(index: int) -> Vector3:
+	if not farm.pen_built: return pig_pen_center+Vector3(0,0,-pig_pen_depth+.90)
+	# Positions use the same dimensions as the shelters, with room for adult bodies.
+	if index<4:
+		return pig_pen_center+Vector3(-1.65+float(index)*1.10,0,-pig_pen_depth+1.23)
+	var shelter_index := mini(int(farm.pig_pen_level)-2,int((index-4)/6))
+	var slot := (index-4)%6
+	return Vector3(pig_pen_center.x-1.55+float(slot%3-1)*.92,0,14.9+float(maxi(0,shelter_index))*3.2+(-.50 if slot<3 else .85))
+
 func update_pigs(delta: float) -> void:
 	while pigs.size()<farm.pig_data.size():
 		pigs.append(build_pig(pigs.size()))
@@ -1687,16 +1696,13 @@ func update_pigs(delta: float) -> void:
 			pig_walk(model,call_destination(3),1.65,delta)
 			continue
 		if float(farm.day_elapsed)>=float(farm.EVENING_AT):
-			var bed := pig_pen_center+Vector3(-1.7+float(i%4)*1.1,0,-pig_pen_depth+1.05) if farm.pen_built else pig_pen_center+Vector3(0,0,-pig_pen_depth+.85)
-			if i>=4:
-				var shelter_index := mini(int(farm.pig_pen_level)-2,int((i-4)/6))
-				var slot := (i-4)%6
-				bed=Vector3(pig_pen_center.x-2.05+(.42 if slot%2==0 else -.42),0,14.1+float(maxi(0,shelter_index))*2.1+float(slot/2)*.55-.55)
-				bed.z=clampf(bed.z,pig_pen_center.z-pig_pen_depth+.65,pig_pen_center.z+pig_pen_depth-.65)
+			var bed := pig_sleep_position(i)
 			if pig_walk(model,bed,.95,delta):
+				root.position.y=.12 if farm.pen_built else .04
+				root.rotation.y=0.0
 				body.position.y=.19
 				head.rotation.x=.15
-				root.rotation.z=.38 if i%2==0 else -.38
+				root.rotation.z=.18 if i%2==0 else -.18
 				for foot in model.feet: foot.rotation.x=.75
 			continue
 		var now: float=farm.clock
@@ -2422,7 +2428,18 @@ func build_construction_site(kind: int) -> Dictionary:
 	var crew: Array[Dictionary]=[]
 	for i in range(2):
 		crew.append(build_dwarf(root,i))
-	return {"root":root,"crew":crew,"side":side}
+	return {"root":root,"crew":crew,"side":side,"greeting_day":-1,"greeting":Vector3.ZERO}
+
+# Interpolate by distance so workers do not accelerate between road waypoints.
+func crew_route(points: Array[Vector3],progress: float) -> Vector3:
+	var distance := 0.0
+	for i in range(points.size()-1): distance+=points[i].distance_to(points[i+1])
+	var remaining := clampf(progress,0.0,1.0)*distance
+	for i in range(points.size()-1):
+		var length := points[i].distance_to(points[i+1])
+		if length>.0001 and remaining<=length: return points[i].lerp(points[i+1],remaining/length)
+		remaining-=length
+	return points[-1]
 
 func update_construction_crews() -> void:
 	var active := {}
@@ -2434,26 +2451,63 @@ func update_construction_crews() -> void:
 		var site: Dictionary=construction_sites[kind]
 		var crew: Array=site.crew
 		var side: float=site.side
+		var origin: Vector3=site.root.position
+		var elapsed: float=farm.day_elapsed
+		var first_day: bool=int(farm.day)==int(job.start_day)
+		if int(site.greeting_day)!=int(farm.day):
+			site.greeting_day=int(farm.day)
+			var player_at: Vector2=farm.player
+			site.greeting=Vector3(clampf(player_at.x+1.4,-7.0,28.0),0,clampf(player_at.y+.8,-7.0,29.0))
 		for i in range(crew.size()):
 			var dwarf: Dictionary=crew[i]
 			var root: Node3D=dwarf.root
 			var body: Node3D=dwarf.body
 			var left: Node3D=dwarf.left
 			var right: Node3D=dwarf.right
-			var phase := fmod(float(farm.day_elapsed)+float(i)*4.0,12.0)
-			var working := phase>=3.0 and phase<10.0 and float(farm.day_elapsed)<float(farm.EVENING_AT)
-			var travel := smoothstep(0.0,3.0,phase) if phase<3.0 else (1.0-smoothstep(10.0,12.0,phase) if phase>=10.0 else 1.0)
-			var z := -.80 if i==0 else .78
-			var origin_point := Vector3(side*1.65,0,z)
-			var target_point := Vector3(side*.78,0,z)
-			root.position=origin_point.lerp(target_point,travel)
-			root.rotation.y=-side*PI*.5 if phase<10.0 else side*PI*.5
-			var stride := sin(float(farm.clock)*10.0+float(i))*0.5 if not working and float(farm.day_elapsed)<float(farm.EVENING_AT) else 0.0
-			for j in range(2):
-				dwarf.legs[j].rotation.x=stride*(1 if j==0 else -1)
+			var lane := float(i)*.78
+			var entry := Vector3(29.5,0,6.15+lane)
+			var greeting: Vector3=site.greeting+Vector3(0,0,lane)
+			var work_at := origin+Vector3(side*.85,0,-.8+float(i)*1.58)
+			var road := Vector3(work_at.x,0,6.15+lane)
+			var greet_road := Vector3(greeting.x,0,6.15+lane)
+			var position := work_at
+			var direction := Vector3(-side,0,0)
+			var walking := false
+			var waving := false
+			var working := false
+			root.visible=elapsed<float(farm.EVENING_AT)+24.0
+			if first_day and elapsed<10.0:
+				var route: Array[Vector3]=[entry,greet_road,greeting]
+				position=crew_route(route,elapsed/10.0)
+				direction=crew_route(route,(elapsed+.15)/10.0)-position
+				walking=true
+			elif first_day and elapsed<12.5:
+				position=greeting
+				direction=Vector3(farm.player.x,0,farm.player.y)-position
+				waving=true
+			elif elapsed<(26.0 if first_day else 16.0):
+				var route: Array[Vector3]=[greeting,greet_road,road,work_at] if first_day else [entry,road,work_at]
+				var progress := (elapsed-12.5)/13.5 if first_day else elapsed/16.0
+				position=crew_route(route,progress)
+				direction=crew_route(route,progress+.01)-position
+				walking=true
+			elif elapsed<float(farm.EVENING_AT):
+				var phase := fmod(elapsed+float(i)*4.0,12.0)
+				working=phase<8.5
+			elif root.visible:
+				var route: Array[Vector3]=[work_at,road,entry]
+				var progress := (elapsed-float(farm.EVENING_AT))/24.0
+				position=crew_route(route,progress)
+				direction=crew_route(route,progress+.01)-position
+				walking=true
+			root.position=position-origin
+			if direction.length_squared()>.0001: root.rotation.y=atan2(direction.x,direction.z)
+			var stride := sin(float(farm.clock)*10.0+float(i))*0.5 if walking else 0.0
+			for j in range(2): dwarf.legs[j].rotation.x=stride*(1 if j==0 else -1)
 			body.position.y=absf(stride)*.04
 			body.rotation.x=.12*sin(float(farm.clock)*7.0+float(i)) if working else 0.0
-			left.rotation.x=-.45 if working else stride
+			left.rotation.x=-1.85 if waving else (-.45 if working else stride)
+			left.rotation.z=-.42+sin(float(farm.clock)*8.0)*.35 if waving else 0.0
 			right.rotation.x=-1.35+sin(float(farm.clock)*7.0+float(i))*.85 if working else -stride
 	for kind in construction_sites.keys():
 		if not active.has(kind):
@@ -2546,7 +2600,7 @@ func update_scene(delta: float) -> void:
 		if not care_owns(2,i):
 			update_natural_bird(rooster_models[i].root,2,i,delta)
 	for i in range(chicks.size()):
-		chicks[i].scale=Vector3.ONE*(1.0+float(farm.chick_ages[i])*.115)
+		chicks[i].scale=Vector3.ONE
 		if not care_owns(1,i):
 			update_natural_bird(chicks[i],1,i,delta)
 	update_pigs(delta)

@@ -544,7 +544,7 @@ jobs:
                   check(breeding_farm.pig_data[i].mother_id==breeding_farm.pig_data[0].id and not breeding_farm.pig_data[i].special_ania and not breeding_farm.scene_3d.pigs[i].head.has_node("AniaRibbon"), "Mother identity without inheriting special ribbon")
               breeding_farm.upgrade_pig_pen()
               finish_fixture_builds(breeding_farm)
-              check(breeding_farm.pig_capacity()==8 and breeding_farm.gold==2700 and is_equal_approx(breeding_farm.scene_3d.pig_pen_depth,4.0), "Physical pen expansion")
+              check(breeding_farm.pig_capacity()==8 and breeding_farm.gold==2700 and is_equal_approx(breeding_farm.scene_3d.pig_pen_depth,4.4) and is_equal_approx(breeding_farm.scene_3d.pig_pen_width,3.65), "Physical pen expansion")
               check(not breeding_farm.sow_ready(0), "Recovery prevents immediate breeding")
               breeding_farm.upgrade_pig_feeder()
               finish_fixture_builds(breeding_farm)
@@ -594,7 +594,7 @@ jobs:
               finish_fixture_builds(breeding_farm)
               breeding_farm.upgrade_pig_feeder()
               finish_fixture_builds(breeding_farm)
-              check(breeding_farm.pig_capacity()==20 and breeding_farm.pig_feeder_capacity()==112 and is_equal_approx(breeding_farm.scene_3d.pig_pen_depth,6.4), "Maximum enclosure and feeder")
+              check(breeding_farm.pig_capacity()==20 and breeding_farm.pig_feeder_capacity()==112 and is_equal_approx(breeding_farm.scene_3d.pig_pen_depth,7.6), "Maximum enclosure and feeder")
               var paths: Node3D=breeding_farm.scene_3d.get_node("FarmPaths")
               check(paths.get_child_count()==10, "Five continuous dirt paths and batched detail meshes")
               for route in paths.get_children():
@@ -1142,7 +1142,7 @@ jobs:
                   var gate_z: float=11.45+1.55*float(level-1)
                   var walk: Vector2=ledger_farm.scene_3d.move_on_ground(Vector2(8.1,gate_z+.9),Vector2(0,-1.7))
                   check(walk.distance_to(Vector2(8.1,gate_z-.8))<.05,"Ledger does not block coop entrance")
-                  var pig_gate_z: float=13.3+2.4*float(level-1)
+                  var pig_gate_z: float=13.3+3.2*float(level-1)
                   var pig_walk: Vector2=ledger_farm.scene_3d.move_on_ground(Vector2(-3.8,pig_gate_z+.9),Vector2(0,-1.7))
                   check(pig_walk.distance_to(Vector2(-3.8,pig_gate_z-.8))<.05,"Ledger does not block pig entrance")
                   for at in [ledger_farm.coop_ledger_position(),ledger_farm.pig_pen_position()]:
@@ -1352,6 +1352,21 @@ jobs:
                   check(site.crew.size()==2 and site.root.visible,"Two dwarf builders per project")
               var working_state: Dictionary=build_farm.snapshot_state()
               check(build_farm.restore_state(working_state) and build_farm.scene_3d.construction_sites.size()==2,"Active crews restored")
+              build_farm.day_elapsed=0.0
+              build_farm.scene_3d.update_construction_crews()
+              var crew_site: Dictionary=build_farm.scene_3d.construction_sites[1]
+              var worker: Node3D=crew_site.crew[0].root
+              check(worker.global_position.x>28.0,"Workers arrive from road")
+              build_farm.day_elapsed=11.0
+              build_farm.scene_3d.update_construction_crews()
+              check(worker.global_position.distance_to(Vector3(build_farm.player.x,0,build_farm.player.y))<3.0 and crew_site.crew[0].left.rotation.x<-1.5,"First day workers greet player")
+              build_farm.day_elapsed=30.0
+              build_farm.scene_3d.update_construction_crews()
+              check(worker.global_position.distance_to(crew_site.root.position)<3.0,"Workers reach construction")
+              build_farm.day_elapsed=build_farm.NIGHT_AT
+              build_farm.scene_3d.update_construction_crews()
+              check(not worker.visible,"Workers leave after evening")
+              build_farm.day_elapsed=0.0
               advance_day(build_farm)
               check(build_farm.mill_built and not build_farm.coop_built and build_farm.construction_jobs.size()==1,"Quern ready day three, coop still active")
               advance_day(build_farm)

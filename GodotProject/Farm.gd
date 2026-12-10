@@ -1158,7 +1158,7 @@ func coop_ledger_position() -> Vector2:
 	return Vector2(9.25,12.0+1.55*float(coop_level-1))
 
 func pig_pen_position() -> Vector2:
-	return PIG_PEN_POSITION+Vector2(1.40,.85+2.4*float(pig_pen_level-1)) if pen_built else Vector2(-2.72,12.85)
+	return PIG_PEN_POSITION+Vector2(1.40,.85+3.2*float(pig_pen_level-1)) if pen_built else Vector2(-2.72,12.85)
 
 func station_position(index: int) -> Vector2:
 	return coop_ledger_position() if index==3 else Vector2(STATIONS[index])
