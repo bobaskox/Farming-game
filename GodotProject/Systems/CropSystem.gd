@@ -4,6 +4,7 @@ extends RefCounted
 # Call the stable Farm methods when another subsystem is needed.
 const CropCatalog = preload("res://Systems/CropCatalog.gd")
 const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
+const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
 
 static func crop_days(farm: Node, crop: String) -> int:
 	return CropCatalog.growth_days(crop)
@@ -88,6 +89,19 @@ static func expire_for_season(farm: Node, previous_day: int) -> int:
 			clear_crop(farm,i)
 			expired+=1
 	return expired
+
+# Rain is a single daily benefit. It never advances growth itself.
+# Wheat is deliberately excluded from wet-state changes.
+static func apply_rain(farm: Node) -> void:
+	if farm.weather!=WeatherSystem.RAINY: return
+	for i in range(farm.plots.size()):
+		var bed: Dictionary = farm.plots[i]
+		var crop: String = str(bed.crop)
+		if int(bed.age)>=0 and CropCatalog.requires_water(crop):
+			bed.wet=true
+		elif int(bed.age)<0 and bool(bed.get("prepared",false)) and int(bed.get("debris",0))==0:
+			bed.wet=true
+	if is_instance_valid(farm.scene_3d): farm.scene_3d.refresh_all_beds()
 
 static func advance_day(farm: Node) -> void:
 	for bed in farm.plots:
@@ -206,6 +220,7 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 			else:
 				bed.prepared=true
 				bed.vacant_days=0
+				bed.wet=farm.weather==WeatherSystem.RAINY
 				farm.notice="Soil prepared. Choose seeds to sow."
 		farm.AXE_MODE,farm.PICK_MODE:
 			if not farm.clear_debris(bed): return
@@ -217,7 +232,7 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 			bed.age=0
 			bed.vacant_days=0
 			bed.crop=crop
-			bed.wet=false
+			bed.wet=farm.weather==WeatherSystem.RAINY and CropCatalog.requires_water(crop)
 			bed.fertilized=false
 			bed.harvest_count=0
 			if CropCatalog.footprint(crop)>1:
@@ -251,6 +266,7 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 				# Keep the mature plant, restart only the fruit growth interval.
 				bed.harvest_count=completed
 				bed.age=CropCatalog.growth_days(crop)-CropCatalog.regrowth_days(crop)
+				bed.wet=farm.weather==WeatherSystem.RAINY and CropCatalog.requires_water(crop)
 				farm.notice="Harvested! %s | Harvest %d/%d." % [farm.harvest_feedback,completed,limit]
 			else:
 				clear_crop(farm,index)

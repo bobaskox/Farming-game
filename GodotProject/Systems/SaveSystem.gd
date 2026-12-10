@@ -4,6 +4,7 @@ extends RefCounted
 # Call the stable Farm methods when another subsystem is needed.
 const LivestockRules = preload("res://LivestockRules.gd")
 const CropCatalog = preload("res://Systems/CropCatalog.gd")
+const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
 
 static func snapshot_state(farm: Node) -> Dictionary:
 	var data = {}
@@ -25,6 +26,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	for key in farm.RESOURCE_KEYS:
 		if not data.resource_chest.has(key) or not data.resource_chest[key] is int or int(data.resource_chest[key])<0: return false
 	if int(data.day)<1 or int(data.camera_mode)>=farm.CAMERA_NAMES.size() or int(data.mode)>farm.HARVEST_MODE: return false
+	if int(data.weather)>WeatherSystem.SNOWY: return false
 	if int(data.coop_level)<1 or int(data.coop_level)>4 or int(data.pig_pen_level)<1 or int(data.pig_pen_level)>4: return false
 	if int(data.feeder_level)<1 or int(data.feeder_level)>3 or int(data.pig_feeder_level)<1 or int(data.pig_feeder_level)>3: return false
 	if int(data.graphics_quality)>1 or int(data.sound_level)>100 or float(data.day_elapsed)<0 or not is_finite(float(data.day_elapsed)): return false
@@ -218,6 +220,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 
 static func add_progression_defaults(farm: Node, old: Dictionary) -> Dictionary:
 	var data = old.duplicate(true)
+	if not data.has("weather"): data.weather=WeatherSystem.SUNNY
 	if not data.has("pumpkin_vertical"): data.pumpkin_vertical=false
 	for key in ["potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes","pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins"]:
 		if not data.has(key): data[key]=0
@@ -314,9 +317,9 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		var schema = int(payload.get("schema",0))
 		var data: Dictionary=payload.state
 		if schema==1: data=farm.migrate_legacy_state(data)
-		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]: data=farm.add_progression_defaults(data)
+		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
 	return {}
 
 static func read_save(farm: Node, path: String) -> Dictionary:

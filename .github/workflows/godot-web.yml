@@ -86,6 +86,10 @@ jobs:
 
           func advance_day(farm) -> void:
               farm.next_day()
+              # Established regression fixtures assume dry weather; isolate random rain.
+              if farm.weather==2:
+                  for bed in farm.plots: bed.wet=false
+              farm.weather=0
               if farm.merchant_pending:
                   farm.day_elapsed=farm.MERCHANT_ARRIVAL
                   farm.settle_merchant_arrival()
@@ -1973,6 +1977,60 @@ jobs:
               old_calendar.plots[0].vacant_days=0
               check(season_farm.restore_state(season_farm.add_progression_defaults(old_calendar)) and season_farm.plots[0].crop=="carrot" and season_farm.plots[0].age==3,"Old out-of-season crop survives loading")
               season_farm.queue_free()
+              await process_frame
+              var weather_rules=load("res://Systems/WeatherSystem.gd")
+              var expected_weather: Array=[[50,20,30,0],[70,15,15,0],[35,25,40,0],[25,35,0,40]]
+              for season in range(4):
+                  var distribution: Array=[0,0,0,0]
+                  for roll in range(100): distribution[weather_rules.from_roll(season,roll)]+=1
+                  check(distribution==expected_weather[season],"Weather probabilities "+str(season))
+              var weather_farm=load("res://Farm.tscn").instantiate()
+              root.add_child(weather_farm)
+              weather_farm.start_new_session()
+              check(weather_farm.weather==0,"First day sunny")
+              weather_farm.day=31
+              weather_farm.pumpkin_seeds=1
+              weather_farm.tomato_seeds=1
+              for i in range(6):
+                  weather_farm.plots[i].age=-1
+                  weather_farm.plots[i].crop=""
+                  weather_farm.plots[i].prepared=true
+                  weather_farm.plots[i].debris=0
+              weather_farm.selected_crop="carrot"
+              weather_farm.apply_tool(0,0)
+              weather_farm.selected_crop="wheat"
+              weather_farm.apply_tool(1,0)
+              weather_farm.selected_crop="pumpkin"
+              weather_farm.pumpkin_vertical=true
+              weather_farm.apply_tool(3,0)
+              weather_farm.weather=2
+              crop_system.apply_rain(weather_farm)
+              check(weather_farm.plots[0].wet and not weather_farm.plots[1].wet and weather_farm.plots[3].wet and weather_farm.plots[4].wet,"Rain waters crops and both pumpkin tiles, not wheat")
+              check(weather_farm.plots[2].wet and weather_farm.plots[0].age==0 and weather_farm.plots[3].age==0,"Rain wets prepared soil without advancing growth")
+              crop_system.apply_rain(weather_farm)
+              check(weather_farm.plots[0].age==0,"Repeated rain cannot speed growth")
+              weather_farm.selected_crop="tomato"
+              weather_farm.apply_tool(2,0)
+              check(weather_farm.plots[2].wet,"Seeds planted during rain are watered")
+              weather_farm.plots[2].age=9
+              weather_farm.apply_tool(2,weather_farm.HARVEST_MODE)
+              check(weather_farm.plots[2].wet and weather_farm.plots[2].harvest_count==1 and weather_farm.plots[2].age==6,"Rain waters regrowth started after harvest")
+              weather_farm.plots[5].prepared=false
+              weather_farm.apply_tool(5,weather_farm.HOE_MODE)
+              check(weather_farm.plots[5].wet,"Newly prepared soil gets rain")
+              var rain_save: Dictionary=weather_farm.snapshot_state()
+              check(weather_farm.restore_state(rain_save) and weather_farm.weather==2 and weather_farm.plots[3].wet,"Rain and watered plants survive save and load")
+              var broken_weather: Dictionary=weather_farm.snapshot_state()
+              broken_weather.weather=4
+              check(not weather_farm.validate_state(broken_weather),"Reject invalid weather")
+              var old_weather: Dictionary=weather_farm.snapshot_state()
+              old_weather.erase("weather")
+              check(weather_farm.add_progression_defaults(old_weather).weather==0,"Older saves default to sunny")
+              weather_farm.next_day()
+              check(weather_farm.day==32 and weather_farm.plots[0].age==1 and weather_farm.plots[3].age==1 and weather_farm.plots[4].age==1,"Rain advances growth exactly once overnight")
+              check(weather_farm.weather in [0,1,2] and weather_farm.plots[0].wet==(weather_farm.weather==2),"Dawn rolls summer weather and applies rain only if rainy")
+              check(not weather_farm.plots[1].wet,"Wheat stays unaffected by weather")
+              weather_farm.queue_free()
               await process_frame
               check(trade_system.pending_order_counts(mixed)==mixed.pending_order_counts(),"Trade service orders")
               check(save_system.snapshot_state(mixed)==mixed.snapshot_state(),"Save service shares state")
