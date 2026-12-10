@@ -5,6 +5,7 @@ extends RefCounted
 const LivestockRules = preload("res://LivestockRules.gd")
 const CropCatalog = preload("res://Systems/CropCatalog.gd")
 const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
+const ConstructionSystem = preload("res://Systems/ConstructionSystem.gd")
 
 static func snapshot_state(farm: Node) -> Dictionary:
 	var data = {}
@@ -55,39 +56,10 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	if data.construction_jobs.size()>farm.MAX_BUILDS: return false
 	var occupied_sites = {}
 	for job in data.construction_jobs:
-		if not job is Dictionary or not job.has_all(["kind","remaining","start_day"]): return false
-		if not job.kind is int or not job.remaining is int or not job.start_day is int: return false
-		if job.kind<1 or job.kind>13 or job.remaining<1 or job.remaining>5 or job.start_day<1 or job.start_day>int(data.day)+1: return false
+		if not ConstructionSystem.valid_saved_job(data,job): return false
 		var site = farm.construction_site(int(job.kind))
 		if occupied_sites.has(site): return false
 		occupied_sites[site]=true
-		match int(job.kind):
-			1:
-				if bool(data.coop_built): return false
-			2:
-				if bool(data.pen_built): return false
-			3:
-				if bool(data.mill_built): return false
-			4:
-				if int(data.house_level)>=4: return false
-			5:
-				if not bool(data.coop_built) or int(data.coop_level)>=4: return false
-			6:
-				if not bool(data.pen_built) or int(data.pig_pen_level)>=4: return false
-			7:
-				if not bool(data.coop_built) or int(data.feeder_level)>=3: return false
-			8:
-				if not bool(data.pen_built) or int(data.pig_feeder_level)>=3: return false
-			9:
-				if bool(data.cellar_built): return false
-			10:
-				if int(data.cow_level)>=3: return false
-			11:
-				if int(data.cow_level)==0 or int(data.cow_feeder_level)>=3: return false
-			12:
-				if int(data.sheep_level)>=3: return false
-			13:
-				if int(data.sheep_level)==0 or int(data.sheep_feeder_level)>=3: return false
 	if data.construction_jobs.is_empty():
 		if int(data.construction_kind)!=0 or int(data.construction_days)!=0: return false
 	elif int(data.construction_kind)!=int(data.construction_jobs[0].kind) or int(data.construction_days)!=int(data.construction_jobs[0].remaining): return false

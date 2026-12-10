@@ -1,5 +1,6 @@
 extends Node2D
 const LivestockRules = preload("res://LivestockRules.gd")
+const Buildings = preload("res://Content/Hobbit/Buildings.gd")
 const CropCatalog = preload("res://Systems/CropCatalog.gd")
 const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
@@ -49,8 +50,8 @@ const SELL_PIGS_MENU := 209
 const PIG_MENU_BASE := 300
 const PIG_CAPACITY := 20
 const PIG_CAPACITIES := LivestockRules.SPECIES.pig.capacity
-const PIG_PEN_PRICES := [300,700,1400]
-const PIG_FEED_PRICES := [150,350]
+const PIG_PEN_PRICES := Buildings.PIG_PEN_PRICES
+const PIG_FEED_PRICES := Buildings.PIG_FEED_PRICES
 const PIG_FEED_CAPACITIES := [0,48,112]
 const PIG_PREGNANCY := LivestockRules.SPECIES.pig.gestation
 const PIG_RECOVERY := LivestockRules.SPECIES.pig.recovery
@@ -112,8 +113,8 @@ var hens := 4
 var rooster_count := 1
 const COOP_CAPACITIES := LivestockRules.POULTRY.capacity
 const INCUBATION_CAPACITIES := LivestockRules.POULTRY.incubation_capacity
-const COOP_PRICES := [200,500,1000]
-const FEEDER_PRICES := [100,250]
+const COOP_PRICES := Buildings.COOP_PRICES
+const FEEDER_PRICES := Buildings.FEEDER_PRICES
 const FEEDER_CAPACITIES := [0,24,56]
 var coop_level := 1
 var feeder_level := 1
@@ -225,7 +226,7 @@ const SHEEP_LEDGER := 257
 const SHEEP_MENU_BASE := 450
 const SHEEP_SITE := Vector2(20,23)
 const SHEEP_LEDGER_AT := Vector2(20,26.7)
-const SHEEP_FEED_PRICES := [150,350]
+const SHEEP_FEED_PRICES := Buildings.SHEEP_FEED_PRICES
 const SHEEP_FEED_CAPS := [0,36,84]
 var sheep_level := 0
 var sheep_feeder_level := 1
@@ -244,7 +245,7 @@ const COW_LEDGER := 256
 const COW_MENU_BASE := 400
 const COW_SITE := Vector2(20,12)
 const COW_LEDGER_AT := Vector2(20,15.7)
-const COW_FEED_PRICES := [150,350]
+const COW_FEED_PRICES := Buildings.COW_FEED_PRICES
 const COW_FEED_CAPS := [0,48,112]
 var cow_level := 0
 var cow_feeder_level := 1
@@ -281,10 +282,10 @@ const HOE_MODE := 5
 const AXE_MODE := 6
 const PICK_MODE := 7
 const HARVEST_MODE := 8
-const BUILD_NAMES := ["","Chicken coop","Pig enclosure","Hand quern","Home expansion","Coop expansion","Pen expansion","Chicken feeder","Pig feeder","Root cellar","Cowshed","Cow feeder","Sheep barn","Sheep feeder"]
+const BUILD_NAMES := Buildings.NAMES
 const HOUSE_NAMES := ["Little burrow","Cozy burrow","Spacious burrow","Hillside estate"]
-const HOUSE_PRICES := [120,350,850]
-const HOUSE_DAYS := [2,3,5]
+const HOUSE_PRICES := Buildings.HOUSE_PRICES
+const HOUSE_DAYS := Buildings.HOUSE_DAYS
 const LAND_COUNTS := [6,12,24]
 const TOOL_KEYS := ["hoe_level","watering_level","sickle_level","axe_level","pick_level"]
 const TOOL_NAMES := ["Hoe","Watering can","Sickle","Axe","Pickaxe"]
@@ -309,7 +310,7 @@ var axe_level := 1
 var pick_level := 1
 var construction_kind := 0 # Compatibility mirror of first job.
 var construction_days := 0
-const MAX_BUILDS := 2
+const MAX_BUILDS := Buildings.MAX_CREWS
 var construction_jobs: Array[Dictionary]=[]
 var mill_pending := 0
 var mill_seconds := 0.0
@@ -2641,7 +2642,7 @@ func draw_menu() -> void:
 		PIG_PEN_MENU:
 			details=["Level %d | Places: %d/%d" % [pig_pen_level,pig_reserved_places(),pig_capacity()],"Pigs: %d | Ordered: %d | Reserved births: %d" % [pig_data.size(),pending_pigs(),pig_reserved_places()-pig_data.size()-pending_pigs()],"Fed: %d/%d | Water: %s" % [pig_data.size()-hungry_pigs(),pig_data.size(),"Fresh" if pig_watered else "Empty"]]
 			rows=[{"text":"Feed & feeder upgrades","id":132,"ok":true},{"text":"Water trough","id":162,"ok":true},{"text":"Breed pigs","id":130,"ok":true},{"text":"Sell pigs","id":101,"ok":not pig_data.is_empty()},{"text":"Collect fertilizer / truffles","id":135,"ok":true},{"text":"Animals","id":155,"ok":true}]
-			if not pen_built: rows.append({"text":"Build pig enclosure - 100 G / 2 days","id":131,"ok":can_begin_build(2)})
+			if not pen_built: rows.append({"text":"Build pig enclosure - %d G / %d days" % [build_quote(2).x,build_quote(2).y],"id":131,"ok":can_begin_build(2)})
 			elif pig_pen_level<4: rows.append({"text":"Expand pen - %d gold" % PIG_PEN_PRICES[pig_pen_level-1],"id":131,"ok":can_begin_build(6)})
 		PIG_WATER_MENU:
 			details=["Water: %s" % ("Fresh" if pig_watered else "Empty"),"Pigs: %d" % pig_data.size()]
@@ -2682,9 +2683,9 @@ func draw_menu() -> void:
 		BUILD_MENU:
 			details=["Gold: %d | Crews: %d/%d" % [gold,construction_jobs.size(),MAX_BUILDS],"Work begins tomorrow. Existing buildings remain usable."]
 			for job in construction_jobs: details.append("%s | %s" % [BUILD_NAMES[int(job.kind)],build_status(job)])
-			for k in range(1,14):
+			for k in Buildings.OPERATIONS:
 				var quote := build_quote(k)
-				if quote.x>0: rows.append({"text":"%s | %d G | %d days" % [BUILD_NAMES[k],quote.x,quote.y],"id":789 if k==9 else (1400+k if k>=12 else (1300+k if k>=10 else 760+k)),"ok":can_begin_build(k)})
+				if quote.x>0: rows.append({"text":"%s | %d G | %d days" % [BUILD_NAMES[k],quote.x,quote.y],"id":Buildings.OPERATIONS[k].action,"ok":can_begin_build(k)})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		LAND_MENU:
 			details=["All %d beds belong to your farm." % plots.size(),"Clear weeds, branches and stones with the right tools.","Stronger obstacles require higher tool tiers."]

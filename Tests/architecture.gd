@@ -6,6 +6,9 @@ const Crops = preload("res://Systems/CropCatalog.gd")
 const Trade = preload("res://Systems/TradeSystem.gd")
 const Plants = preload("res://Systems/PlantLifecycle.gd")
 const Animals = preload("res://LivestockRules.gd")
+const Buildings = preload("res://Content/Hobbit/Buildings.gd")
+const BuildingRules = preload("res://Systems/BuildingRules.gd")
+const Construction = preload("res://Systems/ConstructionSystem.gd")
 
 var failures := 0
 
@@ -59,6 +62,42 @@ func run() -> void:
 	check(Animals.valid_mammal(mammal),"Test-only species definition")
 	check(Animals.growth_for(mammal,{"growth":3},true)==4 and Animals.growth_for(mammal,{"growth":3},false)==3,"Generic mammal care growth")
 	check(Animals.ration_for(mammal,{"growth":4,"pregnancy":2,"feed_credit":1})==1 and Animals.birth_count_for(mammal,.9)==3,"Generic ration and litter")
+	# Independently assert every base construction price, duration, level and site.
+	var expected := [
+		[1,"coop_built",0,[60],[2],1],[2,"pen_built",0,[100],[2],2],[3,"mill_built",0,[45],[1],3],
+		[4,"house_level",1,[120,350,850],[2,3,5],4],[5,"coop_level",1,[200,500,1000],[2,3,4],1],
+		[6,"pig_pen_level",1,[300,700,1400],[2,3,4],2],[7,"feeder_level",1,[100,250],[1,1],1],
+		[8,"pig_feeder_level",1,[150,350],[1,1],2],[9,"cellar_built",0,[90],[2],9],
+		[10,"cow_level",0,[1500,2500,4000],[3,4,5],10],[11,"cow_feeder_level",1,[150,350],[1,1],10],
+		[12,"sheep_level",0,[1000,1800,3000],[3,4,5],12],[13,"sheep_feeder_level",1,[150,350],[1,1],12]
+	]
+	check(Buildings.OPERATIONS.size()==13,"All existing construction operations")
+	var seen_builds: Dictionary={}
+	var seen_actions: Dictionary={}
+	for row in expected:
+		var spec: Dictionary=Buildings.OPERATIONS[row[0]]
+		check(BuildingRules.valid_definition(spec) and spec.field==row[1] and spec.site==row[5],"Definition and site "+str(row[0]))
+		check(not seen_builds.has(spec.id) and not seen_actions.has(spec.action),"Unique building and action ID")
+		seen_builds[spec.id]=true
+		seen_actions[spec.action]=true
+		var building_state: Dictionary={"day":5}
+		for key in spec.requires: building_state[key]=spec.requires[key]
+		for i in range(row[3].size()):
+			var level: int=int(row[2])+i
+			building_state[spec.field]=bool(level) if spec.boolean else level
+			check(BuildingRules.quote(spec,building_state)==Vector2i(row[3][i],row[4][i]),"Original quote "+str(row[0])+"/"+str(level))
+			check(BuildingRules.next_value(spec,building_state)==(true if spec.boolean else level+1),"Completion state")
+			check(Construction.valid_saved_job(building_state,{"kind":row[0],"remaining":row[4][i],"start_day":6}),"Valid saved construction")
+		building_state[spec.field]=true if spec.boolean else int(row[2])+row[3].size()
+		check(BuildingRules.quote(spec,building_state)==Vector2i.ZERO,"No further upgrade")
+		for key in spec.requires:
+			building_state[spec.field]=false if spec.boolean else row[2]
+			building_state[key]=0
+			check(BuildingRules.quote(spec,building_state)==Vector2i.ZERO,"Prerequisite blocks build")
+	var workshop := {"id":"fixture:workshop","site":99,"field":"workshop_level","boolean":false,"min_level":0,"prices":[300,600],"days":[2,4],"requires":{"house_level":2},"action":9999}
+	check(BuildingRules.valid_definition(workshop),"Test-only workshop definition")
+	check(BuildingRules.quote(workshop,{"workshop_level":0,"house_level":1})==Vector2i.ZERO,"Workshop locked")
+	check(BuildingRules.quote(workshop,{"workshop_level":1,"house_level":2})==Vector2i(600,4),"Generic workshop level")
 	var registry := Registry.new()
 	check(registry.register("hobbit", Items.definitions(), Crops.CROPS) == "", "Register base items")
 	check(registry.bag_keys.size() == 33 and registry.items.size() == 40, "All carried items and equipment")
