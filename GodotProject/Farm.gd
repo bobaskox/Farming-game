@@ -878,12 +878,14 @@ func restore_state(data: Dictionary) -> bool:
 	return true
 
 func rebuild_world() -> void:
+	var assets: Dictionary={}
 	if is_instance_valid(scene_3d):
+		assets=scene_3d.shared_assets()
 		remove_child(scene_3d)
 		scene_3d.queue_free()
 	scene_3d=FarmWorldScript.new()
 	add_child(scene_3d)
-	scene_3d.setup(self)
+	scene_3d.setup(self,assets)
 	apply_settings()
 	update_camera()
 
@@ -1207,6 +1209,7 @@ func fertilize_plot(index: int) -> void:
 	manure-=1
 	bed.fertilized=true
 	notice="Fertilized. Harvest will yield 5 carrots."
+	if is_instance_valid(scene_3d): scene_3d.sync_bed(index)
 
 func start_work(index: int,tool: int) -> void:
 	if tool==3:
@@ -1348,6 +1351,7 @@ func apply_tool(index: int,tool: int) -> void:
 			harvest_feedback_until=clock+1.6
 			notice="Harvested! %s in your bag." % harvest_feedback
 	plots[index]=bed
+	if is_instance_valid(scene_3d): scene_3d.sync_bed(index)
 
 func mill_feed(amount: int) -> void:
 	queue_mill(0,amount)
@@ -2390,6 +2394,7 @@ func next_day() -> void:
 			bed.age=mini(crop_days(str(bed.crop)),bed.age+1)
 		bed.wet=false
 	regrow_weeds()
+	if is_instance_valid(scene_3d): scene_3d.refresh_all_beds()
 	for i in range(hens):
 		daily_bird_update(hen_data[i],i<fed and i<drunk_hens)
 		advance_health(hen_data[i],hen_brooding_slot(i)>=0)
@@ -4588,3 +4593,9 @@ func resource_chest_move(index: int,deposit: bool) -> void:
 	resource_chest[key]=int(resource_chest[key])+(count if deposit else -count)
 	notice="Stored %d safely." % count if deposit else "Returned %d to backpack." % count
 	save_progress()
+
+func _exit_tree() -> void:
+	for voice in [crow_audio,flock_audio,pig_audio]:
+		if is_instance_valid(voice):
+			voice.stop()
+			voice.stream=null

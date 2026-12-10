@@ -98,6 +98,13 @@ jobs:
                   job.remaining=1
               if farm.advance_construction(): farm.rebuild_world()
 
+          func reference_can_step(world,from: Vector2,to: Vector2) -> bool:
+              for obstacle in world.obstacles:
+                  if obstacle.delivery and int(world.farm.delivery_item_count())==0: continue
+                  var clearance: float=world.obstacle_clearance(to,obstacle)
+                  if clearance<0.0 and clearance<=world.obstacle_clearance(from,obstacle)+.00001: return false
+              return true
+
           func run_test() -> void:
               var farm = load("res://Farm.tscn").instantiate()
               root.add_child(farm)
@@ -1624,11 +1631,31 @@ jobs:
               mixed.menu_action(243)
               check(mixed.husbandry_tab==2,"Sheep products tab")
               mixed.close_menu()
+              var audit_rng := RandomNumberGenerator.new()
+              audit_rng.seed=20261210
+              for i in range(600):
+                  var from := Vector2(audit_rng.randf_range(-7,29),audit_rng.randf_range(-7,29))
+                  var to := from+Vector2(audit_rng.randf_range(-.2,.2),audit_rng.randf_range(-.2,.2))
+                  check(mixed.scene_3d.can_step(from,to)==reference_can_step(mixed.scene_3d,from,to),"Collision broad phase preserves result")
+              var asset_ids: Array[int]=[mixed.scene_3d.sphere_mesh.get_instance_id(),mixed.scene_3d.grass_texture.get_instance_id()]
+              var old_world_id: int=mixed.scene_3d.get_instance_id()
+              var baseline_nodes: int=int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+              for i in range(4):
+                  mixed.rebuild_world()
+                  await process_frame
+                  await process_frame
+                  check(mixed.scene_3d.sphere_mesh.get_instance_id()==asset_ids[0] and mixed.scene_3d.grass_texture.get_instance_id()==asset_ids[1],"World rebuild reuses immutable assets")
+                  check(mixed.scene_3d.cow_models.size()==11 and mixed.scene_3d.sheep_models.size()==18,"Rebuild retains herds")
+              check(not is_instance_id_valid(old_world_id),"Previous world freed after rebuild")
+              print("MEMORY_AUDIT nodes before/after rebuild: ",baseline_nodes," / ",int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
               mixed.queue_free()
+              await process_frame
+              await process_frame
+              print("MEMORY_AUDIT orphan nodes after fixture cleanup: ",int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
               print("POULTRY_STAGE_1_TEST: ", "PASS" if failures == 0 else "FAIL")
               quit(0 if failures == 0 else 1)
           GD
-          timeout 45s godot --headless --path GodotProject --script /tmp/poultry-test.gd 2>&1 | tee /tmp/poultry.log
+          timeout 60s godot --headless --verbose --path GodotProject --script /tmp/poultry-test.gd 2>&1 | tee /tmp/poultry.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/poultry.log; then exit 1; fi
           grep -q 'POULTRY_STAGE_1_TEST: PASS' /tmp/poultry.log
       - name: Export Web

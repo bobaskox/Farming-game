@@ -32,6 +32,10 @@ var soil_materials: Array[StandardMaterial3D] = []
 var bed_state: Array[int] = []
 var trade_display_state: Array[int]=[]
 var cosmetic_frame := 0
+var bed_refresh_elapsed := 0.0
+var egg_visual_state: Array[int]=[]
+var poultry_trough_state: Array[int]=[]
+var pig_trough_state: Array[int]=[]
 var tree_crowns: Array[Node3D] = []
 var tools: Array[Node3D] = []
 var droplets: Array[Node3D] = []
@@ -76,8 +80,11 @@ func obstacle_clearance(pt: Vector2,obstacle: Dictionary) -> float:
 
 func can_step(from: Vector2,to: Vector2) -> bool:
 	for obstacle in obstacles:
-		if obstacle.delivery and int(farm.delivery_item_count())==0:
-			continue
+		var center: Vector2=obstacle.center
+		var half: Vector2=obstacle.half
+		var separation := (to-center).abs()
+		if separation.x>half.x+PLAYER_RADIUS or separation.y>half.y+PLAYER_RADIUS: continue
+		if obstacle.delivery and int(farm.delivery_item_count())==0: continue
 		var clearance := obstacle_clearance(to,obstacle)
 		if clearance<0.0:
 			# Allow escape if a parcel appears under the character.
@@ -288,33 +295,46 @@ func batch_static(parent: Node3D,nodes: Array) -> void:
 			parent.remove_child(item)
 			item.queue_free()
 
-func setup(owner_node: Node) -> void:
+func shared_assets() -> Dictionary:
+	return {"grass":grass_texture,"wood":wood_texture,"earth":earth_texture,"roof":roof_texture,"sphere":sphere_mesh,"box":box_mesh,"cylinder":cylinder_mesh,"cone":cone_mesh}
+
+func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	farm=owner_node
 	rng.seed=123
 	behavior_rng.randomize()
-	grass_texture=cozy_texture(0)
-	wood_texture=cozy_texture(1)
-	earth_texture=cozy_texture(2)
-	roof_texture=cozy_texture(3)
-	sphere_mesh=SphereMesh.new()
-	sphere_mesh.radius=.5
-	sphere_mesh.height=1
-	sphere_mesh.radial_segments=16
-	sphere_mesh.rings=9
-	box_mesh=BoxMesh.new()
-	box_mesh.size=Vector3.ONE
-	cylinder_mesh=CylinderMesh.new()
-	cylinder_mesh.top_radius=.5
-	cylinder_mesh.bottom_radius=.5
-	cylinder_mesh.height=1
-	cylinder_mesh.radial_segments=20
-	cylinder_mesh.rings=1
-	cone_mesh=CylinderMesh.new()
-	cone_mesh.top_radius=.04
-	cone_mesh.bottom_radius=.5
-	cone_mesh.height=1
-	cone_mesh.radial_segments=10
-	cone_mesh.rings=1
+	if assets.is_empty():
+		grass_texture=cozy_texture(0)
+		wood_texture=cozy_texture(1)
+		earth_texture=cozy_texture(2)
+		roof_texture=cozy_texture(3)
+		sphere_mesh=SphereMesh.new()
+		sphere_mesh.radius=.5
+		sphere_mesh.height=1
+		sphere_mesh.radial_segments=16
+		sphere_mesh.rings=9
+		box_mesh=BoxMesh.new()
+		box_mesh.size=Vector3.ONE
+		cylinder_mesh=CylinderMesh.new()
+		cylinder_mesh.top_radius=.5
+		cylinder_mesh.bottom_radius=.5
+		cylinder_mesh.height=1
+		cylinder_mesh.radial_segments=20
+		cylinder_mesh.rings=1
+		cone_mesh=CylinderMesh.new()
+		cone_mesh.top_radius=.04
+		cone_mesh.bottom_radius=.5
+		cone_mesh.height=1
+		cone_mesh.radial_segments=10
+		cone_mesh.rings=1
+	else:
+		grass_texture=assets.grass
+		wood_texture=assets.wood
+		earth_texture=assets.earth
+		roof_texture=assets.roof
+		sphere_mesh=assets.sphere
+		box_mesh=assets.box
+		cylinder_mesh=assets.cylinder
+		cone_mesh=assets.cone
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode=Environment.BG_COLOR
@@ -777,6 +797,8 @@ func replace_group(old: Node3D) -> void:
 		old.queue_free()
 
 func rebuild_coop() -> void:
+	egg_visual_state.clear()
+	poultry_trough_state.clear()
 	replace_group(coop_root)
 	remove_poultry_obstacles(coop_obstacles)
 	remove_poultry_obstacles(coop_fence_obstacles)
@@ -1056,6 +1078,7 @@ func brooding_position(slot: int) -> Vector3:
 	return Vector3(8.1,.13,8.85) if slot==0 else Vector3(10.55+float((slot-1)%2)*.7,.13,8.85+floorf(float(slot-1)/2.0)*.66)
 
 func rebuild_nests() -> void:
+	egg_visual_state.clear()
 	replace_group(nest_root)
 	nest_root=group(self)
 	eggs_display.clear()
@@ -1069,6 +1092,7 @@ func rebuild_nests() -> void:
 			eggs_display.append(ball(nest,Vector3(cos(a)*.15,.22,sin(a)*.13),Vector3(.13,.19,.13),"#fff0d6"))
 
 func rebuild_feeder() -> void:
+	poultry_trough_state.clear()
 	chicken_nav_dirty=true
 	replace_group(feeder_root)
 	remove_poultry_obstacles(feeder_obstacles)
@@ -1362,6 +1386,7 @@ func build_grain_mill() -> void:
 	cylinder(mill,Vector3(.63,.16,.16),Vector3(.29,.018,.29),"#6b4f34")
 
 func rebuild_pig_pen() -> void:
+	pig_trough_state.clear()
 	if is_instance_valid(pig_pen_root):
 		pig_pen_root.hide()
 		pig_pen_root.queue_free()
@@ -1616,15 +1641,18 @@ func update_pigs(delta: float) -> void:
 		pigs.append(build_pig(pigs.size()))
 	while pigs.size()>farm.pig_data.size():
 		remove_pig(pigs.size()-1)
-	pig_feed_mesh.visible=int(farm.pig_feed_reserve)>0
-	pig_water_mesh.visible=bool(farm.pig_watered)
-	pig_product_display.visible=int(farm.manure_ready)>0
-	pig_truffle_display.visible=int(farm.truffles_ready)>0
-	if is_instance_valid(pig_hopper_fill):
-		var fill := float(farm.pig_feed_reserve)/float(farm.pig_feeder_capacity())
-		pig_hopper_fill.visible=fill>0
-		pig_hopper_fill.scale.y=(.51 if int(farm.pig_feeder_level)==2 else .78)*maxf(.02,fill)
-		pig_hopper_fill.position.y=(.85 if int(farm.pig_feeder_level)==2 else 1.30)*(.15+.3*fill)
+	var trough_state: Array[int]=[int(farm.pig_feed_reserve),int(farm.pig_watered),int(farm.manure_ready>0),int(farm.truffles_ready>0),int(farm.pig_feeder_capacity()),int(farm.pig_feeder_level)]
+	if trough_state!=pig_trough_state:
+		pig_trough_state=trough_state
+		pig_feed_mesh.visible=int(farm.pig_feed_reserve)>0
+		pig_water_mesh.visible=bool(farm.pig_watered)
+		pig_product_display.visible=int(farm.manure_ready)>0
+		pig_truffle_display.visible=int(farm.truffles_ready)>0
+		if is_instance_valid(pig_hopper_fill):
+			var fill := float(farm.pig_feed_reserve)/float(farm.pig_feeder_capacity())
+			pig_hopper_fill.visible=fill>0
+			pig_hopper_fill.scale.y=(.51 if int(farm.pig_feeder_level)==2 else .78)*maxf(.02,fill)
+			pig_hopper_fill.position.y=(.85 if int(farm.pig_feeder_level)==2 else 1.30)*(.15+.3*fill)
 	if pig_visitor<0: pig_visitor=int(farm.next_hungry_pig())
 	for i in range(pigs.size()):
 		var model: Dictionary=pigs[i]
@@ -1866,6 +1894,10 @@ func build_bed(uv: Vector2) -> void:
 		var pos := Vector3(cos(angle)*.31,.124,sin(angle)*.31)
 		ball(rough,pos,Vector3(.18,.065,.13),"#927650" if k%2==0 else "#c5ac83")
 	batch_static(rough,rough.get_children())
+
+func refresh_all_beds() -> void:
+	for i in range(beds.size()): sync_bed(i)
+	bed_refresh_elapsed=0.0
 
 func sync_bed(i: int) -> void:
 	var data: Dictionary=farm.plots[i]
@@ -2535,28 +2567,36 @@ func update_scene(delta: float) -> void:
 	for i in range(pond_ripples.size()):
 		var wave := .70+.13*sin(float(farm.clock)*1.25+float(i)*PI)
 		pond_ripples[i].scale=Vector3(wave,.035,wave)
+	var egg_state: Array[int]=[]
 	for i in range(eggs_display.size()):
-		eggs_display[i].visible=i<int(farm.nest_eggs)+farm.incubating.size()
-		if eggs_display[i].visible:
-			var quality: int=farm.visible_egg_quality(i)
-			eggs_display[i].scale=Vector3(.13,.19,.13)*float(farm.EGG_SCALES[quality])
-	water_surface.visible=bool(farm.watered)
-	grain_display.visible=int(farm.stored_feed)>0
-	var fill := float(farm.stored_feed)/maxf(1.0,float(farm.feeder_capacity()))
-	grain_display.scale.y=clampf(fill*2,.24,1.0)
-	if is_instance_valid(reserve_grain):
-		reserve_grain.visible=fill>0
-		var height := .68 if int(farm.feeder_level)==2 else 1.02
-		reserve_grain.scale.y=height*.56*fill
-		reserve_grain.position.y=height*.22+height*.28*fill
+		egg_state.append(int(farm.visible_egg_quality(i)) if i<int(farm.nest_eggs)+farm.incubating.size() else -1)
+	if egg_state!=egg_visual_state:
+		egg_visual_state=egg_state
+		for i in range(eggs_display.size()):
+			var quality: int=egg_state[i]
+			eggs_display[i].visible=quality>=0
+			if quality>=0: eggs_display[i].scale=Vector3(.13,.19,.13)*float(farm.EGG_SCALES[quality])
+	var trough_state: Array[int]=[int(farm.watered),int(farm.stored_feed),int(farm.feeder_capacity()),int(farm.feeder_level)]
+	if trough_state!=poultry_trough_state:
+		poultry_trough_state=trough_state
+		water_surface.visible=bool(farm.watered)
+		grain_display.visible=int(farm.stored_feed)>0
+		var fill := float(farm.stored_feed)/maxf(1.0,float(farm.feeder_capacity()))
+		grain_display.scale.y=clampf(fill*2,.24,1.0)
+		if is_instance_valid(reserve_grain):
+			reserve_grain.visible=fill>0
+			var height := .68 if int(farm.feeder_level)==2 else 1.02
+			reserve_grain.scale.y=height*.56*fill
+			reserve_grain.position.y=height*.22+height*.28*fill
 	update_trade_displays()
 	update_construction_crews()
 	if is_instance_valid(mill_wheel) and float(farm.clock)<float(farm.mill_until):
 		mill_wheel.rotate_y(delta*5.0)
 	for i in range(tree_crowns.size()):
-		tree_crowns[i].rotation.z=sin(float(farm.clock)*.9+i)*.012
-	for i in range(beds.size()):
-		sync_bed(i)
+		if delta<=0.0 or cosmetic_frame==i%4 or tree_crowns[i].global_position.distance_squared_to(farmer.position)<144.0:
+			tree_crowns[i].rotation.z=sin(float(farm.clock)*.9+i)*.012
+	bed_refresh_elapsed+=delta
+	if delta<=0.0 or bed_refresh_elapsed>=.25: refresh_all_beds()
 	var viewport_size := get_viewport().get_visible_rect().size
 	var aspect := viewport_size.x/maxf(viewport_size.y,1.0)
 	var base_size := 13.0 if aspect<1.0 else 12.6
