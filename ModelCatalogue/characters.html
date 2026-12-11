@@ -5,7 +5,7 @@
 <div class="model-info"><div><h2 id="modelName">Brak modelu</h2><p id="modelMeta"></p></div><button id="reset">Reset widoku</button></div>
 <div id="animationPanel" class="review-controls" hidden><label for="animation">Animacja</label><select id="animation"></select><button id="play">Pauza</button><button id="restart">Od początku</button><label for="speed">Tempo</label><select id="speed"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select><p class="hint" id="animationCount"></p></div>
 <p class="hint">Obracaj model palcem, przybliżaj gestem szczypania. Animacje są odtwarzane wyłącznie wtedy, gdy są zapisane w wybranym GLB.</p></section>
-<section class="catalogue"><h2>Pliki lokalne</h2><label for="files">Wybierz jeden lub więcej plików GLB (maks. 80 MB każdy)</label><input id="files" type="file" accept=".glb,model/gltf-binary" multiple><label for="fileList">Model</label><select id="fileList" disabled><option value="">Brak plików</option></select><p class="hint">Pliki pozostają w tej przeglądarce. Nie są przesyłane, zapisywane w publicznym katalogu ani włączane do gry. Wypakuj archiwum pobrane od autora przed otwarciem.</p>
+<section class="catalogue"><h2>Pliki lokalne</h2><label for="files">Wybierz jeden lub więcej plików GLB (maks. 80 MB każdy)</label><input id="files" disabled type="file" accept=".glb,model/gltf-binary" multiple><label for="fileList">Model</label><select id="fileList" disabled><option value="">Brak plików</option></select><p class="hint">Pliki pozostają w tej przeglądarce. Nie są przesyłane, zapisywane w publicznym katalogu ani włączane do gry. Wypakuj archiwum pobrane od autora przed otwarciem.</p>
 <h2>Paczki do oceny</h2><p>Otwórz źródło, sprawdź licencję pobranej wersji i pobierz dostępne modele. Lista nie oznacza, że modele są już zaimportowane.</p>
 <div class="list">
 <p><a href="https://quaternius.com/packs/ultimatedanimatedcharacter" target="_blank" rel="noopener noreferrer">Ultimate Animated Character Pack</a><br><small>Gotowe animowane postacie; CC0 według strony autora.</small></p>
@@ -18,6 +18,7 @@
 <footer><a href="https://quaternius.com/license">Licencja QAL</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a> · Nie publikujemy zasobów bez potwierdzonego prawa do dystrybucji.</footer>
 <script type="module">
 const $=id=>document.getElementById(id), viewer=$('viewer');let files=[],url=null,request=0;
+await customElements.whenDefined('model-viewer');
 function resetCamera(){viewer.cameraOrbit='35deg 70deg auto';viewer.cameraTarget='auto auto auto';viewer.fieldOfView='auto';if(viewer.loaded)viewer.jumpCameraToGoal();}
 function release(){viewer.pause();viewer.removeAttribute('src');if(url)URL.revokeObjectURL(url);url=null;$('animationPanel').hidden=true;$('animation').replaceChildren();$('modelName').textContent='Brak modelu';$('modelMeta').textContent='';}
 async function inspect(file){
@@ -48,4 +49,5 @@ $('play').onclick=()=>{if(viewer.paused){viewer.play();$('play').textContent='Pa
 $('restart').onclick=()=>{viewer.currentTime=0;};
 $('speed').onchange=()=>{viewer.timeScale=Number($('speed').value);};
 window.addEventListener('pagehide',()=>{if(url)URL.revokeObjectURL(url);});
+$('files').disabled=false;
 </script></body></html>
