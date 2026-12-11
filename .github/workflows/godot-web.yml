@@ -1,7 +1,7 @@
 name: Godot Web build and Pages
 on:
   push:
-    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'assets/ui-stage5', 'assets/vfx-stage6', 'assets/materials-stage7', 'assets/audio-stage8']
+    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'assets/ui-stage5', 'assets/vfx-stage6', 'assets/materials-stage7', 'assets/audio-stage8', 'assets/cc0-audit-stage9']
     paths:
       - 'GodotProject/**'
       - '.github/workflows/godot-web.yml'
@@ -13,6 +13,7 @@ on:
       - 'AssetCatalogue/**'
       - 'Tools/prepare_audio_catalogue.py'
       - 'Tools/build_asset_library.py'
+      - 'Tools/audit_cc0.py'
       - 'Tools/prepare_animal_catalogue.py'
       - 'Tools/convert_animal.py'
       - 'Tools/prepare_ui_catalogue.py'
@@ -158,6 +159,7 @@ jobs:
           cp AssetCatalogue/materials.js site/materials/
           python3 Tools/prepare_material_catalogue.py site/materials
           python3 Tools/build_asset_library.py site
+          python3 Tools/audit_cc0.py site
       - name: Test exported game in Chromium
         shell: bash
         run: |
