@@ -2,7 +2,7 @@
 """Build a separate catalogue from Kenney's public CC0 UI releases.
 Never extract arbitrary ZIP paths; use only supported preview assets.
 """
-import hashlib, io, json, re, sys, urllib.request, zipfile
+import hashlib, io, json, re, sys, urllib.request, urllib.parse, zipfile
 from pathlib import Path, PurePosixPath
 PACKS = [
     ("fantasy-ui-borders", "Fantasy UI Borders", "ab29cd0165-1701602367/kenney_fantasy-ui-borders.zip"),
@@ -21,11 +21,32 @@ out.mkdir(parents=True,exist_ok=True)
 records=[]
 for pack,title,archive in PACKS:
     source="https://kenney.nl/assets/"+pack
-    url="https://kenney.nl/media/pages/assets/"+pack+"/"+archive
-    req=urllib.request.Request(url,headers={"User-Agent":"GreenhillFarm-AssetCatalogue/1.0"})
-    with urllib.request.urlopen(req,timeout=90) as response:
-        blob=response.read(MAX_ARCHIVE+1)
-    if not 0<len(blob)<=MAX_ARCHIVE: raise ValueError(f"{pack}: archive size")
+    # Kenney's own OpenGameArt uploads are stable distribution mirrors.
+    # Check the archive, not just HTTP success (HTML error pages can return 200).
+    mirror_names={
+        "fantasy-ui-borders":"kenney_fantasy-ui-borders.zip",
+        "ui-pack":"kenney_ui-pack.zip",
+        "ui-pack-rpg-expansion":"UIpack_RPG.zip",
+        "ui-pack-adventure":"kenney_ui-pack-adventure.zip",
+        "game-icons":"Kenney_gameIcons.zip",
+        "game-icons-expansion":"Game icons expansion.zip",
+        "mobile-controls":"mobile-controls-1.0.zip",
+        "kenney-fonts":"ken_fonts.zip",
+    }
+    urls=["https://opengameart.org/sites/default/files/"+urllib.parse.quote(mirror_names[pack]),"https://kenney.nl/media/pages/assets/"+pack+"/"+archive]
+    for url in urls:
+        try:
+            print("UI_FETCH",pack,url,flush=True)
+            req=urllib.request.Request(url,headers={"User-Agent":"GreenhillFarm-AssetCatalogue/1.0"})
+            with urllib.request.urlopen(req,timeout=90) as response:
+                blob=response.read(MAX_ARCHIVE+1)
+            if not 0<len(blob)<=MAX_ARCHIVE or not zipfile.is_zipfile(io.BytesIO(blob)):
+                raise ValueError("not a valid ZIP archive")
+            break
+        except (OSError,ValueError) as e:
+            print("UI_FETCH_FAILED",pack,str(e),flush=True)
+    else:
+        raise ValueError(f"{pack}: no valid archive from configured sources")
     digest=hashlib.sha256(blob).hexdigest()
     folder=out/"assets"/pack
     folder.mkdir(parents=True,exist_ok=True)
