@@ -11,6 +11,16 @@ static func press(farm: Node, pt: Vector2,id: int) -> void:
 				farm.menu_action(int(button.action))
 				return
 		return
+	if farm.inside_home:
+		if Layout.pause_rect(farm.screen,farm.ui).has_point(pt):
+			farm.open_menu(farm.TITLE_MENU)
+		elif pt.distance_to(farm.use_center())<43*farm.ui:
+			farm.interact_or_pet()
+		elif pt.y>=farm.screen.y*2.0/3.0 and pt.y<=Layout.bottom_tool_y(farm.screen,farm.ui) and farm.finger==-99:
+			farm.finger=id
+			farm.joy_origin=pt
+			farm.joy=Vector2.ZERO
+		return
 	# Bottom tools take priority over other controls on short viewports.
 	if pt.y>Layout.bottom_tool_y(farm.screen,farm.ui) and farm.work_index<0:
 		var b = clampi(int(pt.x/(farm.screen.x/farm.TOOL_SLOTS)),0,farm.TOOL_SLOTS-1)
@@ -82,7 +92,7 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 				if farm.menu<0: farm.interact_or_pet()
 				return
 			KEY_N:
-				if farm.menu<0 and farm.mode==farm.PET_MODE and farm.pet_call_parent>=0 and farm.work_index<0: farm.call_next_animal(farm.pet_call_parent)
+				if farm.menu<0 and not farm.inside_home and farm.mode==farm.PET_MODE and farm.pet_call_parent>=0 and farm.work_index<0: farm.call_next_animal(farm.pet_call_parent)
 				return
 			KEY_I,KEY_B:
 				if farm.menu<0 and farm.work_index<0: farm.open_menu(6)
@@ -91,7 +101,7 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 				if farm.menu<0: farm.cycle_camera()
 				return
 			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:
-				if farm.menu<0 and farm.work_index<0:
+				if farm.menu<0 and farm.work_index<0 and not farm.inside_home:
 					var slot = int(event.physical_keycode)-KEY_1
 					if slot==0: farm.open_menu(farm.SOW_MENU)
 					elif slot==2: farm.open_menu(farm.FIELD_TOOLS_MENU)
