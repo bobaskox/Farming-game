@@ -113,6 +113,7 @@ func run() -> void:
 	test_home_save(farm,saved)
 	test_carpenter(farm,saved)
 	test_expansion(farm,saved)
+	test_race_showcase(farm,saved)
 
 	farm.free()
 	if failures==0: print("HOBBIT_HOME PASS")
@@ -321,3 +322,30 @@ func test_expansion(farm: Node, saved: Dictionary) -> void:
 	check(expanded.home_layout==farm.home_layout,"Extended coordinates persist")
 	check(farm.restore_state(expanded),"Restore extended coordinates")
 	clean_path(path)
+
+func test_race_showcase(farm: Node, saved: Dictionary) -> void:
+	check(farm.restore_state(saved),"Restore showcase fixture")
+	var before: Dictionary=farm.snapshot_state()
+	var display: Node3D=farm.scene_3d.get_node_or_null("RaceShowcase")
+	check(is_instance_valid(display),"Race showcase exists")
+	if not is_instance_valid(display): return
+	check(display.models.size()==8,"All eight races represented")
+	for id in ["Hobbit","Dwarf","Elf","Human","Panshu","Fennari","Orc","Tanuro"]:
+		check(display.models.has(id),"Race model "+id)
+		var pedestal: Node3D=display.get_node_or_null(id)
+		check(is_instance_valid(pedestal),"Named display "+id)
+		if not is_instance_valid(pedestal): continue
+		check(pedestal.get_meta("prototype")== (id not in ["Hobbit","Dwarf"]),"Actual models distinguished from prototypes")
+		var labels:=0
+		for child in pedestal.get_children():
+			if child is Label3D: labels+=1
+		check(labels==2,"Readable race and status labels")
+	# Walking through the central aisle remains possible.
+	var pos:=Vector2(9.85,21.75)
+	for i in range(40):
+		pos=farm.scene_3d.move_on_ground(pos,Vector2(.065,0))
+	check(pos.x>12.2,"Showcase central aisle is unobstructed")
+	check(farm.snapshot_state()==before,"Showcase has no save or economic effects")
+	farm.rebuild_world()
+	check(is_instance_valid(farm.scene_3d.get_node_or_null("RaceShowcase")),"Showcase survives farm construction rebuild")
+	check(farm.snapshot_state()==before,"World rebuild leaves saved data unchanged")
