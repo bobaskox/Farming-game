@@ -5,6 +5,27 @@ const CELL := .5
 const GRID_MIN := -4.0
 const GRID_COUNT := 16
 const RADIUS := .23
+const SPAWN := Vector2(0,2.85)
+const EXIT := Vector2(0,3.55)
+const BED_ACCESS := Vector2(-2.7,-1.7)
+const ACCESS_POINTS := [SPAWN,EXIT,BED_ACCESS,Vector2(-2,.65),Vector2(-2,-.65),Vector2(2,.65),Vector2(2,-.65)]
+# One source of truth for both rendering and saved-layout validation.
+const WALLS := [
+	[Vector2(0,-4),Vector2(8.22,.22),1.7],
+	[Vector2(-4,0),Vector2(.22,8),.68],
+	[Vector2(4,0),Vector2(.22,8),.68],
+	[Vector2(-2.4,4),Vector2(3.2,.22),.35],
+	[Vector2(2.4,4),Vector2(3.2,.22),.35],
+	[Vector2(0,-2),Vector2(.20,4),1.05],
+	[Vector2(-3.35,0),Vector2(1.3,.20),.85],
+	[Vector2(0,0),Vector2(2.65,.20),.85],
+	[Vector2(3.35,0),Vector2(1.3,.20),.85]
+]
+const FIXTURES := {
+	"bed":[Vector2(-2.7,-3.0),Vector2(1.35,1.65)],
+	"kitchen":[Vector2(2,-3.5),Vector2(3.4,.65)],
+	"hearth":[Vector2(-3.3,1.45),Vector2(1.05,1.15)]
+}
 const IDS := ["wardrobe","chair","side_table"]
 const DEFS := {
 	"wardrobe":{"name":"Wardrobe","size":Vector2i(3,2),"room":"Bedroom"},
@@ -112,3 +133,27 @@ static func reason(id: String, pose: Dictionary, layout: Dictionary, fixed: Arra
 	proposed[id]=pose.duplicate(true)
 	if not connected(collision_list(fixed,proposed),player,anchors): return "Keep all rooms and the exit reachable"
 	return ""
+
+static func fixed_obstacles() -> Array[Dictionary]:
+	var result: Array[Dictionary]=[]
+	for wall in WALLS:
+		result.append({"center":wall[0],"half":wall[1]*.5,"ellipse":false,"delivery":false})
+	for id in FIXTURES:
+		var fixture: Array=FIXTURES[id]
+		result.append({"center":fixture[0],"half":fixture[1]*.5,"ellipse":false,"delivery":false})
+	return result
+
+# Strict schema check before accessing any untrusted saved coordinates.
+static func valid_layout(value: Variant) -> bool:
+	if not value is Dictionary or value.size()!=IDS.size(): return false
+	for id in IDS:
+		var pose: Variant=value.get(id)
+		if not pose is Dictionary or pose.size()!=2: return false
+		if not pose.get("cell") is Vector2i or not pose.get("rotation") is int: return false
+		var cell: Vector2i=pose.cell
+		if cell.x<0 or cell.y<0 or cell.x>=GRID_COUNT or cell.y>=GRID_COUNT: return false
+		if int(pose.rotation)<0 or int(pose.rotation)>3: return false
+	var fixed:=fixed_obstacles()
+	for id in IDS:
+		if not reason(id,value[id],value,fixed,SPAWN,ACCESS_POINTS).is_empty(): return false
+	return true
