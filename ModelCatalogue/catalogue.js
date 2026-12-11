@@ -20,7 +20,7 @@ function updateButtons(){
  $('favorite').disabled=!selected;$('favorite').setAttribute('aria-pressed',String(!!selected&&favorites.has(selected.id)));
  $('favorite').textContent=selected&&favorites.has(selected.id)?'★ Wybrany':'☆ Zapisz model';
  $('favCount').textContent=favorites.size;$('copy').disabled=!favorites.size;
- const review=$('reviewStatus');review.disabled=!selected||!!selected.used;review.value=selected?status(selected,reviews):'new';$('favorite').disabled=!selected||!!selected.used;$('assetDetails').textContent=selected?selected.author+' · '+selected.license+(selected.used?' · '+selected.used.path:''):'';
+ const review=$('reviewStatus');review.disabled=!selected||!!selected.used;review.value=selected?status(selected,reviews):'new';$('favorite').disabled=!selected||!!selected.used;$('assetDetails').replaceChildren();if(selected){const a=document.createElement('a');a.href=selected.source;a.textContent=selected.author+' — źródło';const l=document.createElement('a');l.href='assets/'+selected.pack+'/LICENSE.txt';l.textContent=selected.license;$('assetDetails').append(a,' · ',l,selected.used?' · '+selected.used.path:'');}
 }
 function render(){
  $('count').textContent=filtered.length+' z '+models.length;
@@ -55,7 +55,7 @@ $('prev').addEventListener('click',()=>select(filtered[filtered.findIndex(m=>m.i
 $('next').addEventListener('click',()=>select(filtered[filtered.findIndex(m=>m.id===selected?.id)+1]));
 $('reset').addEventListener('click',resetCamera);
 $('rotate').addEventListener('click',()=>{viewer.autoRotate=!viewer.autoRotate;$('rotate').setAttribute('aria-pressed',String(viewer.autoRotate));});
-function setReview(value){if(!selected||selected.used)return;const ok=update(selected,value,reviews);favorites=new Set(Object.keys(reviews).filter(id=>reviews[id]==='favorite'));$('copyStatus').textContent=ok?'Ocena zapisana.':'Nie udało się zapisać oceny.';filter();}
+function setReview(value){if(!selected||selected.used)return;const ok=update(selected,value,reviews);favorites=new Set(models.filter(a=>status(a,reviews)==='favorite').map(a=>a.id));$('copyStatus').textContent=ok?'Ocena zapisana.':'Nie udało się zapisać oceny.';filter();}
 $('favorite').onclick=()=>{if(selected)setReview(favorites.has(selected.id)?'new':'favorite');};$('reviewStatus').onchange=()=>setReview($('reviewStatus').value);
 $('more').addEventListener('click',()=>{limit+=80;render();});
 $('copy').addEventListener('click',async()=>{

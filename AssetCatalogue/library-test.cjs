@@ -14,6 +14,6 @@ const {chromium}=require('playwright');
  await page.goto('http://127.0.0.1:8765/library/');await page.locator('#records .record').first().waitFor();await page.selectOption('#statusFilter','rejected');
  if(await page.locator('#records .record').count()!==1)throw Error('Cross-page review persistence');
  await page.selectOption('#statusFilter','used');if(await page.locator('#records .record').count()!==4||await page.locator('#records select').count()!==0)throw Error('Used status editable');
- await page.selectOption('#statusFilter','');await page.screenshot({path:'/tmp/farm-browser/cozy-library-portrait.png',fullPage:true});
+ await page.selectOption('#statusFilter','');const download=page.waitForEvent('download');await page.locator('#export').click();if((await download).suggestedFilename()!=='greenhill-oceny-zasobow.json')throw Error('Export');await page.locator('#importFile').setInputFiles({name:'reviews.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:1,reviews:{[unused.id]:'accepted'}}))});await page.selectOption('#statusFilter','accepted');await page.waitForFunction(()=>document.querySelectorAll('#records .record').length===1);await page.selectOption('#statusFilter','');await page.screenshot({path:'/tmp/farm-browser/cozy-library-portrait.png',fullPage:true});
  if(errors.length)throw Error(errors.join('\n'));console.log('ASSET_LIBRARY PASS',assets.length);
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});
