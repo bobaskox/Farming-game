@@ -153,6 +153,8 @@ static func fixed_obstacles(level: int=1) -> Array[Dictionary]:
 	for id in FIXTURES:
 		var fixture: Array=FIXTURES[id]
 		result.append({"center":fixture[0],"half":fixture[1]*.5,"ellipse":false,"delivery":false})
+	for fixture in extra_fixtures(level):
+		result.append({"center":fixture.center,"half":fixture.size*.5,"ellipse":false,"delivery":false})
 	return result
 
 # Strict schema check before accessing any untrusted saved coordinates.
@@ -241,4 +243,12 @@ static func access_points(level: int) -> Array:
 		result.append(Vector2(0,z))
 		for side in [-1,1]:
 			result.append(Vector2(float(side)*1.25,z))
+	return result
+
+# Built-in functional/decorative fittings, not purchased furniture.
+static func extra_fixtures(level: int) -> Array:
+	var result: Array=[]
+	for i in range(2*(clampi(level,1,4)-1)):
+		var z:=4.0+4.0*float(floori(float(i)/2.0))+1.0
+		result.append({"id":EXTRA_ROOMS[i],"center":Vector2(-2.6 if i%2==0 else 2.6,z),"size":Vector2(1.30,1.10)})
 	return result
