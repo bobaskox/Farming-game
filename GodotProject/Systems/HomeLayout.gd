@@ -96,7 +96,10 @@ static func reason(id: String, pose: Dictionary, layout: Dictionary, fixed: Arra
 	if not DEFS.has(id) or not pose.get("cell") is Vector2i or not pose.get("rotation") is int: return "Unknown furniture"
 	if int(pose.rotation)<0 or int(pose.rotation)>3: return "Invalid rotation"
 	var rect:=rect_of(id,pose)
-	if not room_rect(DEFS[id].room).encloses(rect): return "Keep furniture inside its room"
+	var fits:=false
+	for room in ["Bedroom","Kitchen","Living Room"]:
+		if room_rect(room).encloses(rect): fits=true
+	if not fits: return "Keep furniture inside a room"
 	# Doorway approaches and exit must remain clear even if another route exists.
 	for point in anchors:
 		if rect.grow(.35).has_point(Vector2(point)): return "Keep doors and bed access clear"
