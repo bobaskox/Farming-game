@@ -1,7 +1,7 @@
 name: Godot Web build and Pages
 on:
   push:
-    branches: [main, 'architecture/greenhill', 'graphics/kenney-test']
+    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3']
     paths:
       - 'GodotProject/**'
       - '.github/workflows/godot-web.yml'
@@ -121,7 +121,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p site/models/vendor
-          cp ModelCatalogue/index.html ModelCatalogue/style.css ModelCatalogue/catalogue.js site/models/
+          cp ModelCatalogue/index.html ModelCatalogue/characters.html ModelCatalogue/style.css ModelCatalogue/catalogue.js site/models/
           python3 Tools/prepare_model_catalogue.py site/models
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends blender python3-numpy
@@ -210,6 +210,8 @@ jobs:
           node /tmp/farm-browser/library-check.cjs
           cp ModelCatalogue/animal-test.cjs /tmp/farm-browser/animal-check.cjs
           node /tmp/farm-browser/animal-check.cjs
+          cp ModelCatalogue/character-test.cjs /tmp/farm-browser/character-check.cjs
+          node /tmp/farm-browser/character-check.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: cozy-farm-visual-check
