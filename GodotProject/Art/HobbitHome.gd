@@ -147,6 +147,11 @@ func build_edit_grid() -> void:
 func refresh_furniture() -> void:
 	var farm: Node=world.farm
 	for id in Layout.IDS:
+		if not farm.home_layout.has(id):
+			if furniture_nodes.has(id): furniture_nodes[id].hide()
+			continue
+		if not furniture_nodes.has(id): build_shop_piece(id)
+		furniture_nodes[id].show()
 		var pose: Dictionary=farm.home_layout[id]
 		if farm.home_edit and id==farm.home_selected:
 			pose=farm.home_candidate
@@ -162,3 +167,44 @@ func refresh_furniture() -> void:
 		edit_marker.position=Vector3(center.x,.09,center.y)
 		edit_marker.scale=Vector3(rect.size.x,.02,rect.size.y)
 		marker_material.albedo_color=Color(.32,.85,.39,.65) if farm.home_edit_error.is_empty() else Color(.94,.23,.19,.72)
+
+func build_shop_piece(id: String) -> void:
+	var model:=movable(id)
+	match id:
+		"dresser":
+			world.box(model,Vector3(0,.37,0),Vector3(.88,.74,.72),"#a27447")
+			world.box(model,Vector3(0,.78,0),Vector3(.96,.08,.80),"#bd9060")
+			for y in [.18,.40,.62]:
+				world.box(model,Vector3(0,y,.38),Vector3(.78,.18,.05),"#c89b68")
+				world.ball(model,Vector3(0,y,.43),Vector3(.08,.07,.07),"#795136")
+		"nightstand":
+			world.box(model,Vector3(0,.28,0),Vector3(.39,.56,.37),"#a27447")
+			world.box(model,Vector3(0,.59,0),Vector3(.47,.06,.45),"#c89b68")
+			world.box(model,Vector3(0,.40,.20),Vector3(.34,.18,.04),"#bd9060")
+			world.ball(model,Vector3(0,.40,.23),Vector3(.06,.06,.035),"#795136")
+		"bookshelf":
+			world.box(model,Vector3(0,.73,-.28),Vector3(.89,1.46,.08),"#936b42")
+			for x in [-.42,.42]:
+				world.box(model,Vector3(x,.73,0),Vector3(.09,1.46,.68),"#a27447")
+			for y in [.09,.52,.95,1.46]:
+				world.box(model,Vector3(0,y,0),Vector3(.93,.08,.69),"#bd9060")
+			for row in range(3):
+				for i in range(4):
+					world.box(model,Vector3(-.29+i*.18,.28+row*.43,-.04),Vector3(.13,.28,.37),["#78935b","#a86047","#7d9ca5","#d8b889"][i])
+		"stool":
+			world.cylinder(model,Vector3(0,.48,0),Vector3(.45,.09,.45),"#bd9060")
+			for x in [-.13,.13]:
+				for z in [-.13,.13]:
+					world.box(model,Vector3(x,.22,z),Vector3(.07,.44,.07),"#936b42")
+		"crate":
+			world.box(model,Vector3(0,.24,0),Vector3(.88,.48,.43),"#a27447")
+			world.box(model,Vector3(0,.51,0),Vector3(.95,.07,.48),"#bd9060")
+			for x in [-.33,.33]:
+				world.box(model,Vector3(x,.26,.23),Vector3(.07,.47,.03),"#795136")
+			world.box(model,Vector3(0,.39,.24),Vector3(.12,.12,.04),"#d4ad6e")
+		"plant":
+			world.cylinder(model,Vector3(0,.18,0),Vector3(.32,.36,.32),"#c47855")
+			world.cylinder(model,Vector3(0,.34,0),Vector3(.38,.07,.38),"#d6956c")
+			for i in range(5):
+				var angle:=float(i)*TAU/5.0
+				world.ball(model,Vector3(cos(angle)*.12,.52+float(i%2)*.08,sin(angle)*.12),Vector3(.17,.28,.17),"#739b4f")
