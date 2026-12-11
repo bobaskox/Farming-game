@@ -475,6 +475,10 @@ const InventorySystem = preload("res://Systems/InventorySystem.gd")
 const ConstructionSystem = preload("res://Systems/ConstructionSystem.gd")
 const AnimalSystem = preload("res://Systems/AnimalSystem.gd")
 var scene_3d: Node3D
+const HobbitHome = preload("res://Art/HobbitHome.gd")
+var inside_home := false
+var home_position := HobbitHome.SPAWN
+const HOME_RETURN := Vector2(2.3,4.65)
 var names := ["Sow","Water","Sickle"]
 
 const ItemRegistry = preload("res://Core/ItemRegistry.gd")
@@ -677,6 +681,7 @@ func camera_button_rect() -> Rect2:
 	return FarmLayout.camera_rect(screen,ui)
 
 func cycle_camera() -> void:
+	if inside_home: return
 	camera_mode=(camera_mode+1)%CAMERA_NAMES.size()
 	notice="View: %s" % CAMERA_NAMES[camera_mode]
 	queue_redraw()
@@ -756,6 +761,19 @@ func _process(delta: float) -> void:
 	var keyboard := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	keyboard += Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	var move := (joy+keyboard).limit_length(1.0)
+	if inside_home:
+		var home_before := home_position
+		if move.length()>.12:
+			var home_direction: Vector2=scene_3d.screen_move_direction(move)
+			home_position=scene_3d.home.move_local(home_position,home_direction*3.4*move.length()*dt)
+		var home_travel := home_position-home_before
+		walking=home_travel.length()>.001
+		if walking:
+			facing=home_travel.normalized()
+			walk_phase+=home_travel.length()*8.0
+		update_camera(dt)
+		queue_redraw()
+		return
 	walking=move.length()>.12
 	if walking:
 		var direction: Vector2=scene_3d.screen_move_direction(move)
@@ -832,6 +850,7 @@ func nearest_work_plot() -> int:
 	return CropSystem.nearest_work_plot(self)
 
 func resolve_use_target() -> Vector2i:
+	if inside_home: return Vector2i(-1,-1)
 	# Use the nearest eligible crop, while keeping existing object interaction radii.
 	var nearest_station := -1
 	var nearest_plot := nearest_work_plot()
@@ -938,6 +957,38 @@ func resolve_use_target() -> Vector2i:
 	for k in range(2):
 		if player.distance_to(scene_3d.pig_trough_position(k))<.48: return Vector2i(PIG_FEED_MENU if k==0 else PIG_WATER_MENU,-1)
 	return Vector2i(nearest_station,nearest_plot)
+
+func enter_home() -> void:
+	if inside_home or work_index>=0 or player.distance_to(station_position(2))>1.3: return
+	inside_home=true
+	home_position=HobbitHome.SPAWN
+	player=HOME_RETURN
+	called_id=-1
+	pet_call_parent=-1
+	reset_home_controls()
+	close_menu()
+	scene_3d.camera_initialized=false
+	update_camera()
+	notice="Welcome home!"
+
+func leave_home() -> void:
+	if not inside_home: return
+	inside_home=false
+	player=HOME_RETURN
+	reset_home_controls()
+	close_menu()
+	scene_3d.camera_initialized=false
+	update_camera()
+	notice="Back on the farm."
+
+func reset_home_controls() -> void:
+	target=player
+	joy=Vector2.ZERO
+	finger=-99
+	use_finger=NO_USE_FINGER
+	walking=false
+	pending=-1
+	pending_station=-1
 
 func use_nearby() -> void:
 	if menu>=0 or work_index>=0: return
@@ -1195,6 +1246,12 @@ func nearest_pet_target(only_unpetted: bool=true) -> Vector2i:
 
 func interact_or_pet() -> void:
 	if menu>=0 or work_index>=0: return
+	if inside_home:
+		match HobbitHome.action_at(home_position):
+			"Leave home": leave_home()
+			"Sleep": open_menu(2)
+			_: notice="Explore your home. Approach the bed or front door."
+		return
 	if mode==PET_MODE:
 		use_finger=NO_USE_FINGER
 		var called := called_pet_index()
@@ -1647,6 +1704,10 @@ func sale_amount(stock: int) -> int:
 	return TradeSystem.sale_amount(self, stock)
 
 func menu_action(action: int) -> void:
+	if action==HobbitHome.HOME_ACTION and menu==2:
+		if inside_home: leave_home()
+		else: enter_home()
+		return
 	if action>=CELLAR_STORE_BASE and action<CELLAR_TAKE_BASE+CELLAR_KEYS.size():
 		if menu==CELLAR_MENU:
 			var deposit: bool=action<CELLAR_TAKE_BASE
