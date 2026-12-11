@@ -1,6 +1,7 @@
 extends Node3D
 # Starter interior. Geometry and interaction points are local, never saved as farm coordinates.
 const Motion = preload("res://Systems/GroundMotion.gd")
+const Layout = preload("res://Systems/HomeLayout.gd")
 const ORIGIN := Vector3(100,0,100)
 const SPAWN := Vector2(0,2.85)
 const EXIT := Vector2(0,3.55)
@@ -10,6 +11,11 @@ const SLEEP_ACTION := 1701
 const RADIUS := .23
 var obstacles: Array[Dictionary] = []
 var world: Node3D
+var furniture_nodes: Dictionary = {}
+var edit_grid: Node3D
+var edit_marker: MeshInstance3D
+var marker_material: StandardMaterial3D
+const ACCESS_POINTS := [SPAWN,EXIT,BED_ACCESS,Vector2(-2,.65),Vector2(-2,-.65),Vector2(2,.65),Vector2(2,-.65)]
 
 func setup(source: Node3D) -> void:
 	world=source
@@ -49,11 +55,11 @@ func setup(source: Node3D) -> void:
 	b(Vector3(-2.7,.66,-2.85),Vector3(1.21,.13,1.10),"#78935b")
 	world.ball(self,Vector3(-2.7,.69,-3.53),Vector3(.96,.22,.38),"#fff0d6")
 	b(Vector3(-2.7,.66,-3.77),Vector3(1.4,1.05,.12),"#936b42")
-	furniture(Vector2(-.65,-3.5),Vector2(.8,.65))
-	b(Vector3(-.65,.78,-3.5),Vector3(.8,1.56,.65),"#a27447")
-	for x in [-.84,-.46]:
-		b(Vector3(x,.79,-3.15),Vector3(.35,1.33,.06),"#b88754")
-		world.ball(self,Vector3(x,.76,-3.10),Vector3(.08,.08,.06),"#e0ad70")
+	var wardrobe := movable("wardrobe")
+	world.box(wardrobe,Vector3(0,.78,0),Vector3(.8,1.56,.65),"#a27447")
+	for x in [-.19,.19]:
+		world.box(wardrobe,Vector3(x,.79,.35),Vector3(.35,1.33,.06),"#b88754")
+		world.ball(wardrobe,Vector3(x,.76,.40),Vector3(.08,.08,.06),"#e0ad70")
 	# Kitchen: counter and stove, with a work surface and visible cookware.
 	furniture(Vector2(2,-3.5),Vector2(3.4,.65))
 	b(Vector3(2,.42,-3.5),Vector3(3.4,.84,.65),"#ac8053")
@@ -73,18 +79,18 @@ func setup(source: Node3D) -> void:
 	for i in range(3):
 		world.ball(self,Vector3(-2.70,.28+i*.10,1.28+i*.16),Vector3(.12,.25,.17),"#ef9b43")
 	b(Vector3(-3.3,1.18,1.45),Vector3(1.13,.14,1.25),"#795136")
-	furniture(Vector2(2.75,2.0),Vector2(1.10,1.1))
-	b(Vector3(2.75,.25,2),Vector3(1.1,.5,1.1),"#936b42")
-	b(Vector3(2.75,.53,2),Vector3(.94,.24,.92),"#a3af7c")
-	b(Vector3(3.19,.88,2),Vector3(.23,.82,1.08),"#78935b")
-	for z in [1.50,2.50]:
-		b(Vector3(2.75,.68,z),Vector3(.94,.20,.16),"#78935b")
-	furniture(Vector2(3.48,.65),Vector2(.75,.70))
-	b(Vector3(3.48,.39,.65),Vector3(.75,.78,.70),"#936b42")
-	b(Vector3(3.48,.81,.65),Vector3(.82,.10,.76),"#b88754")
-	world.cylinder(self,Vector3(3.48,.98,.65),Vector3(.27,.27,.27),"#c47855")
+	var chair := movable("chair")
+	world.box(chair,Vector3(0,.25,0),Vector3(1.1,.5,1.1),"#936b42")
+	world.box(chair,Vector3(0,.53,0),Vector3(.94,.24,.92),"#a3af7c")
+	world.box(chair,Vector3(.44,.88,0),Vector3(.23,.82,1.08),"#78935b")
+	for z in [-.50,.50]:
+		world.box(chair,Vector3(0,.68,z),Vector3(.94,.20,.16),"#78935b")
+	var table := movable("side_table")
+	world.box(table,Vector3(0,.39,0),Vector3(.75,.78,.70),"#936b42")
+	world.box(table,Vector3(0,.81,0),Vector3(.82,.10,.76),"#b88754")
+	world.cylinder(table,Vector3(0,.98,0),Vector3(.27,.27,.27),"#c47855")
 	for i in range(5):
-		world.ball(self,Vector3(3.48+cos(i*TAU/5)*.13,1.18,.65+sin(i*TAU/5)*.13),Vector3(.20,.24,.20),"#739b4f")
+		world.ball(table,Vector3(cos(i*TAU/5)*.13,1.18,sin(i*TAU/5)*.13),Vector3(.20,.24,.20),"#739b4f")
 	b(Vector3(0,.026,1.65),Vector3(2.5,.04,1.7),"#a86047")
 	b(Vector3(0,.05,1.65),Vector3(2.28,.018,1.48),"#d2a06c")
 	# Door mat, not an obstacle.
@@ -95,6 +101,8 @@ func setup(source: Node3D) -> void:
 	lamp.omni_range=5
 	add_child(lamp)
 	lamp.position=Vector3(-3.0,1.6,1.45)
+	build_edit_grid()
+	refresh_furniture()
 
 func b(at: Vector3,size: Vector3,color: String) -> void:
 	world.box(self,at,size,color)
@@ -113,7 +121,7 @@ func wall(center: Vector2,size: Vector2,height: float) -> void:
 	b(Vector3(center.x,height+.04,center.y),Vector3(size.x+.035,.08,size.y+.035),"#936b42")
 
 func move_local(from: Vector2,motion: Vector2) -> Vector2:
-	return Motion.move_on_ground(obstacles,from,motion,RADIUS,-3.88,3.88,func(): return 1)
+	return Motion.move_on_ground(Layout.collision_list(obstacles,world.farm.home_layout),from,motion,RADIUS,-3.88,3.88,func(): return 1)
 
 static func room_name(at: Vector2) -> String:
 	return "Living Room" if at.y>=0 else ("Bedroom" if at.x<0 else "Kitchen")
@@ -122,3 +130,44 @@ static func action_at(at: Vector2) -> String:
 	if at.distance_to(EXIT)<1.02: return "Leave home"
 	if at.distance_to(BED_ACCESS)<1.05: return "Sleep"
 	return ""
+
+func movable(id: String) -> Node3D:
+	var node:=Node3D.new()
+	node.name=id
+	add_child(node)
+	furniture_nodes[id]=node
+	return node
+
+func build_edit_grid() -> void:
+	edit_grid=Node3D.new()
+	add_child(edit_grid)
+	for i in range(Layout.GRID_COUNT+1):
+		var value: float=Layout.GRID_MIN+float(i)*Layout.CELL
+		world.box(edit_grid,Vector3(value,.063,0),Vector3(.012,.012,8),"#fff0c8")
+		world.box(edit_grid,Vector3(0,.063,value),Vector3(8,.012,.012),"#fff0c8")
+	edit_marker=world.box(edit_grid,Vector3.ZERO,Vector3.ONE,"#78935b")
+	marker_material=StandardMaterial3D.new()
+	marker_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	marker_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	edit_marker.material_override=marker_material
+	edit_marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	edit_grid.hide()
+
+func refresh_furniture() -> void:
+	var farm: Node=world.farm
+	for id in Layout.IDS:
+		var pose: Dictionary=farm.home_layout[id]
+		if farm.home_edit and id==farm.home_selected:
+			pose=farm.home_candidate
+		var rect:=Layout.rect_of(id,pose)
+		var center:=rect.get_center()
+		var node: Node3D=furniture_nodes[id]
+		node.position=Vector3(center.x,0,center.y)
+		node.rotation.y=float(pose.rotation)*PI*.5
+	edit_grid.visible=farm.home_edit
+	if farm.home_edit:
+		var rect:=Layout.rect_of(farm.home_selected,farm.home_candidate)
+		var center:=rect.get_center()
+		edit_marker.position=Vector3(center.x,.09,center.y)
+		edit_marker.scale=Vector3(rect.size.x,.02,rect.size.y)
+		marker_material.albedo_color=Color(.32,.85,.39,.65) if farm.home_edit_error.is_empty() else Color(.94,.23,.19,.72)
