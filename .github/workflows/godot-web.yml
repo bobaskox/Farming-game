@@ -13,6 +13,7 @@ on:
       - 'AssetCatalogue/**'
       - 'Tools/prepare_audio_catalogue.py'
       - 'Tools/build_asset_library.py'
+      - 'Tools/audit_cc0.py'
       - 'Tools/prepare_animal_catalogue.py'
       - 'Tools/convert_animal.py'
   workflow_dispatch:
@@ -143,6 +144,7 @@ jobs:
           cp AssetCatalogue/library.html site/library/index.html
           cp AssetCatalogue/library.css AssetCatalogue/library.js AssetCatalogue/reviews.js site/library/
           python3 Tools/build_asset_library.py site
+          python3 Tools/audit_cc0.py site
       - name: Test exported game in Chromium
         shell: bash
         run: |
