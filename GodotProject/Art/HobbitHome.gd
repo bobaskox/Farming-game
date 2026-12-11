@@ -137,9 +137,10 @@ func move_local(from: Vector2,motion: Vector2) -> Vector2:
 static func room_name(at: Vector2) -> String:
 	return "Living Room" if at.y>=0 else ("Bedroom" if at.x<0 else "Kitchen")
 
-static func action_at(at: Vector2) -> String:
+static func action_at(at: Vector2, level: int=1) -> String:
 	if at.distance_to(EXIT)<1.02: return "Leave home"
 	if at.distance_to(BED_ACCESS)<1.05: return "Sleep"
+	if level>=2 and Layout.room_at(at,level)=="Pantry": return "Pantry"
 	return ""
 
 func movable(id: String) -> Node3D:
