@@ -1,5 +1,7 @@
 extends SceneTree
 const Home = preload("res://Art/HobbitHome.gd")
+const Furniture = preload("res://Systems/HomeLayout.gd")
+const UI = preload("res://UI/FarmLayout.gd")
 var failures := 0
 
 func _initialize() -> void:
@@ -49,6 +51,47 @@ func run() -> void:
 	check(pos.distance_to(Vector2(2,-1.5))<.1,"Kitchen doorway passable")
 	var bounds := walk_segment(home,Vector2(0,2.85),Vector2(0,6.0))
 	check(bounds.y<3.7,"Cannot leave the floor except via interaction")
+	# Grid editing uses a draft, never updates committed collision or inventory early.
+	var initial_layout: Dictionary=farm.home_layout.duplicate(true)
+	for id in Furniture.IDS:
+		check(Furniture.reason(id,initial_layout[id],initial_layout,home.obstacles,Home.SPAWN,Home.ACCESS_POINTS).is_empty(),"Initial valid layout: "+id)
+	var original_wardrobe: Dictionary=initial_layout.wardrobe
+	farm.press(UI.decorate_rect(farm.screen,farm.ui).get_center(),0)
+	check(farm.home_edit and farm.home_selected=="wardrobe" and home.edit_grid.visible,"Touch enters decorate mode")
+	farm.home_edit_command("rotate")
+	check(Furniture.size_of("wardrobe",farm.home_candidate)==Vector2i(2,3),"Rotation swaps rectangular footprint")
+	check(farm.home_layout==initial_layout,"Preview does not commit")
+	farm.home_edit_command("cancel")
+	check(not farm.home_edit and farm.home_layout==initial_layout and not home.edit_grid.visible,"Cancel restores original layout")
+	farm.begin_home_edit()
+	farm.home_candidate={"cell":Vector2i(0,0),"rotation":0}
+	farm.home_edit_command("place")
+	check(farm.home_edit and not farm.home_edit_error.is_empty() and farm.home_layout==initial_layout,"Out-of-bounds placement cannot commit")
+	farm.home_edit_command("next")
+	check(farm.home_selected=="chair" and farm.home_candidate==initial_layout.chair,"Switching pieces discards invalid draft")
+	farm.home_candidate={"cell":Vector2i(13,9),"rotation":0}
+	farm.home_edit_command("place")
+	check(farm.home_edit and not farm.home_edit_error.is_empty() and farm.home_layout==initial_layout,"Overlapping furniture cannot commit")
+	farm.home_candidate={"cell":Vector2i(6,12),"rotation":0}
+	farm.home_edit_command("place")
+	check(farm.home_edit and not farm.home_edit_error.is_empty(),"Cannot block player or entrance")
+	farm.home_edit_command("next")
+	check(farm.home_selected=="side_table","Select next furniture")
+	farm.home_candidate={"cell":Vector2i(9,3),"rotation":0}
+	farm.home_edit_command("place")
+	check(not farm.home_edit and farm.home_layout.side_table.cell==Vector2i(9,3),"Move side table from living room to kitchen")
+	check(farm.home_layout.size()==initial_layout.size() and farm.home_layout.wardrobe==original_wardrobe,"Placement does not duplicate or delete furniture")
+	check(home.furniture_nodes.side_table.position.is_equal_approx(Vector3(1,0,-2)),"Rendered position matches committed grid")
+	var blocked_table:=walk_segment(home,Vector2(1,-.8),Vector2(1,-2))
+	check(blocked_table.y>-1.6,"Moved furniture updates collision")
+	check(farm.finger==-99 and farm.joy==Vector2.ZERO,"Controls released after placement")
+	for dimensions in [Vector2(320,568),Vector2(420,800),Vector2(800,420)]:
+		var scale:=clampf(minf(dimensions.x/420.0,dimensions.y/520.0),.72,1.6)
+		var rects:=UI.home_edit_rects(dimensions,scale)
+		for key in rects:
+			check(Rect2(Vector2.ZERO,dimensions).encloses(rects[key]) and rects[key].size.y>=28,"Touch button fits: "+key)
+			for other in rects:
+				if key!=other: check(not rects[key].intersects(rects[other]),"No overlapping touch controls")
 	var saved: Dictionary=farm.snapshot_state()
 	check(farm.validate_state(saved) and saved.player==farm.HOME_RETURN,"Indoor save uses compatible outdoor position")
 	farm.home_position=Home.BED_ACCESS
