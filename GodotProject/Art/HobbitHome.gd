@@ -43,6 +43,8 @@ func setup(source: Node3D) -> void:
 			plaque.position=Vector3(float(side)*2.35,.20,z+.65)
 			plaque.rotation_degrees.x=-68
 			add_child(plaque)
+	for fixture in Layout.extra_fixtures(level):
+		build_room_fixture(fixture)
 	for segment in Layout.walls_for_level(level):
 		wall(segment[0],segment[1],segment[2])
 	for x in [-2.0,2.0]:
@@ -233,3 +235,55 @@ func build_shop_piece(id: String) -> void:
 			for i in range(5):
 				var angle:=float(i)*TAU/5.0
 				world.ball(model,Vector3(cos(angle)*.12,.52+float(i%2)*.08,sin(angle)*.12),Vector3(.17,.28,.17),"#739b4f")
+
+func build_room_fixture(fixture: Dictionary) -> void:
+	var center: Vector2=fixture.center
+	var model:=Node3D.new()
+	model.name=fixture.id.replace(" ","")+"Fitting"
+	add_child(model)
+	model.position=Vector3(center.x,0,center.y)
+	match fixture.id:
+		"Pantry":
+			world.box(model,Vector3(0,.70,-.34),Vector3(1.20,1.4,.09),"#936b42")
+			for x in [-.56,.56]:
+				world.box(model,Vector3(x,.70,0),Vector3(.09,1.4,.80),"#a27447")
+			for y in [.12,.52,.92,1.37]:
+				world.box(model,Vector3(0,y,0),Vector3(1.20,.08,.80),"#b88754")
+			for row in range(3):
+				for i in range(3):
+					world.cylinder(model,Vector3(-.36+float(i)*.36,.27+row*.40,0),Vector3(.24,.23,.24),"#c9ac85" if i%2==0 else "#bd9060")
+					world.cylinder(model,Vector3(-.36+float(i)*.36,.405+row*.40,0),Vector3(.25,.04,.25),"#795136")
+		"Dining Room":
+			world.box(model,Vector3(0,.62,0),Vector3(1.22,.10,1.03),"#b88754")
+			for x in [-.49,.49]:
+				for z in [-.40,.40]:
+					world.box(model,Vector3(x,.30,z),Vector3(.11,.60,.11),"#936b42")
+			for x in [-.32,.32]:
+				world.cylinder(model,Vector3(x,.69,0),Vector3(.28,.035,.28),"#e6d5b7")
+			world.cylinder(model,Vector3(0,.78,0),Vector3(.16,.18,.16),"#a27447")
+			world.ball(model,Vector3(0,.91,0),Vector3(.22,.20,.22),"#78935b")
+		"Study":
+			world.box(model,Vector3(0,.67,0),Vector3(1.22,.10,.95),"#a27447")
+			world.box(model,Vector3(-.43,.34,0),Vector3(.30,.60,.88),"#936b42")
+			world.box(model,Vector3(.51,.32,0),Vector3(.12,.63,.88),"#936b42")
+			for y in [.19,.40,.57]:
+				world.box(model,Vector3(-.43,y,.46),Vector3(.25,.13,.04),"#b88754")
+			world.box(model,Vector3(.10,.74,.05),Vector3(.45,.04,.34),"#f3d9ae")
+			world.cylinder(model,Vector3(.40,.81,-.29),Vector3(.12,.16,.12),"#564b44")
+		"Bathroom":
+			world.box(model,Vector3(0,.25,0),Vector3(1.18,.50,1.00),"#b2bab3")
+			world.box(model,Vector3(0,.50,0),Vector3(1.05,.08,.88),"#e3ddd0")
+			world.box(model,Vector3(0,.55,0),Vector3(.91,.03,.74),"#9fbec2")
+			world.rod(model,Vector3(-.42,.51,-.32),Vector3(-.42,.80,-.32),.035,"#c6a378")
+		"Guest Room":
+			world.box(model,Vector3(0,.24,0),Vector3(1.22,.48,1.04),"#936b42")
+			world.box(model,Vector3(0,.51,0),Vector3(1.16,.14,.98),"#f6ead1")
+			world.box(model,Vector3(.18,.60,0),Vector3(.76,.11,.95),"#b17f61")
+			world.ball(model,Vector3(-.43,.62,0),Vector3(.30,.16,.69),"#f4e3bf")
+			world.box(model,Vector3(-.61,.62,0),Vector3(.09,.85,1.06),"#936b42")
+		"Trophy Room":
+			world.box(model,Vector3(0,.37,0),Vector3(1.22,.74,.90),"#936b42")
+			world.box(model,Vector3(0,.79,0),Vector3(1.26,.10,1.00),"#bd9060")
+			for x in [-.36,0.0,.36]:
+				world.box(model,Vector3(x,.87,0),Vector3(.23,.08,.29),"#a27447")
+			# Empty display plinths until an achievement system is designed.
