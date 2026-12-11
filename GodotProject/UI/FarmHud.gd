@@ -134,6 +134,9 @@ static func draw_hud(farm: Node) -> void:
 			var at: Vector2=farm.scene_3d.grid_to_screen(farm.station_position(i))
 			if at.x>0 and at.x<farm.screen.x and at.y>75*farm.ui and at.y<farm.screen.y-150*farm.ui:
 				farm.draw_station_tag("",at,"hen" if i==3 else farm.MENU_ICONS[i])
+		var carpenter_at: Vector2=farm.scene_3d.grid_to_screen(farm.CARPENTER_POSITION)
+		if carpenter_at.x>0 and carpenter_at.x<farm.screen.x and carpenter_at.y>75*farm.ui and carpenter_at.y<farm.screen.y-150*farm.ui:
+			farm.draw_station_tag("Carpenter",carpenter_at,"hammer")
 		var cellar_at: Vector2=farm.scene_3d.grid_to_screen(farm.CELLAR_POSITION)
 		if farm.cellar_built and cellar_at.x>0 and cellar_at.x<farm.screen.x and cellar_at.y>75*farm.ui and cellar_at.y<farm.screen.y-150*farm.ui:
 			farm.draw_station_tag("",cellar_at,"cellar")
