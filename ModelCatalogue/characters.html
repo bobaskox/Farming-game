@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Greenhill Farm — studio postaci</title><link rel="stylesheet" href="style.css"><script type="module" src="vendor/model-viewer.min.js"></script></head>
+<body><header><div class="brand"><span>GREENHILL FARM / ASSET LIBRARY</span><h1>Studio postaci i animacji</h1></div><nav class="tabs"><a class="tab" href="../library/">Biblioteka</a><a class="tab" href="./">Modele 3D</a><a class="tab active" href="characters.html">Postacie</a><a class="game" href="../godot/">Gra ↗</a></nav></header>
+<main><section class="preview"><div class="preview-top"><span>Podgląd lokalny</span><button id="clear" type="button" disabled>Wyczyść</button></div><model-viewer id="viewer" camera-controls touch-action="pan-y" interaction-prompt="none" shadow-intensity="1" camera-orbit="35deg 70deg auto" aria-label="Podgląd postaci"></model-viewer><div id="status" role="status">Wybierz plik GLB ze swojego urządzenia.</div>
+<div class="model-info"><div><h2 id="modelName">Brak modelu</h2><p id="modelMeta"></p></div><button id="reset">Reset widoku</button></div>
+<div id="animationPanel" class="review-controls" hidden><label for="animation">Animacja</label><select id="animation"></select><button id="play">Pauza</button><button id="restart">Od początku</button><label for="speed">Tempo</label><select id="speed"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select><p class="hint" id="animationCount"></p></div>
+<p class="hint">Obracaj model palcem, przybliżaj gestem szczypania. Animacje są odtwarzane wyłącznie wtedy, gdy są zapisane w wybranym GLB.</p></section>
+<section class="catalogue"><h2>Pliki lokalne</h2><label for="files">Wybierz jeden lub więcej plików GLB (maks. 80 MB każdy)</label><input id="files" type="file" accept=".glb,model/gltf-binary" multiple><label for="fileList">Model</label><select id="fileList" disabled><option value="">Brak plików</option></select><p class="hint">Pliki pozostają w tej przeglądarce. Nie są przesyłane, zapisywane w publicznym katalogu ani włączane do gry. Wypakuj archiwum pobrane od autora przed otwarciem.</p>
+<h2>Paczki do oceny</h2><p>Otwórz źródło, sprawdź licencję pobranej wersji i pobierz dostępne modele. Lista nie oznacza, że modele są już zaimportowane.</p>
+<div class="list">
+<p><a href="https://quaternius.com/packs/ultimatedanimatedcharacter" target="_blank" rel="noopener noreferrer">Ultimate Animated Character Pack</a><br><small>Gotowe animowane postacie; CC0 według strony autora.</small></p>
+<p><a href="https://quaternius.com/packs/universalbasecharacters.html" target="_blank" rel="noopener noreferrer">Universal Base Characters</a><br><small>Bazy postaci i fryzury; sprawdź licencję archiwum.</small></p>
+<p><a href="https://quaternius.itch.io/characters-fantasy-races" target="_blank" rel="noopener noreferrer">Characters – Fantasy Races</a><br><small>QAL — wyłącznie lokalny podgląd, bez publicznej dystrybucji plików.</small></p>
+<p><a href="https://quaternius.com/packs/modularcharacteroutfitsfantasy.html" target="_blank" rel="noopener noreferrer">Modular Character Outfits – Fantasy</a><br><small>Stroje i części modularne; sprawdź licencję archiwum.</small></p>
+<p><a href="https://quaternius.com/packs/universalanimationlibrary.html" target="_blank" rel="noopener noreferrer">Universal Animation Library</a><br><small>Biblioteka ruchów i gestów.</small></p>
+<p><a href="https://quaternius.com/packs/universalanimationlibrary2.html" target="_blank" rel="noopener noreferrer">Universal Animation Library 2</a><br><small>Między innymi animacje pracy i łowienia ryb.</small></p>
+</div><p class="hint">Docelowe postacie: hobbici, krasnoludy, elfy i ludzie. Składanie ubrań i przenoszenie animacji między różnymi szkieletami wymaga oddzielnej integracji — ten podgląd tego nie robi.</p></section></main>
+<footer><a href="https://quaternius.com/license">Licencja QAL</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a> · Nie publikujemy zasobów bez potwierdzonego prawa do dystrybucji.</footer>
+<script type="module">
+const $=id=>document.getElementById(id), viewer=$('viewer');let files=[],url=null,request=0;
+function resetCamera(){viewer.cameraOrbit='35deg 70deg auto';viewer.cameraTarget='auto auto auto';viewer.fieldOfView='auto';if(viewer.loaded)viewer.jumpCameraToGoal();}
+function release(){viewer.pause();viewer.removeAttribute('src');if(url)URL.revokeObjectURL(url);url=null;$('animationPanel').hidden=true;$('animation').replaceChildren();$('modelName').textContent='Brak modelu';$('modelMeta').textContent='';}
+async function inspect(file){
+ if(!file||!file.name.toLowerCase().endsWith('.glb')||file.size<20||file.size>80*1024*1024)throw Error('Wybierz poprawny plik GLB (do 80 MB).');
+ const head=new DataView(await file.slice(0,20).arrayBuffer());
+ if(head.getUint32(0,true)!==0x46546c67||head.getUint32(4,true)!==2||head.getUint32(8,true)!==file.size||head.getUint32(16,true)!==0x4e4f534a)throw Error('Niepoprawny nagłówek GLB 2.0.');
+ const len=head.getUint32(12,true);if(len<2||len>file.size-20||len>8*1024*1024)throw Error('Niepoprawna sekcja JSON.');
+ const info=JSON.parse(await file.slice(20,20+len).text());
+ if(!info.meshes?.length)throw Error('Plik nie zawiera siatki do wyświetlenia.');
+ for(const item of [...(info.images||[]),...(info.buffers||[])])if(item.uri&&!/^data:/i.test(item.uri))throw Error('Plik wymaga zewnętrznych zasobów. Wyeksportuj samodzielny GLB.');
+ if((info.extensionsUsed||[]).some(e=>['KHR_draco_mesh_compression','EXT_meshopt_compression','KHR_texture_basisu'].includes(e)))throw Error('Użyj nieskompresowanego GLB, aby nie pobierać zewnętrznych dekoderów.');
+ return info;
+}
+async function select(index){
+ const token=++request;release();const file=files[index];if(!file)return;
+ $('status').textContent='Sprawdzanie pliku…';
+ try{const info=await inspect(file);if(token!==request)return;url=URL.createObjectURL(file);$('modelName').textContent=file.name;$('modelMeta').textContent=Math.round(file.size/1024)+' kB · '+(info.animations?.length||0)+' animacji';$('status').textContent='Ładowanie modelu…';viewer.alt=file.name;viewer.src=url;resetCamera();}
+ catch(e){if(token===request)$('status').textContent=e.message;}
+}
+$('files').onchange=()=>{files=Array.from($('files').files);$('fileList').replaceChildren(...files.map((f,i)=>new Option(f.name,String(i))));$('fileList').disabled=!files.length;$('clear').disabled=!files.length;if(files.length)select(0);else{++request;release();$('status').textContent='Wybierz plik GLB.';}};
+$('fileList').onchange=()=>select(Number($('fileList').value));
+$('clear').onclick=()=>{++request;release();files=[];$('files').value='';$('fileList').replaceChildren(new Option('Brak plików',''));$('fileList').disabled=true;$('clear').disabled=true;$('status').textContent='Wybierz plik GLB.';};
+$('reset').onclick=resetCamera;
+viewer.addEventListener('load',()=>{if(!url||viewer.src!==url)return;$('status').textContent='Model gotowy';const clips=viewer.availableAnimations||[];$('animationPanel').hidden=!clips.length;$('animation').replaceChildren(...clips.map((name,i)=>new Option(name||'Animacja '+(i+1),name)));$('animationCount').textContent=clips.length+' animacji';if(!clips.length)return;const preferred=clips.find(n=>/idle|rest|stand/i.test(n))||clips[0];$('animation').value=preferred;viewer.animationName=preferred;viewer.timeScale=Number($('speed').value);viewer.play();$('play').textContent='Pauza';});
+viewer.addEventListener('error',()=>{if(url)$('status').textContent='Nie można wyświetlić tego modelu.';});
+$('animation').onchange=()=>{viewer.animationName=$('animation').value;viewer.currentTime=0;viewer.play();$('play').textContent='Pauza';};
+$('play').onclick=()=>{if(viewer.paused){viewer.play();$('play').textContent='Pauza';}else{viewer.pause();$('play').textContent='Odtwórz';}};
+$('restart').onclick=()=>{viewer.currentTime=0;};
+$('speed').onchange=()=>{viewer.timeScale=Number($('speed').value);};
+window.addEventListener('pagehide',()=>{if(url)URL.revokeObjectURL(url);});
+</script></body></html>
