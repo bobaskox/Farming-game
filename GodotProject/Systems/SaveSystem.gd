@@ -405,6 +405,9 @@ static func save_progress(farm: Node) -> void:
 
 static func restore_state(farm: Node, data: Dictionary) -> bool:
 	if not farm.validate_state(data): return false
+	# Indoor session is transient; saved player position remains safely outdoors.
+	farm.inside_home=false
+	farm.home_position=farm.HobbitHome.SPAWN
 	for key in farm.SAVE_FIELDS:
 		if key in farm.SAVE_ARRAY_FIELDS:
 			var destination: Array=farm.get(key)
