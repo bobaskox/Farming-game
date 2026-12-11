@@ -525,7 +525,7 @@ func run_test() -> void:
     finish_fixture_builds(breeding_farm)
     check(breeding_farm.pig_capacity()==20 and breeding_farm.pig_feeder_capacity()==112 and is_equal_approx(breeding_farm.scene_3d.pig_pen_depth,7.6), "Maximum enclosure and feeder")
     var paths: Node3D=breeding_farm.scene_3d.get_node("FarmPaths")
-    check(paths.get_child_count()==10, "Five continuous dirt paths and batched detail meshes")
+    check(paths.get_child_count()==12, "Six continuous dirt paths including the showcase and their batched detail meshes")
     for route in paths.get_children():
         check(route is MeshInstance3D and route.mesh.get_surface_count()==1 and route.mesh.get_faces().size()>0, "Path geometry generated")
     var access: Node3D=breeding_farm.scene_3d.pig_pen_root.get_node("PigAccessPath")
