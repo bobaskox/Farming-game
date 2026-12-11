@@ -61,6 +61,9 @@ static func obstacle(id: String, pose: Dictionary) -> Dictionary:
 	return {"center":rect.get_center(),"half":rect.size*.5,"ellipse":false,"delivery":false}
 
 static func room_rect(room: String) -> Rect2:
+	for i in range(EXTRA_ROOMS.size()):
+		if EXTRA_ROOMS[i]==room:
+			return Rect2(4.25+float(floori(float(i)/2.0))*4.0,-3.75 if i%2==0 else .25,3.5,3.5)
 	match room:
 		"Bedroom": return Rect2(-3.75,-3.75,3.5,3.5)
 		"Kitchen": return Rect2(.25,-3.75,3.5,3.5)
@@ -71,8 +74,8 @@ static func solid_rect(o: Dictionary) -> Rect2:
 	var half: Vector2=o.half
 	return Rect2(center-half,half*2)
 
-static func free_at(at: Vector2, solids: Array) -> bool:
-	if not Rect2(-3.65,-3.65,7.3,7.3).has_point(at): return false
+static func free_at(at: Vector2, solids: Array, level: int=1) -> bool:
+	if not Rect2(-3.65,-3.65,7.3+4.0*float(level-1),7.3).has_point(at): return false
 	for o in solids:
 		if Motion.obstacle_clearance(at,o,RADIUS)<0.0: return false
 	return true
@@ -86,17 +89,17 @@ static func collision_list(fixed: Array, layout: Dictionary) -> Array:
 # A quarter-unit flood fill checks access through actual walking geometry.
 # Require the entrance, bed, both doorways and player's current position
 # to remain in a single connected component.
-static func connected(solids: Array, player: Vector2, anchors: Array) -> bool:
+static func connected(solids: Array, player: Vector2, anchors: Array, level: int=1) -> bool:
 	const STEP := .25
 	var start:=Vector2i((player/STEP).round())
-	if not free_at(player,solids): return false
+	if not free_at(player,solids,level): return false
 	var todo: Array[Vector2i]=[]
 	var seen: Dictionary={}
 	for x in range(-1,2):
 		for z in range(-1,2):
 			var c:=start+Vector2i(x,z)
 			var p:=Vector2(c)*STEP
-			if player.distance_to(p)>.36 or not free_at(p,solids): continue
+			if player.distance_to(p)>.36 or not free_at(p,solids,level): continue
 			if not Motion.can_step(solids,player,p,RADIUS,func(): return 1): continue
 			seen[c]=true
 			todo.append(c)
@@ -109,7 +112,7 @@ static func connected(solids: Array, player: Vector2, anchors: Array) -> bool:
 			var n: Vector2i=c+delta
 			if seen.has(n): continue
 			var p:=Vector2(n)*STEP
-			if not free_at(p,solids) or not free_at((point+p)*.5,solids): continue
+			if not free_at(p,solids,level) or not free_at((point+p)*.5,solids,level): continue
 			seen[n]=true
 			todo.append(n)
 	for anchor in anchors:
@@ -121,12 +124,12 @@ static func connected(solids: Array, player: Vector2, anchors: Array) -> bool:
 		if not reached: return false
 	return true
 
-static func reason(id: String, pose: Dictionary, layout: Dictionary, fixed: Array, player: Vector2, anchors: Array, check_routes: bool=true) -> String:
+static func reason(id: String, pose: Dictionary, layout: Dictionary, fixed: Array, player: Vector2, anchors: Array, check_routes: bool=true, level: int=1) -> String:
 	if not DEFS.has(id) or not pose.get("cell") is Vector2i or not pose.get("rotation") is int: return "Unknown furniture"
 	if int(pose.rotation)<0 or int(pose.rotation)>3: return "Invalid rotation"
 	var rect:=rect_of(id,pose)
 	var fits:=false
-	for room in ["Bedroom","Kitchen","Living Room"]:
+	for room in room_names(level):
 		if room_rect(room).encloses(rect): fits=true
 	if not fits: return "Keep furniture inside a room"
 	# Doorway approaches and exit must remain clear even if another route exists.
@@ -140,12 +143,12 @@ static func reason(id: String, pose: Dictionary, layout: Dictionary, fixed: Arra
 	if not check_routes: return ""
 	var proposed:=layout.duplicate(true)
 	proposed[id]=pose.duplicate(true)
-	if not connected(collision_list(fixed,proposed),player,anchors): return "Keep all rooms and the exit reachable"
+	if not connected(collision_list(fixed,proposed),player,anchors,level): return "Keep all rooms and the exit reachable"
 	return ""
 
-static func fixed_obstacles() -> Array[Dictionary]:
+static func fixed_obstacles(level: int=1) -> Array[Dictionary]:
 	var result: Array[Dictionary]=[]
-	for wall in WALLS:
+	for wall in walls_for_level(level):
 		result.append({"center":wall[0],"half":wall[1]*.5,"ellipse":false,"delivery":false})
 	for id in FIXTURES:
 		var fixture: Array=FIXTURES[id]
@@ -153,7 +156,8 @@ static func fixed_obstacles() -> Array[Dictionary]:
 	return result
 
 # Strict schema check before accessing any untrusted saved coordinates.
-static func valid_layout(value: Variant) -> bool:
+static func valid_layout(value: Variant, level: int=1) -> bool:
+	if level<1 or level>4: return false
 	if not value is Dictionary or value.size()<STARTER_IDS.size() or value.size()>IDS.size(): return false
 	for id in STARTER_IDS:
 		if not value.has(id): return false
@@ -163,12 +167,12 @@ static func valid_layout(value: Variant) -> bool:
 		if not pose is Dictionary or pose.size()!=2: return false
 		if not pose.get("cell") is Vector2i or not pose.get("rotation") is int: return false
 		var cell: Vector2i=pose.cell
-		if cell.x<0 or cell.y<0 or cell.x>=GRID_COUNT or cell.y>=GRID_COUNT: return false
+		if cell.x<0 or cell.y<0 or cell.x>=grid_width(level) or cell.y>=GRID_COUNT: return false
 		if int(pose.rotation)<0 or int(pose.rotation)>3: return false
-	var fixed:=fixed_obstacles()
+	var fixed:=fixed_obstacles(level)
 	for id in owned_ids(value):
-		if not reason(id,value[id],value,fixed,SPAWN,ACCESS_POINTS,false).is_empty(): return false
-	return connected(collision_list(fixed,value),SPAWN,ACCESS_POINTS)
+		if not reason(id,value[id],value,fixed,SPAWN,access_points(level),false,level).is_empty(): return false
+	return connected(collision_list(fixed,value),SPAWN,access_points(level),level)
 
 static func owned_ids(layout: Dictionary) -> Array[String]:
 	var result: Array[String]=[]
@@ -178,21 +182,61 @@ static func owned_ids(layout: Dictionary) -> Array[String]:
 
 # A purchased piece appears immediately in a safe free cell. No hidden stock,
 # delivery queue, backpack space or time advance is involved.
-static func find_purchase_pose(id: String, layout: Dictionary) -> Dictionary:
+static func find_purchase_pose(id: String, layout: Dictionary, level: int=1) -> Dictionary:
 	if id not in SHOP_IDS or layout.has(id): return {}
-	var fixed:=fixed_obstacles()
+	var fixed:=fixed_obstacles(level)
 	var rooms: Array=[DEFS[id].room]
-	for room in ["Bedroom","Kitchen","Living Room"]:
+	for room in room_names(level):
 		if room not in rooms: rooms.append(room)
 	for room in rooms:
 		var bounds:=room_rect(room)
 		for rotation in [0,1]:
 			for z in range(GRID_COUNT):
-				for x in range(GRID_COUNT):
+				for x in range(grid_width(level)):
 					var pose: Dictionary={"cell":Vector2i(x,z),"rotation":rotation}
 					if not bounds.encloses(rect_of(id,pose)): continue
-					if not reason(id,pose,layout,fixed,SPAWN,ACCESS_POINTS,false).is_empty(): continue
+					if not reason(id,pose,layout,fixed,SPAWN,access_points(level),false,level).is_empty(): continue
 					var proposed:=layout.duplicate(true)
 					proposed[id]=pose
-					if connected(collision_list(fixed,proposed),SPAWN,ACCESS_POINTS): return pose
+					if connected(collision_list(fixed,proposed),SPAWN,access_points(level),level): return pose
 	return {}
+
+# Each upgrade adds two rooms to the east without renumbering any existing cells.
+const EXTRA_ROOMS := ["Pantry","Dining Room","Study","Bathroom","Guest Room","Trophy Room"]
+
+static func grid_width(level: int) -> int:
+	return GRID_COUNT+8*(clampi(level,1,4)-1)
+
+static func room_names(level: int) -> Array:
+	var result: Array=["Bedroom","Kitchen","Living Room"]
+	result.append_array(EXTRA_ROOMS.slice(0,2*(clampi(level,1,4)-1)))
+	return result
+
+static func room_at(at: Vector2, level: int) -> String:
+	if at.x<=4.0: return "Living Room" if at.y>=0 else ("Bedroom" if at.x<0 else "Kitchen")
+	var index:=2*clampi(floori((at.x-4.0)/4.0),0,maxi(0,level-2))+(1 if at.y>=0 else 0)
+	return EXTRA_ROOMS[index] if level>1 else "Living Room"
+
+static func walls_for_level(level: int) -> Array:
+	var result: Array=WALLS.duplicate(true)
+	if level<=1: return result
+	# Replace the east outside wall with two doorway openings at z=-2,+2.
+	result.remove_at(2)
+	for wing in range(level-1):
+		var x:=4.0+4.0*float(wing)
+		for segment in [Vector2(-3.45,1.10),Vector2(0,2.50),Vector2(3.45,1.10)]:
+			result.append([Vector2(x,segment.x),Vector2(.22,segment.y),.85])
+		result.append([Vector2(x+2,-4),Vector2(4,.22),1.7])
+		result.append([Vector2(x+2,4),Vector2(4,.22),.35])
+		result.append([Vector2(x+2,0),Vector2(4,.20),.85])
+	result.append([Vector2(4.0+4.0*float(level-1),0),Vector2(.22,8),.68])
+	return result
+
+static func access_points(level: int) -> Array:
+	var result: Array=ACCESS_POINTS.duplicate()
+	for wing in range(clampi(level,1,4)-1):
+		var x:=4.0+4.0*float(wing)
+		for z in [-2.0,2.0]:
+			result.append(Vector2(x-.5,z))
+			result.append(Vector2(x+.5,z))
+	return result
