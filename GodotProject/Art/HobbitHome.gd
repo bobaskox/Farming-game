@@ -25,7 +25,25 @@ func setup(source: Node3D) -> void:
 	floor_room(Vector2(0,2),Vector2(8,4),"#b78d5a")
 	floor_room(Vector2(-2,-2),Vector2(4,4),"#c39d70")
 	floor_room(Vector2(2,-2),Vector2(4,4),"#d8b889")
-	for segment in Layout.WALLS:
+	var level: int=world.farm.house_level
+	for wing in range(level-1):
+		var z:=6.0+4.0*float(wing)
+		floor_room(Vector2(-2.425,z),Vector2(3.15,4),["#c8a47a","#bba181","#cfae88"][wing])
+		floor_room(Vector2(2.425,z),Vector2(3.15,4),["#d9b37c","#c4c0ac","#c6a378"][wing])
+		floor_room(Vector2(0,z),Vector2(1.7,4),"#b78d5a")
+		for side in [-1,1]:
+			b(Vector3(float(side)*2.65,.025,z),Vector3(1.4,.035,1.25),["#9e7856","#78935b","#9b644e"][wing])
+			var plaque:=Label3D.new()
+			plaque.text=Layout.EXTRA_ROOMS[wing*2+(1 if side>0 else 0)]
+			plaque.font_size=42
+			plaque.pixel_size=.006
+			plaque.modulate=Color("#5b402c")
+			plaque.outline_modulate=Color("#fff0ce")
+			plaque.outline_size=5
+			plaque.position=Vector3(float(side)*2.35,.20,z+.65)
+			plaque.rotation_degrees.x=-68
+			add_child(plaque)
+	for segment in Layout.walls_for_level(level):
 		wall(segment[0],segment[1],segment[2])
 	for x in [-2.0,2.0]:
 		# Rounded timber doorframe, with no solid overhead collision.
@@ -95,7 +113,7 @@ func setup(source: Node3D) -> void:
 	lamp.omni_range=5
 	add_child(lamp)
 	lamp.position=Vector3(-3.0,1.6,1.45)
-	obstacles=Layout.fixed_obstacles()
+	obstacles=Layout.fixed_obstacles(level)
 	build_edit_grid()
 	refresh_furniture()
 
@@ -112,7 +130,9 @@ func wall(center: Vector2,size: Vector2,height: float) -> void:
 	b(Vector3(center.x,height+.04,center.y),Vector3(size.x+.035,.08,size.y+.035),"#936b42")
 
 func move_local(from: Vector2,motion: Vector2) -> Vector2:
-	return Motion.move_on_ground(Layout.collision_list(obstacles,world.farm.home_layout),from,motion,RADIUS,-3.88,3.88,func(): return 1)
+	var max_z:=3.88+4.0*float(world.farm.house_level-1)
+	var destination:=Motion.move_on_ground(Layout.collision_list(obstacles,world.farm.home_layout),from,motion,RADIUS,-3.88,max_z,func(): return 1)
+	return destination.clamp(Vector2(-3.65,-3.65),Vector2(3.65,max_z-RADIUS))
 
 static func room_name(at: Vector2) -> String:
 	return "Living Room" if at.y>=0 else ("Bedroom" if at.x<0 else "Kitchen")
@@ -132,9 +152,13 @@ func movable(id: String) -> Node3D:
 func build_edit_grid() -> void:
 	edit_grid=Node3D.new()
 	add_child(edit_grid)
+	var depth: int=Layout.grid_depth(world.farm.house_level)
+	var depth_units:=float(depth)*Layout.CELL
 	for i in range(Layout.GRID_COUNT+1):
 		var value: float=Layout.GRID_MIN+float(i)*Layout.CELL
-		world.box(edit_grid,Vector3(value,.063,0),Vector3(.012,.012,8),"#fff0c8")
+		world.box(edit_grid,Vector3(value,.063,Layout.GRID_MIN+depth_units*.5),Vector3(.012,.012,depth_units),"#fff0c8")
+	for i in range(depth+1):
+		var value: float=Layout.GRID_MIN+float(i)*Layout.CELL
 		world.box(edit_grid,Vector3(0,.063,value),Vector3(8,.012,.012),"#fff0c8")
 	edit_marker=world.box(edit_grid,Vector3.ZERO,Vector3.ONE,"#78935b")
 	marker_material=StandardMaterial3D.new()
