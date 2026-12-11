@@ -14,6 +14,16 @@ PACKS = [
     ("mobile-controls", "Mobile Controls", "0d047b3be4-1754738457/mobile-controls-1.zip"),
     ("kenney-fonts", "Kenney Fonts", "8d5435c213-1677661710/kenney_kenney-fonts.zip"),
 ]
+EXPECTED_SHA256 = {
+    "fantasy-ui-borders": "59532da3bd61195a425585455b40baa6cbf1eda8227c42adcef31a535a737769",
+    "ui-pack": "a8a14a234911eb648c062622915c93e79e94e97cb7f9f375a70f6617f1174318",
+    "ui-pack-rpg-expansion": "c69c30c09d74df542842e4ec811735b6d260cd6c9e2ee261d7b894d259a6adb4",
+    "ui-pack-adventure": "982e8ab66842509ee9214f9c2038e594cbe029f19d1dc177fecaad3b41a67ed3",
+    "game-icons": "7a86d8d58e0b851e22004b3c70bf90b003632bbf9ac633424daa3bb17d9e7e4e",
+    "game-icons-expansion": "477471e820b9d8443878da0193d99506419da76ad897031531cdcca240f5672f",
+    "mobile-controls": "7331c648651858fb3186a8c76e0e360e4d3ea71cfec9b502eb5cbb04a02e192b",
+    "kenney-fonts": "dbbfbe27de7682ba9ce8f4642b7cc6a88bc3e2c998618c82ef922ae228e66505"
+}
 MAX_ARCHIVE=80*1024*1024
 MAX_FILE=12*1024*1024
 out=Path(sys.argv[1]).resolve()
@@ -42,6 +52,8 @@ for pack,title,archive in PACKS:
                 blob=response.read(MAX_ARCHIVE+1)
             if not 0<len(blob)<=MAX_ARCHIVE or not zipfile.is_zipfile(io.BytesIO(blob)):
                 raise ValueError("not a valid ZIP archive")
+            if hashlib.sha256(blob).hexdigest()!=EXPECTED_SHA256[pack]:
+                raise ValueError("archive SHA256 does not match verified build")
             break
         except (OSError,ValueError) as e:
             print("UI_FETCH_FAILED",pack,str(e),flush=True)
