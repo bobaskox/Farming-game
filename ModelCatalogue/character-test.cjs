@@ -9,6 +9,7 @@ const {chromium}=require('playwright');
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8765/library/');
  await page.getByRole('link',{name:'Postacie i animacje'}).click();
+ await page.locator('#files:enabled').waitFor({state:'attached',timeout:60000});
  await page.locator('#files').setInputFiles([{name:'test-animated.glb',mimeType:'model/gltf-binary',buffer:bytes},{name:'broken.glb',mimeType:'model/gltf-binary',buffer:Buffer.alloc(32)}]);
  await page.waitForFunction(()=>document.querySelector('#viewer').loaded&&document.getElementById('status').textContent==='Model gotowy',null,{timeout:60000});
  if(await page.locator('#animationPanel').isHidden())throw Error('Animation panel missing');
