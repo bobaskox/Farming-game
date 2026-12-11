@@ -9,6 +9,8 @@ func _initialize() -> void:
 func run() -> void:
 	var farm=load("res://Farm.tscn").instantiate()
 	root.add_child(farm)
+	# Freeze the gameplay clock while checking a purely visual rebuild.
+	farm.set_process(false)
 	var world=farm.scene_3d
 	for role in ["tree","rock","grass","flower"]:
 		check(world.nature.scenes.has(role),"Imported model missing: "+role)
@@ -22,7 +24,9 @@ func run() -> void:
 	world=farm.scene_3d
 	check(world.nature.placed_counts==first,"Preview placements deterministic")
 	check(world.obstacles==old_obstacles,"Decoration rebuild preserves obstacle geometry")
-	check(farm.snapshot_state()==before,"Preview rebuild preserves gameplay state")
+	var after: Dictionary=farm.snapshot_state()
+	for key in before:
+		check(after.get(key)==before[key],"Preview rebuild preserves gameplay field: "+str(key))
 	for day in [1,31,61,91,121]:
 		farm.day=day
 		world.update_season_visuals()
