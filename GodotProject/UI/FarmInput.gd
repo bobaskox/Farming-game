@@ -26,14 +26,17 @@ static func press(farm: Node, pt: Vector2,id: int) -> void:
 			farm.open_menu(farm.TITLE_MENU)
 		elif pt.distance_to(farm.use_center())<43*farm.ui:
 			farm.interact_or_pet()
-		elif pt.y>=farm.screen.y*2.0/3.0 and pt.y<=Layout.bottom_tool_y(farm.screen,farm.ui) and farm.finger==-99:
+		elif Layout.joystick_zone(farm.screen,farm.ui).has_point(pt) and farm.finger==-99:
 			farm.finger=id
 			farm.joy_origin=pt
 			farm.joy=Vector2.ZERO
 		return
+	if Layout.landscape(farm.screen) and Layout.bag_rect(farm.screen,farm.ui).has_point(pt) and farm.work_index<0:
+		farm.open_menu(6)
+		return
 	# Bottom tools take priority over other controls on short viewports.
-	if pt.y>Layout.bottom_tool_y(farm.screen,farm.ui) and farm.work_index<0:
-		var b = clampi(int(pt.x/(farm.screen.x/farm.TOOL_SLOTS)),0,farm.TOOL_SLOTS-1)
+	if pt.y>Layout.bottom_tool_y(farm.screen,farm.ui) and pt.x<Layout.toolbar_width(farm.screen) and farm.work_index<0:
+		var b = clampi(int(pt.x/(Layout.toolbar_width(farm.screen)/farm.TOOL_SLOTS)),0,farm.TOOL_SLOTS-1)
 		if b==farm.BAG_SLOT: farm.open_menu(6)
 		elif b==0: farm.open_menu(farm.SOW_MENU)
 		elif b==2: farm.open_menu(farm.FIELD_TOOLS_MENU)
@@ -66,8 +69,8 @@ static func press(farm: Node, pt: Vector2,id: int) -> void:
 		return
 	if farm.work_index >= 0:
 		return
-	# Floating stick starts anywhere across the bottom third, outside HUD buttons.
-	if pt.y>=farm.screen.y*2.0/3.0 and pt.y<=Layout.bottom_tool_y(farm.screen,farm.ui) and farm.finger==-99:
+	# Floating stick starts only in the right-hand bottom third, outside HUD buttons.
+	if Layout.joystick_zone(farm.screen,farm.ui).has_point(pt) and farm.finger==-99:
 		farm.use_finger=farm.NO_USE_FINGER
 		farm.finger=id
 		farm.joy_origin=pt
@@ -82,6 +85,41 @@ static func release(farm: Node, id: int) -> void:
 	if farm.finger == id:
 		farm.finger=-99
 		farm.joy=Vector2.ZERO
+
+# Capture the modal gesture until release. A swipe turns pages, never buys
+# an item or sends a touch through to the world below.
+static func modal_begin(farm: Node, pt: Vector2,id: int) -> void:
+	if farm.menu_touch_id!=-99: return
+	farm.menu_touch_id=id
+	farm.menu_touch_start=pt
+	farm.menu_touch_index=farm.menu
+	farm.menu_touch_has_action=false
+	for button in farm.menu_buttons:
+		var rect: Rect2=button.rect
+		if rect.has_point(pt):
+			farm.menu_touch_action=int(button.action)
+			farm.menu_touch_has_action=true
+			break
+
+static func modal_end(farm: Node, pt: Vector2,id: int,canceled: bool=false) -> void:
+	if farm.menu_touch_id!=id: return
+	var same: bool=farm.menu_touch_index==farm.menu and farm.menu>=0
+	var motion: Vector2=pt-farm.menu_touch_start
+	var chosen: int=farm.menu_touch_action
+	var has_action: bool=farm.menu_touch_has_action
+	farm.menu_touch_id=-99
+	farm.menu_touch_has_action=false
+	if not same or canceled: return
+	if motion.length()>30*farm.menu_ui:
+		if absf(motion.y)>=absf(motion.x) and farm.menu_content_pages>1:
+			farm.menu_action(-5 if motion.y<0 else -4)
+		return
+	if has_action:
+		for button in farm.menu_buttons:
+			var rect: Rect2=button.rect
+			if int(button.action)==chosen and rect.has_point(pt):
+				farm.menu_action(chosen)
+				return
 
 static func handle_input(farm: Node, event: InputEvent) -> void:
 	if is_instance_valid(farm.rename_dialog) and farm.rename_dialog.visible:
@@ -130,6 +168,11 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 						if farm.mode==farm.PET_MODE: farm.notice="Pet: approach an animal and press PET."
 				return
 	if event is InputEventScreenTouch:
+		if farm.menu>=0 or farm.menu_touch_id==event.index:
+			if event.canceled: modal_end(farm,event.position,event.index,true)
+			elif event.pressed: modal_begin(farm,event.position,event.index)
+			else: modal_end(farm,event.position,event.index)
+			return
 		if event.canceled:
 			farm.release(event.index)
 		elif event.pressed:
@@ -137,9 +180,16 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 		else:
 			farm.release(event.index)
 	elif event is InputEventScreenDrag:
+		if farm.menu>=0: return
 		if event.index==farm.finger:
 			farm.set_joy(event.position)
+	elif event is InputEventMouseButton and farm.menu>=0 and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		if event.pressed: farm.menu_action(-4 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -5)
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if farm.menu>=0 or farm.menu_touch_id==-1:
+			if event.pressed: modal_begin(farm,event.position,-1)
+			else: modal_end(farm,event.position,-1)
+			return
 		if event.pressed:
 			farm.press(event.position,-1)
 		else:
