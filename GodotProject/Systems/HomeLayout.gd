@@ -63,7 +63,7 @@ static func obstacle(id: String, pose: Dictionary) -> Dictionary:
 static func room_rect(room: String) -> Rect2:
 	for i in range(EXTRA_ROOMS.size()):
 		if EXTRA_ROOMS[i]==room:
-			return Rect2(4.25+float(floori(float(i)/2.0))*4.0,-3.75 if i%2==0 else .25,3.5,3.5)
+			return Rect2(-3.75 if i%2==0 else 1.0,4.25+float(floori(float(i)/2.0))*4.0,2.75,3.5)
 	match room:
 		"Bedroom": return Rect2(-3.75,-3.75,3.5,3.5)
 		"Kitchen": return Rect2(.25,-3.75,3.5,3.5)
@@ -75,7 +75,7 @@ static func solid_rect(o: Dictionary) -> Rect2:
 	return Rect2(center-half,half*2)
 
 static func free_at(at: Vector2, solids: Array, level: int=1) -> bool:
-	if not Rect2(-3.65,-3.65,7.3+4.0*float(level-1),7.3).has_point(at): return false
+	if not Rect2(-3.65,-3.65,7.3,7.3+4.0*float(level-1)).has_point(at): return false
 	for o in solids:
 		if Motion.obstacle_clearance(at,o,RADIUS)<0.0: return false
 	return true
@@ -167,7 +167,7 @@ static func valid_layout(value: Variant, level: int=1) -> bool:
 		if not pose is Dictionary or pose.size()!=2: return false
 		if not pose.get("cell") is Vector2i or not pose.get("rotation") is int: return false
 		var cell: Vector2i=pose.cell
-		if cell.x<0 or cell.y<0 or cell.x>=grid_width(level) or cell.y>=GRID_COUNT: return false
+		if cell.x<0 or cell.y<0 or cell.x>=GRID_COUNT or cell.y>=grid_depth(level): return false
 		if int(pose.rotation)<0 or int(pose.rotation)>3: return false
 	var fixed:=fixed_obstacles(level)
 	for id in owned_ids(value):
@@ -191,8 +191,8 @@ static func find_purchase_pose(id: String, layout: Dictionary, level: int=1) -> 
 	for room in rooms:
 		var bounds:=room_rect(room)
 		for rotation in [0,1]:
-			for z in range(GRID_COUNT):
-				for x in range(grid_width(level)):
+			for z in range(grid_depth(level)):
+				for x in range(GRID_COUNT):
 					var pose: Dictionary={"cell":Vector2i(x,z),"rotation":rotation}
 					if not bounds.encloses(rect_of(id,pose)): continue
 					if not reason(id,pose,layout,fixed,SPAWN,access_points(level),false,level).is_empty(): continue
@@ -201,10 +201,11 @@ static func find_purchase_pose(id: String, layout: Dictionary, level: int=1) -> 
 					if connected(collision_list(fixed,proposed),SPAWN,access_points(level),level): return pose
 	return {}
 
-# Each upgrade adds two rooms to the east without renumbering any existing cells.
+# Each upgrade connects two rooms through the reserved starter entrance.
+# A clear central passage means no previously legal furniture must be moved.
 const EXTRA_ROOMS := ["Pantry","Dining Room","Study","Bathroom","Guest Room","Trophy Room"]
 
-static func grid_width(level: int) -> int:
+static func grid_depth(level: int) -> int:
 	return GRID_COUNT+8*(clampi(level,1,4)-1)
 
 static func room_names(level: int) -> Array:
@@ -213,30 +214,31 @@ static func room_names(level: int) -> Array:
 	return result
 
 static func room_at(at: Vector2, level: int) -> String:
-	if at.x<=4.0: return "Living Room" if at.y>=0 else ("Bedroom" if at.x<0 else "Kitchen")
-	var index:=2*clampi(floori((at.x-4.0)/4.0),0,maxi(0,level-2))+(1 if at.y>=0 else 0)
-	return EXTRA_ROOMS[index] if level>1 else "Living Room"
+	if at.y<=4.0 or level<=1: return "Living Room" if at.y>=0 else ("Bedroom" if at.x<0 else "Kitchen")
+	if absf(at.x)<.85: return "Hall"
+	var index:=2*clampi(floori((at.y-4.0)/4.0),0,maxi(0,level-2))+(1 if at.x>0 else 0)
+	return EXTRA_ROOMS[index]
 
 static func walls_for_level(level: int) -> Array:
 	var result: Array=WALLS.duplicate(true)
 	if level<=1: return result
-	# Replace the east outside wall with two doorway openings at z=-2,+2.
-	result.remove_at(2)
 	for wing in range(level-1):
-		var x:=4.0+4.0*float(wing)
-		for segment in [Vector2(-3.45,1.10),Vector2(0,2.50),Vector2(3.45,1.10)]:
-			result.append([Vector2(x,segment.x),Vector2(.22,segment.y),.85])
-		result.append([Vector2(x+2,-4),Vector2(4,.22),1.7])
-		result.append([Vector2(x+2,4),Vector2(4,.22),.35])
-		result.append([Vector2(x+2,0),Vector2(4,.20),.85])
-	result.append([Vector2(4.0+4.0*float(level-1),0),Vector2(.22,8),.68])
+		var z:=4.0+4.0*float(wing)
+		for side in [-1,1]:
+			var x:=float(side)
+			result.append([Vector2(x*4.0,z+2),Vector2(.22,4),.68])
+			# Side rooms open into a shared central corridor.
+			result.append([Vector2(x*.85,z+.55),Vector2(.20,1.10),.85])
+			result.append([Vector2(x*.85,z+3.45),Vector2(.20,1.10),.85])
+			result.append([Vector2(x*2.425,z+4),Vector2(3.15,.22),.35])
+	result.append([Vector2(0,4.0+4.0*float(level-1)),Vector2(1.7,.22),.35])
 	return result
 
 static func access_points(level: int) -> Array:
 	var result: Array=ACCESS_POINTS.duplicate()
 	for wing in range(clampi(level,1,4)-1):
-		var x:=4.0+4.0*float(wing)
-		for z in [-2.0,2.0]:
-			result.append(Vector2(x-.5,z))
-			result.append(Vector2(x+.5,z))
+		var z:=6.0+4.0*float(wing)
+		result.append(Vector2(0,z))
+		for side in [-1,1]:
+			result.append(Vector2(float(side)*1.25,z))
 	return result
