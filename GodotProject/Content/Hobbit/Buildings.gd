@@ -2,7 +2,7 @@ extends RefCounted
 # Base building operations. Integer kinds, state fields and site IDs are stable save/UI aliases.
 const Animals = preload("res://Content/Hobbit/Animals.gd")
 const NAMES := ["","Chicken coop","Pig enclosure","Hand quern","Home expansion","Coop expansion","Pen expansion","Chicken feeder","Pig feeder","Root cellar","Cowshed","Cow feeder","Sheep barn","Sheep feeder"]
-const HOUSE_PRICES := [120,350,850]
+const HOUSE_PRICES := [500,1500,3000]
 const HOUSE_DAYS := [2,3,5]
 const COOP_PRICES := [200,500,1000]
 const PIG_PEN_PRICES := [300,700,1400]
