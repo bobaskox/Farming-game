@@ -1,5 +1,6 @@
 extends RefCounted
 const Layout = preload("res://UI/FarmLayout.gd")
+const Style = preload("res://UI/CozyStyle.gd")
 # Presentation/input adapter. All draw calls target the existing Farm CanvasItem.
 # Gameplay operations remain in the Farm facade and domain systems.
 
@@ -76,20 +77,33 @@ static func draw_hud(farm: Node) -> void:
 		farm.draw_string(farm.font,at,farm.harvest_feedback,HORIZONTAL_ALIGNMENT_LEFT,-1,feedback_size,Color("#15120e"))
 	farm.draw_set_transform(Vector2.ZERO)
 	if farm.menu<0: farm.draw_precipitation()
-	farm.rounded_panel(Rect2(Vector2(3,2)*farm.ui,Vector2(farm.screen.x-6*farm.ui,53*farm.ui)),Color("#805133"),Color("#c9995d"),int(10*farm.ui),1)
-	farm.label_at("GREENHILL FARM",Vector2(11,18)*farm.ui,14,farm.COZY_LIGHT)
-	var weather_width: float = maxf(0.0,farm.screen.x-270*farm.ui)
-	if weather_width>25*farm.ui:
-		farm.draw_string(farm.font,Vector2(153,18)*farm.ui,farm.WeatherSystem.weather_name(farm.weather),HORIZONTAL_ALIGNMENT_LEFT,weather_width,int(12*farm.ui),Color("#fff2cf"))
-	var phase = farm.day_phase()
-	var phase_icon = "moon" if phase=="Night" else ("sunset" if phase=="Evening" else "sun")
-	var phase_color = Color("#b5c9f3") if phase=="Night" else Color("#f0c77e")
-	var phase_rect = Rect2(Vector2(farm.screen.x-111*farm.ui,3*farm.ui),Vector2(103,22)*farm.ui)
-	farm.rounded_panel(phase_rect,Color("#48536d") if phase=="Night" else Color("#648049"),Color("#bb9b67"),int(8*farm.ui),1)
-	farm.icon_at(phase_icon,phase_rect.position+Vector2(12,11)*farm.ui,19*farm.ui)
-	farm.draw_string(farm.font,phase_rect.position+Vector2(25,15)*farm.ui,phase,HORIZONTAL_ALIGNMENT_LEFT,73*farm.ui,int(12*farm.ui),phase_color)
-	var release_label = "Alpha "+str(ProjectSettings.get_setting("application/config/version","0.4.0"))
-	farm.draw_string(farm.font,Vector2(farm.screen.x-111*farm.ui,37*farm.ui),release_label,HORIZONTAL_ALIGNMENT_RIGHT,103*farm.ui,int(10*farm.ui),Color("#edce9f"))
+	var s: float=farm.ui
+	var phase: String=farm.day_phase()
+	var phase_icon: String="moon" if phase=="Night" else ("sunset" if phase=="Evening" else "sun")
+	var phase_color: Color=Color("#b5c9f3") if phase=="Night" else Color("#f0c77e")
+	if Layout.landscape(farm.screen):
+		var date_rect:=Rect2(Vector2(6,5)*s,Vector2(185,44)*s)
+		farm.rounded_panel(date_rect,Style.CARD,Style.EDGE,int(8*s),1)
+		farm.icon_at(phase_icon,date_rect.position+Vector2(19,22)*s,30*s)
+		farm.draw_string(farm.font,date_rect.position+Vector2(38,18)*s,"%s | Day %d" % [farm.SeasonSystem.season_name(farm.day),farm.SeasonSystem.season_day(farm.day)],HORIZONTAL_ALIGNMENT_LEFT,143*s,int(15*s),Style.INK)
+		farm.draw_string(farm.font,date_rect.position+Vector2(38,36)*s,"Y%d | %s" % [farm.SeasonSystem.year(farm.day),farm.WeatherSystem.weather_name(farm.weather)],HORIZONTAL_ALIGNMENT_LEFT,143*s,int(13*s),Style.INK)
+		var gold_rect:=Rect2(Vector2(farm.screen.x*.5-66*s,5*s),Vector2(132,44)*s)
+		farm.rounded_panel(gold_rect,Style.CARD,Style.EDGE,int(8*s),1)
+		farm.icon_at("coin",gold_rect.position+Vector2(20,22)*s,27*s)
+		farm.draw_string(farm.font,gold_rect.position+Vector2(36,28)*s,"%d G" % farm.gold,HORIZONTAL_ALIGNMENT_LEFT,90*s,int(19*s),Style.INK)
+		var bag_rect:=Layout.bag_rect(farm.screen,s)
+		farm.rounded_panel(bag_rect,Style.CARD,Style.EDGE,int(8*s),1)
+		farm.icon_at("bag",bag_rect.get_center()-Vector2(0,6)*s,25*s)
+		farm.draw_string(farm.font,bag_rect.position+Vector2(0,38)*s,"Bag",HORIZONTAL_ALIGNMENT_CENTER,bag_rect.size.x,int(11*s),Style.INK)
+		var notice_width: float=minf(farm.screen.x*.6,420*s)
+		if not farm.notice.is_empty():
+			farm.rounded_panel(Rect2(Vector2(6,54)*s,Vector2(notice_width,25*s)),Style.CARD,Style.EDGE,int(6*s),1)
+			farm.draw_string(farm.font,Vector2(11,71)*s,farm.notice,HORIZONTAL_ALIGNMENT_LEFT,notice_width-10*s,int(12*s),Style.INK)
+	else:
+		farm.rounded_panel(Rect2(Vector2(3,2)*s,Vector2(farm.screen.x-6*s,53*s)),Style.CARD,Style.EDGE,int(10*s),1)
+		farm.draw_string(farm.font,Vector2(10,18)*s,farm.SeasonSystem.label(farm.day),HORIZONTAL_ALIGNMENT_LEFT,farm.screen.x-20*s,int(14*s),Style.INK)
+		farm.icon_at(phase_icon,Vector2(16,35)*s,19*s)
+		farm.draw_string(farm.font,Vector2(29,40)*s,farm.WeatherSystem.weather_name(farm.weather)+" | "+str(farm.gold)+" G",HORIZONTAL_ALIGNMENT_LEFT,farm.screen.x-40*s,int(14*s),Style.INK)
 	if farm.menu<0 and ((farm.day_elapsed>=farm.EVENING_AT and farm.day_elapsed<farm.EVENING_AT+5.0) or (farm.day_elapsed>=farm.NIGHT_AT and farm.day_elapsed<farm.NIGHT_AT+5.0)):
 		var banner = "Evening - the farm grows quiet" if phase=="Evening" else "Night - the farm is resting"
 		var banner_w = minf(farm.screen.x-20*farm.ui,320*farm.ui)
@@ -97,36 +111,27 @@ static func draw_hud(farm: Node) -> void:
 		farm.rounded_panel(banner_rect,Color("#715a43") if phase=="Evening" else Color("#48536d"),phase_color,int(10*farm.ui),1)
 		farm.icon_at(phase_icon,banner_rect.position+Vector2(17,17)*farm.ui,23*farm.ui)
 		farm.draw_string(farm.font,banner_rect.position+Vector2(34,22)*farm.ui,banner,HORIZONTAL_ALIGNMENT_LEFT,banner_w-40*farm.ui,int(12*farm.ui),Color("#fff2cf"))
-	var hud_x = 10*farm.ui
-	var hud_keys = ["sun","coin","carrot_seed"]
-	var hud_values = [farm.SeasonSystem.short_label(farm.day),str(farm.gold),str(farm.crop_seed_count(farm.selected_crop))]
-	hud_keys[2]=str(farm.CropCatalog.rules(farm.selected_crop).get("seed_icon","carrot_seed"))
-	for i in range(3):
-		farm.icon_at(hud_keys[i],Vector2(hud_x+8*farm.ui,31*farm.ui),16*farm.ui)
-		farm.label_at(hud_values[i],Vector2(hud_x+20*farm.ui,36*farm.ui),13)
-		hud_x+=farm.font.get_string_size(hud_values[i],HORIZONTAL_ALIGNMENT_LEFT,-1,int(13*farm.ui)).x+35*farm.ui
-	farm.label_at(farm.notice,Vector2(10,50)*farm.ui,10)
 	if farm.finger!=-99 and farm.menu<0:
 		farm.draw_circle(farm.stick_center(),55*farm.ui,Color(.39,.27,.15,.48))
 		farm.draw_arc(farm.stick_center(),55*farm.ui,0,TAU,48,farm.COZY_LIGHT,2,true)
 		farm.draw_circle(farm.stick_center()+farm.joy*37*farm.ui,24*farm.ui,Color("#efd6a4"))
 	farm.draw_circle(farm.use_center()+Vector2(0,3*farm.ui),38*farm.ui,Color(.31,.18,.09,.38))
 	farm.draw_circle(farm.use_center(),38*farm.ui,farm.COZY_WOOD)
-	farm.draw_circle(farm.use_center(),35*farm.ui,Color("#f9e1aa"))
+	farm.draw_circle(farm.use_center(),35*farm.ui,Style.CARD)
 	farm.draw_arc(farm.use_center(),34*farm.ui,0,TAU,48,Color("#fff4d8"),2*farm.ui,true)
 	farm.icon_at("hand",farm.use_center()+Vector2(0,-8*farm.ui),29*farm.ui,farm.work_index>=0)
 	farm.label_at("..." if farm.work_index>=0 else ("PET" if farm.mode==farm.PET_MODE or farm.called_pet_index()>=0 else "USE"),farm.use_center()+Vector2(-13,23)*farm.ui,11,Color("#382a1a"))
 	for i in range(farm.TOOL_SLOTS):
-		var width = farm.screen.x/farm.TOOL_SLOTS
+		var width = Layout.toolbar_width(farm.screen)/farm.TOOL_SLOTS
 		var rect = Rect2(i*width+2,farm.screen.y-53*farm.ui,width-4,50*farm.ui)
 		var selected = i==(2 if farm.mode>=farm.HOE_MODE else farm.mode)
-		farm.rounded_panel(rect,Color("#f4cd76") if selected else farm.COZY_CREAM,Color("#9a6936") if selected else farm.COZY_EDGE,int(8*farm.ui),2 if selected else 1)
+		farm.rounded_panel(rect,Style.PRIMARY if selected else Style.CARD,Style.PRIMARY if selected else Style.EDGE,int(8*farm.ui),2 if selected else 1)
 		var tool_keys = [str(farm.CropCatalog.rules(farm.selected_crop).get("seed_icon","carrot_seed")),"can","sickle","manure","heart","bag"]
 		if farm.mode>=farm.HOE_MODE: tool_keys[2]=["hoe","axe","pickaxe","carrot"][farm.mode-farm.HOE_MODE]
 		farm.icon_at(tool_keys[i],rect.get_center()-Vector2(0,8*farm.ui),27*farm.ui)
 		var label: String=(("Pumpkin V" if farm.pumpkin_vertical else "Pumpkin H") if farm.selected_crop=="pumpkin" else "Sow "+farm.selected_crop) if i==0 else (farm.names[i] if i<3 else ("Fertilize" if i==3 else ("Pet" if i==farm.PET_MODE else "Bag")))
 		if i==2 and farm.mode>=farm.HOE_MODE: label=["Hoe","Axe","Pickaxe","Harvest"][farm.mode-farm.HOE_MODE]
-		farm.draw_string(farm.font,Vector2(rect.position.x,rect.position.y+44*farm.ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*farm.ui),farm.COZY_INK)
+		farm.draw_string(farm.font,Vector2(rect.position.x,rect.position.y+44*farm.ui),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(11*farm.ui),Style.LIGHT if selected else Style.INK)
 
 	if is_instance_valid(farm.scene_3d):
 		for i in range(farm.STATIONS.size()):
@@ -195,11 +200,23 @@ static func draw_hud(farm: Node) -> void:
 	if farm.daily_care_unlocked:
 		var care_rect = farm.daily_care_rect()
 		farm.rounded_panel(care_rect,farm.COZY_CREAM,farm.COZY_EDGE,int(8*farm.ui),1)
-		farm.icon_at("book",care_rect.position+Vector2(15,17)*farm.ui,22*farm.ui)
-		farm.draw_string(farm.font,care_rect.position+Vector2(29,22)*farm.ui,"Daily Care",HORIZONTAL_ALIGNMENT_LEFT,88*farm.ui,int(13*farm.ui),farm.COZY_INK)
+		var remaining: int=0
+		for parent in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER]:
+			remaining+=farm.daily_check_entries(parent,false).size()
+		if Layout.landscape(farm.screen):
+			farm.icon_at("book",care_rect.position+Vector2(17,19)*farm.ui,22*farm.ui)
+			farm.draw_string(farm.font,care_rect.position+Vector2(30,18)*farm.ui,"Check",HORIZONTAL_ALIGNMENT_LEFT,50*farm.ui,int(13*farm.ui),Style.INK)
+			farm.draw_string(farm.font,care_rect.position+Vector2(30,35)*farm.ui,str(remaining),HORIZONTAL_ALIGNMENT_LEFT,50*farm.ui,int(14*farm.ui),Style.INK)
+		else:
+			farm.icon_at("book",care_rect.position+Vector2(15,17)*farm.ui,22*farm.ui)
+			farm.draw_string(farm.font,care_rect.position+Vector2(29,22)*farm.ui,"Check (%d)" % remaining,HORIZONTAL_ALIGNMENT_LEFT,88*farm.ui,int(13*farm.ui),Style.INK)
 	var pause_rect = Layout.pause_rect(farm.screen,farm.ui)
 	farm.rounded_panel(pause_rect,farm.COZY_CREAM,farm.COZY_EDGE,int(8*farm.ui),1)
-	farm.draw_string(farm.font,pause_rect.position+Vector2(12,21)*farm.ui,"MENU",HORIZONTAL_ALIGNMENT_CENTER,84*farm.ui,int(13*farm.ui),farm.COZY_INK)
+	if Layout.landscape(farm.screen):
+		farm.icon_at("settings",pause_rect.get_center()-Vector2(0,6)*farm.ui,25*farm.ui)
+		farm.draw_string(farm.font,pause_rect.position+Vector2(0,38)*farm.ui,"Menu",HORIZONTAL_ALIGNMENT_CENTER,pause_rect.size.x,int(11*farm.ui),Style.INK)
+	else:
+		farm.draw_string(farm.font,pause_rect.position+Vector2(0,21)*farm.ui,"MENU",HORIZONTAL_ALIGNMENT_CENTER,pause_rect.size.x,int(13*farm.ui),Style.INK)
 	var view_rect = farm.camera_button_rect()
 	farm.rounded_panel(view_rect,farm.COZY_CREAM,farm.COZY_EDGE,int(8*farm.ui),1)
 	var camera_center = view_rect.position+Vector2(17,17)*farm.ui
@@ -220,8 +237,8 @@ static func draw_home(farm: Node) -> void:
 		return
 	var title: String=farm.HomeLayout.room_at(farm.home_position,farm.house_level)
 	var action: String=farm.HobbitHome.action_at(farm.home_position,farm.house_level)
-	farm.rounded_panel(Rect2(Vector2(4,4)*s,Vector2(screen.x-8*s,66*s)),Color("#805133"),Color("#c9995d"),int(10*s),1)
-	farm.label_at("HOBBIT HOME",Vector2(12,21)*s,15)
+	farm.rounded_panel(Rect2(Vector2(4,4)*s,Vector2(screen.x-8*s,66*s)),Style.PRIMARY,Style.EDGE,int(10*s),1)
+	farm.label_at("HALFLING HOME",Vector2(12,21)*s,15)
 	farm.label_at(title,Vector2(12,42)*s,17)
 	farm.draw_string(farm.font,Vector2(12,58)*s,farm.SeasonSystem.short_label(farm.day)+"   |   "+str(farm.gold)+" G",HORIZONTAL_ALIGNMENT_LEFT,screen.x-24*s,int(12*s),farm.COZY_LIGHT)
 	var pause_rect: Rect2=Layout.pause_rect(screen,s)
