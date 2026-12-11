@@ -55,8 +55,7 @@ jobs:
           "$HOME/.local/bin/godot" --version
           test -s "$HOME/.local/share/godot/export_templates/4.4.1.stable/web_nothreads_release.zip"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Prepare verified Kenney preview assets
-        if: github.ref == 'refs/heads/graphics/kenney-test'
+      - name: Prepare verified Kenney nature assets
         run: python3 Tools/prepare_kenney.py
       - name: Restore imported Godot assets
         uses: actions/cache@v4
@@ -88,7 +87,6 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/architecture.log; then exit 1; fi
           grep -q 'ARCHITECTURE PASS' /tmp/architecture.log
       - name: Validate imported nature decorations
-        if: github.ref == 'refs/heads/graphics/kenney-test'
         shell: bash
         run: |
           set -euo pipefail
@@ -107,6 +105,9 @@ jobs:
           cp "site/godot/$version.html" site/godot/index.html
           test -s site/godot/index.html
           cp index.html site/index.html
+          release_version=$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' GodotProject/project.godot)
+          test -n "$release_version"
+          printf '{"version":"%s","commit":"%s","kenney_nature":true}\n' "$release_version" "$GITHUB_SHA" > site/godot/release.json
           touch site/.nojekyll
       - name: Test exported game in Chromium
         shell: bash
@@ -164,7 +165,7 @@ jobs:
               if (!session.includes('CONTINUE')) throw new Error('Browser save did not persist across reload: '+session);
               await page.waitForTimeout(1000);
               if (errors.length) throw new Error(errors.join('\n'));
-              if (process.env.GITHUB_REF === 'refs/heads/graphics/kenney-test' && !nature) throw new Error('Imported nature models missing from Web export');
+              if (!nature) throw new Error('Imported nature models missing from Web export');
               console.log('WEB FARM READY');
             } finally { await browser.close(); }
           })().catch(e=>{console.error(e);process.exit(1)});
