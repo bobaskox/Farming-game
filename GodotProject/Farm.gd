@@ -1323,9 +1323,10 @@ func nearest_pet_target(only_unpetted: bool=true) -> Vector2i:
 func interact_or_pet() -> void:
 	if menu>=0 or work_index>=0 or home_edit: return
 	if inside_home:
-		match HobbitHome.action_at(home_position):
+		match HobbitHome.action_at(home_position,house_level):
 			"Leave home": leave_home()
 			"Sleep": open_menu(2)
+			"Pantry": open_menu(PANTRY_MENU)
 			_: notice="Explore your home. Approach the bed or front door."
 		return
 	if player.distance_to(CARPENTER_POSITION)<1.10:
