@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greenhill Farm — katalog modeli 3D</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="vendor/model-viewer.min.js"></script>
+</head>
+<body>
+<header><div class="brand"><span>GREENHILL FARM</span><h1>Katalog modeli 3D</h1></div><a class="game" href="../godot/">Powrót do gry ↗</a></header>
+<main>
+<section class="preview" aria-label="Podgląd modelu">
+<div class="preview-top"><span id="packLabel">Kenney • CC0</span><button id="favorite" type="button" aria-pressed="false" disabled>☆ Zapisz model</button></div>
+<model-viewer id="viewer" camera-controls touch-action="pan-y" interaction-prompt="none" shadow-intensity="1" exposure="1" camera-orbit="35deg 70deg auto" min-camera-orbit="auto 5deg auto" max-camera-orbit="auto 175deg auto" aria-label="Interaktywny model 3D"></model-viewer>
+<div id="status" role="status">Ładowanie katalogu…</div>
+<div class="model-info"><div><h2 id="modelName">Wybierz model</h2><p id="modelMeta"></p></div><button id="reset" type="button">Reset widoku</button></div>
+<div class="nav"><button id="prev" disabled>← Poprzedni</button><button id="rotate" aria-pressed="false">Autoobrót</button><button id="next" disabled>Następny →</button></div>
+<p class="hint">Przeciągnij, aby obracać • dwa palce lub kółko myszy, aby przybliżać.</p>
+</section>
+<section class="catalogue" aria-label="Katalog">
+<div class="catalogue-head"><h2>Modele</h2><span id="count"></span></div>
+<label for="pack">Paczka</label><select id="pack"><option value="">Wszystkie paczki</option><option value="nature">Nature Kit</option><option value="town">Fantasy Town Kit</option><option value="food">Food Kit</option></select>
+<label for="category">Kategoria</label><select id="category"><option value="">Wszystkie kategorie</option></select>
+<label for="search">Szukaj po nazwie</label><input id="search" type="search" placeholder="np. oak, bush, flower" autocomplete="off">
+<div class="selection"><label class="check"><input type="checkbox" id="onlyFavorites"> Tylko wybrane (<span id="favCount">0</span>)</label><button id="copy" disabled>Kopiuj listę</button></div>
+<p id="copyStatus" role="status"></p><div id="list" class="list" aria-label="Lista modeli"></div>
+<button id="more" hidden>Pokaż więcej</button>
+</section>
+</main>
+<footer>Modele: <a href="https://kenney.nl/assets">Kenney</a> • licencja CC0 • wybór modeli zapisuje się w tej przeglądarce. <a href="assets/nature/LICENSE.txt">Nature</a> · <a href="assets/town/LICENSE.txt">Town</a> · <a href="assets/food/LICENSE.txt">Food</a></footer>
+<script type="module" src="catalogue.js"></script></body></html>

@@ -1,0 +1,66 @@
+const $=id=>document.getElementById(id);
+const viewer=$('viewer'), pack=$('pack'), category=$('category'), search=$('search'), only=$('onlyFavorites');
+const KEY='greenhill-model-favorites-v1';
+let models=[], filtered=[], selected=null, limit=80;
+let favorites=new Set();
+try{const saved=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(saved)) favorites=new Set(saved.filter(x=>typeof x==='string'));}catch{}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify([...favorites]));}catch{$('copyStatus').textContent='Pamięć przeglądarki niedostępna. Skopiuj listę przed zamknięciem.';}}
+function updateCategories(){
+ const current=category.value;
+ const values=[...new Set(models.filter(m=>!pack.value||m.pack===pack.value).map(m=>m.category))].sort((a,b)=>a.localeCompare(b,'pl'));
+ category.replaceChildren(new Option('Wszystkie kategorie',''),...values.map(c=>new Option(c,c)));
+ if(values.includes(current))category.value=current;
+}
+function matches(m){return (!pack.value||m.pack===pack.value)&&(!category.value||m.category===category.value)&&(!only.checked||favorites.has(m.id))&&m.name.toLowerCase().includes(search.value.trim().toLowerCase());}
+function updateButtons(){
+ const i=filtered.findIndex(m=>m.id===selected?.id);
+ $('prev').disabled=i<=0;$('next').disabled=i<0||i>=filtered.length-1;
+ $('favorite').disabled=!selected;$('favorite').setAttribute('aria-pressed',String(!!selected&&favorites.has(selected.id)));
+ $('favorite').textContent=selected&&favorites.has(selected.id)?'★ Wybrany':'☆ Zapisz model';
+ $('favCount').textContent=favorites.size;$('copy').disabled=!favorites.size;
+}
+function render(){
+ $('count').textContent=filtered.length+' z '+models.length;
+ const list=$('list');list.replaceChildren();
+ if(!filtered.length){const p=document.createElement('p');p.className='empty';p.textContent='Brak modeli pasujących do filtrów.';list.append(p);}
+ for(const m of filtered.slice(0,limit)){
+  const b=document.createElement('button');b.type='button';b.className='item'+(m.id===selected?.id?' active':'');b.dataset.id=m.id;
+  const text=document.createElement('span');text.textContent=m.name;
+  const sub=document.createElement('small');sub.textContent=m.packName+' · '+m.category;text.append(sub);
+  const star=document.createElement('span');star.className='star';star.textContent=favorites.has(m.id)?'★':'';
+  b.append(text,star);b.addEventListener('click',()=>select(m));list.append(b);
+ }
+ $('more').hidden=filtered.length<=limit;updateButtons();
+}
+function resetCamera(){viewer.cameraOrbit='35deg 70deg auto';viewer.cameraTarget='auto auto auto';viewer.fieldOfView='auto';if(viewer.loaded)viewer.jumpCameraToGoal();}
+function select(m){
+ selected=m||null;
+ if(!m){viewer.removeAttribute('src');$('modelName').textContent='Brak modelu';$('modelMeta').textContent='';$('status').textContent='Zmień filtry, aby wyświetlić model.';$('packLabel').textContent='Kenney • CC0';render();return;}
+ $('modelName').textContent=m.name;$('packLabel').textContent=m.packName+' • CC0';
+ $('modelMeta').textContent=m.category+' · '+Math.max(1,Math.round(m.bytes/1024))+' kB · GLB';
+ $('status').textContent='Ładowanie modelu…';
+ viewer.alt='Model 3D '+m.name;resetCamera();viewer.src=m.src;render();
+}
+function filter(){
+ limit=80;filtered=models.filter(matches);
+ if(!selected||!filtered.some(m=>m.id===selected.id)) select(filtered[0]);else render();
+}
+viewer.addEventListener('load',()=>{$('status').textContent='Model gotowy';});
+viewer.addEventListener('error',()=>{$('status').textContent='Nie można wyświetlić modelu. Wybierz inny lub odśwież stronę.';});
+pack.addEventListener('change',()=>{updateCategories();filter();});category.addEventListener('change',filter);search.addEventListener('input',filter);only.addEventListener('change',filter);
+$('prev').addEventListener('click',()=>select(filtered[filtered.findIndex(m=>m.id===selected?.id)-1]));
+$('next').addEventListener('click',()=>select(filtered[filtered.findIndex(m=>m.id===selected?.id)+1]));
+$('reset').addEventListener('click',resetCamera);
+$('rotate').addEventListener('click',()=>{viewer.autoRotate=!viewer.autoRotate;$('rotate').setAttribute('aria-pressed',String(viewer.autoRotate));});
+$('favorite').addEventListener('click',()=>{if(!selected)return;if(favorites.has(selected.id))favorites.delete(selected.id);else favorites.add(selected.id);persist();filter();});
+$('more').addEventListener('click',()=>{limit+=80;render();});
+$('copy').addEventListener('click',async()=>{
+ const content=models.filter(m=>favorites.has(m.id)).map(m=>m.packName+' | '+m.category+' | '+m.name+' ['+m.id+']').join('\n');
+ try{await navigator.clipboard.writeText(content);$('copyStatus').textContent='Lista skopiowana. Wklej ją do rozmowy z ChatGPT.';}
+ catch{const box=document.createElement('textarea');box.value=content;box.readOnly=true;box.rows=5;box.style.width='100%';$('copyStatus').replaceChildren(box);box.select();}
+});
+try{
+ const response=await fetch('catalogue.json');if(!response.ok)throw Error('catalogue');
+ models=await response.json();favorites=new Set([...favorites].filter(id=>models.some(m=>m.id===id)));
+ updateCategories();filter();
+}catch{$('status').textContent='Nie udało się wczytać katalogu. Odśwież stronę.';}

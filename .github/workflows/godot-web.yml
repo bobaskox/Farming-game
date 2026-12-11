@@ -8,6 +8,8 @@ on:
       - 'index.html'
       - 'Tests/**'
       - 'Tools/prepare_kenney.py'
+      - 'Tools/prepare_model_catalogue.py'
+      - 'ModelCatalogue/**'
   workflow_dispatch:
 
 permissions:
@@ -109,6 +111,17 @@ jobs:
           test -n "$release_version"
           printf '{"version":"%s","commit":"%s","kenney_nature":true}\n' "$release_version" "$GITHUB_SHA" > site/godot/release.json
           touch site/.nojekyll
+      - name: Build separate model catalogue
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p site/models/vendor
+          cp ModelCatalogue/index.html ModelCatalogue/style.css ModelCatalogue/catalogue.js site/models/
+          python3 Tools/prepare_model_catalogue.py site/models
+          npm install --prefix /tmp/farm-model-viewer --no-audit --no-fund @google/model-viewer@4.1.0
+          cp /tmp/farm-model-viewer/node_modules/@google/model-viewer/dist/model-viewer.min.js site/models/vendor/
+          cp /tmp/farm-model-viewer/node_modules/@google/model-viewer/LICENSE site/models/vendor/LICENSE.txt
+          test -s site/models/catalogue.json
       - name: Test exported game in Chromium
         shell: bash
         run: |
@@ -171,6 +184,8 @@ jobs:
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
           node /tmp/farm-browser/check.cjs
+          cp ModelCatalogue/browser-test.cjs /tmp/farm-browser/catalogue-check.cjs
+          node /tmp/farm-browser/catalogue-check.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: cozy-farm-visual-check
