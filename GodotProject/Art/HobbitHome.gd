@@ -3,9 +3,9 @@ extends Node3D
 const Motion = preload("res://Systems/GroundMotion.gd")
 const Layout = preload("res://Systems/HomeLayout.gd")
 const ORIGIN := Vector3(100,0,100)
-const SPAWN := Vector2(0,2.85)
-const EXIT := Vector2(0,3.55)
-const BED_ACCESS := Vector2(-2.7,-1.7)
+const SPAWN := Layout.SPAWN
+const EXIT := Layout.EXIT
+const BED_ACCESS := Layout.BED_ACCESS
 const HOME_ACTION := 1700
 const SLEEP_ACTION := 1701
 const RADIUS := .23
@@ -15,7 +15,7 @@ var furniture_nodes: Dictionary = {}
 var edit_grid: Node3D
 var edit_marker: MeshInstance3D
 var marker_material: StandardMaterial3D
-const ACCESS_POINTS := [SPAWN,EXIT,BED_ACCESS,Vector2(-2,.65),Vector2(-2,-.65),Vector2(2,.65),Vector2(2,-.65)]
+const ACCESS_POINTS := Layout.ACCESS_POINTS
 
 func setup(source: Node3D) -> void:
 	world=source
@@ -25,14 +25,8 @@ func setup(source: Node3D) -> void:
 	floor_room(Vector2(0,2),Vector2(8,4),"#b78d5a")
 	floor_room(Vector2(-2,-2),Vector2(4,4),"#c39d70")
 	floor_room(Vector2(2,-2),Vector2(4,4),"#d8b889")
-	wall(Vector2(0,-4),Vector2(8.22,.22),1.7)
-	wall(Vector2(-4,0),Vector2(.22,8),.68)
-	wall(Vector2(4,0),Vector2(.22,8),.68)
-	wall(Vector2(-2.4,4),Vector2(3.2,.22),.35)
-	wall(Vector2(2.4,4),Vector2(3.2,.22),.35)
-	wall(Vector2(0,-2),Vector2(.20,4),1.05)
-	for segment in [Vector2(-3.35,1.3),Vector2(0,2.65),Vector2(3.35,1.3)]:
-		wall(Vector2(segment.x,0),Vector2(segment.y,.20),.85)
+	for segment in Layout.WALLS:
+		wall(segment[0],segment[1],segment[2])
 	for x in [-2.0,2.0]:
 		# Rounded timber doorframe, with no solid overhead collision.
 		for side in [-1,1]:
@@ -49,7 +43,7 @@ func setup(source: Node3D) -> void:
 		b(Vector3(x,1.04,-3.70),Vector3(.70,.045,.045),"#98663f")
 		b(Vector3(x,1.04,-3.70),Vector3(.045,.70,.045),"#98663f")
 	# Bedroom: bed, wardrobe, bedside lamp.
-	furniture(Vector2(-2.7,-3.0),Vector2(1.35,1.65))
+
 	b(Vector3(-2.7,.24,-3),Vector3(1.35,.48,1.65),"#936b42")
 	b(Vector3(-2.7,.52,-3),Vector3(1.23,.20,1.54),"#f6ead1")
 	b(Vector3(-2.7,.66,-2.85),Vector3(1.21,.13,1.10),"#78935b")
@@ -61,7 +55,7 @@ func setup(source: Node3D) -> void:
 		world.box(wardrobe,Vector3(x,.79,.35),Vector3(.35,1.33,.06),"#b88754")
 		world.ball(wardrobe,Vector3(x,.76,.40),Vector3(.08,.08,.06),"#e0ad70")
 	# Kitchen: counter and stove, with a work surface and visible cookware.
-	furniture(Vector2(2,-3.5),Vector2(3.4,.65))
+
 	b(Vector3(2,.42,-3.5),Vector3(3.4,.84,.65),"#ac8053")
 	b(Vector3(2,.86,-3.5),Vector3(3.5,.12,.73),"#e3bf89")
 	for x in [.65,1.35,2.05,2.75,3.45]:
@@ -73,7 +67,7 @@ func setup(source: Node3D) -> void:
 	world.cylinder(self,Vector3(1.1,.99,-3.48),Vector3(.35,.25,.35),"#a1a99c")
 	world.ball(self,Vector3(1.1,1.13,-3.48),Vector3(.39,.09,.39),"#bcc3b3")
 	# Living room: hearth and armchair; clear centre and routes to both rooms.
-	furniture(Vector2(-3.3,1.45),Vector2(1.05,1.15))
+
 	b(Vector3(-3.3,.57,1.45),Vector3(1.05,1.14,1.15),"#a79680")
 	b(Vector3(-2.75,.39,1.45),Vector3(.05,.53,.74),"#44372d")
 	for i in range(3):
@@ -101,6 +95,7 @@ func setup(source: Node3D) -> void:
 	lamp.omni_range=5
 	add_child(lamp)
 	lamp.position=Vector3(-3.0,1.6,1.45)
+	obstacles=Layout.fixed_obstacles()
 	build_edit_grid()
 	refresh_furniture()
 
@@ -112,11 +107,7 @@ func floor_room(center: Vector2,size: Vector2,color: String) -> void:
 	for i in range(1,int(size.x/.5)):
 		b(Vector3(center.x-size.x*.5+float(i)*.5,.006,center.y),Vector3(.018,.012,size.y-.04),"#96724e")
 
-func furniture(center: Vector2,size: Vector2) -> void:
-	obstacles.append({"center":center,"half":size*.5,"ellipse":false,"delivery":false})
-
 func wall(center: Vector2,size: Vector2,height: float) -> void:
-	furniture(center,size)
 	b(Vector3(center.x,height*.5,center.y),Vector3(size.x,height,size.y),"#e2bf8d")
 	b(Vector3(center.x,height+.04,center.y),Vector3(size.x+.035,.08,size.y+.035),"#936b42")
 
