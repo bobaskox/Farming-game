@@ -7,14 +7,14 @@ const GRID_COUNT := 16
 const RADIUS := .23
 const IDS := ["wardrobe","chair","side_table"]
 const DEFS := {
-	"wardrobe":{"name":"Wardrobe","size":Vector2i(2,2),"room":"Bedroom"},
+	"wardrobe":{"name":"Wardrobe","size":Vector2i(3,2),"room":"Bedroom"},
 	"chair":{"name":"Armchair","size":Vector2i(3,3),"room":"Living Room"},
 	"side_table":{"name":"Plant table","size":Vector2i(2,2),"room":"Living Room"}
 }
 # Initial coordinates use local top-left cells. Footprints conservatively enclose the models.
 static func defaults() -> Dictionary:
 	return {
-		"wardrobe":{"cell":Vector2i(5,1),"rotation":0},
+		"wardrobe":{"cell":Vector2i(4,1),"rotation":0},
 		"chair":{"cell":Vector2i(12,11),"rotation":0},
 		"side_table":{"cell":Vector2i(13,9),"rotation":0}
 	}
