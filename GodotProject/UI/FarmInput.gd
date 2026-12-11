@@ -12,6 +12,16 @@ static func press(farm: Node, pt: Vector2,id: int) -> void:
 				return
 		return
 	if farm.inside_home:
+		if farm.home_edit:
+			var rects:=Layout.home_edit_rects(farm.screen,farm.ui)
+			for key in rects:
+				if rects[key].has_point(pt):
+					farm.home_edit_command(key)
+					return
+			return
+		if Layout.decorate_rect(farm.screen,farm.ui).has_point(pt):
+			farm.begin_home_edit()
+			return
 		if Layout.pause_rect(farm.screen,farm.ui).has_point(pt):
 			farm.open_menu(farm.TITLE_MENU)
 		elif pt.distance_to(farm.use_center())<43*farm.ui:
@@ -74,6 +84,13 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 	if is_instance_valid(farm.rename_dialog) and farm.rename_dialog.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if farm.home_edit:
+			var command: String={KEY_LEFT:"left",KEY_A:"left",KEY_RIGHT:"right",KEY_D:"right",KEY_UP:"up",KEY_W:"up",KEY_DOWN:"down",KEY_S:"down",KEY_R:"rotate",KEY_Q:"prev",KEY_TAB:"next",KEY_ENTER:"place",KEY_KP_ENTER:"place",KEY_ESCAPE:"cancel"}.get(event.physical_keycode,"")
+			if not command.is_empty(): farm.home_edit_command(command)
+			return
+		if farm.inside_home and farm.menu<0 and event.physical_keycode==KEY_F:
+			farm.begin_home_edit()
+			return
 		match event.physical_keycode:
 			KEY_ENTER,KEY_KP_ENTER:
 				if farm.menu==farm.TITLE_MENU:
