@@ -1,7 +1,7 @@
 name: Godot Web build and Pages
 on:
   push:
-    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'assets/ui-stage5', 'assets/vfx-stage6', 'assets/materials-stage7']
+    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'assets/ui-stage5', 'assets/vfx-stage6', 'assets/materials-stage7', 'assets/audio-stage8']
     paths:
       - 'GodotProject/**'
       - '.github/workflows/godot-web.yml'
