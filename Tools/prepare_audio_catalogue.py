@@ -14,13 +14,25 @@ for p in registry:
     if p["kind"]!="audio": continue
     assert p["license"]=="CC0" and re.fullmatch(r"[a-z0-9-]+",p["id"])
     req=urllib.request.Request(p["url"],headers={"User-Agent":"GreenhillFarm-AssetCatalogue/1.0"})
+    limit=p.get('maxArchiveMiB',50)*1024*1024
     with urllib.request.urlopen(req,timeout=90) as r:
-        blob=r.read(50*1024*1024+1)
-    assert len(blob)<=50*1024*1024
+        blob=r.read(limit+1)
+    assert 0<len(blob)<=limit
     digest=hashlib.sha256(blob).hexdigest()
     if p.get("sha256"): assert digest==p["sha256"],p["id"]
     folder=out/"assets"/p["id"]
     folder.mkdir(parents=True,exist_ok=True)
+    if p.get("single"):
+        single=p["single"]
+        assert PurePosixPath(single).name==single and single.lower().endswith(".ogg")
+        assert blob.startswith(b"OggS"),p["id"]
+        assert p.get("count",1)==1
+        (folder/single).write_bytes(blob)
+        records.append(dict(id=p["id"]+":"+single,name=Path(single).stem,pack=p["id"],packName=p["name"],category=p["category"],src="assets/"+p["id"]+"/"+urllib.parse.quote(single),bytes=len(blob),format="OGG",author=p["author"],license=p["license"],source=p["source"]))
+        (folder/"LICENSE.txt").write_text(f'{p["name"]} by {p["author"]}\nCC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/\nSource: {p["source"]}\nFile SHA256: {digest}\n',encoding="utf-8")
+        manifest.append(dict(p,sha256=digest,actualCount=1))
+        print("AUDIO_PACK",p["id"],1,"SHA256",digest,flush=True)
+        continue
     with zipfile.ZipFile(io.BytesIO(blob)) as z:
         assert sum(i.file_size for i in z.infolist())<=200*1024*1024
         assert z.testzip() is None
