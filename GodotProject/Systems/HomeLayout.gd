@@ -26,11 +26,19 @@ const FIXTURES := {
 	"kitchen":[Vector2(2,-3.5),Vector2(3.4,.65)],
 	"hearth":[Vector2(-3.3,1.45),Vector2(1.05,1.15)]
 }
-const IDS := ["wardrobe","chair","side_table"]
+const STARTER_IDS := ["wardrobe","chair","side_table"]
+const SHOP_IDS := ["dresser","nightstand","bookshelf","stool","crate","plant"]
+const IDS := STARTER_IDS + SHOP_IDS
 const DEFS := {
 	"wardrobe":{"name":"Wardrobe","size":Vector2i(3,2),"room":"Bedroom"},
 	"chair":{"name":"Armchair","size":Vector2i(3,3),"room":"Living Room"},
-	"side_table":{"name":"Plant table","size":Vector2i(2,2),"room":"Living Room"}
+	"side_table":{"name":"Plant table","size":Vector2i(2,2),"room":"Living Room"},
+	"dresser":{"name":"Dresser","size":Vector2i(2,2),"room":"Bedroom","price":80},
+	"nightstand":{"name":"Nightstand","size":Vector2i(1,1),"room":"Bedroom","price":35},
+	"bookshelf":{"name":"Bookshelf","size":Vector2i(2,2),"room":"Living Room","price":100},
+	"stool":{"name":"Wooden stool","size":Vector2i(1,1),"room":"Kitchen","price":25},
+	"crate":{"name":"Wooden chest","size":Vector2i(2,1),"room":"Kitchen","price":45},
+	"plant":{"name":"Potted plant","size":Vector2i(1,1),"room":"Living Room","price":30}
 }
 # Initial coordinates use local top-left cells. Footprints conservatively enclose the models.
 static func defaults() -> Dictionary:
@@ -71,7 +79,7 @@ static func free_at(at: Vector2, solids: Array) -> bool:
 
 static func collision_list(fixed: Array, layout: Dictionary) -> Array:
 	var result:=fixed.duplicate()
-	for id in IDS:
+	for id in owned_ids(layout):
 		result.append(obstacle(id,layout[id]))
 	return result
 
@@ -127,7 +135,7 @@ static func reason(id: String, pose: Dictionary, layout: Dictionary, fixed: Arra
 	if rect.grow(RADIUS).has_point(player): return "Move away from the hobbit"
 	for o in fixed:
 		if rect.intersects(solid_rect(o)): return "Blocked by a wall or fixed furniture"
-	for other in IDS:
+	for other in owned_ids(layout):
 		if other!=id and rect.intersects(rect_of(other,layout[other])): return "Another piece of furniture is here"
 	if not check_routes: return ""
 	var proposed:=layout.duplicate(true)
@@ -146,8 +154,11 @@ static func fixed_obstacles() -> Array[Dictionary]:
 
 # Strict schema check before accessing any untrusted saved coordinates.
 static func valid_layout(value: Variant) -> bool:
-	if not value is Dictionary or value.size()!=IDS.size(): return false
-	for id in IDS:
+	if not value is Dictionary or value.size()<STARTER_IDS.size() or value.size()>IDS.size(): return false
+	for id in STARTER_IDS:
+		if not value.has(id): return false
+	for id in value:
+		if id not in IDS: return false
 		var pose: Variant=value.get(id)
 		if not pose is Dictionary or pose.size()!=2: return false
 		if not pose.get("cell") is Vector2i or not pose.get("rotation") is int: return false
@@ -155,6 +166,33 @@ static func valid_layout(value: Variant) -> bool:
 		if cell.x<0 or cell.y<0 or cell.x>=GRID_COUNT or cell.y>=GRID_COUNT: return false
 		if int(pose.rotation)<0 or int(pose.rotation)>3: return false
 	var fixed:=fixed_obstacles()
-	for id in IDS:
+	for id in owned_ids(value):
 		if not reason(id,value[id],value,fixed,SPAWN,ACCESS_POINTS,false).is_empty(): return false
 	return connected(collision_list(fixed,value),SPAWN,ACCESS_POINTS)
+
+static func owned_ids(layout: Dictionary) -> Array[String]:
+	var result: Array[String]=[]
+	for id in IDS:
+		if layout.has(id): result.append(id)
+	return result
+
+# A purchased piece appears immediately in a safe free cell. No hidden stock,
+# delivery queue, backpack space or time advance is involved.
+static func find_purchase_pose(id: String, layout: Dictionary) -> Dictionary:
+	if id not in SHOP_IDS or layout.has(id): return {}
+	var fixed:=fixed_obstacles()
+	var rooms: Array=[DEFS[id].room]
+	for room in ["Bedroom","Kitchen","Living Room"]:
+		if room not in rooms: rooms.append(room)
+	for room in rooms:
+		var bounds:=room_rect(room)
+		for rotation in [0,1]:
+			for z in range(GRID_COUNT):
+				for x in range(GRID_COUNT):
+					var pose: Dictionary={"cell":Vector2i(x,z),"rotation":rotation}
+					if not bounds.encloses(rect_of(id,pose)): continue
+					if not reason(id,pose,layout,fixed,SPAWN,ACCESS_POINTS,false).is_empty(): continue
+					var proposed:=layout.duplicate(true)
+					proposed[id]=pose
+					if connected(collision_list(fixed,proposed),SPAWN,ACCESS_POINTS): return pose
+	return {}
