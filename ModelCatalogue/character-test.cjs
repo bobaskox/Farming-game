@@ -1,0 +1,24 @@
+const {chromium}=require('playwright');
+(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});try{
+ const base='http://127.0.0.1:8765/models/';
+ const models=await (await fetch(base+'catalogue.json')).json();
+ const animated=models.find(m=>m.pack==='quaternius-farm'&&m.animations?.length);
+ if(!animated)throw Error('Missing animated fixture');
+ const bytes=Buffer.from(await (await fetch(new URL(animated.src,base))).arrayBuffer());
+ const page=await browser.newPage({viewport:{width:420,height:800},hasTouch:true});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:8765/library/');
+ await page.getByRole('link',{name:'Postacie i animacje'}).click();
+ await page.locator('#files').setInputFiles([{name:'test-animated.glb',mimeType:'model/gltf-binary',buffer:bytes},{name:'broken.glb',mimeType:'model/gltf-binary',buffer:Buffer.alloc(32)}]);
+ await page.waitForFunction(()=>document.querySelector('#viewer').loaded&&document.getElementById('status').textContent==='Model gotowy',null,{timeout:60000});
+ if(await page.locator('#animationPanel').isHidden())throw Error('Animation panel missing');
+ await page.locator('#play').click();if(!await page.locator('#viewer').evaluate(v=>v.paused))throw Error('Pause failed');
+ await page.locator('#speed').selectOption('0.5');if(await page.locator('#viewer').evaluate(v=>v.timeScale)!==0.5)throw Error('Speed failed');
+ await page.screenshot({path:'/tmp/farm-browser/cozy-character-studio-portrait.png',fullPage:true});
+ await page.locator('#fileList').selectOption('1');await page.waitForFunction(()=>document.getElementById('status').textContent.includes('nagłówek'));
+ if(!await page.locator('#animationPanel').isHidden())throw Error('Stale animation controls');
+ await page.locator('#fileList').selectOption('0');await page.waitForFunction(()=>document.querySelector('#viewer').loaded&&document.getElementById('status').textContent==='Model gotowy',null,{timeout:60000});
+ await page.locator('#clear').click();
+ if(await page.locator('#viewer').getAttribute('src')!==null)throw Error('Local model not cleared');
+ if(errors.length)throw Error(errors.join('\n'));console.log('CHARACTER_STUDIO PASS');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});
