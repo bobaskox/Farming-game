@@ -39,8 +39,8 @@ func setup(source: Node3D) -> void:
 		label(pedestal,id,Vector3(0,2.38,0),42,.0065)
 		label(pedestal,"In-game model" if id in ["Hobbit","Dwarf"] else "Prototype",Vector3(0,2.14,0),27,.005)
 	# Signs face the straight camera; separate from models.
-	sign(Vector3(9.85,0,24.95),"RACE SHOWCASE","8 races | Visual prototypes")
-	sign(Vector3(13.45,0,17.65),"RACE SHOWCASE","South-west")
+	build_sign(Vector3(9.85,0,24.95),"RACE SHOWCASE","8 races | Visual prototypes")
+	build_sign(Vector3(13.45,0,17.65),"RACE SHOWCASE","South-west")
 	world.obstacle_box(Vector2(9.85,24.95),Vector2(.12,.12))
 	world.obstacle_box(Vector2(13.45,17.65),Vector2(.12,.12))
 
@@ -56,7 +56,7 @@ func label(parent: Node3D, words: String, at: Vector3, size: int, pixel: float) 
 	text.position=at
 	parent.add_child(text)
 
-func sign(at: Vector3, heading: String, sub: String) -> void:
+func build_sign(at: Vector3, heading: String, sub: String) -> void:
 	var board: Node3D=world.group(self,at)
 	world.box(board,Vector3(0,.66,0),Vector3(.13,1.32,.13),"#795136")
 	world.box(board,Vector3(0,1.18,0),Vector3(2.4,.53,.13),"#936b42")
