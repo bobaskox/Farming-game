@@ -112,6 +112,7 @@ func run() -> void:
 	check(farm.home_layout==saved.home_layout and farm.home_layout.side_table.cell==Vector2i(9,3),"Committed layout survives restore")
 	test_home_save(farm,saved)
 	test_carpenter(farm,saved)
+	test_expansion(farm,saved)
 
 	farm.free()
 	if failures==0: print("HOBBIT_HOME PASS")
@@ -252,3 +253,71 @@ func test_carpenter(farm: Node, saved: Dictionary) -> void:
 	farm.player=Vector2(4.5,6.8)
 	check(not farm.buy_furniture(Furniture.SHOP_IDS[0]) and farm.gold==1000 and farm.home_layout==original,"Remote purchase is blocked")
 	farm.close_menu()
+
+func test_expansion(farm: Node, saved: Dictionary) -> void:
+	check(farm.restore_state(saved),"Restore starter expansion fixture")
+	farm.gold=6000
+	var original: Dictionary=farm.home_layout.duplicate(true)
+	var path: String="user://hobbit-expansion-regression.save"
+	clean_path(path)
+	for level in range(2,5):
+		var quote: Vector2i=farm.build_quote(4)
+		check(quote==Vector2i([500,1500,3000][level-2],[2,3,5][level-2]),"Home quote for level "+str(level))
+		var gold_before: int=farm.gold
+		farm.begin_build(4)
+		check(farm.house_level==level-1 and farm.gold==gold_before-quote.x,"Construction charges once without premature rooms")
+		var committed: Dictionary=farm.snapshot_state()
+		farm.begin_build(4)
+		check(farm.gold==committed.gold and farm.construction_jobs.size()==1,"Cannot buy the same construction twice")
+		check(farm.write_save(path),"Save construction in progress")
+		var loaded: Dictionary=farm.read_single_save(path)
+		check(loaded==committed and farm.restore_state(loaded),"Resume same construction job")
+		farm.player=farm.HOME_RETURN
+		farm.open_menu(2)
+		farm.menu_action(Home.HOME_ACTION)
+		check(farm.inside_home,"Existing rooms remain usable during construction")
+		check(Furniture.room_names(farm.house_level).size()==3+2*(level-2),"No premature rooms")
+		for day in range(quote.y+1):
+			farm.merchant_pending=false
+			farm.next_day()
+			if day<quote.y:
+				check(farm.house_level==level-1,"Old layout remains until work finishes")
+		check(farm.house_level==level and farm.construction_jobs.is_empty(),"Expansion completes after scheduled work")
+		check(farm.home_layout==original,"All original furniture preserved after expansion")
+		check(Furniture.room_names(level).size()==3+2*(level-1),"Correct room count at level "+str(level))
+		check(Furniture.valid_layout(farm.home_layout,level),"Expanded layout connected")
+		var house: Node3D=farm.scene_3d.home
+		var z:=6.0+4.0*float(level-2)
+		var walk:=walk_segment(house,Vector2(0,z-2.0),Vector2(0,z))
+		check(walk.distance_to(Vector2(0,z))<.1,"New corridor accessible")
+		for side in [-1,1]:
+			var destination:=Vector2(float(side)*2.1,z)
+			var entered:=walk_segment(house,walk,destination)
+			check(entered.distance_to(destination)<.1,"New room accessible")
+		check(farm.write_save(path),"Write expanded home")
+		check(farm.restore_state(farm.read_single_save(path)) and farm.house_level==level and farm.home_layout==original,"Expansion and furniture restored from disk")
+		if level==2:
+			farm.player=farm.HOME_RETURN
+			farm.open_menu(2)
+			farm.menu_action(Home.HOME_ACTION)
+			farm.home_position=Vector2(-1.6,6)
+			farm.interact_or_pet()
+			check(farm.menu==farm.PANTRY_MENU,"Pantry opens existing storage")
+			farm.close_menu()
+			farm.leave_home()
+	check(farm.build_quote(4)==Vector2i.ZERO,"No upgrade beyond level four")
+	farm.player=farm.HOME_RETURN
+	farm.open_menu(2)
+	farm.menu_action(Home.HOME_ACTION)
+	farm.begin_home_edit()
+	farm.home_edit_command("next")
+	farm.home_edit_command("next")
+	farm.home_candidate={"cell":Vector2i(12,37),"rotation":1}
+	farm.home_edit_command("place")
+	check(not farm.home_edit and farm.home_layout.side_table.cell==Vector2i(12,37),"Furniture can be moved into unlocked trophy room")
+	check(not Furniture.valid_layout(farm.home_layout,3),"Future rooms cannot be used before unlocking")
+	check(farm.write_save(path),"Save furniture in extended grid")
+	var expanded: Dictionary=farm.read_single_save(path)
+	check(expanded.home_layout==farm.home_layout,"Extended coordinates persist")
+	check(farm.restore_state(expanded),"Restore extended coordinates")
+	clean_path(path)
