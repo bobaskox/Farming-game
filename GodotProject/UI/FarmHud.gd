@@ -219,7 +219,7 @@ static func draw_home(farm: Node) -> void:
 		draw_home_edit(farm)
 		return
 	var title: String=farm.HomeLayout.room_at(farm.home_position,farm.house_level)
-	var action: String=farm.HobbitHome.action_at(farm.home_position)
+	var action: String=farm.HobbitHome.action_at(farm.home_position,farm.house_level)
 	farm.rounded_panel(Rect2(Vector2(4,4)*s,Vector2(screen.x-8*s,66*s)),Color("#805133"),Color("#c9995d"),int(10*s),1)
 	farm.label_at("HOBBIT HOME",Vector2(12,21)*s,15)
 	farm.label_at(title,Vector2(12,42)*s,17)
