@@ -212,6 +212,9 @@ static func draw_hud(farm: Node) -> void:
 static func draw_home(farm: Node) -> void:
 	var s: float=farm.ui
 	var screen: Vector2=farm.screen
+	if farm.home_edit:
+		draw_home_edit(farm)
+		return
 	var title: String=farm.HobbitHome.room_name(farm.home_position)
 	var action: String=farm.HobbitHome.action_at(farm.home_position)
 	farm.rounded_panel(Rect2(Vector2(4,4)*s,Vector2(screen.x-8*s,66*s)),Color("#805133"),Color("#c9995d"),int(10*s),1)
@@ -222,6 +225,9 @@ static func draw_home(farm: Node) -> void:
 	farm.rounded_panel(pause_rect,farm.COZY_CREAM,farm.COZY_EDGE,int(8*s),1)
 	farm.draw_string(farm.font,pause_rect.position+Vector2(0,21)*s,"MENU",HORIZONTAL_ALIGNMENT_CENTER,pause_rect.size.x,int(13*s),farm.COZY_INK)
 	if farm.menu<0:
+		var decorate: Rect2=Layout.decorate_rect(screen,s)
+		farm.rounded_panel(decorate,farm.COZY_CREAM,farm.COZY_EDGE,int(8*s),1)
+		farm.draw_string(farm.font,decorate.position+Vector2(0,25*s),"DECORATE",HORIZONTAL_ALIGNMENT_CENTER,decorate.size.x,int(14*s),farm.COZY_INK)
 		# Room labels follow the same 3D camera; no exterior station tags indoors.
 		if is_instance_valid(farm.scene_3d.home):
 			for point in [Vector2(-2,-.95),Vector2(2,-.95),Vector2(0,1.1)]:
@@ -244,3 +250,24 @@ static func draw_home(farm: Node) -> void:
 		farm.draw_string(farm.font,bar.position+Vector2(6,37)*s,farm.notice,HORIZONTAL_ALIGNMENT_CENTER,bar.size.x-12*s,int(11*s),farm.COZY_INK)
 	else:
 		farm.draw_menu()
+
+static func draw_home_edit(farm: Node) -> void:
+	var s: float=farm.ui
+	var screen: Vector2=farm.screen
+	var title: String=farm.HomeLayout.DEFS[farm.home_selected].name
+	var valid: bool=farm.home_edit_error.is_empty()
+	farm.rounded_panel(Rect2(Vector2(4,4)*s,Vector2(screen.x-8*s,76*s)),farm.COZY_WOOD,farm.COZY_EDGE,int(10*s),1)
+	farm.label_at("DECORATE",Vector2(12,21)*s,15)
+	farm.label_at(title+"  |  "+str(int(farm.home_candidate.rotation)*90)+" deg",Vector2(12,43)*s,16)
+	farm.draw_string(farm.font,Vector2(12,64)*s,"Choose a piece, move or rotate it",HORIZONTAL_ALIGNMENT_LEFT,screen.x-24*s,int(12*s),farm.COZY_LIGHT)
+	var rects:=Layout.home_edit_rects(screen,s)
+	var hint: Rect2=Rect2(Vector2(5*s,rects["prev"].position.y-44*s),Vector2(screen.x-10*s,39*s))
+	farm.rounded_panel(hint,Color("#d6edc4") if valid else Color("#f8d2ba"),farm.COZY_EDGE,int(7*s),1)
+	farm.draw_string(farm.font,hint.position+Vector2(4,24)*s,"Ready to place" if valid else farm.home_edit_error,HORIZONTAL_ALIGNMENT_CENTER,hint.size.x-8*s,int(12*s),farm.COZY_INK)
+	var labels: Dictionary={"prev":"Prev","next":"Next","rotate":"Rotate","cancel":"Cancel","left":"Left","up":"Up","down":"Down","right":"Right","place":"PLACE"}
+	for key in rects:
+		var rect: Rect2=rects[key]
+		var fill: Color=farm.COZY_GREEN if key=="place" and valid else farm.COZY_CREAM
+		if key=="place" and not valid: fill=Color("#b9a89a")
+		farm.rounded_panel(rect,fill,farm.COZY_EDGE,int(8*s),1)
+		farm.draw_string(farm.font,rect.position+Vector2(0,rect.size.y*.5+5*s)," "+labels[key],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(14*s),farm.COZY_INK)
