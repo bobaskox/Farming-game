@@ -20,6 +20,13 @@ for section,kind in [("models","model"),("audio","audio")]:
         assert item["id"].startswith(pack["id"]+":")
         all_assets.append(dict(item,src="../"+section+"/"+item["src"],view="../"+section+"/"))
     path.write_text(json.dumps(assets,ensure_ascii=False),encoding="utf-8")
+# UI catalogue carries source/license metadata from its independently validated archives.
+ui_path=site/"ui"/"catalogue.json"
+if ui_path.exists():
+    for item in json.loads(ui_path.read_text()):
+        assert item["license"]=="CC0" and item["kind"] in {"image","font"}
+        item.update(used=None,category="Czcionki" if item["kind"]=="font" else "Interfejs i ikony",format=Path(item["src"]).suffix[1:].upper())
+        all_assets.append(dict(item,src="../ui/"+item["src"],view="../ui/"))
 assert len({a["id"] for a in all_assets})==len(all_assets)
 assert {a["id"] for a in all_assets if a["used"]}==set(used)
 (library/"catalogue.json").write_text(json.dumps(all_assets,ensure_ascii=False),encoding="utf-8")
