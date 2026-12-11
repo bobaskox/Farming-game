@@ -502,7 +502,7 @@ static func draw_menu(farm: Node) -> void:
 			rows.append({"text":"Back to shipping","id":94,"ok":true})
 		2:
 			details=[farm.SeasonSystem.label(farm.day)+" | "+farm.WeatherSystem.weather_name(farm.weather),"Home %d: %s" % [farm.house_level,farm.HOUSE_NAMES[farm.house_level-1]],"Sleep to grow crops and advance construction. Crews: %d/2" % farm.construction_jobs.size(),"Crops and eggs update at dawn; trade settles when the merchant arrives."]
-			rows=[{"text":"Sleep until tomorrow","id":30,"ok":not farm.merchant_pending},{"text":"Build & expand","id":769,"ok":true}]
+			rows=[{"text":"Leave home" if farm.inside_home else "Enter home","id":1700,"ok":true},{"text":"Sleep until tomorrow","id":30,"ok":not farm.merchant_pending},{"text":"Build & expand","id":769,"ok":true}]
 			if not farm.daily_care_unlocked: rows.append({"text":"Unlock Daily Care | %d G" % farm.DAILY_CARE_PRICE,"id":808,"ok":farm.gold>=farm.DAILY_CARE_PRICE})
 			rows.append({"text":"Tools & upgrades","id":772,"ok":true})
 			rows.append({"text":"Resource Chest","id":1500,"ok":true})
