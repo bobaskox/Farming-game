@@ -57,6 +57,9 @@ static func press(farm: Node, pt: Vector2,id: int) -> void:
 	if pt.distance_to(farm.use_center()) < 43*farm.ui:
 		if farm.work_index<0:
 			var chosen = farm.resolve_use_target()
+			if chosen.x in [2,farm.CARPENTER_MENU]:
+				farm.interact_or_pet()
+				return
 			if chosen.y>=0 and (farm.mode<3 or farm.mode>=farm.HOE_MODE):
 				farm.use_finger=id
 			farm.interact_or_pet()
