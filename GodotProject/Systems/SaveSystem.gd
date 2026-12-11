@@ -8,6 +8,7 @@ const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
 const ConstructionSystem = preload("res://Systems/ConstructionSystem.gd")
 const Production = preload("res://Systems/ProductionSystem.gd")
 const Tasks = preload("res://Systems/TaskRules.gd")
+const HomeLayout = preload("res://Systems/HomeLayout.gd")
 
 static func snapshot_state(farm: Node) -> Dictionary:
 	var data = {}
@@ -20,6 +21,7 @@ static func snapshot_state(farm: Node) -> Dictionary:
 	return data
 
 static func validate_state(farm: Node, data: Dictionary) -> bool:
+	if not HomeLayout.valid_layout(data.get("home_layout")): return false
 	var extra: Variant = data.get("extra_stock", {})
 	if not extra is Dictionary: return false
 	for place in extra:
@@ -212,6 +214,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 
 static func add_progression_defaults(farm: Node, old: Dictionary) -> Dictionary:
 	var data = old.duplicate(true)
+	if not data.has("home_layout"): data.home_layout=HomeLayout.defaults()
 	if not data.has("legacy_shipment_quote"): data.legacy_shipment_quote=bool(data.get("merchant_pending",false))
 	if not data.has("legacy_carrot_orders"): data.legacy_carrot_orders=int(data.get("ordered_carrots",0))
 	for key in ["cellar_potatoes","cellar_cabbages","cellar_cucumbers","cellar_strawberries","cellar_tomatoes","cellar_pumpkins"]:
@@ -318,10 +321,14 @@ static func content_block(farm: Node, payload: Variant) -> String:
 	if not payload.get("schema") is int: return ""
 	var schema: int=payload.schema
 	if schema>farm.SAVE_SCHEMA: return "Save requires a newer game version"
-	if schema==23:
+	if schema in [23,24]:
 		var error: String=farm.content_registry.compatibility_error(payload.get("content"),farm.ACTIVE_MAP,farm.ACTIVE_RACE)
 		if not error.is_empty(): return error
-	if schema not in [22,23]: return ""
+	# Unknown furniture IDs are not corrupt data; preserve both save copies.
+	if payload.state.get("home_layout") is Dictionary:
+		for id in payload.state.home_layout:
+			if id not in HomeLayout.IDS: return "Required home furniture unavailable: "+str(id)
+	if schema not in [22,23,24]: return ""
 	var stores: Variant=payload.state.get("stores")
 	if not stores is Dictionary: return ""
 	for contents in stores.values():
@@ -331,8 +338,8 @@ static func content_block(farm: Node, payload: Variant) -> String:
 			if not farm.item_registry.items.has(id): return "Required item unavailable: "+id
 			var pack: String=farm.item_registry.items[id].pack
 			if not farm.content_registry.accessible(pack): return "Required content unavailable: "+pack
-			if schema==23 and not payload.content.packs.has(pack): return "Incomplete required content: "+pack
-	if schema==23:
+			if schema in [23,24] and not payload.content.packs.has(pack): return "Incomplete required content: "+pack
+	if schema in [23,24]:
 		var required: Dictionary=farm.content_registry.required_content(farm.ACTIVE_MAP,farm.ACTIVE_RACE,payload.state,farm.item_registry)
 		if not required.is_empty():
 			for id in required.packs:
@@ -351,11 +358,13 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 	if payload is Dictionary and payload.get("state") is Dictionary and payload.get("schema") is int:
 		var schema: int=payload.schema
 		var data: Dictionary=payload.state
-		if schema in [22,23]: data = farm.stock.unpack_state(farm, data)
+		if schema in [22,23,24]: data = farm.stock.unpack_state(farm, data)
+		if schema>=1 and schema<24 and not data.is_empty() and not data.has("home_layout"):
+			data.home_layout=HomeLayout.defaults()
 		if schema==1: data=farm.migrate_legacy_state(data)
 		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
 	return {}
 
 static func read_save(farm: Node, path: String) -> Dictionary:
@@ -411,7 +420,6 @@ static func restore_state(farm: Node, data: Dictionary) -> bool:
 	farm.home_edit=false
 	farm.home_candidate.clear()
 	farm.home_edit_error=""
-	farm.home_layout=farm.HomeLayout.defaults()
 	for key in farm.SAVE_FIELDS:
 		if key in farm.SAVE_ARRAY_FIELDS:
 			var destination: Array=farm.get(key)
