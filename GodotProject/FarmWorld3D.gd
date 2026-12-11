@@ -79,6 +79,8 @@ func add_snow_cap(roof: MeshInstance3D, height: float=.64) -> void:
 	cap.visible=SeasonSystem.season(farm.day)==3
 	snow_caps.append(cap)
 
+const HomeInterior = preload("res://Art/HobbitHome.gd")
+var home: Node3D
 var farmer: Node3D
 var torso: Node3D
 var legs: Array[Node3D] = []
@@ -2681,7 +2683,17 @@ func update_scene(delta: float) -> void:
 	update_season_visuals()
 	cosmetic_frame=(cosmetic_frame+1)%4
 	var uv: Vector2=farm.player
-	farmer.position=Vector3(uv.x,0,uv.y)
+	if farm.inside_home:
+		if not is_instance_valid(home):
+			home=HomeInterior.new()
+			add_child(home)
+			home.setup(self)
+		home.show()
+		var local: Vector2=farm.home_position
+		farmer.position=HomeInterior.ORIGIN+Vector3(local.x,0,local.y)
+	else:
+		if is_instance_valid(home): home.hide()
+		farmer.position=Vector3(uv.x,0,uv.y)
 	var face: Vector2=farm.facing
 	var direction := face.normalized()
 	if direction.length()>.01:
@@ -2826,6 +2838,15 @@ func update_scene(delta: float) -> void:
 	var desired_offset: Vector3=CAMERA_OFFSETS[view]
 	var desired_size := base_size*float(CAMERA_ZOOMS[view])
 	var focus := Vector3(uv.x,.4,uv.y)
+	if farm.inside_home:
+		desired_offset=Vector3(0,12,10)
+		desired_size=8.3 if aspect<1.0 else 8.7
+		focus=farmer.position+Vector3(0,.35,0)
+		daylight.light_energy=.72
+		daylight.light_color=Color("#ffe5bd")
+		farm_environment.background_color=Color("#493a2d")
+		farm_environment.ambient_light_color=Color("#fff0d6")
+		farm_environment.ambient_light_energy=.82
 	var blend := 1-exp(-7*maxf(delta,.016))
 	# Smoothly change camera orientation, pitch and zoom.
 	if not camera_initialized:
