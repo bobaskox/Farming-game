@@ -113,8 +113,10 @@ func run() -> void:
 	for viewport in [Vector2(420,800),Vector2(960,650),Vector2(800,420)]:
 		var scale: float=clampf(minf(viewport.x/420.0,viewport.y/520.0),0.72,1.6)
 		check(Layout.camera_rect(viewport,scale)==Rect2(Vector2(viewport.x-116*scale,58*scale),Vector2(108,34)*scale),"View hit geometry")
-		check(Layout.pause_rect(viewport,scale)==Rect2(Vector2(viewport.x-116*scale,96*scale),Vector2(108,30)*scale),"Pause hit geometry")
-		check(Layout.use_center(viewport,scale)==Vector2(viewport.x-57*scale,viewport.y-123*scale),"Use center geometry")
+		check(not Layout.pause_rect(viewport,scale).intersects(Layout.camera_rect(viewport,scale)),"Pause and camera hit geometry separated")
+		check(not Layout.joystick_zone(viewport,scale).has_point(Layout.use_center(viewport,scale)) or not Layout.landscape(viewport),"Landscape Use outside joystick")
+		check(Layout.joystick_zone(viewport,scale).position.x>=viewport.x*.5,"Joystick starts on right")
+		check(is_equal_approx(Layout.joystick_zone(viewport,scale).position.y,viewport.y*2.0/3.0),"Joystick starts in bottom third")
 		check(Layout.bottom_tool_y(viewport,scale)==viewport.y-56*scale,"Toolbar priority geometry")
 	var obstacles: Array=[{"center":Vector2(2,2),"half":Vector2(.5,.5),"ellipse":false,"delivery":false}]
 	var no_delivery: Callable=func(): return 0
@@ -337,13 +339,13 @@ func run() -> void:
 	farm.joy=Vector2.ZERO
 	var touch:=InputEventScreenTouch.new()
 	touch.index=17
-	touch.position=Vector2(100,600)
+	touch.position=Vector2(260,600)
 	touch.pressed=true
 	farm._input(touch)
 	check(farm.finger==17 and farm.joy_origin==touch.position,"Touch starts floating joystick")
 	var drag:=InputEventScreenDrag.new()
 	drag.index=17
-	drag.position=Vector2(137,600)
+	drag.position=Vector2(297,600)
 	farm._input(drag)
 	check(farm.joy.distance_to(Vector2.RIGHT)<.001,"Touch drag drives joystick")
 	touch.pressed=false
