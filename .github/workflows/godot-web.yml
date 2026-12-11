@@ -1,7 +1,7 @@
 name: Godot Web build and Pages
 on:
   push:
-    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4']
+    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'assets/cozy-animals-originals']
     paths:
       - 'GodotProject/**'
       - '.github/workflows/godot-web.yml'
@@ -14,6 +14,7 @@ on:
       - 'Tools/prepare_audio_catalogue.py'
       - 'Tools/build_asset_library.py'
       - 'Tools/audit_cc0.py'
+      - 'Tools/prepare_cozy_animals.py'
       - 'Tools/prepare_animal_catalogue.py'
       - 'Tools/convert_animal.py'
   workflow_dispatch:
@@ -128,6 +129,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends blender python3-numpy
           blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python-expr "import numpy; print('Blender NumPy', numpy.__version__)"
           python3 Tools/prepare_animal_catalogue.py site/models
+          mkdir -p site/models/assets/greenhill-originals
+          timeout 180s godot --headless --path GodotProject --script "$GITHUB_WORKSPACE/Tests/export_original_animals.gd" -- "$GITHUB_WORKSPACE/site/models/assets/greenhill-originals" 2>&1 | tee /tmp/originals-export.log
+          grep -q 'GREENHILL_ORIGINALS_EXPORT PASS 13' /tmp/originals-export.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/originals-export.log; then exit 1; fi
+          python3 Tools/prepare_cozy_animals.py site/models
           npm install --prefix /tmp/farm-model-viewer --no-audit --no-fund @google/model-viewer@4.1.0
           cp /tmp/farm-model-viewer/node_modules/@google/model-viewer/dist/model-viewer.min.js site/models/vendor/
           cp /tmp/farm-model-viewer/node_modules/@google/model-viewer/LICENSE site/models/vendor/LICENSE.txt
@@ -219,6 +225,8 @@ jobs:
           node /tmp/farm-browser/character-check.cjs
           cp ModelCatalogue/composition-test.cjs /tmp/farm-browser/composition-check.cjs
           node /tmp/farm-browser/composition-check.cjs
+          cp ModelCatalogue/originals-test.cjs /tmp/farm-browser/originals-check.cjs
+          node /tmp/farm-browser/originals-check.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: cozy-farm-visual-check
