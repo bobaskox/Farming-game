@@ -1,0 +1,37 @@
+name: Audio catalogue standalone
+on:
+  push:
+    branches: ['assets/audio-stage8']
+    paths: ['AssetCatalogue/**','Tools/prepare_audio_catalogue.py','.github/workflows/audio-catalogue.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify audio sources
+        run: |
+          mkdir -p site/audio site/library site/models /tmp/farm-browser
+          cp AssetCatalogue/audio.html site/audio/index.html
+          cp AssetCatalogue/audio.js site/audio/
+          cp AssetCatalogue/reviews.js site/library/
+          cp ModelCatalogue/style.css site/models/
+          python3 Tools/prepare_audio_catalogue.py site/audio
+      - name: Test audio catalogue and mixer
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/farm-browser --no-audit --no-fund playwright@1.58.2
+          python3 -m http.server 8765 --directory site > /tmp/audio-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/audio/ >/dev/null && break; sleep 1; done
+          cp AssetCatalogue/audio-test.cjs /tmp/farm-browser/audio-check.cjs
+          node /tmp/farm-browser/audio-check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audio-preview
+          path: /tmp/farm-browser/cozy-audio-catalogue-portrait.png
+          if-no-files-found: warn
