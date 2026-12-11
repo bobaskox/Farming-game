@@ -6,16 +6,8 @@
 <div id="animationPanel" class="review-controls" hidden><label for="animation">Animacja</label><select id="animation"></select><button id="play">Pauza</button><button id="restart">Od początku</button><label for="speed">Tempo</label><select id="speed"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select><p class="hint" id="animationCount"></p></div>
 <p class="hint">Obracaj model palcem, przybliżaj gestem szczypania. Animacje są odtwarzane wyłącznie wtedy, gdy są zapisane w wybranym GLB.</p></section>
 <section class="catalogue"><h2>Pliki lokalne</h2><label for="files">Wybierz jeden lub więcej plików GLB (maks. 80 MB każdy)</label><input id="files" disabled type="file" accept=".glb,model/gltf-binary" multiple><label for="fileList">Model</label><select id="fileList" disabled><option value="">Brak plików</option></select><p class="hint">Pliki pozostają w tej przeglądarce. Nie są przesyłane, zapisywane w publicznym katalogu ani włączane do gry. Wypakuj archiwum pobrane od autora przed otwarciem.</p>
-<h2>Paczki do oceny</h2><p>Otwórz źródło, sprawdź licencję pobranej wersji i pobierz dostępne modele. Lista nie oznacza, że modele są już zaimportowane.</p>
-<div class="list">
-<p><a href="https://quaternius.com/packs/ultimatedanimatedcharacter" target="_blank" rel="noopener noreferrer">Ultimate Animated Character Pack</a><br><small>Gotowe animowane postacie; CC0 według strony autora.</small></p>
-<p><a href="https://quaternius.com/packs/universalbasecharacters.html" target="_blank" rel="noopener noreferrer">Universal Base Characters</a><br><small>Bazy postaci i fryzury; sprawdź licencję archiwum.</small></p>
-<p><a href="https://quaternius.itch.io/characters-fantasy-races" target="_blank" rel="noopener noreferrer">Characters – Fantasy Races</a><br><small>QAL — wyłącznie lokalny podgląd, bez publicznej dystrybucji plików.</small></p>
-<p><a href="https://quaternius.com/packs/modularcharacteroutfitsfantasy.html" target="_blank" rel="noopener noreferrer">Modular Character Outfits – Fantasy</a><br><small>Stroje i części modularne; sprawdź licencję archiwum.</small></p>
-<p><a href="https://quaternius.com/packs/universalanimationlibrary.html" target="_blank" rel="noopener noreferrer">Universal Animation Library</a><br><small>Biblioteka ruchów i gestów.</small></p>
-<p><a href="https://quaternius.com/packs/universalanimationlibrary2.html" target="_blank" rel="noopener noreferrer">Universal Animation Library 2</a><br><small>Między innymi animacje pracy i łowienia ryb.</small></p>
-</div><p class="hint">Docelowe postacie: hobbici, krasnoludy, elfy i ludzie. Składanie ubrań i przenoszenie animacji między różnymi szkieletami wymaga oddzielnej integracji — ten podgląd tego nie robi.</p></section></main>
-<footer><a href="https://quaternius.com/license">Licencja QAL</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a> · Nie publikujemy zasobów bez potwierdzonego prawa do dystrybucji.</footer>
+<h2>Podgląd własnych zasobów</h2><p>Publiczna biblioteka zawiera wyłącznie zatwierdzone zasoby CC0. Lokalny podgląd nie importuje plików do katalogu ani do gry.</p><p class="hint">Docelowe postacie: hobbici, krasnoludy, elfy i ludzie. Składanie ubrań i przenoszenie animacji między różnymi szkieletami wymaga oddzielnej integracji — ten podgląd tego nie robi.</p></section></main>
+<footer><a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a> · Nie publikujemy zasobów bez potwierdzonego prawa do dystrybucji.</footer>
 <script type="module">
 const $=id=>document.getElementById(id), viewer=$('viewer');let files=[],url=null,request=0;
 await customElements.whenDefined('model-viewer');
