@@ -50,7 +50,8 @@
     "license": "CC0",
     "source": "https://opengameart.org/content/50-rpg-sound-effects",
     "url": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
-    "count": 51
+    "count": 51,
+    "sha256": "3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231"
   },
   {
     "id": "interface",
@@ -60,6 +61,89 @@
     "author": "Kenney",
     "license": "CC0",
     "source": "https://opengameart.org/content/interface-sounds",
-    "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip"
+    "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+    "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+    "count": 100
+  },
+  {
+    "id": "quaternius-farm",
+    "name": "Quaternius – LowPoly Animated Farm Animals",
+    "kind": "model",
+    "loader": "animals",
+    "author": "Quaternius",
+    "license": "CC0",
+    "source": "https://opengameart.org/content/lowpoly-animated-farm-animal-pack",
+    "url": "https://opengameart.org/sites/default/files/Farm%20Animals%20by%20%40Quaternius.zip",
+    "format": "blend",
+    "expectedNames": [
+      "Cow",
+      "Horse",
+      "Llama",
+      "Pig",
+      "Pug",
+      "Sheep",
+      "Zebra"
+    ]
+  },
+  {
+    "id": "quaternius-ultimate-animals",
+    "name": "Quaternius – Ultimate Animated Animal Pack",
+    "kind": "model",
+    "loader": "animals",
+    "author": "Quaternius",
+    "license": "CC0",
+    "source": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+    "url": "https://github.com/trebeljahr/quaternius-showcase/tree/e47a86cdc6a7c57ea8c8e515602953da2e24c50e/public/glb/animals_pack",
+    "rawBase": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/e47a86cdc6a7c57ea8c8e515602953da2e24c50e/public/glb/animals_pack/",
+    "files": [
+      {
+        "name": "Alpaca.glb",
+        "gitBlobSha": "792a5519086eaa185a6c8041292273f1b43e1534"
+      },
+      {
+        "name": "Bull.glb",
+        "gitBlobSha": "8f8e87107de3a257cff99566693aa545fe41cbd7"
+      },
+      {
+        "name": "Cow.glb",
+        "gitBlobSha": "04ea9fa6880c94dfa58e2790e96cc80df7bfe664"
+      },
+      {
+        "name": "Deer.glb",
+        "gitBlobSha": "0c1a5a5d55ec13ca7899dd3a57256724cd9fca4e"
+      },
+      {
+        "name": "Donkey.glb",
+        "gitBlobSha": "b52459dca0873eeff89332e4af8fc03a97a7c83e"
+      },
+      {
+        "name": "Fox.glb",
+        "gitBlobSha": "4b9e53701955206f394e3ebfd12831d74e0e3d31"
+      },
+      {
+        "name": "Horse.glb",
+        "gitBlobSha": "c93b598005fd4a6163f12782eeb31b10b6e4bc48"
+      },
+      {
+        "name": "Horse_White.glb",
+        "gitBlobSha": "43a357043f44d585328beeb590813b08c01f8d1b"
+      },
+      {
+        "name": "Husky.glb",
+        "gitBlobSha": "1e93d4432adbc6ba85bca43f0af4771f9c20e821"
+      },
+      {
+        "name": "ShibaInu.glb",
+        "gitBlobSha": "021a72f7b781bf7a0e62a6000966c253970e5897"
+      },
+      {
+        "name": "Stag.glb",
+        "gitBlobSha": "18927223c253a8ac497a442c1a419d3c287fb84c"
+      },
+      {
+        "name": "Wolf.glb",
+        "gitBlobSha": "c54b02936167a3b0d9a7e8d467432ba4fa788d6b"
+      }
+    ]
   }
 ]

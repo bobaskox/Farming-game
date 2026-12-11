@@ -6,7 +6,7 @@ const {chromium}=require('playwright');
  const unused=assets.find(a=>!a.used&&a.kind==='model');
  await page.evaluate(id=>{localStorage.removeItem('greenhill-asset-review-v1');localStorage.setItem('greenhill-model-favorites-v1',JSON.stringify([id]));},unused.id);
  await page.reload();await page.locator('#records .record').first().waitFor();
- if(assets.filter(a=>a.used).length!==4||assets.filter(a=>a.kind==='model').length!==696)throw Error('Incorrect catalogue or usage manifest');
+ if(assets.filter(a=>a.used).length!==4||assets.filter(a=>a.kind==='model').length!==715)throw Error('Incorrect catalogue or usage manifest');
  await page.selectOption('#statusFilter','favorite');if(await page.locator('#records .record').count()!==1)throw Error('Legacy favorite migration');
  await page.locator('#records select').first().selectOption('accepted');await page.selectOption('#statusFilter','accepted');
  if(await page.locator('#records .record').count()!==1)throw Error('Review status');

@@ -13,6 +13,8 @@ on:
       - 'AssetCatalogue/**'
       - 'Tools/prepare_audio_catalogue.py'
       - 'Tools/build_asset_library.py'
+      - 'Tools/prepare_animal_catalogue.py'
+      - 'Tools/convert_animal.py'
   workflow_dispatch:
 
 permissions:
@@ -121,6 +123,9 @@ jobs:
           mkdir -p site/models/vendor
           cp ModelCatalogue/index.html ModelCatalogue/style.css ModelCatalogue/catalogue.js site/models/
           python3 Tools/prepare_model_catalogue.py site/models
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender
+          python3 Tools/prepare_animal_catalogue.py site/models
           npm install --prefix /tmp/farm-model-viewer --no-audit --no-fund @google/model-viewer@4.1.0
           cp /tmp/farm-model-viewer/node_modules/@google/model-viewer/dist/model-viewer.min.js site/models/vendor/
           cp /tmp/farm-model-viewer/node_modules/@google/model-viewer/LICENSE site/models/vendor/LICENSE.txt
@@ -202,6 +207,8 @@ jobs:
           node /tmp/farm-browser/audio-check.cjs
           cp AssetCatalogue/library-test.cjs /tmp/farm-browser/library-check.cjs
           node /tmp/farm-browser/library-check.cjs
+          cp ModelCatalogue/animal-test.cjs /tmp/farm-browser/animal-check.cjs
+          node /tmp/farm-browser/animal-check.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: cozy-farm-visual-check

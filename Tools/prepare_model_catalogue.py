@@ -7,7 +7,7 @@ out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 registry = json.loads((Path(__file__).resolve().parents[1] / "AssetCatalogue" / "packs.json").read_text(encoding="utf-8"))
 assert len({p["id"] for p in registry}) == len(registry)
-packs = [(p["id"],p["name"],p["url"],p["sha256"]) for p in registry if p["kind"] == "model" and p["license"] == "CC0"]
+packs = [(p["id"],p["name"],p["url"],p["sha256"]) for p in registry if p["kind"] == "model" and p["license"] == "CC0" and not p.get("loader")]
 def category(pack, name):
     s = name.lower().replace("_","-")
     if pack == "food": return "Żywność"

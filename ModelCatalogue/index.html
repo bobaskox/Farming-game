@@ -15,7 +15,7 @@
 <div id="status" role="status">Ładowanie katalogu…</div>
 <div class="model-info"><div><h2 id="modelName">Wybierz model</h2><p id="modelMeta"></p></div><button id="reset" type="button">Reset widoku</button></div>
 <div class="review-controls"><label for="reviewStatus">Status zasobu</label><select id="reviewStatus" disabled><option value="new">Nowy</option><option value="favorite">Ulubiony</option><option value="accepted">Zaakceptowany</option><option value="rejected">Odrzucony</option><option value="used" disabled>W grze</option></select><p id="assetDetails" class="hint"></p></div><div class="nav"><button id="prev" disabled>← Poprzedni</button><button id="rotate" aria-pressed="false">Autoobrót</button><button id="next" disabled>Następny →</button></div>
-<p class="hint">Przeciągnij, aby obracać • dwa palce lub kółko myszy, aby przybliżać.</p>
+<div id="animationPanel" class="review-controls" hidden><label for="animation">Animacja</label><select id="animation"></select><button id="animationPlay">Odtwórz</button><button id="animationReset">Od początku</button><label for="animationSpeed">Tempo</label><select id="animationSpeed"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select><p class="hint" id="animationCount"></p></div><p class="hint">Przeciągnij, aby obracać • dwa palce lub kółko myszy, aby przybliżać.</p>
 </section>
 <section class="catalogue" aria-label="Katalog">
 <div class="catalogue-head"><h2>Modele</h2><span id="count"></span></div>
@@ -27,5 +27,5 @@
 <button id="more" hidden>Pokaż więcej</button>
 </section>
 </main>
-<footer>Modele: <a href="https://kenney.nl/assets">Kenney</a> • licencja CC0 • wybór modeli zapisuje się w tej przeglądarce. <a href="assets/nature/LICENSE.txt">Nature</a> · <a href="assets/town/LICENSE.txt">Town</a> · <a href="assets/food/LICENSE.txt">Food</a></footer>
+<footer>Modele: <a href="https://kenney.nl/assets">Kenney</a> i <a href="https://quaternius.com/">Quaternius</a> • licencja CC0 • wybór modeli zapisuje się w tej przeglądarce. <a href="assets/nature/LICENSE.txt">Nature</a> · <a href="assets/town/LICENSE.txt">Town</a> · <a href="assets/food/LICENSE.txt">Food</a></footer>
 <script type="module" src="catalogue.js"></script></body></html>
