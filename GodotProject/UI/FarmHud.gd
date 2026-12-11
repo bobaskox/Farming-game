@@ -49,6 +49,9 @@ static func draw_precipitation(farm: Node) -> void:
 static func draw_hud(farm: Node) -> void:
 	if farm.font==null:
 		return
+	if farm.inside_home:
+		draw_home(farm)
+		return
 	# Tint the world only; controls and text retain their daytime contrast.
 	var dusk = clampf((farm.day_elapsed-farm.EVENING_AT)/30.0,0.0,1.0)
 	if dusk>0.0:
@@ -205,3 +208,39 @@ static func draw_hud(farm: Node) -> void:
 	if farm.menu>=0:
 		farm.draw_menu()
 
+
+static func draw_home(farm: Node) -> void:
+	var s: float=farm.ui
+	var screen: Vector2=farm.screen
+	var title: String=farm.HobbitHome.room_name(farm.home_position)
+	var action: String=farm.HobbitHome.action_at(farm.home_position)
+	farm.rounded_panel(Rect2(Vector2(4,4)*s,Vector2(screen.x-8*s,66*s)),Color("#805133"),Color("#c9995d"),int(10*s),1)
+	farm.label_at("HOBBIT HOME",Vector2(12,21)*s,15)
+	farm.label_at(title,Vector2(12,42)*s,17)
+	farm.draw_string(farm.font,Vector2(12,58)*s,farm.SeasonSystem.short_label(farm.day)+"   |   "+str(farm.gold)+" G",HORIZONTAL_ALIGNMENT_LEFT,screen.x-24*s,int(12*s),farm.COZY_LIGHT)
+	var pause_rect: Rect2=Layout.pause_rect(screen,s)
+	farm.rounded_panel(pause_rect,farm.COZY_CREAM,farm.COZY_EDGE,int(8*s),1)
+	farm.draw_string(farm.font,pause_rect.position+Vector2(0,21)*s,"MENU",HORIZONTAL_ALIGNMENT_CENTER,pause_rect.size.x,int(13*s),farm.COZY_INK)
+	if farm.menu<0:
+		# Room labels follow the same 3D camera; no exterior station tags indoors.
+		if is_instance_valid(farm.scene_3d.home):
+			for point in [Vector2(-2,-.95),Vector2(2,-.95),Vector2(0,1.1)]:
+				var p: Vector2=farm.scene_3d.camera.unproject_position(farm.HobbitHome.ORIGIN+Vector3(point.x,.05,point.y))
+				if p.x>55*s and p.x<screen.x-55*s and p.y>142*s and p.y<screen.y-150*s:
+					farm.draw_station_tag(farm.HobbitHome.room_name(point),p)
+		if farm.finger!=-99:
+			farm.draw_circle(farm.stick_center(),55*s,Color(.39,.27,.15,.48))
+			farm.draw_arc(farm.stick_center(),55*s,0,TAU,48,farm.COZY_LIGHT,2,true)
+			farm.draw_circle(farm.stick_center()+farm.joy*37*s,24*s,Color("#efd6a4"))
+		var use: Vector2=farm.use_center()
+		farm.draw_circle(use,38*s,farm.COZY_WOOD)
+		farm.draw_circle(use,34*s,farm.COZY_GREEN if not action.is_empty() else farm.COZY_CREAM)
+		farm.icon_at("hand",use+Vector2(0,-8*s),29*s,action.is_empty())
+		farm.label_at("USE",use+Vector2(-13,23)*s,11,farm.COZY_INK)
+		var bar:=Rect2(Vector2(4*s,screen.y-53*s),Vector2(screen.x-8*s,49*s))
+		farm.rounded_panel(bar,farm.COZY_CREAM,farm.COZY_EDGE,int(10*s),1)
+		var message: String="Walk to the bed or front door" if action.is_empty() else "USE: "+action
+		farm.draw_string(farm.font,bar.position+Vector2(6,19)*s,message,HORIZONTAL_ALIGNMENT_CENTER,bar.size.x-12*s,int(14*s),farm.COZY_INK)
+		farm.draw_string(farm.font,bar.position+Vector2(6,37)*s,farm.notice,HORIZONTAL_ALIGNMENT_CENTER,bar.size.x-12*s,int(11*s),farm.COZY_INK)
+	else:
+		farm.draw_menu()
