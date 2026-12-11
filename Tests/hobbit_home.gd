@@ -54,7 +54,7 @@ func run() -> void:
 	check(bounds.y<3.7,"Cannot leave the floor except via interaction")
 	# Grid editing uses a draft, never updates committed collision or inventory early.
 	var initial_layout: Dictionary=farm.home_layout.duplicate(true)
-	for id in Furniture.IDS:
+	for id in Furniture.owned_ids(initial_layout):
 		check(Furniture.reason(id,initial_layout[id],initial_layout,home.obstacles,Home.SPAWN,Home.ACCESS_POINTS).is_empty(),"Initial valid layout: "+id)
 	var original_wardrobe: Dictionary=initial_layout.wardrobe
 	farm.press(UI.decorate_rect(farm.screen,farm.ui).get_center(),0)
