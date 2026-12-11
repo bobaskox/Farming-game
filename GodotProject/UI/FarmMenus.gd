@@ -247,6 +247,9 @@ static func draw_menu(farm: Node) -> void:
 		if not farm.pen_built: title="Ania's temporary pen"
 	var special_icons = {farm.BUILD_MENU:"hammer",farm.LAND_MENU:"land",farm.TOOLS_MENU:"toolkit",farm.FIELD_TOOLS_MENU:"toolkit",farm.PANTRY_MENU:"pantry",farm.CELLAR_MENU:"cellar",farm.BAG_UPGRADE_MENU:"bag",farm.DAILY_CARE_MENU:"book",farm.RESOURCE_CHEST_MENU:"crate",farm.TITLE_MENU:"home",farm.SETTINGS_MENU:"settings",farm.NEW_GAME_MENU:"home",farm.HELP_MENU:"book",farm.ORDER_BIRDS:"animals",farm.SELL_HENS:"hen",farm.SELL_CHICKS:"chick",farm.SELL_ROOSTERS:"rooster",farm.SELL_MENU:"animals",farm.ANIMAL_GROUP_MENU:"animals",farm.PIG_FEED_MENU:"feeder",farm.PIG_WATER_MENU:"trough",farm.ORDER_PRODUCE_MENU:"carrot",farm.SHIP_SUMMARY_MENU:"book",farm.ORDER_SEEDS_MENU:"seed",farm.ORDER_SUPPLIES_MENU:"feed_sack",farm.ORDER_DELIVERIES_MENU:"parcel",farm.ORDER_SUMMARY_MENU:"book",farm.ORDER_CANCEL_MENU:"cancel"}
 	title_icon=str(special_icons.get(farm.menu,title_icon))
+	if farm.menu==farm.CARPENTER_MENU:
+		title="Carpenter"
+		title_icon="hammer"
 	farm.icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
 	var heading_width = w-145*m
 	var heading_size = mini(int(24*m),maxi(15,int(heading_width/maxf(1.0,farm.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
@@ -259,6 +262,15 @@ static func draw_menu(farm: Node) -> void:
 	var rows: Array[Dictionary]=[]
 	var qty_needed = farm.menu in [farm.ORDER_PRODUCE_MENU,farm.ORDER_SEEDS_MENU,farm.ORDER_SUPPLIES_MENU,farm.ORDER_CANCEL_MENU,farm.SHIP_ADD_MENU,farm.SHIP_REMOVE_MENU,farm.SHIP_REMOVE_EGGS_MENU,farm.SHIP_EGGS_MENU,farm.MILL_MENU,farm.PANTRY_MENU,farm.CELLAR_MENU,farm.RESOURCE_CHEST_MENU]
 	match farm.menu:
+		farm.CARPENTER_MENU:
+			details=["Gold: %d G" % farm.gold,"Furniture appears in your home immediately.","One of each design for now. Use Decorate to move it.",farm.notice]
+			for i in range(farm.HomeLayout.SHOP_IDS.size()):
+				var id: String=farm.HomeLayout.SHOP_IDS[i]
+				var definition: Dictionary=farm.HomeLayout.DEFS[id]
+				var owned: bool=farm.home_layout.has(id)
+				var space: bool=not farm.carpenter_quotes.get(id,{}).is_empty()
+				var label: String=definition.name+ (" | Owned" if owned else (" | No room" if not space else " | %d G" % definition.price))
+				rows.append({"text":label,"id":farm.CARPENTER_BUY_BASE+i,"ok":not owned and space and farm.gold>=int(definition.price)})
 		farm.RESOURCE_CHEST_MENU:
 			details=["Store materials, fertilizer and medicine safely.","Free storage | No items expire."]
 			for k in range(farm.RESOURCE_KEYS.size()):
