@@ -456,7 +456,10 @@ static func draw_menu(farm: Node) -> void:
 			for job in farm.construction_jobs: details.append("%s | %s" % [farm.BUILD_NAMES[int(job.kind)],farm.build_status(job)])
 			for k in farm.Buildings.OPERATIONS:
 				var quote = farm.build_quote(k)
-				if quote.x>0: rows.append({"text":"%s | %d G | %d days" % [farm.BUILD_NAMES[k],quote.x,quote.y],"id":farm.Buildings.OPERATIONS[k].action,"ok":farm.can_begin_build(k)})
+				if quote.x>0:
+					var name: String=farm.BUILD_NAMES[k]
+					if k==4: name="Home Lv %d | %d rooms" % [farm.house_level+1,3+2*farm.house_level]
+					rows.append({"text":"%s | %d G | %d days" % [name,quote.x,quote.y],"id":farm.Buildings.OPERATIONS[k].action,"ok":farm.can_begin_build(k)})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		farm.LAND_MENU:
 			details=["All %d beds belong to your farm." % farm.plots.size(),"Clear weeds, branches and stones with the right tools.","Stronger obstacles require higher tool tiers."]
@@ -513,7 +516,7 @@ static func draw_menu(farm: Node) -> void:
 				rows.append({"text":"%s: %d | %d gold each" % [farm.EGG_NAMES[i],farm.egg_stock[i],farm.crop_sale_price("egg_%d" % i)],"id":90+i,"ok":farm.egg_stock[i]>0})
 			rows.append({"text":"Back to shipping","id":94,"ok":true})
 		2:
-			details=[farm.SeasonSystem.label(farm.day)+" | "+farm.WeatherSystem.weather_name(farm.weather),"Home %d: %s" % [farm.house_level,farm.HOUSE_NAMES[farm.house_level-1]],"Sleep to grow crops and advance construction. Crews: %d/2" % farm.construction_jobs.size(),"Crops and eggs update at dawn; trade settles when the merchant arrives."]
+			details=[farm.SeasonSystem.label(farm.day)+" | "+farm.WeatherSystem.weather_name(farm.weather),"Home %d: %s | %d rooms" % [farm.house_level,farm.HOUSE_NAMES[farm.house_level-1],farm.HomeLayout.room_names(farm.house_level).size()],"Sleep to grow crops and advance construction. Crews: %d/2" % farm.construction_jobs.size(),"Crops and eggs update at dawn; trade settles when the merchant arrives."]
 			rows=[{"text":"Leave home" if farm.inside_home else "Enter home","id":1700,"ok":true},{"text":"Sleep until tomorrow","id":30,"ok":not farm.merchant_pending},{"text":"Build & expand","id":769,"ok":true}]
 			if not farm.daily_care_unlocked: rows.append({"text":"Unlock Daily Care | %d G" % farm.DAILY_CARE_PRICE,"id":808,"ok":farm.gold>=farm.DAILY_CARE_PRICE})
 			rows.append({"text":"Tools & upgrades","id":772,"ok":true})
