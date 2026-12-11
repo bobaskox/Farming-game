@@ -17,3 +17,18 @@ static func call_next_rect(screen: Vector2, scale: float) -> Rect2:
 
 static func bottom_tool_y(screen: Vector2, scale: float) -> float:
 	return screen.y-56*scale
+
+static func decorate_rect(screen: Vector2, scale: float) -> Rect2:
+	return Rect2(Vector2(8,78)*scale,Vector2(126,40)*scale)
+
+static func home_edit_rects(screen: Vector2, scale: float) -> Dictionary:
+	var gap:=5*scale
+	var height:=40*scale
+	var width:=(screen.x-5*gap)/4.0
+	var y:=screen.y-3*(height+gap)
+	var out: Dictionary={}
+	for row in range(3):
+		var keys: Array=[["prev","next","rotate","cancel"],["left","up","down","right"],["place"]][row]
+		for i in range(keys.size()):
+			out[keys[i]]=Rect2(gap+i*(width+gap),y+row*(height+gap),screen.x-2*gap if row==2 else width,height)
+	return out
