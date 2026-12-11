@@ -1,12 +1,13 @@
 name: Godot Web build and Pages
 on:
   push:
-    branches: [main, 'architecture/greenhill']
+    branches: [main, 'architecture/greenhill', 'graphics/kenney-test']
     paths:
       - 'GodotProject/**'
       - '.github/workflows/godot-web.yml'
       - 'index.html'
       - 'Tests/**'
+      - 'Tools/prepare_kenney.py'
   workflow_dispatch:
 
 permissions:
@@ -54,6 +55,9 @@ jobs:
           "$HOME/.local/bin/godot" --version
           test -s "$HOME/.local/share/godot/export_templates/4.4.1.stable/web_nothreads_release.zip"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Prepare verified Kenney preview assets
+        if: github.ref == 'refs/heads/graphics/kenney-test'
+        run: python3 Tools/prepare_kenney.py
       - name: Restore imported Godot assets
         uses: actions/cache@v4
         with:
@@ -83,6 +87,14 @@ jobs:
           timeout 180s godot --headless --path GodotProject --script "$GITHUB_WORKSPACE/Tests/architecture.gd" 2>&1 | tee /tmp/architecture.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/architecture.log; then exit 1; fi
           grep -q 'ARCHITECTURE PASS' /tmp/architecture.log
+      - name: Validate imported nature decorations
+        if: github.ref == 'refs/heads/graphics/kenney-test'
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path GodotProject --script "$GITHUB_WORKSPACE/Tests/nature_preview.gd" 2>&1 | tee /tmp/nature.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/nature.log; then exit 1; fi
+          grep -q 'NATURE_PREVIEW PASS' /tmp/nature.log
       - name: Export Web
         shell: bash
         run: |
@@ -116,11 +128,13 @@ jobs:
               const page = await browser.newPage({viewport:{width:420,height:800}});
               const errors = [];
               let ready = false;
+              let nature = false;
               let session = '';
               page.on('console', m => {
                 const value = m.text();
                 console.log('BROWSER', m.type(), value);
                 if (value.includes('FARM_READY')) ready = true;
+                if (value.includes('KENNEY_VISUALS')) nature = true;
                 if (value.includes('FARM_SESSION_READY')) session = value;
                 if (/SCRIPT ERROR|Parse Error|Failed to load script/.test(value)) errors.push(value);
               });
@@ -150,6 +164,7 @@ jobs:
               if (!session.includes('CONTINUE')) throw new Error('Browser save did not persist across reload: '+session);
               await page.waitForTimeout(1000);
               if (errors.length) throw new Error(errors.join('\n'));
+              if (process.env.GITHUB_REF === 'refs/heads/graphics/kenney-test' && !nature) throw new Error('Imported nature models missing from Web export');
               console.log('WEB FARM READY');
             } finally { await browser.close(); }
           })().catch(e=>{console.error(e);process.exit(1)});

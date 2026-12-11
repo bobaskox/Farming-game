@@ -2,6 +2,8 @@ extends Node3D
 const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
 const GroundMotion = preload("res://Systems/GroundMotion.gd")
+const NatureVisuals = preload("res://Art/NatureVisuals.gd")
+var nature := NatureVisuals.new()
 # Low-poly storybook assets built from reusable Godot meshes and materials.
 var materials: Dictionary = {}
 var grass_texture: ImageTexture
@@ -58,6 +60,7 @@ func update_season_visuals() -> void:
 	var season: int = SeasonSystem.season(farm.day)
 	if season==visual_season: return
 	visual_season=season
+	nature.season(season)
 	for key in SEASON_PALETTES:
 		if materials.has(key):
 			materials[key].albedo_color=seasonal_color(key,season)
@@ -315,12 +318,13 @@ func batch_static(parent: Node3D,nodes: Array) -> void:
 			item.queue_free()
 
 func shared_assets() -> Dictionary:
-	return {"grass":grass_texture,"wood":wood_texture,"earth":earth_texture,"roof":roof_texture,"sphere":sphere_mesh,"box":box_mesh,"cylinder":cylinder_mesh,"cone":cone_mesh}
+	return {"grass":grass_texture,"wood":wood_texture,"earth":earth_texture,"roof":roof_texture,"sphere":sphere_mesh,"box":box_mesh,"cylinder":cylinder_mesh,"cone":cone_mesh,"nature":nature.shared_assets()}
 
 func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	farm=owner_node
 	rng.seed=123
 	behavior_rng.randomize()
+	nature.configure(assets.get("nature",{}))
 	if assets.is_empty():
 		grass_texture=cozy_texture(0)
 		wood_texture=cozy_texture(1)
@@ -407,6 +411,7 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 		build_bed(Vector2(bed.uv))
 	build_farmer()
 	update_scene(0.0)
+	if not nature.placed_counts.is_empty(): print("KENNEY_VISUALS ",nature.placed_counts)
 
 # Continuous, hand-shaped dirt ribbons with soft grassy verges. Vertex colors
 # and a batched scatter mesh keep the paths inexpensive on mobile.
@@ -518,9 +523,13 @@ func build_ground() -> void:
 			continue
 		if absf(x-PIG_PEN_ORIGIN.x)<4.2 and absf(z-PIG_PEN_ORIGIN.z)<4.1:
 			continue
-		ball(self,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
 		if i%3==0:
-			ball(flowers,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
+			if nature.place(self,"grass",Vector3(x,0,z),.40,.23,float(i)*2.39996)==null:
+				ball(self,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
+		else: ball(self,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
+		if i%3==0:
+			if nature.place(flowers,"flower",Vector3(x,0,z),.24,.25,float(i)*2.39996)==null:
+				ball(flowers,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
 	for at in [Vector3(-5.6,0,-4.8),Vector3(-2.8,0,-5.7),Vector3(7.5,0,-4.5),Vector3(23.7,0,3.8),Vector3(26.0,0,10.7),Vector3(25.0,0,23.5),Vector3(17.5,0,26.8),Vector3(5.0,0,27.0),Vector3(-6.5,0,26.0)]:
 		build_tree(at)
 	# Low orchard away from the hens.
@@ -591,7 +600,9 @@ func flower_patch(parent: Node3D,at: Vector3,count: int,seed_value: int) -> void
 	for k in range(count):
 		var pos := Vector3(random.randf_range(-.24,.24),0,random.randf_range(-.17,.17))
 		var tone: String=["#fff0d6","#f2bbd4","#c1a0e3"][k%3]
-		meadow_flower(patch,pos,tone,random.randf_range(.13,.25))
+		var height: float=random.randf_range(.13,.25)
+		if nature.place(patch,"flower",pos,.22,height,float(k)*2.39996)==null:
+			meadow_flower(patch,pos,tone,height)
 	batch_static(patch,patch.get_children())
 
 func lantern(parent: Node3D,at: Vector3) -> void:
@@ -756,7 +767,8 @@ func build_pond() -> void:
 	water.metallic_specular=.45
 	for i in range(12):
 		var a := i*TAU/12
-		ball(pond,Vector3(cos(a)*1.25,.12,sin(a)*.95),Vector3(.32,.23,.27),"#c8bea5")
+		if nature.place(pond,"rock",Vector3(cos(a)*1.25,.005,sin(a)*.95),.32,.23,a)==null:
+			ball(pond,Vector3(cos(a)*1.25,.12,sin(a)*.95),Vector3(.32,.23,.27),"#c8bea5")
 	for i in range(4):
 		var x := -.65+i*.38
 		var z := sin(i*2.4)*.42
@@ -786,6 +798,12 @@ func build_pond() -> void:
 func build_tree(at: Vector3) -> void:
 	var root := group(self,at)
 	obstacle_ellipse(Vector2(at.x,at.z),Vector2(.16,.16))
+	# Keep the decorative orchard, its fruit and animations unchanged.
+	if not (at.x>=16.0 and at.x<24.0 and at.z<5.0):
+		var imported:=nature.place(root,"tree",Vector3.ZERO,2.1,2.6,at.x*2.39996+at.z)
+		if imported!=null:
+			tree_crowns.append(imported)
+			return
 	cylinder(root,Vector3(0,.67,0),Vector3(.29,1.34,.29),"#805637")
 	rod(root,Vector3(0,.65,0),Vector3(.45,1.42,.12),.10,"#916943")
 	rod(root,Vector3(0,.75,0),Vector3(-.43,1.42,-.15),.085,"#916943")
