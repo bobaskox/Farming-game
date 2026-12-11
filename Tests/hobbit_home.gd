@@ -111,6 +111,7 @@ func run() -> void:
 	check(farm.restore_state(saved) and not farm.inside_home and farm.player==farm.HOME_RETURN,"Reload returns outdoors safely")
 	check(farm.home_layout==saved.home_layout and farm.home_layout.side_table.cell==Vector2i(9,3),"Committed layout survives restore")
 	test_home_save(farm,saved)
+	test_carpenter(farm,saved)
 
 	farm.free()
 	if failures==0: print("HOBBIT_HOME PASS")
@@ -184,3 +185,70 @@ func test_home_save(farm: Node, saved: Dictionary) -> void:
 	check(FileAccess.get_file_as_bytes(path)==original_bytes and FileAccess.get_file_as_bytes(path+".bak")==backup_bytes,"Protected save copies unchanged")
 	clean_path(path)
 	clean_path(path+".v23")
+
+func test_carpenter(farm: Node, saved: Dictionary) -> void:
+	check(farm.restore_state(saved),"Restore furniture shop fixture")
+	check(is_instance_valid(farm.scene_3d.get_node_or_null("HobbitCarpenter")),"Hobbit carpenter and workshop exist on map")
+	farm.close_menu()
+	farm.player=Vector2(4.85,1.65)
+	farm.target=farm.player
+	farm.gold=1000
+	var before: Dictionary=farm.snapshot_state()
+	check(farm.resolve_use_target().x==farm.CARPENTER_MENU,"Carpenter is reachable from path")
+	farm.press(farm.use_center(),0)
+	check(farm.menu==farm.CARPENTER_MENU,"Touch USE opens carpenter catalogue")
+	var spent:=0
+	var bought: Array[String]=[]
+	for i in range(Furniture.SHOP_IDS.size()):
+		var id: String=Furniture.SHOP_IDS[i]
+		var pose: Dictionary=Furniture.find_purchase_pose(id,farm.home_layout)
+		if pose.is_empty(): continue
+		farm.menu_action(farm.CARPENTER_BUY_BASE+i)
+		check(farm.home_layout.has(id),"Immediate placement of "+id)
+		if farm.home_layout.has(id):
+			bought.append(id)
+			spent+=int(Furniture.DEFS[id].price)
+			check(Furniture.valid_layout(farm.home_layout),"Safe placement for "+id)
+		var gold_after: int=farm.gold
+		farm.menu_action(farm.CARPENTER_BUY_BASE+i)
+		check(farm.gold==gold_after,"Repeated click cannot buy same piece twice")
+	check(bought.size()>=4,"At least four new models fit in starter home")
+	check(farm.gold==1000-spent and farm.day==before.day and farm.pig_data==before.pig_data,"Only furniture purchase gold changes")
+	check(farm.snapshot_state().extra_stock==before.extra_stock,"No backpack or warehouse change")
+	var purchased: Dictionary=farm.snapshot_state()
+	farm.close_menu()
+	farm.player=farm.HOME_RETURN
+	farm.open_menu(2)
+	farm.menu_action(Home.HOME_ACTION)
+	check(farm.inside_home,"Return home after shopping")
+	for id in bought:
+		check(farm.scene_3d.home.furniture_nodes.has(id),"Purchased model appears indoors: "+id)
+		if farm.scene_3d.home.furniture_nodes.has(id):
+			var node: Node3D=farm.scene_3d.home.furniture_nodes[id]
+			check(node.visible,"Purchased furniture is visible")
+	farm.begin_home_edit()
+	var selected: Array[String]=[]
+	for i in range(farm.home_layout.size()):
+		selected.append(farm.home_selected)
+		farm.home_edit_command("next")
+	for id in bought:
+		check(id in selected,"Purchased furniture can be decorated: "+id)
+	farm.home_edit_command("cancel")
+	var path: String="user://hobbit-carpenter-regression.save"
+	clean_path(path)
+	check(farm.write_save(path),"Write purchased furniture")
+	var read: Dictionary=farm.read_single_save(path)
+	check(read.get("home_layout")==purchased.home_layout and read.get("gold")==purchased.gold,"Purchase persists across disk round trip")
+	check(farm.restore_state(read),"Restore purchased items")
+	clean_path(path)
+	# Cannot pay without enough gold, or interact remotely.
+	check(farm.restore_state(saved),"Restore original inventory")
+	farm.player=Vector2(4.85,1.65)
+	farm.open_menu(farm.CARPENTER_MENU)
+	farm.gold=0
+	var original: Dictionary=farm.home_layout.duplicate(true)
+	check(not farm.buy_furniture(Furniture.SHOP_IDS[0]) and farm.gold==0 and farm.home_layout==original,"Insufficient funds is atomic")
+	farm.gold=1000
+	farm.player=Vector2(4.5,6.8)
+	check(not farm.buy_furniture(Furniture.SHOP_IDS[0]) and farm.gold==1000 and farm.home_layout==original,"Remote purchase is blocked")
+	farm.close_menu()
