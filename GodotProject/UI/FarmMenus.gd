@@ -1,4 +1,6 @@
 extends RefCounted
+const Style = preload("res://UI/CozyStyle.gd")
+const Livestock = preload("res://UI/LivestockPanel.gd")
 # Presentation/input adapter. All draw calls target the existing Farm CanvasItem.
 # Gameplay operations remain in the Farm facade and domain systems.
 
@@ -63,6 +65,9 @@ static func rounded_panel(farm: Node, rect: Rect2,fill: Color,border: Color,radi
 	farm.draw_style_box(farm.menu_styles[key],rect)
 
 static func menu_action_icon(farm: Node, action: int) -> String:
+	if Livestock.is_select(action): return Livestock.icon_for(action)
+	if action==Livestock.UPGRADES_ACTION: return "upgrade"
+	if action<=Livestock.FILTER_BASE and action>Livestock.FILTER_BASE-4: return ""
 	if action>=farm.CELLAR_STORE_BASE and action<farm.CELLAR_TAKE_BASE+farm.CELLAR_KEYS.size():
 		return farm.CELLAR_ICONS[(action-farm.CELLAR_STORE_BASE)%farm.CELLAR_KEYS.size()]
 	if action>=1630 and action<=1634: return "pumpkin_seed" if action<=1632 else "pumpkin"
@@ -119,19 +124,20 @@ static func modern_button_color(farm: Node, enabled: bool,action: int) -> Color:
 
 static func draw_modern_tab(farm: Node, rect: Rect2,label: String,action: int,active: bool) -> void:
 	var m = farm.menu_ui
-	farm.rounded_panel(rect,Color("#bbd795") if active else Color("#e7c99b"),Color("#779f58") if active else farm.COZY_EDGE,int(8*m),1)
+	farm.rounded_panel(rect,Style.PRIMARY if active else Style.CARD,Style.PRIMARY if active else Style.EDGE,int(8*m),1)
 	var size = mini(maxi(10,int(12*m)),maxi(9,int(rect.size.x/(float(label.length())*.62+1))))
 	farm.icon_at(farm.menu_action_icon(action),rect.position+Vector2(rect.size.x*.5,10*m),18*m)
-	farm.draw_string(farm.font,Vector2(rect.position.x,rect.position.y+30*m),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,size,Color("#334d2d") if active else farm.COZY_INK)
+	farm.draw_string(farm.font,Vector2(rect.position.x,rect.position.y+30*m),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,size,Style.LIGHT if active else Style.INK)
 	farm.menu_buttons.append({"rect":rect,"action":action})
 
 static func menu_button(farm: Node, rect: Rect2,label: String,action: int,enabled: bool=true) -> void:
 	var primary = enabled and (action in [30,230,232,240,farm.PET_CALL_NEXT] or (action==-6 and farm.quantity_all))
-	var fill = Color("#b7d495") if primary else (Color("#fae9c5") if enabled else (Color("#e2ebc6") if action==-12 else Color("#e4d1ad")))
-	var edge = Color("#759d55") if primary or action==-12 else (farm.COZY_EDGE if enabled else Color("#c6ae88"))
+	var danger: bool=Style.destructive(action,label)
+	var fill: Color=Style.fill(enabled,primary,danger)
+	var edge: Color=Style.PRIMARY if primary else Style.EDGE
 	farm.rounded_panel(Rect2(rect.position+Vector2(0,2*farm.menu_ui),rect.size),Color(0.35,.20,.10,.18),Color.TRANSPARENT,int(9*farm.menu_ui),0)
 	farm.rounded_panel(rect,fill,edge,int(9*farm.menu_ui),1)
-	var color = farm.modern_button_color(enabled,action)
+	var color: Color=Style.ink(enabled,primary,danger)
 	var icon_key = farm.menu_action_icon(action)
 	var inset = 9*farm.menu_ui
 	if not icon_key.is_empty():
@@ -176,7 +182,7 @@ static func draw_bag_items(farm: Node, origin: Vector2,w: float,h: float) -> voi
 		var local = i-first
 		var pos = origin+Vector2(12*m+float(local%cols)*(cell_w+8*m),110*m+floorf(float(local)/float(cols))*(cell_h+5*m))
 		var rect = Rect2(pos,Vector2(cell_w,cell_h))
-		farm.rounded_panel(rect,Color("#fff0cf"),Color("#cfaa72"),int(9*m))
+		farm.rounded_panel(rect,Style.CARD,Style.EDGE,int(9*m))
 		var icon_size = 33*m
 		farm.icon_at(item.icon,pos+Vector2(icon_size*.5+6*m,cell_h*.5),icon_size*(float(farm.EGG_SCALES[item.egg_grade])/1.45 if item.has("egg_grade") else 1.0))
 		var label_size = mini(int(16*m),maxi(10,int((cell_w-icon_size-14*m)/maxf(1.0,float(display_name.length())*.54))))
@@ -214,9 +220,8 @@ static func draw_menu(farm: Node) -> void:
 	var h = minf(farm.screen.y-16*m,620*m)
 	var origin = (farm.screen-Vector2(w,h))*.5
 	farm.rounded_panel(Rect2(origin+Vector2(0,4*m),Vector2(w,h)),Color(0,0,0,.24),Color.TRANSPARENT,int(16*m),0)
-	farm.rounded_panel(Rect2(origin,Vector2(w,h)),farm.COZY_WOOD,Color("#64432d"),int(15*m),2)
-	farm.rounded_panel(Rect2(origin+Vector2(5*m,5*m),Vector2(w-10*m,h-10*m)),farm.COZY_CREAM,Color("#d3a76a"),int(11*m),1)
-	farm.rounded_panel(Rect2(origin+Vector2(5*m,5*m),Vector2(w-10*m,39*m)),farm.COZY_WOOD,Color("#c39259"),int(11*m),1)
+	farm.rounded_panel(Rect2(origin,Vector2(w,h)),Style.BACKGROUND,Style.EDGE,int(14*m),1)
+	farm.rounded_panel(Rect2(origin+Vector2(5*m,5*m),Vector2(w-10*m,39*m)),Style.CARD,Style.EDGE,int(10*m),1)
 	var title = "Backpack"
 	if farm.menu<6:
 		title=farm.STATION_NAMES[farm.menu]
@@ -229,7 +234,7 @@ static func draw_menu(farm: Node) -> void:
 	elif farm.bird_kind()==3:
 		title=str(farm.bird_record(3,farm.bird_index()).get("name","Pig"))
 	elif farm.menu>=farm.SELL_MENU:
-		title={farm.TITLE_MENU:"Greenhill Farm",farm.SETTINGS_MENU:"Settings",farm.NEW_GAME_MENU:"New game",farm.HELP_MENU:"Controls",farm.BUILD_MENU:"Farm construction",farm.LAND_MENU:"Field expansion",farm.TOOLS_MENU:"Tools",farm.FIELD_TOOLS_MENU:"Choose tool",farm.PANTRY_MENU:"Pantry",farm.CELLAR_MENU:"Root Cellar",farm.BAG_UPGRADE_MENU:"Backpack upgrades",farm.DAILY_CARE_MENU:"Daily Care",farm.RESOURCE_CHEST_MENU:"Resource Chest",farm.PIG_PEN_MENU:"Pig Pen",farm.SELL_PIGS_MENU:"Sell pigs",farm.PIG_BREED_MENU:"Breed pigs",farm.PIG_FEED_MENU:"Pig feed",farm.PIG_PRODUCTS_MENU:"Pig products",farm.SELL_MENU:"Sell birds",farm.SELL_HENS:"Sell hens",farm.SELL_CHICKS:"Sell chicks",farm.SELL_ROOSTERS:"Sell roosters",farm.ORDER_BIRDS:"Order animals",farm.SHIP_EGGS_MENU:"Ship eggs",farm.MILL_MENU:"Hand Quern",farm.SOW_MENU:"Choose seeds",farm.ORDER_PRODUCE_MENU:"Order produce",farm.SHIP_SUMMARY_MENU:"Shipment summary",farm.ORDER_SEEDS_MENU:"Order seeds",farm.ORDER_SUPPLIES_MENU:"Animal supplies",farm.ORDER_DELIVERIES_MENU:"Deliveries",farm.ORDER_SUMMARY_MENU:"Order summary",farm.ORDER_CANCEL_MENU:"Cancel orders",farm.PIG_WATER_MENU:"Pig water",farm.ANIMAL_LIST_MENU:"Animals",farm.ANIMAL_GROUP_MENU:"Choose animals",farm.COOP_PRODUCTS_MENU:"Eggs & incubation",farm.SHIP_ADD_MENU:"Add products",farm.SHIP_REMOVE_MENU:"Remove products",farm.SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(farm.menu,"Birds")
+		title={farm.TITLE_MENU:"Greenhill Farm",farm.SETTINGS_MENU:"Settings",farm.NEW_GAME_MENU:"New game",farm.HELP_MENU:"Controls",farm.BUILD_MENU:"Farm construction",farm.LAND_MENU:"Field expansion",farm.TOOLS_MENU:"Tools",farm.FIELD_TOOLS_MENU:"Choose tool",farm.PANTRY_MENU:"Pantry",farm.CELLAR_MENU:"Root Cellar",farm.BAG_UPGRADE_MENU:"Backpack upgrades",farm.DAILY_CARE_MENU:"Daily Check",farm.RESOURCE_CHEST_MENU:"Resource Chest",farm.PIG_PEN_MENU:"Pig Pen",farm.SELL_PIGS_MENU:"Sell pigs",farm.PIG_BREED_MENU:"Breed pigs",farm.PIG_FEED_MENU:"Pig feed",farm.PIG_PRODUCTS_MENU:"Pig products",farm.SELL_MENU:"Sell birds",farm.SELL_HENS:"Sell hens",farm.SELL_CHICKS:"Sell chicks",farm.SELL_ROOSTERS:"Sell roosters",farm.ORDER_BIRDS:"Order animals",farm.SHIP_EGGS_MENU:"Ship eggs",farm.MILL_MENU:"Hand Quern",farm.SOW_MENU:"Choose seeds",farm.ORDER_PRODUCE_MENU:"Order produce",farm.SHIP_SUMMARY_MENU:"Shipment summary",farm.ORDER_SEEDS_MENU:"Order seeds",farm.ORDER_SUPPLIES_MENU:"Animal supplies",farm.ORDER_DELIVERIES_MENU:"Deliveries",farm.ORDER_SUMMARY_MENU:"Order summary",farm.ORDER_CANCEL_MENU:"Cancel orders",farm.PIG_WATER_MENU:"Pig water",farm.ANIMAL_LIST_MENU:"Animals",farm.ANIMAL_GROUP_MENU:"Choose animals",farm.COOP_PRODUCTS_MENU:"Eggs & incubation",farm.SHIP_ADD_MENU:"Add products",farm.SHIP_REMOVE_MENU:"Remove products",farm.SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(farm.menu,"Birds")
 	elif farm.bird_kind()>=0:
 		title=str(farm.bird_record(farm.bird_kind(),farm.bird_index()).get("name","Bird"))
 	var title_icon: String=farm.MENU_ICONS[farm.menu] if farm.menu<7 else ("chick" if farm.bird_kind()==1 else ("egg" if farm.menu==farm.SHIP_EGGS_MENU else ("quern" if farm.menu==farm.MILL_MENU else ("carrot_seed" if farm.menu==farm.SOW_MENU else "hen"))))
@@ -253,7 +258,7 @@ static func draw_menu(farm: Node) -> void:
 	farm.icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
 	var heading_width = w-145*m
 	var heading_size = mini(int(24*m),maxi(15,int(heading_width/maxf(1.0,farm.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
-	farm.draw_string(farm.font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,heading_width,heading_size,farm.COZY_LIGHT)
+	farm.draw_string(farm.font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,heading_width,heading_size,Style.INK)
 	farm.menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
 	if farm.menu==6:
 		farm.draw_bag_items(origin,w,h)
@@ -285,7 +290,7 @@ static func draw_menu(farm: Node) -> void:
 					var records = farm.animal_records(kind)
 					for i in range(records.size()):
 						details.append("%s (%s)\n%s" % [records[i].name,["Hen","Chick","Rooster","Pig","Cattle","Sheep"][kind],farm.care_line(kind,i)])
-			else: details=["Purchase Daily Care at home first."]
+			else: details=["Purchase Daily Check at home first."]
 		farm.COW_LEDGER:
 			details=["Level %d | Places %d/%d" % [farm.cow_level,farm.cow_reserved_places(),farm.cow_capacity()],"Feed: %d/%d | Water: %s" % [farm.cow_feed_reserve,farm.cow_feeder_capacity(),"Fresh" if farm.cow_watered else "Empty"],"Sick: %d | Fertilizer ready: %d" % [farm.cow_sick_count(),farm.cow_manure_ready],"Feed in bag: %d" % farm.stock.locations.bag.feed]
 			for job in farm.construction_jobs:
@@ -518,7 +523,7 @@ static func draw_menu(farm: Node) -> void:
 		2:
 			details=[farm.SeasonSystem.label(farm.day)+" | "+farm.WeatherSystem.weather_name(farm.weather),"Home %d: %s | %d rooms" % [farm.house_level,farm.HOUSE_NAMES[farm.house_level-1],farm.HomeLayout.room_names(farm.house_level).size()],"Sleep to grow crops and advance construction. Crews: %d/2" % farm.construction_jobs.size(),"Crops and eggs update at dawn; trade settles when the merchant arrives."]
 			rows=[{"text":"Leave home" if farm.inside_home else "Enter home","id":1700,"ok":true},{"text":"Sleep until tomorrow","id":30,"ok":not farm.merchant_pending},{"text":"Build & expand","id":769,"ok":true}]
-			if not farm.daily_care_unlocked: rows.append({"text":"Unlock Daily Care | %d G" % farm.DAILY_CARE_PRICE,"id":808,"ok":farm.gold>=farm.DAILY_CARE_PRICE})
+			if not farm.daily_care_unlocked: rows.append({"text":"Unlock Daily Check | %d G" % farm.DAILY_CARE_PRICE,"id":808,"ok":farm.gold>=farm.DAILY_CARE_PRICE})
 			rows.append({"text":"Tools & upgrades","id":772,"ok":true})
 			rows.append({"text":"Resource Chest","id":1500,"ok":true})
 			if farm.house_level>=2: rows.append({"text":"Pantry","id":777,"ok":true})
@@ -597,6 +602,7 @@ static func draw_menu(farm: Node) -> void:
 				var adult = farm.LivestockRules.adult("sheep",record)
 				details=["%s | %s" % [farm.sheep_type(record),"Male" if bool(record.male) else "Female"],"Trust: %d/10" % int(record.trust),farm.care_line(kind,i),"Growth: %d/6 cared days" % int(record.growth),"Sale price: %d G" % farm.LivestockRules.sale_price("sheep",record)]
 				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)},{"text":"Rename","id":73,"ok":true},{"text":"Cancel sale" if bool(record.get("for_sale",false)) else "Sell","id":1438,"ok":not farm.merchant_pending and int(record.pregnancy)==0}]
+				if not adult: details.append("Adult in %d cared days" % maxi(0,int(farm.LivestockRules.SPECIES.sheep.growth)-int(record.growth)))
 				if adult:
 					details.append("Wool: %d/3 | %s" % [int(record.wool_days),"Shears owned" if farm.shears else "Buy Shears in Tools"])
 					var amount = farm.LivestockRules.yield_for_trust(int(record.trust))
@@ -609,14 +615,16 @@ static func draw_menu(farm: Node) -> void:
 				var adult = farm.LivestockRules.adult("cow",record)
 				details=["%s | %s" % [("Bull" if bool(record.male) else "Cow") if adult else "Calf","Male" if bool(record.male) else "Female"],"Trust: %d/10" % int(record.trust),farm.care_line(kind,i),"Growth: %d/8 cared days" % int(record.growth),"Sale price: %d G" % farm.LivestockRules.sale_price("cow",record)]
 				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)},{"text":"Rename","id":73,"ok":true},{"text":"Cancel sale" if bool(record.get("for_sale",false)) else "Sell","id":1338,"ok":not farm.merchant_pending and int(record.pregnancy)==0}]
+				if not adult: details.append("Adult in %d cared days" % maxi(0,int(farm.LivestockRules.SPECIES.cow.growth)-int(record.growth)))
 				if adult and not bool(record.male):
 					details.append("Pregnancy: %d days | Recovery: %d days" % [int(record.pregnancy),int(record.recovery)])
-					details.append("Milk ready: %d | %s" % [int(record.milk_ready),"Pail owned" if farm.milk_pail else "Buy Milk Pail in Tools"])
+					details.append("Milk ready: %d | %s" % [0 if farm.animal_is_sick(record) else int(record.milk_ready),"Pail owned" if farm.milk_pail else "Buy Milk Pail in Tools"])
 					rows.append({"text":"Collect Milk (%d)" % int(record.milk_ready),"id":1334,"ok":farm.milk_pail and not farm.animal_is_sick(record) and int(record.milk_ready)>0 and farm.bag_room("milk")>0})
 					details.append(farm.LivestockRules.breeding_blockers("cow",farm.cow_data,i,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),1))
 					rows.append({"text":"Breed","id":1337,"ok":farm.cow_breed_ready(i)})
 			elif not record.is_empty() and kind==3:
 				details=["%s | %s" % [("Boar" if bool(record.male) else "Sow") if int(record.growth)>=farm.PIG_GROWTH else "Piglet","Male" if bool(record.male) else "Female"],"Age: %d days" % int(record.age),"Trust: %d/10" % int(record.trust),"Fed: %s | Water: %s" % ["Yes" if bool(record.fed) else "No","Yes" if farm.pig_watered else "No"],"Petted today: %s" % ("Yes" if bool(record.petted) else "No"),"Growth: %d/%d cared days" % [mini(farm.PIG_GROWTH,int(record.growth)),farm.PIG_GROWTH]]
+				if int(record.growth)<farm.PIG_GROWTH: details.append("Adult in %d cared days" % (farm.PIG_GROWTH-int(record.growth)))
 				if int(record.growth)>=farm.PIG_GROWTH:
 					details[5]="Sale: %d gold" % farm.pig_sale_price(i) if not bool(record.protected) else "Part of the family"
 					if not bool(record.male):
@@ -677,45 +685,90 @@ static func draw_menu(farm: Node) -> void:
 			var record = farm.bird_record(entry.x,entry.y)
 			rows.append({"text":"%s | %s" % [record.name,farm.care_line(entry.x,entry.y)],"id":-12,"ok":false,"done":true})
 		if total==0: rows.append({"text":"No animals yet","id":-13,"ok":false})
-	elif farm.menu in [3,farm.PIG_PEN_MENU]:
-		details.append("Sick animals: %d" % farm.sick_count(farm.menu==farm.PIG_PEN_MENU))
+	elif Livestock.is_ledger(farm,farm.menu):
 		var filtered: Array[Dictionary]=[]
-		var care_ids = [150,151,52,132,162,131]
-		var animal_ids = [154,42,155,101,130]
-		var product_ids = [152,135]
-		for row in rows:
-			if int(row.id) in [care_ids,animal_ids,product_ids][farm.husbandry_tab]: filtered.append(row)
+		var care_ids: Array=[]
+		var upgrade_ids: Array=[]
+		var product_ids: Array=[]
+		var animal_actions: Array=[]
+		match farm.menu:
+			3:
+				care_ids=[150,151]
+				upgrade_ids=[52]
+				product_ids=[152]
+				animal_actions=[42]
+			farm.PIG_PEN_MENU:
+				care_ids=[132,162]
+				upgrade_ids=[131]
+				product_ids=[135]
+				animal_actions=[130,101]
+			farm.COW_LEDGER:
+				care_ids=[1330,1331]
+				upgrade_ids=[1310,1311]
+				product_ids=[1332]
+			farm.SHEEP_LEDGER:
+				care_ids=[1430,1431]
+				upgrade_ids=[1412,1413]
+				product_ids=[1432]
+		match farm.husbandry_tab:
+			0:
+				for row in rows:
+					if int(row.id) in care_ids: filtered.append(row)
+			1:
+				details=[]
+				filtered=Livestock.animal_rows(farm,farm.menu,farm.livestock_filter)
+				if filtered.is_empty(): details.append("No animals in this category.")
+				for row in rows:
+					if int(row.id) in animal_actions: filtered.append(row)
+			2:
+				for row in rows:
+					if int(row.id) in product_ids: filtered.append(row)
+				if farm.menu in [farm.COW_LEDGER,farm.SHEEP_LEDGER]:
+					var is_cow: bool=farm.menu==farm.COW_LEDGER
+					details=["Collect fertilizer here. Select an animal to collect %s." % ("milk" if is_cow else "wool")]
+					var records: Array=farm.animal_records(farm.COW_KIND if is_cow else farm.SHEEP_KIND)
+					for i in range(records.size()):
+						var record: Dictionary=records[i]
+						var amount: int=int(record.milk_ready) if is_cow else (farm.LivestockRules.yield_for_trust(int(record.trust)) if int(record.wool_days)==3 else 0)
+						if amount>0: filtered.append({"text":"%s | %d %s" % [record.name,amount,"milk" if is_cow else "wool"],"id":(1350 if is_cow else 1450)+i,"ok":not farm.animal_is_sick(record)})
+					if filtered.size()<=1: details.append("No milk or wool ready.")
+			Livestock.UPGRADE_TAB:
+				details=["Building and feeder upgrades use the existing construction rules."]
+				for row in rows:
+					if int(row.id) in upgrade_ids: filtered.append(row)
+				# Poultry and pig feeder upgrade actions remain in their existing supplies screens.
+				if farm.menu==3: filtered.append({"text":"Feeder upgrades","id":150,"ok":true})
+				elif farm.menu==farm.PIG_PEN_MENU: filtered.append({"text":"Feeder upgrades","id":132,"ok":true})
+				if filtered.is_empty(): details.append("Maximum level reached.")
 		rows=filtered
-	elif farm.menu in [farm.COW_LEDGER,farm.SHEEP_LEDGER]:
-		var is_cow = farm.menu==farm.COW_LEDGER
-		var records = farm.animal_records(farm.COW_KIND if is_cow else farm.SHEEP_KIND)
-		var base = 1350 if is_cow else 1450
-		var care_actions = [1330,1331,1310,1311] if is_cow else [1430,1431,1412,1413]
-		var manure_action = 1332 if is_cow else 1432
-		var filtered: Array[Dictionary]=[]
-		if farm.husbandry_tab==0:
-			for row in rows:
-				if int(row.id) in care_actions: filtered.append(row)
-		elif farm.husbandry_tab==1:
-			details=["Animals: %d | Sick: %d" % [records.size(),farm.cow_sick_count() if is_cow else farm.sheep_sick_count()]]
-			for row in rows:
-				if int(row.id)>=base and int(row.id)<base+records.size(): filtered.append(row)
-		elif farm.husbandry_tab==2:
-			details=["Collect fertilizer here. Select an animal to collect %s." % ("milk" if is_cow else "wool")]
-			for row in rows:
-				if int(row.id)==manure_action: filtered.append(row)
-			for i in range(records.size()):
-				var record: Dictionary=records[i]
-				var amount = int(record.milk_ready) if is_cow else (farm.LivestockRules.yield_for_trust(int(record.trust)) if int(record.wool_days)==3 else 0)
-				if amount>0:
-					filtered.append({"text":"%s | %d %s" % [record.name,amount,"milk" if is_cow else "wool"],"id":base+i,"ok":not farm.animal_is_sick(record)})
-			if filtered.size()<=1: details.append("No milk or wool ready.")
-		rows=filtered
-	if farm.menu in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER]:
-		var tab_w = (w-24*m)/4.0
-		for k in range(4):
-			var rect = Rect2(origin+Vector2(12*m+float(k)*tab_w,49*m),Vector2(tab_w-3*m,35*m))
-			farm.draw_modern_tab(rect,["Care","Animals","Products","Daily Check"][k],241+k,k==farm.husbandry_tab)
+	var livestock_top: float=50*m
+	if Livestock.is_ledger(farm,farm.menu):
+		var count: Vector4i=Livestock.counts(farm,farm.menu)
+		var bar_rect:=Rect2(origin+Vector2(12*m,48*m),Vector2(w-24*m,29*m))
+		farm.rounded_panel(bar_rect,Style.CARD,Style.EDGE,int(6*m))
+		var summary_text: String="Level %d | Animals %d/%d | Reserved +%d" % [count.w,count.x,count.z,maxi(0,count.y-count.x)]
+		farm.draw_string(farm.font,bar_rect.position+Vector2(6*m,14*m),summary_text,HORIZONTAL_ALIGNMENT_LEFT,bar_rect.size.x-12*m,int(13*m),Style.INK)
+		var meter:=Rect2(bar_rect.position+Vector2(6*m,19*m),Vector2(bar_rect.size.x-12*m,5*m))
+		farm.rounded_panel(meter,Style.MUTED,Color.TRANSPARENT,2,0)
+		if count.z>0 and count.x>0:
+			meter.size.x*=clampf(float(count.x)/float(count.z),0.0,1.0)
+			farm.rounded_panel(meter,Style.PRIMARY,Color.TRANSPARENT,2,0)
+		var tab_w: float=(w-24*m)/5.0
+		for k in range(5):
+			var rect:=Rect2(origin+Vector2(12*m+float(k)*tab_w,81*m),Vector2(tab_w-3*m,35*m))
+			farm.draw_modern_tab(rect,["Supplies","Animals","Products","Daily Check","Upgrades"][k],Livestock.UPGRADES_ACTION if k==4 else 241+k,k==farm.husbandry_tab)
+		livestock_top=120*m
+		if farm.husbandry_tab==1:
+			var filter_names: Array[String]=Livestock.count_labels(farm,farm.menu)
+			var filter_w: float=(w-24*m)/4.0
+			for k in range(4):
+				var rect:=Rect2(origin+Vector2(12*m+float(k)*filter_w,120*m),Vector2(filter_w-3*m,35*m))
+				var active: bool=k==farm.livestock_filter
+				farm.rounded_panel(rect,Style.PRIMARY if active else Style.CARD,Style.EDGE,int(6*m))
+				var label_size: int=mini(int(14*m),maxi(10,int(rect.size.x/(float(filter_names[k].length())*.56+1))))
+				farm.draw_string(farm.font,rect.position+Vector2(2*m,22*m),filter_names[k],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x-4*m,label_size,Style.LIGHT if active else Style.INK)
+				farm.menu_buttons.append({"rect":rect,"action":Livestock.FILTER_BASE-k})
+			livestock_top=160*m
 	# Keep Back in the header on every content page; remove the duplicate bottom row.
 	for k in range(rows.size()-1,-1,-1):
 		if str(rows[k].text).begins_with("Back"):
@@ -728,7 +781,7 @@ static func draw_menu(farm: Node) -> void:
 	var line_h = 23*m
 	for k in range(details.size()):
 		var lines = farm.menu_wrap(details[k],w-52*m,detail_size)
-		var hearts = farm.bird_kind()==3 and k==2
+		var hearts = farm.bird_kind()>=0 and details[k].begins_with("Trust:")
 		blocks.append({"kind":"detail","lines":lines,"index":k,"hearts":hearts,"height":maxf(line_h,float(lines.size())*line_h)+(20*m if hearts else 0.0)})
 	if qty_needed:
 		pass
@@ -739,11 +792,11 @@ static func draw_menu(farm: Node) -> void:
 		var section: bool=row.get("section",false)
 		blocks.append({"kind":"section" if section else "button","row":row,"lines":lines,"height":29*m if section else maxf(44*m,float(lines.size())*24*m+12*m)})
 	var pages: Array[Array]=[[]]
-	var top = 88*m if farm.menu in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER] else 50*m
+	var top: float=livestock_top
 	if farm.menu in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER] and farm.husbandry_tab==farm.PET_LIST_TAB:
 		var total = farm.daily_check_entries(farm.menu,true).size()+farm.daily_check_entries(farm.menu,false).size()
 		var done = farm.daily_check_entries(farm.menu,true).size()
-		var summary = Rect2(origin+Vector2(12*m,90*m),Vector2(w-24*m,42*m))
+		var summary = Rect2(origin+Vector2(12*m,120*m),Vector2(w-24*m,42*m))
 		farm.rounded_panel(summary,Color("#f9e9c5"),farm.COZY_EDGE,int(8*m))
 		farm.draw_string(farm.font,summary.position+Vector2(10*m,17*m),"Fully cared   %d/%d" % [done,total],HORIZONTAL_ALIGNMENT_LEFT,summary.size.x-20*m,int(15*m),farm.COZY_INK)
 		var bar = Rect2(summary.position+Vector2(10*m,25*m),Vector2(summary.size.x-20*m,8*m))
@@ -751,7 +804,7 @@ static func draw_menu(farm: Node) -> void:
 		if done>0 and total>0:
 			bar.size.x*=float(done)/float(total)
 			farm.rounded_panel(bar,Color("#7fa75c"),Color.TRANSPARENT,int(4*m),0)
-		top=138*m
+		top=168*m
 	var capacity = maxf(45*m,h-top-67*m-(46*m if qty_needed else 0.0))
 	var used = 0.0
 	for block in blocks:
@@ -775,13 +828,13 @@ static func draw_menu(farm: Node) -> void:
 		var bh: float=block.height
 		match str(block.kind):
 			"detail":
-				farm.rounded_panel(Rect2(Vector2(origin.x+12*m,y),Vector2(w-24*m,bh-2*m)),Color("#efdbb3"),Color.TRANSPARENT,int(6*m),0)
+				farm.rounded_panel(Rect2(Vector2(origin.x+12*m,y),Vector2(w-24*m,bh-2*m)),Style.CARD,Color.TRANSPARENT,int(6*m),0)
 				farm.icon_at(farm.menu_detail_icon(int(block.index)),Vector2(origin.x+22*m,y+11*m),21*m)
 				var lines: Array=block.lines
 				for k in range(lines.size()):
 					farm.draw_string(farm.font,Vector2(origin.x+37*m,y+18*m+float(k)*line_h),str(lines[k]),HORIZONTAL_ALIGNMENT_LEFT,w-49*m,detail_size,farm.COZY_INK)
 				if bool(block.hearts):
-					var trust: int=farm.bird_record(3,farm.bird_index()).get("trust",0)
+					var trust: int=farm.bird_record(farm.bird_kind(),farm.bird_index()).get("trust",0)
 					for k in range(10):
 						farm.icon_at("heart",Vector2(origin.x+45*m+float(k)*18*m,y+float(lines.size())*line_h+9*m),16*m,k>=trust)
 			"qty":
@@ -807,7 +860,7 @@ static func draw_menu(farm: Node) -> void:
 	var footer_y = h-(48 if farm.menu_content_pages>1 else 12)*m
 	var notice_lines = farm.menu_wrap(farm.notice,w-32*m,int(13*m))
 	if not notice_lines.is_empty():
-		farm.rounded_panel(Rect2(origin+Vector2(10*m,footer_y-17*m),Vector2(w-20*m,22*m)),Color("#e3c79b"),Color.TRANSPARENT,int(6*m),0)
+		farm.rounded_panel(Rect2(origin+Vector2(10*m,footer_y-17*m),Vector2(w-20*m,22*m)),Style.CARD,Style.EDGE,int(6*m),0)
 		farm.draw_string(farm.font,origin+Vector2(16*m,footer_y),notice_lines[0]+("..." if notice_lines.size()>1 else ""),HORIZONTAL_ALIGNMENT_LEFT,w-32*m,int(13*m),farm.COZY_INK)
 	farm.draw_menu_pagination(origin,w,h)
 
