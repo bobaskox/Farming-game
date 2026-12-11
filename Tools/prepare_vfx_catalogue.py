@@ -7,6 +7,11 @@ PACKS=[
  ("smoke-particles","Smoke Particles","smokeParticleAssets.zip","smoke-particle-assets"),
  ("light-masks","Light Masks","kenney_light-masks-1.0.zip","light-masks"),
 ]
+EXPECTED={
+ "particle-pack":"163b839ba7f62f8a420da93a62beaa80013588d5d6b1eb30841e1a553635ad70",
+ "smoke-particles":"da9260580d0f6a522496d03783fc9f740f13faa70844b52fb8df90ea9b72cb7a",
+ "light-masks":"e1238694d7e49046e42d67f2975be0217861c7cc9bc358383a8e5e583645004f",
+}
 out=Path(sys.argv[1]);out.mkdir(parents=True,exist_ok=True)
 records=[]
 for pack,title,archive,slug in PACKS:
@@ -16,6 +21,7 @@ for pack,title,archive,slug in PACKS:
   blob=r.read(80*1024*1024+1)
  if len(blob)>80*1024*1024 or not zipfile.is_zipfile(io.BytesIO(blob)):raise ValueError(pack+": invalid ZIP")
  digest=hashlib.sha256(blob).hexdigest()
+ if digest!=EXPECTED[pack]:raise ValueError(pack+': archive hash differs from audited release')
  folder=out/"assets"/pack;folder.mkdir(parents=True,exist_ok=True)
  before=len(records);seen=set()
  with zipfile.ZipFile(io.BytesIO(blob)) as z:
