@@ -76,7 +76,7 @@ func run() -> void:
 	# Independently assert every base construction price, duration, level and site.
 	var expected := [
 		[1,"coop_built",0,[60],[2],1],[2,"pen_built",0,[100],[2],2],[3,"mill_built",0,[45],[1],3],
-		[4,"house_level",1,[120,350,850],[2,3,5],4],[5,"coop_level",1,[200,500,1000],[2,3,4],1],
+		[4,"house_level",1,[500,1500,3000],[2,3,5],4],[5,"coop_level",1,[200,500,1000],[2,3,4],1],
 		[6,"pig_pen_level",1,[300,700,1400],[2,3,4],2],[7,"feeder_level",1,[100,250],[1,1],1],
 		[8,"pig_feeder_level",1,[150,350],[1,1],2],[9,"cellar_built",0,[90],[2],9],
 		[10,"cow_level",0,[1500,2500,4000],[3,4,5],10],[11,"cow_feeder_level",1,[150,350],[1,1],10],
