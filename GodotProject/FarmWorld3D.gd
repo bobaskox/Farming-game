@@ -396,6 +396,7 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	build_pond()
 	build_coop()
 	build_economy_stations()
+	build_carpenter()
 	if farm.mill_built: build_grain_mill()
 	build_pig_pen()
 	if int(farm.cow_level)>0: build_cowshed()
@@ -3115,3 +3116,55 @@ func update_sheep_models(delta: float) -> void:
 			root.hide()
 			root.queue_free()
 			sheep_models.erase(id)
+
+# Temporary farm-side workshop. Move the anchor to a village when that map exists.
+func build_carpenter() -> void:
+	var at: Vector2=farm.CARPENTER_POSITION
+	var stall:=group(self,Vector3(at.x,0,at.y))
+	stall.name="HobbitCarpenter"
+	# Hobbit proportions and bare feet match the farmer, not the dwarf builders.
+	var npc:=group(stall)
+	ball(npc,Vector3(0,.52,0),Vector3(.51,.52,.36),"#d8bd95")
+	ball(npc,Vector3(0,.49,.11),Vector3(.39,.42,.23),"#996d48")
+	box(npc,Vector3(0,.64,.19),Vector3(.29,.11,.08),"#b58a54")
+	ball(npc,Vector3(0,.96,0),Vector3(.59,.58,.54),"#e6b98c")
+	ball(npc,Vector3(0,1.10,-.08),Vector3(.61,.34,.49),"#936b42")
+	for i in range(7):
+		var angle:=float(i)*TAU/7.0
+		ball(npc,Vector3(cos(angle)*.21,1.14,sin(angle)*.16-.05),Vector3(.19,.18,.18),"#a87a4d")
+	for side in [-1,1]:
+		var k:=float(side)
+		ball(npc,Vector3(k*.30,.96,0),Vector3(.15,.11,.13),"#e2af83")
+		ball(npc,Vector3(k*.11,.98,.25),Vector3(.075,.09,.04),"#49362b")
+		ball(npc,Vector3(k*.13,.20,0),Vector3(.18,.32,.20),"#795136")
+		ball(npc,Vector3(k*.15,.065,.09),Vector3(.24,.13,.32),"#e1b186")
+		rod(npc,Vector3(k*.24,.65,.0),Vector3(k*.31,.40,.12),.065,"#d8bd95")
+		ball(npc,Vector3(k*.31,.40,.12),Vector3(.14,.14,.13),"#e6b98c")
+	ball(npc,Vector3(0,.90,.27),Vector3(.085,.07,.07),"#dca47d")
+	box(npc,Vector3(0,.34,.21),Vector3(.36,.055,.04),"#795136")
+	obstacle_box(at,Vector2(.33,.25))
+	# Keep the approach from the west clear. Workshop sits east of the NPC.
+	var bench:=group(stall,Vector3(1.0,0,-.12))
+	box(bench,Vector3(0,.65,0),Vector3(1.03,.12,.58),"#b88754")
+	for x in [-.42,.42]:
+		for z in [-.19,.19]:
+			box(bench,Vector3(x,.30,z),Vector3(.11,.60,.11),"#936b42")
+	box(bench,Vector3(0,.22,0),Vector3(.93,.08,.42),"#a27447")
+	for i in range(3):
+		box(bench,Vector3(-.18,.74+i*.05,-.10),Vector3(.61,.05,.22),"#c89b68")
+	rod(bench,Vector3(.22,.74,.15),Vector3(.43,.74,.15),.025,"#936b42")
+	box(bench,Vector3(.43,.74,.15),Vector3(.10,.10,.20),"#737d78")
+	obstacle_box(at+Vector2(1.0,-.12),Vector2(.53,.30))
+	var sign_post:=group(stall,Vector3(.75,0,-.72))
+	box(sign_post,Vector3(0,.68,0),Vector3(.10,1.36,.10),"#795136")
+	box(sign_post,Vector3(0,1.24,0),Vector3(.85,.32,.09),"#a27447")
+	box(sign_post,Vector3(0,1.24,.052),Vector3(.75,.24,.02),"#e3bf89")
+	var sign_text:=Label3D.new()
+	sign_text.text="Carpenter"
+	sign_text.font_size=40
+	sign_text.pixel_size=.0035
+	sign_text.modulate=Color("#65462e")
+	sign_text.outline_size=0
+	sign_text.position=Vector3(0,1.24,.072)
+	sign_post.add_child(sign_text)
+	obstacle_box(at+Vector2(.75,-.72),Vector2(.08,.08))
