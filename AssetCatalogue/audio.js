@@ -1,0 +1,37 @@
+const $=id=>document.getElementById(id);
+const player=$('player'),pack=$('pack'),category=$('category'),search=$('search'),only=$('onlyFavorites');
+const key='greenhill-audio-favorites-v1';let favorites=new Set(),sounds=[],filtered=[],selected=null,limit=80;
+try{const saved=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(saved))favorites=new Set(saved.filter(x=>typeof x==='string'));}catch{}
+function persist(){try{localStorage.setItem(key,JSON.stringify([...favorites]));}catch{$('copyStatus').textContent='Pamięć przeglądarki niedostępna. Skopiuj listę.';}}
+function categories(){const current=category.value;const names=[...new Set(sounds.filter(s=>!pack.value||s.pack===pack.value).map(s=>s.category))].sort();category.replaceChildren(new Option('Wszystkie kategorie',''),...names.map(n=>new Option(n,n)));if(names.includes(current))category.value=current;}
+function render(){
+ $('count').textContent=filtered.length+' z '+sounds.length;
+ $('favCount').textContent=favorites.size;$('copy').disabled=!favorites.size;
+ const i=filtered.findIndex(s=>s.id===selected?.id);
+ $('prev').disabled=i<=0;$('next').disabled=i<0||i===filtered.length-1;
+ $('favorite').disabled=!selected;$('play').disabled=!selected;
+ const marked=!!selected&&favorites.has(selected.id);$('favorite').setAttribute('aria-pressed',String(marked));$('favorite').textContent=marked?'★ Wybrany':'☆ Zapisz dźwięk';
+ $('list').replaceChildren();if(!filtered.length){const p=document.createElement('p');p.className='empty';p.textContent='Brak pasujących nagrań.';$('list').append(p);}
+ for(const s of filtered.slice(0,limit)){const b=document.createElement('button');b.className='item'+(s.id===selected?.id?' active':'');b.dataset.id=s.id;const label=document.createElement('span');label.textContent=s.name;const meta=document.createElement('small');meta.textContent=s.packName+' · '+s.category;label.append(meta);const star=document.createElement('span');star.className='star';star.textContent=favorites.has(s.id)?'★':'';b.append(label,star);b.onclick=()=>select(s);$('list').append(b);}
+ $('more').hidden=filtered.length<=limit;
+}
+function select(s){
+ player.pause();selected=s||null;
+ if(!s){player.removeAttribute('src');player.load();$('soundName').textContent='Brak nagrania';$('soundMeta').textContent='';$('status').textContent='Zmień filtry.';$('source').replaceChildren();$('packLabel').textContent='Biblioteka audio';render();return;}
+ $('soundName').textContent=s.name;$('packLabel').textContent=s.packName;$('soundMeta').textContent=s.category+' · '+s.format+' · '+Math.max(1,Math.round(s.bytes/1024))+' kB';$('status').textContent='Wybierz Odsłuchaj';
+ const link=document.createElement('a');link.href=s.source;link.textContent=s.author+' — źródło';const license=document.createElement('a');license.href='assets/'+s.pack+'/LICENSE.txt';license.textContent=s.license;$('source').replaceChildren(link,' · ',license);
+ player.src=s.src;player.load();render();
+}
+function filter(){limit=80;filtered=sounds.filter(s=>(!pack.value||s.pack===pack.value)&&(!category.value||s.category===category.value)&&(!only.checked||favorites.has(s.id))&&s.name.toLowerCase().includes(search.value.trim().toLowerCase()));if(!selected||!filtered.some(s=>s.id===selected.id))select(filtered[0]);else render();}
+async function toggle(){if(!selected)return;if(!player.paused){player.pause();return;}try{player.currentTime=0;await player.play();}catch{$('status').textContent='Nie można odtworzyć nagrania.';}}
+player.addEventListener('play',()=>{$('play').textContent='⏸ Pauza';$('status').textContent='Odtwarzanie';});
+player.addEventListener('pause',()=>{$('play').textContent='▶ Odsłuchaj';});
+player.addEventListener('ended',()=>{$('play').textContent='▶ Odsłuchaj';$('status').textContent='Odsłuch zakończony';});
+player.addEventListener('loadedmetadata',()=>{if(selected&&Number.isFinite(player.duration))$('soundMeta').textContent=selected.category+' · '+selected.format+' · '+player.duration.toFixed(1)+' s';});
+player.addEventListener('error',()=>{if(selected)$('status').textContent='Nie można wczytać pliku audio.';});
+$('play').onclick=toggle;$('repeat').onclick=()=>{player.loop=!player.loop;$('repeat').setAttribute('aria-pressed',String(player.loop));};
+$('prev').onclick=()=>select(filtered[filtered.findIndex(s=>s.id===selected?.id)-1]);$('next').onclick=()=>select(filtered[filtered.findIndex(s=>s.id===selected?.id)+1]);
+$('favorite').onclick=()=>{if(!selected)return;favorites.has(selected.id)?favorites.delete(selected.id):favorites.add(selected.id);persist();filter();};
+$('more').onclick=()=>{limit+=80;render();};pack.onchange=()=>{categories();filter();};category.onchange=filter;search.oninput=filter;only.onchange=filter;
+$('copy').onclick=async()=>{const text=sounds.filter(s=>favorites.has(s.id)).map(s=>s.packName+' | '+s.name+' ['+s.id+']').join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='Lista skopiowana. Wklej ją do rozmowy z ChatGPT.';}catch{const t=document.createElement('textarea');t.value=text;t.readOnly=true;t.rows=5;t.style.width='100%';$('copyStatus').replaceChildren(t);t.select();}};
+try{const r=await fetch('catalogue.json');if(!r.ok)throw Error('catalogue');sounds=await r.json();favorites=new Set([...favorites].filter(id=>sounds.some(s=>s.id===id)));const names=new Map(sounds.map(s=>[s.pack,s.packName]));pack.replaceChildren(new Option('Wszystkie paczki',''),...Array.from(names,([id,name])=>new Option(name,id)));categories();filter();}catch{$('status').textContent='Nie udało się wczytać katalogu. Odśwież stronę.';}

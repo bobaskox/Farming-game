@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Greenhill Farm — katalog dźwięków</title><link rel="stylesheet" href="../models/style.css"></head>
+<body><header><div class="brand"><span>GREENHILL FARM</span><h1>Katalog dźwięków</h1></div><nav class="tabs"><a class="tab" href="../models/">Modele 3D</a><a class="tab active" href="../audio/">Dźwięki</a><a class="game" href="../godot/">Gra ↗</a></nav></header>
+<main><section class="preview" aria-label="Odsłuch">
+<div class="preview-top"><span id="packLabel">Biblioteka audio</span><button id="favorite" aria-pressed="false" disabled>☆ Zapisz dźwięk</button></div>
+<div class="audio-panel"><h2 id="soundName">Wybierz dźwięk</h2><p id="soundMeta" class="audio-meta"></p><audio id="player" controls preload="metadata" aria-label="Odtwarzacz dźwięków"></audio><div class="nav"><button id="play" disabled>▶ Odsłuchaj</button><button id="repeat" aria-pressed="false">Zapętl</button></div><p id="status" role="status">Ładowanie katalogu…</p></div>
+<div class="model-info"><p class="source" id="source"></p></div>
+<div class="nav"><button id="prev" disabled>← Poprzedni</button><button id="next" disabled>Następny →</button></div>
+<p class="hint">Dźwięk nie jest włączany automatycznie po otwarciu strony. Wybierz nagranie i naciśnij Odsłuchaj.</p>
+</section>
+<section class="catalogue"><div class="catalogue-head"><h2>Audio</h2><span id="count"></span></div>
+<label for="pack">Paczka</label><select id="pack"><option value="">Wszystkie paczki</option></select>
+<label for="category">Kategoria</label><select id="category"><option value="">Wszystkie kategorie</option></select>
+<label for="search">Szukaj po nazwie</label><input id="search" type="search" placeholder="np. coin, click, jingle" autocomplete="off">
+<div class="selection"><label class="check"><input type="checkbox" id="onlyFavorites"> Tylko wybrane (<span id="favCount">0</span>)</label><button id="copy" disabled>Kopiuj listę</button></div>
+<p id="copyStatus" role="status"></p><div id="list" class="list"></div><button id="more" hidden>Pokaż więcej</button></section></main>
+<footer>Wybór nagrań zostaje w tej przeglądarce. Oryginalne nagrania: <a href="https://kenney.nl/assets">Kenney</a> • źródło i licencja przy każdym dźwięku. <a href="manifest.json">Rejestr paczek</a></footer>
+<script type="module" src="audio.js"></script></body></html>

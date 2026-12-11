@@ -10,6 +10,8 @@ on:
       - 'Tools/prepare_kenney.py'
       - 'Tools/prepare_model_catalogue.py'
       - 'ModelCatalogue/**'
+      - 'AssetCatalogue/**'
+      - 'Tools/prepare_audio_catalogue.py'
   workflow_dispatch:
 
 permissions:
@@ -122,6 +124,11 @@ jobs:
           cp /tmp/farm-model-viewer/node_modules/@google/model-viewer/dist/model-viewer.min.js site/models/vendor/
           cp /tmp/farm-model-viewer/node_modules/@google/model-viewer/LICENSE site/models/vendor/LICENSE.txt
           test -s site/models/catalogue.json
+          mkdir -p site/audio
+          cp AssetCatalogue/audio.html site/audio/index.html
+          cp AssetCatalogue/audio.js site/audio/
+          python3 Tools/prepare_audio_catalogue.py site/audio
+          test -s site/audio/catalogue.json
       - name: Test exported game in Chromium
         shell: bash
         run: |
@@ -186,6 +193,8 @@ jobs:
           node /tmp/farm-browser/check.cjs
           cp ModelCatalogue/browser-test.cjs /tmp/farm-browser/catalogue-check.cjs
           node /tmp/farm-browser/catalogue-check.cjs
+          cp AssetCatalogue/audio-test.cjs /tmp/farm-browser/audio-check.cjs
+          node /tmp/farm-browser/audio-check.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: cozy-farm-visual-check

@@ -5,11 +5,9 @@ import hashlib, io, json, posixpath, re, struct, urllib.parse, urllib.request, z
 import sys
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
-packs = [
-    ("nature","Nature Kit 2.1","https://opengameart.org/sites/default/files/Nature%20Kit%20%282.1%29.zip","fa7974a0d342bfe63c38664ba9f8ec1a4aab8ea25f099bdc56870e33588c4d9d"),
-    ("town","Fantasy Town Kit 2.0","https://opengameart.org/sites/default/files/kenney_fantasy-town-kit_2.0.zip","1a7530c09f4d2fa2cdee259876f089334f8b1f27fa86a0c4f54ef86cdd8676ef"),
-    ("food","Food Kit 2.0","https://opengameart.org/sites/default/files/kenney_food-kit.zip","cdad90853682499b94c9fda2f87678b24bfd8f3264e0ed323f6b6a27fd7c6f6f"),
-]
+registry = json.loads((Path(__file__).resolve().parents[1] / "AssetCatalogue" / "packs.json").read_text(encoding="utf-8"))
+assert len({p["id"] for p in registry}) == len(registry)
+packs = [(p["id"],p["name"],p["url"],p["sha256"]) for p in registry if p["kind"] == "model" and p["license"] == "CC0"]
 def category(pack, name):
     s = name.lower().replace("_","-")
     if pack == "food": return "Żywność"
@@ -22,7 +20,7 @@ def category(pack, name):
     if "grass" in s or s.startswith("plant"): return "Trawa i rośliny"
     if any(x in s for x in ("rock","stone","cliff")): return "Kamienie i skały"
     if any(x in s for x in ("fence","bridge","bench","path","road")): return "Płoty i ścieżki"
-    return "Pozostała natura"
+    return "Pozostała natura" if pack == "nature" else "Pozostałe modele"
 def safe_path(name):
     p=PurePosixPath(name)
     if p.is_absolute() or ".." in p.parts or "\\" in name or ":" in name: raise ValueError(name)

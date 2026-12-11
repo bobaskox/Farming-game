@@ -7,7 +7,7 @@
 <script type="module" src="vendor/model-viewer.min.js"></script>
 </head>
 <body>
-<header><div class="brand"><span>GREENHILL FARM</span><h1>Katalog modeli 3D</h1></div><a class="game" href="../godot/">Powrót do gry ↗</a></header>
+<header><div class="brand"><span>GREENHILL FARM</span><h1>Katalog modeli 3D</h1></div><nav class="tabs"><a class="tab active" href="../models/">Modele 3D</a><a class="tab" href="../audio/">Dźwięki</a><a class="game" href="../godot/">Gra ↗</a></nav></header>
 <main>
 <section class="preview" aria-label="Podgląd modelu">
 <div class="preview-top"><span id="packLabel">Kenney • CC0</span><button id="favorite" type="button" aria-pressed="false" disabled>☆ Zapisz model</button></div>
@@ -19,7 +19,7 @@
 </section>
 <section class="catalogue" aria-label="Katalog">
 <div class="catalogue-head"><h2>Modele</h2><span id="count"></span></div>
-<label for="pack">Paczka</label><select id="pack"><option value="">Wszystkie paczki</option><option value="nature">Nature Kit</option><option value="town">Fantasy Town Kit</option><option value="food">Food Kit</option></select>
+<label for="pack">Paczka</label><select id="pack"><option value="">Wszystkie paczki</option></select>
 <label for="category">Kategoria</label><select id="category"><option value="">Wszystkie kategorie</option></select>
 <label for="search">Szukaj po nazwie</label><input id="search" type="search" placeholder="np. oak, bush, flower" autocomplete="off">
 <div class="selection"><label class="check"><input type="checkbox" id="onlyFavorites"> Tylko wybrane (<span id="favCount">0</span>)</label><button id="copy" disabled>Kopiuj listę</button></div>

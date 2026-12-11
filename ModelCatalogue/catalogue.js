@@ -62,5 +62,6 @@ $('copy').addEventListener('click',async()=>{
 try{
  const response=await fetch('catalogue.json');if(!response.ok)throw Error('catalogue');
  models=await response.json();favorites=new Set([...favorites].filter(id=>models.some(m=>m.id===id)));
+ const names=new Map(models.map(m=>[m.pack,m.packName]));pack.replaceChildren(new Option('Wszystkie paczki',''),...Array.from(names,([id,name])=>new Option(name,id)));
  updateCategories();filter();
 }catch{$('status').textContent='Nie udało się wczytać katalogu. Odśwież stronę.';}
