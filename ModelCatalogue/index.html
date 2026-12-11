@@ -7,14 +7,14 @@
 <script type="module" src="vendor/model-viewer.min.js"></script>
 </head>
 <body>
-<header><div class="brand"><span>GREENHILL FARM</span><h1>Katalog modeli 3D</h1></div><nav class="tabs"><a class="tab active" href="../models/">Modele 3D</a><a class="tab" href="../audio/">Dźwięki</a><a class="game" href="../godot/">Gra ↗</a></nav></header>
+<header><div class="brand"><span>GREENHILL FARM</span><h1>Katalog modeli 3D</h1></div><nav class="tabs"><a class="tab" href="../library/">Biblioteka</a><a class="tab active" href="../models/">Modele 3D</a><a class="tab" href="../audio/">Dźwięki</a><a class="game" href="../godot/">Gra ↗</a></nav></header>
 <main>
 <section class="preview" aria-label="Podgląd modelu">
 <div class="preview-top"><span id="packLabel">Kenney • CC0</span><button id="favorite" type="button" aria-pressed="false" disabled>☆ Zapisz model</button></div>
 <model-viewer id="viewer" camera-controls touch-action="pan-y" interaction-prompt="none" shadow-intensity="1" exposure="1" camera-orbit="35deg 70deg auto" min-camera-orbit="auto 5deg auto" max-camera-orbit="auto 175deg auto" aria-label="Interaktywny model 3D"></model-viewer>
 <div id="status" role="status">Ładowanie katalogu…</div>
 <div class="model-info"><div><h2 id="modelName">Wybierz model</h2><p id="modelMeta"></p></div><button id="reset" type="button">Reset widoku</button></div>
-<div class="nav"><button id="prev" disabled>← Poprzedni</button><button id="rotate" aria-pressed="false">Autoobrót</button><button id="next" disabled>Następny →</button></div>
+<div class="review-controls"><label for="reviewStatus">Status zasobu</label><select id="reviewStatus" disabled><option value="new">Nowy</option><option value="favorite">Ulubiony</option><option value="accepted">Zaakceptowany</option><option value="rejected">Odrzucony</option><option value="used" disabled>W grze</option></select><p id="assetDetails" class="hint"></p></div><div class="nav"><button id="prev" disabled>← Poprzedni</button><button id="rotate" aria-pressed="false">Autoobrót</button><button id="next" disabled>Następny →</button></div>
 <p class="hint">Przeciągnij, aby obracać • dwa palce lub kółko myszy, aby przybliżać.</p>
 </section>
 <section class="catalogue" aria-label="Katalog">

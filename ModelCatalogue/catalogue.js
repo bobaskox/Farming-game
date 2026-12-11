@@ -1,9 +1,11 @@
+import{migrate,update,status,labels}from '../library/reviews.js';
+let reviews=migrate();
 const $=id=>document.getElementById(id);
 const viewer=$('viewer'), pack=$('pack'), category=$('category'), search=$('search'), only=$('onlyFavorites');
 const KEY='greenhill-model-favorites-v1';
 let models=[], filtered=[], selected=null, limit=80;
 let favorites=new Set();
-try{const saved=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(saved)) favorites=new Set(saved.filter(x=>typeof x==='string'));}catch{}
+favorites=new Set(Object.keys(reviews).filter(id=>reviews[id]==='favorite'));
 function persist(){try{localStorage.setItem(KEY,JSON.stringify([...favorites]));}catch{$('copyStatus').textContent='Pamięć przeglądarki niedostępna. Skopiuj listę przed zamknięciem.';}}
 function updateCategories(){
  const current=category.value;
@@ -18,6 +20,7 @@ function updateButtons(){
  $('favorite').disabled=!selected;$('favorite').setAttribute('aria-pressed',String(!!selected&&favorites.has(selected.id)));
  $('favorite').textContent=selected&&favorites.has(selected.id)?'★ Wybrany':'☆ Zapisz model';
  $('favCount').textContent=favorites.size;$('copy').disabled=!favorites.size;
+ const review=$('reviewStatus');review.disabled=!selected||!!selected.used;review.value=selected?status(selected,reviews):'new';$('favorite').disabled=!selected||!!selected.used;$('assetDetails').textContent=selected?selected.author+' · '+selected.license+(selected.used?' · '+selected.used.path:''):'';
 }
 function render(){
  $('count').textContent=filtered.length+' z '+models.length;
@@ -52,7 +55,8 @@ $('prev').addEventListener('click',()=>select(filtered[filtered.findIndex(m=>m.i
 $('next').addEventListener('click',()=>select(filtered[filtered.findIndex(m=>m.id===selected?.id)+1]));
 $('reset').addEventListener('click',resetCamera);
 $('rotate').addEventListener('click',()=>{viewer.autoRotate=!viewer.autoRotate;$('rotate').setAttribute('aria-pressed',String(viewer.autoRotate));});
-$('favorite').addEventListener('click',()=>{if(!selected)return;if(favorites.has(selected.id))favorites.delete(selected.id);else favorites.add(selected.id);persist();filter();});
+function setReview(value){if(!selected||selected.used)return;const ok=update(selected,value,reviews);favorites=new Set(Object.keys(reviews).filter(id=>reviews[id]==='favorite'));$('copyStatus').textContent=ok?'Ocena zapisana.':'Nie udało się zapisać oceny.';filter();}
+$('favorite').onclick=()=>{if(selected)setReview(favorites.has(selected.id)?'new':'favorite');};$('reviewStatus').onchange=()=>setReview($('reviewStatus').value);
 $('more').addEventListener('click',()=>{limit+=80;render();});
 $('copy').addEventListener('click',async()=>{
  const content=models.filter(m=>favorites.has(m.id)).map(m=>m.packName+' | '+m.category+' | '+m.name+' ['+m.id+']').join('\n');
@@ -63,5 +67,5 @@ try{
  const response=await fetch('catalogue.json');if(!response.ok)throw Error('catalogue');
  models=await response.json();favorites=new Set([...favorites].filter(id=>models.some(m=>m.id===id)));
  const names=new Map(models.map(m=>[m.pack,m.packName]));pack.replaceChildren(new Option('Wszystkie paczki',''),...Array.from(names,([id,name])=>new Option(name,id)));
- updateCategories();filter();
+ const params=new URLSearchParams(location.search);const wanted=models.find(a=>a.id===params.get('id'));if(wanted)pack.value=wanted.pack;else if(params.has('pack'))pack.value=params.get('pack');updateCategories();if(wanted)category.value=wanted.category;else if(params.has('category'))category.value=params.get('category');filter();if(wanted)select(wanted);
 }catch{$('status').textContent='Nie udało się wczytać katalogu. Odśwież stronę.';}

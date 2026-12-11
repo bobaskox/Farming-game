@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Greenhill Farm — katalog dźwięków</title><link rel="stylesheet" href="../models/style.css"></head>
-<body><header><div class="brand"><span>GREENHILL FARM</span><h1>Katalog dźwięków</h1></div><nav class="tabs"><a class="tab" href="../models/">Modele 3D</a><a class="tab active" href="../audio/">Dźwięki</a><a class="game" href="../godot/">Gra ↗</a></nav></header>
+<body><header><div class="brand"><span>GREENHILL FARM</span><h1>Katalog dźwięków</h1></div><nav class="tabs"><a class="tab" href="../library/">Biblioteka</a><a class="tab" href="../models/">Modele 3D</a><a class="tab active" href="../audio/">Dźwięki</a><a class="game" href="../godot/">Gra ↗</a></nav></header>
 <main><section class="preview" aria-label="Odsłuch">
 <div class="preview-top"><span id="packLabel">Biblioteka audio</span><button id="favorite" aria-pressed="false" disabled>☆ Zapisz dźwięk</button></div>
 <div class="audio-panel"><h2 id="soundName">Wybierz dźwięk</h2><p id="soundMeta" class="audio-meta"></p><audio id="player" controls preload="metadata" aria-label="Odtwarzacz dźwięków"></audio><div class="nav"><button id="play" disabled>▶ Odsłuchaj</button><button id="repeat" aria-pressed="false">Zapętl</button></div><p id="status" role="status">Ładowanie katalogu…</p></div>
 <div class="model-info"><p class="source" id="source"></p></div>
-<div class="nav"><button id="prev" disabled>← Poprzedni</button><button id="next" disabled>Następny →</button></div>
+<div class="review-controls"><label for="reviewStatus">Status zasobu</label><select id="reviewStatus" disabled><option value="new">Nowy</option><option value="favorite">Ulubiony</option><option value="accepted">Zaakceptowany</option><option value="rejected">Odrzucony</option><option value="used" disabled>W grze</option></select><p id="assetDetails" class="hint"></p></div><div class="nav"><button id="prev" disabled>← Poprzedni</button><button id="next" disabled>Następny →</button></div>
 <p class="hint">Dźwięk nie jest włączany automatycznie po otwarciu strony. Wybierz nagranie i naciśnij Odsłuchaj.</p>
 </section>
 <section class="catalogue"><div class="catalogue-head"><h2>Audio</h2><span id="count"></span></div>

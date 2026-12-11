@@ -1,7 +1,9 @@
+import{migrate,update,status,labels}from '../library/reviews.js';
+let reviews=migrate();
 const $=id=>document.getElementById(id);
 const player=$('player'),pack=$('pack'),category=$('category'),search=$('search'),only=$('onlyFavorites');
 const key='greenhill-audio-favorites-v1';let favorites=new Set(),sounds=[],filtered=[],selected=null,limit=80;
-try{const saved=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(saved))favorites=new Set(saved.filter(x=>typeof x==='string'));}catch{}
+favorites=new Set(Object.keys(reviews).filter(id=>reviews[id]==='favorite'));
 function persist(){try{localStorage.setItem(key,JSON.stringify([...favorites]));}catch{$('copyStatus').textContent='Pamięć przeglądarki niedostępna. Skopiuj listę.';}}
 function categories(){const current=category.value;const names=[...new Set(sounds.filter(s=>!pack.value||s.pack===pack.value).map(s=>s.category))].sort();category.replaceChildren(new Option('Wszystkie kategorie',''),...names.map(n=>new Option(n,n)));if(names.includes(current))category.value=current;}
 function render(){
@@ -14,6 +16,7 @@ function render(){
  $('list').replaceChildren();if(!filtered.length){const p=document.createElement('p');p.className='empty';p.textContent='Brak pasujących nagrań.';$('list').append(p);}
  for(const s of filtered.slice(0,limit)){const b=document.createElement('button');b.className='item'+(s.id===selected?.id?' active':'');b.dataset.id=s.id;const label=document.createElement('span');label.textContent=s.name;const meta=document.createElement('small');meta.textContent=s.packName+' · '+s.category;label.append(meta);const star=document.createElement('span');star.className='star';star.textContent=favorites.has(s.id)?'★':'';b.append(label,star);b.onclick=()=>select(s);$('list').append(b);}
  $('more').hidden=filtered.length<=limit;
+ const review=$('reviewStatus');review.disabled=!selected||!!selected.used;review.value=selected?status(selected,reviews):'new';$('favorite').disabled=!selected||!!selected.used;$('assetDetails').textContent=selected?selected.author+' · '+selected.license+(selected.used?' · '+selected.used.path:''):'';
 }
 function select(s){
  player.pause();selected=s||null;
@@ -31,7 +34,8 @@ player.addEventListener('loadedmetadata',()=>{if(selected&&Number.isFinite(playe
 player.addEventListener('error',()=>{if(selected)$('status').textContent='Nie można wczytać pliku audio.';});
 $('play').onclick=toggle;$('repeat').onclick=()=>{player.loop=!player.loop;$('repeat').setAttribute('aria-pressed',String(player.loop));};
 $('prev').onclick=()=>select(filtered[filtered.findIndex(s=>s.id===selected?.id)-1]);$('next').onclick=()=>select(filtered[filtered.findIndex(s=>s.id===selected?.id)+1]);
-$('favorite').onclick=()=>{if(!selected)return;favorites.has(selected.id)?favorites.delete(selected.id):favorites.add(selected.id);persist();filter();};
+function setReview(value){if(!selected||selected.used)return;const ok=update(selected,value,reviews);favorites=new Set(Object.keys(reviews).filter(id=>reviews[id]==='favorite'));$('copyStatus').textContent=ok?'Ocena zapisana.':'Nie udało się zapisać oceny.';filter();}
+$('favorite').onclick=()=>{if(selected)setReview(favorites.has(selected.id)?'new':'favorite');};$('reviewStatus').onchange=()=>setReview($('reviewStatus').value);
 $('more').onclick=()=>{limit+=80;render();};pack.onchange=()=>{categories();filter();};category.onchange=filter;search.oninput=filter;only.onchange=filter;
 $('copy').onclick=async()=>{const text=sounds.filter(s=>favorites.has(s.id)).map(s=>s.packName+' | '+s.name+' ['+s.id+']').join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='Lista skopiowana. Wklej ją do rozmowy z ChatGPT.';}catch{const t=document.createElement('textarea');t.value=text;t.readOnly=true;t.rows=5;t.style.width='100%';$('copyStatus').replaceChildren(t);t.select();}};
-try{const r=await fetch('catalogue.json');if(!r.ok)throw Error('catalogue');sounds=await r.json();favorites=new Set([...favorites].filter(id=>sounds.some(s=>s.id===id)));const names=new Map(sounds.map(s=>[s.pack,s.packName]));pack.replaceChildren(new Option('Wszystkie paczki',''),...Array.from(names,([id,name])=>new Option(name,id)));categories();filter();}catch{$('status').textContent='Nie udało się wczytać katalogu. Odśwież stronę.';}
+try{const r=await fetch('catalogue.json');if(!r.ok)throw Error('catalogue');sounds=await r.json();favorites=new Set([...favorites].filter(id=>sounds.some(s=>s.id===id)));const names=new Map(sounds.map(s=>[s.pack,s.packName]));pack.replaceChildren(new Option('Wszystkie paczki',''),...Array.from(names,([id,name])=>new Option(name,id)));const params=new URLSearchParams(location.search);const wanted=sounds.find(a=>a.id===params.get('id'));if(wanted)pack.value=wanted.pack;else if(params.has('pack'))pack.value=params.get('pack');categories();if(wanted)category.value=wanted.category;else if(params.has('category'))category.value=params.get('category');filter();if(wanted)select(wanted);}catch{$('status').textContent='Nie udało się wczytać katalogu. Odśwież stronę.';}

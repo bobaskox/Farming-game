@@ -12,6 +12,7 @@ on:
       - 'ModelCatalogue/**'
       - 'AssetCatalogue/**'
       - 'Tools/prepare_audio_catalogue.py'
+      - 'Tools/build_asset_library.py'
   workflow_dispatch:
 
 permissions:
@@ -129,6 +130,10 @@ jobs:
           cp AssetCatalogue/audio.js site/audio/
           python3 Tools/prepare_audio_catalogue.py site/audio
           test -s site/audio/catalogue.json
+          mkdir -p site/library
+          cp AssetCatalogue/library.html site/library/index.html
+          cp AssetCatalogue/library.css AssetCatalogue/library.js AssetCatalogue/reviews.js site/library/
+          python3 Tools/build_asset_library.py site
       - name: Test exported game in Chromium
         shell: bash
         run: |
@@ -195,6 +200,8 @@ jobs:
           node /tmp/farm-browser/catalogue-check.cjs
           cp AssetCatalogue/audio-test.cjs /tmp/farm-browser/audio-check.cjs
           node /tmp/farm-browser/audio-check.cjs
+          cp AssetCatalogue/library-test.cjs /tmp/farm-browser/library-check.cjs
+          node /tmp/farm-browser/library-check.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: cozy-farm-visual-check
