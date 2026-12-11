@@ -7,6 +7,7 @@ from collections import Counter
 
 ROOT=Path(__file__).resolve().parents[1]
 APPROVED={
+ "grab3d-cozy-animals":("Grab3D","https://grab3d.com/kits/cozy-animals/","models"),
  "nature":("Kenney","https://kenney.nl/assets/nature-kit","models"),
  "town":("Kenney","https://kenney.nl/assets/fantasy-town-kit","models"),
  "food":("Kenney","https://kenney.nl/assets/food-kit","models"),
@@ -32,6 +33,9 @@ def require(condition,message):
     if not condition:raise ValueError(message)
 def verify_identity(a):
     p=a.get("pack");ident=a.get("id","")
+    if p=="greenhill-originals":
+        require(a.get("firstParty") is True and a.get("license")=="Original — Greenhill Farm" and a.get("author")=="Greenhill Farm" and a.get("source")=="https://github.com/bobaskox/Farming-game/blob/main/GodotProject/FarmWorld3D.gd" and ident in {"greenhill-originals:"+s+".glb" for s in ("ania","pig-pink","pig-beige","pig-grey","pig-spotted","hen-cream","hen-brown","rooster","chick","cow","bull","ewe","ram")},"Unapproved first-party model: "+str(ident))
+        return "models"
     require(a.get("license")=="CC0","Non-CC0 resource: "+str(ident))
     require(isinstance(ident,str) and ident.startswith(str(p)+":"),"Invalid ID")
     if p in MATERIALS:
@@ -62,7 +66,12 @@ def audit(site):
             require(verify_identity(a)==section,"Wrong section: "+a["id"])
             require(a["id"] not in section_ids,"Duplicate section record: "+a["id"])
             section_ids.add(a["id"]);allowed_dirs.add((section,a["pack"]))
-            safe_file(site/section,a["src"],a["pack"])
+            asset_file=safe_file(site/section,a["src"],a["pack"])
+            if a["pack"] in {"greenhill-originals","grab3d-cozy-animals"}:
+                require(hashlib.sha256(asset_file.read_bytes()).hexdigest()==a["sha256"],"Model checksum mismatch")
+                if a["pack"]=="grab3d-cozy-animals":
+                    proof=asset_file.with_name(asset_file.stem+"-LICENSE.txt")
+                    require(proof.is_file() and ("cc0" in proof.read_text(errors="replace").lower() or "publicdomain/zero" in proof.read_text(errors="replace").lower()),"Missing per-model CC0 proof")
             if section=="materials":
                 require(set(a["maps"])=={"color","normal","roughness"},"Incomplete maps")
                 for src in a["maps"].values():safe_file(site/section,src,a["pack"])
@@ -82,13 +91,16 @@ def audit(site):
             license_file=site/section/"assets"/pack/"LICENSE.txt"
             require(license_file.is_file(),"Missing license evidence: "+pack)
             text=license_file.read_text(errors="replace").lower()
-            require("cc0" in text or "publicdomain/zero" in text,"Missing CC0 evidence: "+pack)
+            if pack=="greenhill-originals":
+                require("first-party" in text,"Missing original model evidence")
+            else:
+                require("cc0" in text or "publicdomain/zero" in text,"Missing CC0 evidence: "+pack)
     # Local preview does not upload files; remove disallowed pack recommendations.
     for path in site.rglob("*.html"):
         if "vendor" in path.parts:continue
         html=path.read_text(errors="replace").lower()
         require("characters-fantasy-races" not in html,"Restricted pack advertised: "+str(path))
-    report={"policy":"CC0-1.0-only","total":len(ids),"sections":dict(counts),"packs":sorted({p for s,p in allowed_dirs})}
+    report={"policy":"CC0-1.0 for third-party assets; separate first-party originals","total":len(ids),"sections":dict(counts),"packs":sorted({p for s,p in allowed_dirs})}
     (site/"library/license-audit.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
     print("CC0_AUDIT PASS",json.dumps(report))
 if __name__=="__main__":
