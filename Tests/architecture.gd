@@ -173,7 +173,7 @@ func run() -> void:
 	var f := FileAccess.open(path,FileAccess.READ)
 	var payload: Dictionary = f.get_var(false)
 	f.close()
-	check(payload.schema == 23 and payload.content.map==Map.ID and payload.content.race==Map.RACE_ID and payload.content.packs=={"hobbit":1} and not payload.state.has("cellar_carrots") and payload.state.stores.cellar["hobbit:carrots"] == 17, "Store canonical IDs once")
+	check(payload.schema == farm.SAVE_SCHEMA and payload.content.map==Map.ID and payload.content.race==Map.RACE_ID and payload.content.packs=={"hobbit":1} and not payload.state.has("cellar_carrots") and payload.state.stores.cellar["hobbit:carrots"] == 17, "Store canonical IDs once")
 	# Finish both jobs from the real migrated fixture without charging wheat again.
 	var wheat_before: int=farm.wheat
 	var feed_expected: int=farm.mill_ready
