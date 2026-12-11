@@ -480,6 +480,10 @@ var inside_home := false
 var home_position := HobbitHome.SPAWN
 const HomeLayout = preload("res://Systems/HomeLayout.gd")
 var home_layout: Dictionary=HomeLayout.defaults()
+const CARPENTER_MENU := 1710
+const CARPENTER_BUY_BASE := 1720
+const CARPENTER_POSITION := Vector2(5.65,1.65)
+var carpenter_quotes: Dictionary={}
 var home_edit := false
 var home_selected := "wardrobe"
 var home_candidate: Dictionary={}
@@ -862,6 +866,7 @@ func nearest_work_plot() -> int:
 
 func resolve_use_target() -> Vector2i:
 	if inside_home: return Vector2i(-1,-1)
+	if player.distance_to(CARPENTER_POSITION)<1.10: return Vector2i(CARPENTER_MENU,-1)
 	# Use the nearest eligible crop, while keeping existing object interaction radii.
 	var nearest_station := -1
 	var nearest_plot := nearest_work_plot()
@@ -973,7 +978,7 @@ func begin_home_edit() -> void:
 	if not inside_home or menu>=0 or home_edit: return
 	home_edit=true
 	reset_home_controls()
-	home_selected=HomeLayout.IDS[0]
+	home_selected=HomeLayout.owned_ids(home_layout)[0]
 	home_candidate=home_layout[home_selected].duplicate(true)
 	refresh_home_edit()
 
@@ -987,8 +992,9 @@ func home_edit_command(action: String) -> void:
 	if not inside_home or not home_edit or menu>=0: return
 	match action:
 		"prev","next":
-			var index:=HomeLayout.IDS.find(home_selected)
-			home_selected=HomeLayout.IDS[posmod(index+(1 if action=="next" else -1),HomeLayout.IDS.size())]
+			var owned:=HomeLayout.owned_ids(home_layout)
+			var index:=owned.find(home_selected)
+			home_selected=owned[posmod(index+(1 if action=="next" else -1),owned.size())]
 			home_candidate=home_layout[home_selected].duplicate(true)
 		"left","right","up","down":
 			var delta: Vector2i={"left":Vector2i.LEFT,"right":Vector2i.RIGHT,"up":Vector2i.UP,"down":Vector2i.DOWN}[action]
@@ -1070,6 +1076,9 @@ func use_nearby() -> void:
 		notice="This crop cannot be planted in "+SeasonSystem.season_name(day)+"." if mode==0 and not CropCatalog.in_season(selected_crop,SeasonSystem.season(day)) else ("Backpack is full. Store or sell items first." if bag_used()>=bag_capacity() and mode in [2,HARVEST_MODE] else "No suitable plot or object nearby.")
 
 func open_menu(index: int) -> void:
+	if index==CARPENTER_MENU:
+		if inside_home or player.distance_to(CARPENTER_POSITION)>=1.10: return
+		refresh_carpenter_quotes()
 	if index==ORDER_BIRDS: order_animal_group=-1
 	if index in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER]: husbandry_tab=0
 	menu_content_page=0
@@ -1318,6 +1327,9 @@ func interact_or_pet() -> void:
 			"Leave home": leave_home()
 			"Sleep": open_menu(2)
 			_: notice="Explore your home. Approach the bed or front door."
+		return
+	if player.distance_to(CARPENTER_POSITION)<1.10:
+		open_menu(CARPENTER_MENU)
 		return
 	if mode==PET_MODE:
 		use_finger=NO_USE_FINGER
@@ -1770,7 +1782,38 @@ func pantry_move(index: int,deposit: bool) -> void:
 func sale_amount(stock: int) -> int:
 	return TradeSystem.sale_amount(self, stock)
 
+func refresh_carpenter_quotes() -> void:
+	carpenter_quotes.clear()
+	for id in HomeLayout.SHOP_IDS:
+		if not home_layout.has(id): carpenter_quotes[id]=HomeLayout.find_purchase_pose(id,home_layout)
+
+func buy_furniture(id: String) -> bool:
+	if menu!=CARPENTER_MENU or inside_home or player.distance_to(CARPENTER_POSITION)>=1.10: return false
+	if id not in HomeLayout.SHOP_IDS or home_layout.has(id): return false
+	var price: int=HomeLayout.DEFS[id].price
+	if gold<price:
+		notice="Not enough gold."
+		return false
+	var pose:=HomeLayout.find_purchase_pose(id,home_layout)
+	if pose.is_empty():
+		notice="No safe space in your home."
+		return false
+	var proposed:=home_layout.duplicate(true)
+	proposed[id]=pose
+	if not HomeLayout.valid_layout(proposed): return false
+	gold-=price
+	home_layout=proposed
+	if is_instance_valid(scene_3d.home): scene_3d.home.refresh_furniture()
+	notice=HomeLayout.DEFS[id].name+" is now in your home."
+	refresh_carpenter_quotes()
+	save_progress()
+	queue_redraw()
+	return true
+
 func menu_action(action: int) -> void:
+	if action>=CARPENTER_BUY_BASE and action<CARPENTER_BUY_BASE+HomeLayout.SHOP_IDS.size():
+		buy_furniture(HomeLayout.SHOP_IDS[action-CARPENTER_BUY_BASE])
+		return
 	if action==HobbitHome.HOME_ACTION and menu==2:
 		if inside_home: leave_home()
 		else: enter_home()
