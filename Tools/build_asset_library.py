@@ -33,6 +33,12 @@ if vfx_path.exists():
         assert item["license"]=="CC0" and item["kind"]=="vfx"
         item.update(used=None,category="Efekty wizualne",format="PNG")
         all_assets.append(dict(item,src="../vfx/"+item["src"],view="../vfx/"))
+material_path=site/"materials"/"catalogue.json"
+if material_path.exists():
+    for item in json.loads(material_path.read_text()):
+        assert item["license"]=="CC0" and item["kind"]=="material"
+        item.update(used=None,format="PBR 1K")
+        all_assets.append(dict(item,src="../materials/"+item["src"],view="../materials/"))
 assert len({a["id"] for a in all_assets})==len(all_assets)
 assert {a["id"] for a in all_assets if a["used"]}==set(used)
 (library/"catalogue.json").write_text(json.dumps(all_assets,ensure_ascii=False),encoding="utf-8")
