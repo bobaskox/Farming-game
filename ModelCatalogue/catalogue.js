@@ -21,7 +21,7 @@ function updateButtons(){
  $('favorite').disabled=!selected;$('favorite').setAttribute('aria-pressed',String(!!selected&&favorites.has(selected.id)));
  $('favorite').textContent=selected&&favorites.has(selected.id)?'★ Wybrany':'☆ Zapisz model';
  $('favCount').textContent=favorites.size;$('copy').disabled=!favorites.size;
- const review=$('reviewStatus');review.disabled=!selected||!!selected.used;review.value=selected?status(selected,reviews):'new';$('favorite').disabled=!selected||!!selected.used;$('assetDetails').replaceChildren();if(selected){const a=document.createElement('a');a.href=selected.source;a.textContent=selected.author+' — źródło';const l=document.createElement('a');l.href='assets/'+selected.pack+'/LICENSE.txt';l.textContent=selected.license;$('assetDetails').append(a,' · ',l,selected.used?' · '+selected.used.path:'');}
+ const review=$('reviewStatus');review.disabled=!selected||!!selected.used;review.value=selected?status(selected,reviews):'new';$('favorite').disabled=!selected||!!selected.used;$('assetDetails').replaceChildren();if(selected){const a=document.createElement('a');a.href=selected.source;a.textContent=selected.author+' — źródło';const l=document.createElement('a');l.href='assets/'+selected.pack+'/LICENSE.txt';l.textContent=selected.license;$('assetDetails').append(a,' · ',l,selected.used?' · '+selected.used.path:'');if(selected.origin){const origin=document.createElement('span');origin.textContent=' · '+(selected.origin.aiContent?'Model wspomagany AI':selected.origin.method||'');$('assetDetails').append(origin);}if(selected.triangles){$('assetDetails').append(' · '+selected.triangles+' trójkątów');}}
 }
 function render(){
  $('count').textContent=filtered.length+' z '+models.length;
@@ -40,7 +40,7 @@ function resetCamera(){viewer.cameraOrbit='35deg 70deg auto';viewer.cameraTarget
 function select(m){
  viewer.pause();$('animationPanel').hidden=true;$('animation').replaceChildren();$('animationPlay').textContent='Odtwórz';selected=m||null;
  if(!m){viewer.removeAttribute('src');$('modelName').textContent='Brak modelu';$('modelMeta').textContent='';$('status').textContent='Zmień filtry, aby wyświetlić model.';$('packLabel').textContent='Biblioteka • CC0';render();return;}
- $('modelName').textContent=m.name;$('packLabel').textContent=m.packName+' • CC0';
+ $('modelName').textContent=m.name;$('packLabel').textContent=m.packName+' • '+m.license;
  $('modelMeta').textContent=m.category+' · '+Math.max(1,Math.round(m.bytes/1024))+' kB · GLB';
  $('status').textContent='Ładowanie modelu…';
  viewer.alt='Model 3D '+m.name;resetCamera();viewer.src=m.src;render();
