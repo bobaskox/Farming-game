@@ -1,7 +1,7 @@
 name: Godot Web build and Pages
 on:
   push:
-    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3']
+    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4']
     paths:
       - 'GodotProject/**'
       - '.github/workflows/godot-web.yml'
@@ -121,7 +121,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p site/models/vendor
-          cp ModelCatalogue/index.html ModelCatalogue/characters.html ModelCatalogue/style.css ModelCatalogue/catalogue.js site/models/
+          cp ModelCatalogue/index.html ModelCatalogue/characters.html ModelCatalogue/composition.html ModelCatalogue/composition.js ModelCatalogue/style.css ModelCatalogue/catalogue.js site/models/
           python3 Tools/prepare_model_catalogue.py site/models
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends blender python3-numpy
@@ -130,6 +130,9 @@ jobs:
           npm install --prefix /tmp/farm-model-viewer --no-audit --no-fund @google/model-viewer@4.1.0
           cp /tmp/farm-model-viewer/node_modules/@google/model-viewer/dist/model-viewer.min.js site/models/vendor/
           cp /tmp/farm-model-viewer/node_modules/@google/model-viewer/LICENSE site/models/vendor/LICENSE.txt
+          npm install --prefix /tmp/farm-three --no-audit --no-fund three@0.169.0
+          mkdir -p site/models/vendor/three
+          cp -r /tmp/farm-three/node_modules/three/build /tmp/farm-three/node_modules/three/examples /tmp/farm-three/node_modules/three/LICENSE site/models/vendor/three/
           test -s site/models/catalogue.json
           mkdir -p site/audio
           cp AssetCatalogue/audio.html site/audio/index.html
@@ -212,6 +215,8 @@ jobs:
           node /tmp/farm-browser/animal-check.cjs
           cp ModelCatalogue/character-test.cjs /tmp/farm-browser/character-check.cjs
           node /tmp/farm-browser/character-check.cjs
+          cp ModelCatalogue/composition-test.cjs /tmp/farm-browser/composition-check.cjs
+          node /tmp/farm-browser/composition-check.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: cozy-farm-visual-check
