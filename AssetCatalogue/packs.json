@@ -83,7 +83,8 @@
       "Pug",
       "Sheep",
       "Zebra"
-    ]
+    ],
+    "sha256": "9ff42b7e2445eaf259e4734c08172637db92e4b59a6145909ac56d946152c39b"
   },
   {
     "id": "quaternius-ultimate-animals",
@@ -155,7 +156,9 @@
     "url": "https://opengameart.org/sites/default/files/quiet_village.zip",
     "maxArchiveMiB": 100,
     "kind": "audio",
-    "license": "CC0"
+    "license": "CC0",
+    "sha256": "361cf2b94da1203f6a29c5fb7759619771b762cd0090d9350381e5482aa63ae8",
+    "count": 8
   },
   {
     "id": "ambient-birds",
@@ -167,7 +170,8 @@
     "single": "birds-isaiah658.ogg",
     "count": 1,
     "kind": "audio",
-    "license": "CC0"
+    "license": "CC0",
+    "sha256": "359e4e3f9da9d75aac64cede511c7e3ef8b461f9d9f8c230f8f80e44c4b3e35f"
   },
   {
     "id": "birds-wind",
@@ -179,7 +183,8 @@
     "single": "Birds and Wind - Ambient.ogg",
     "count": 1,
     "kind": "audio",
-    "license": "CC0"
+    "license": "CC0",
+    "sha256": "28f99f536a0772d80052f03bcb22c9ed8fd7c6e4db7f2e8356efcf26a8e24f01"
   },
   {
     "id": "footsteps",
@@ -190,6 +195,7 @@
     "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
     "count": 8,
     "kind": "audio",
-    "license": "CC0"
+    "license": "CC0",
+    "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b"
   }
 ]
