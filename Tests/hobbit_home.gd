@@ -114,6 +114,7 @@ func run() -> void:
 	test_carpenter(farm,saved)
 	test_expansion(farm,saved)
 	test_race_showcase(farm,saved)
+	test_livestock_ui(farm,saved)
 
 	farm.free()
 	if failures==0: print("HOBBIT_HOME PASS")
@@ -349,3 +350,40 @@ func test_race_showcase(farm: Node, saved: Dictionary) -> void:
 	farm.rebuild_world()
 	check(is_instance_valid(farm.scene_3d.get_node_or_null("RaceShowcase")),"Showcase survives farm construction rebuild")
 	check(farm.snapshot_state()==before,"World rebuild leaves saved data unchanged")
+
+func test_livestock_ui(farm: Node, saved: Dictionary) -> void:
+	check(farm.restore_state(saved),"Restore UI fixture")
+	var before: Dictionary=farm.snapshot_state()
+	var panel=preload("res://UI/LivestockPanel.gd")
+	for parent in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER]:
+		var all: Array=panel.entries(farm,parent,0)
+		var total:=0
+		for k in range(1,4): total+=panel.entries(farm,parent,k).size()
+		check(total==all.size(),"Livestock filters partition actual animals")
+		check(panel.count_labels(farm,parent).size()==4,"Four filters including zero counts")
+		var count: Vector4i=panel.counts(farm,parent)
+		check(count.x==all.size() and count.y>=count.x,"Actual and reserved animals kept separate")
+		farm.open_menu(parent)
+		farm.menu_action(242)
+		check(farm.livestock_filter==0,"All selected on first open")
+		farm.menu_action(panel.FILTER_BASE-1)
+		check(farm.livestock_filter==1,"Select young animals")
+		farm.menu_action(panel.FILTER_BASE)
+		if not all.is_empty():
+			var first: Vector2i=all[0]
+			farm.menu_action(panel.action_for(first))
+			check(farm.bird_kind()==first.x and farm.bird_index()==first.y,"Filtered card opens existing details")
+			farm.menu_action(1580 if first.x>=4 else 1581)
+			check(farm.menu==parent and farm.husbandry_tab==1 and farm.livestock_filter==0,"Back preserves livestock navigation")
+		farm.menu_action(panel.UPGRADES_ACTION)
+		check(farm.husbandry_tab==panel.UPGRADE_TAB,"All barns have upgrades tab")
+		farm.close_menu()
+	check(farm.snapshot_state()==before,"Presentation navigation changes no gameplay or save fields")
+	# Classification independent of sex for young animals, then adult categories.
+	for kind in [3,4,5]:
+		var species: String=["pig","cow","sheep"][kind-3]
+		var growth: int=int(farm.LivestockRules.SPECIES[species].growth)
+		check(panel.category(farm,kind,{"growth":growth-1,"male":false})==1,"Young female")
+		check(panel.category(farm,kind,{"growth":growth-1,"male":true})==1,"Young male")
+		check(panel.category(farm,kind,{"growth":growth,"male":false})==2,"Adult female")
+		check(panel.category(farm,kind,{"growth":growth,"male":true})==3,"Adult male")
