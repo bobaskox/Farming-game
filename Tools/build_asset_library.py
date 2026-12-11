@@ -27,6 +27,12 @@ if ui_path.exists():
         assert item["license"]=="CC0" and item["kind"] in {"image","font"}
         item.update(used=None,category="Czcionki" if item["kind"]=="font" else "Interfejs i ikony",format=Path(item["src"]).suffix[1:].upper())
         all_assets.append(dict(item,src="../ui/"+item["src"],view="../ui/"))
+vfx_path=site/"vfx"/"catalogue.json"
+if vfx_path.exists():
+    for item in json.loads(vfx_path.read_text()):
+        assert item["license"]=="CC0" and item["kind"]=="vfx"
+        item.update(used=None,category="Efekty wizualne",format="PNG")
+        all_assets.append(dict(item,src="../vfx/"+item["src"],view="../vfx/"))
 assert len({a["id"] for a in all_assets})==len(all_assets)
 assert {a["id"] for a in all_assets if a["used"]}==set(used)
 (library/"catalogue.json").write_text(json.dumps(all_assets,ensure_ascii=False),encoding="utf-8")
