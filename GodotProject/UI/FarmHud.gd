@@ -218,7 +218,7 @@ static func draw_home(farm: Node) -> void:
 	if farm.home_edit:
 		draw_home_edit(farm)
 		return
-	var title: String=farm.HobbitHome.room_name(farm.home_position)
+	var title: String=farm.HomeLayout.room_at(farm.home_position,farm.house_level)
 	var action: String=farm.HobbitHome.action_at(farm.home_position)
 	farm.rounded_panel(Rect2(Vector2(4,4)*s,Vector2(screen.x-8*s,66*s)),Color("#805133"),Color("#c9995d"),int(10*s),1)
 	farm.label_at("HOBBIT HOME",Vector2(12,21)*s,15)
@@ -236,7 +236,7 @@ static func draw_home(farm: Node) -> void:
 			for point in [Vector2(-2,-.95),Vector2(2,-.95),Vector2(0,1.1)]:
 				var p: Vector2=farm.scene_3d.camera.unproject_position(farm.HobbitHome.ORIGIN+Vector3(point.x,.05,point.y))
 				if p.x>55*s and p.x<screen.x-55*s and p.y>142*s and p.y<screen.y-150*s:
-					farm.draw_station_tag(farm.HobbitHome.room_name(point),p)
+					farm.draw_station_tag(farm.HomeLayout.room_at(point,farm.house_level),p)
 		if farm.finger!=-99:
 			farm.draw_circle(farm.stick_center(),55*s,Color(.39,.27,.15,.48))
 			farm.draw_arc(farm.stick_center(),55*s,0,TAU,48,farm.COZY_LIGHT,2,true)
