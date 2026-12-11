@@ -478,6 +478,12 @@ var scene_3d: Node3D
 const HobbitHome = preload("res://Art/HobbitHome.gd")
 var inside_home := false
 var home_position := HobbitHome.SPAWN
+const HomeLayout = preload("res://Systems/HomeLayout.gd")
+var home_layout: Dictionary=HomeLayout.defaults()
+var home_edit := false
+var home_selected := "wardrobe"
+var home_candidate: Dictionary={}
+var home_edit_error := ""
 const HOME_RETURN := Vector2(2.3,4.65)
 var names := ["Sow","Water","Sickle"]
 
@@ -757,6 +763,11 @@ func _process(delta: float) -> void:
 		update_camera(dt)
 		queue_redraw()
 		return
+	if home_edit:
+		walking=false
+		update_camera(dt)
+		queue_redraw()
+		return
 	var before := player
 	var keyboard := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	keyboard += Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
@@ -958,6 +969,53 @@ func resolve_use_target() -> Vector2i:
 		if player.distance_to(scene_3d.pig_trough_position(k))<.48: return Vector2i(PIG_FEED_MENU if k==0 else PIG_WATER_MENU,-1)
 	return Vector2i(nearest_station,nearest_plot)
 
+func begin_home_edit() -> void:
+	if not inside_home or menu>=0 or home_edit: return
+	home_edit=true
+	reset_home_controls()
+	home_selected=HomeLayout.IDS[0]
+	home_candidate=home_layout[home_selected].duplicate(true)
+	refresh_home_edit()
+
+func refresh_home_edit() -> void:
+	if not home_edit: return
+	home_edit_error=HomeLayout.reason(home_selected,home_candidate,home_layout,scene_3d.home.obstacles,home_position,HobbitHome.ACCESS_POINTS)
+	scene_3d.home.refresh_furniture()
+	queue_redraw()
+
+func home_edit_command(action: String) -> void:
+	if not inside_home or not home_edit or menu>=0: return
+	match action:
+		"prev","next":
+			var index:=HomeLayout.IDS.find(home_selected)
+			home_selected=HomeLayout.IDS[posmod(index+(1 if action=="next" else -1),HomeLayout.IDS.size())]
+			home_candidate=home_layout[home_selected].duplicate(true)
+		"left","right","up","down":
+			var delta: Vector2i={"left":Vector2i.LEFT,"right":Vector2i.RIGHT,"up":Vector2i.UP,"down":Vector2i.DOWN}[action]
+			home_candidate.cell=(Vector2i(home_candidate.cell)+delta).clamp(Vector2i.ZERO,Vector2i.ONE*15)
+		"rotate": home_candidate.rotation=(int(home_candidate.rotation)+1)%4
+		"place":
+			refresh_home_edit()
+			if not home_edit_error.is_empty(): return
+			home_layout[home_selected]=home_candidate.duplicate(true)
+			end_home_edit()
+			notice="Furniture placed."
+			return
+		"cancel":
+			end_home_edit()
+			notice="Placement cancelled."
+			return
+		_: return
+	refresh_home_edit()
+
+func end_home_edit() -> void:
+	home_edit=false
+	home_candidate.clear()
+	home_edit_error=""
+	reset_home_controls()
+	if is_instance_valid(scene_3d) and is_instance_valid(scene_3d.home): scene_3d.home.refresh_furniture()
+	queue_redraw()
+
 func enter_home() -> void:
 	if inside_home or work_index>=0 or player.distance_to(station_position(2))>1.3: return
 	inside_home=true
@@ -973,6 +1031,7 @@ func enter_home() -> void:
 
 func leave_home() -> void:
 	if not inside_home: return
+	if home_edit: end_home_edit()
 	inside_home=false
 	player=HOME_RETURN
 	reset_home_controls()
@@ -1245,7 +1304,7 @@ func nearest_pet_target(only_unpetted: bool=true) -> Vector2i:
 	return result
 
 func interact_or_pet() -> void:
-	if menu>=0 or work_index>=0: return
+	if menu>=0 or work_index>=0 or home_edit: return
 	if inside_home:
 		match HobbitHome.action_at(home_position):
 			"Leave home": leave_home()
