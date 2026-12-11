@@ -413,6 +413,9 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	for bed in farm.plots:
 		build_bed(Vector2(bed.uv))
 	build_farmer()
+	var race_showcase:=preload("res://Art/RaceShowcase.gd").new()
+	add_child(race_showcase)
+	race_showcase.setup(self)
 	update_scene(0.0)
 	if not nature.placed_counts.is_empty(): print("KENNEY_VISUALS ",nature.placed_counts)
 
@@ -516,6 +519,8 @@ func build_ground() -> void:
 	build_dirt_path(paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.0,.016,211,soil,verge)
 	# Short branch to the round front door.
 	build_dirt_path(paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),.89,.019,212,soil,verge)
+	# Temporary comparison plaza, connected to the existing meadow walk.
+	build_dirt_path(paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(12.5,17.9),Vector2(10.0,18.75),Vector2(9.85,21.75)]),.94,.023,215,soil,verge)
 	# Meadow walks remain narrow and softly winding.
 	build_dirt_path(paths,PackedVector2Array([Vector2(14.55,6.5),Vector2(14.5,10),Vector2(14.7,13.8),Vector2(14.55,17.5),Vector2(14.4,22),Vector2(14.6,26),Vector2(14.55,29.8)]),1.02,.022,213,soil,verge)
 	build_dirt_path(paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),.92,.025,214,soil,verge)
