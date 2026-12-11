@@ -2,6 +2,7 @@ extends SceneTree
 const Home = preload("res://Art/HobbitHome.gd")
 const Furniture = preload("res://Systems/HomeLayout.gd")
 const UI = preload("res://UI/FarmLayout.gd")
+const Save = preload("res://Systems/SaveSystem.gd")
 var failures := 0
 
 func _initialize() -> void:
@@ -107,7 +108,79 @@ func run() -> void:
 	farm.open_menu(2)
 	farm.menu_action(Home.HOME_ACTION)
 	check(farm.inside_home,"Can re-enter")
-	check(farm.restore_state(saved) and not farm.inside_home and farm.player==farm.HOME_RETURN,"Reload returns outdoors without altering old save schema")
+	check(farm.restore_state(saved) and not farm.inside_home and farm.player==farm.HOME_RETURN,"Reload returns outdoors safely")
+	check(farm.home_layout==saved.home_layout and farm.home_layout.side_table.cell==Vector2i(9,3),"Committed layout survives restore")
+	test_home_save(farm,saved)
+
 	farm.free()
 	if failures==0: print("HOBBIT_HOME PASS")
 	quit(0 if failures==0 else 1)
+
+func write_payload(path: String,payload: Dictionary) -> void:
+	var file:=FileAccess.open(path,FileAccess.WRITE)
+	if file==null:
+		check(false,"Open fixture file")
+		return
+	file.store_var(payload,false)
+	file.close()
+
+func clean_path(path: String) -> void:
+	for suffix in ["",".tmp",".bak"]:
+		if FileAccess.file_exists(path+suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+
+func test_home_save(farm: Node, saved: Dictionary) -> void:
+	var path: String="user://hobbit-home-regression.save"
+	clean_path(path)
+	check(Furniture.valid_layout(Furniture.defaults()),"Default layout validates without a rendered home")
+	check(farm.restore_state(saved),"Restore committed fixture")
+	farm.open_menu(2)
+	farm.menu_action(Home.HOME_ACTION)
+	farm.begin_home_edit()
+	farm.home_candidate={"cell":Vector2i(0,0),"rotation":3}
+	farm.refresh_home_edit()
+	check(not farm.home_edit_error.is_empty(),"Draft deliberately invalid")
+	check(farm.write_save(path),"Saving while decorating keeps last committed layout")
+	var payload: Dictionary=Save.read_payload(path)
+	check(payload.schema==24 and payload.state.home_layout==saved.home_layout,"Schema 24 persists committed layout only")
+	check(not payload.state.has("home_candidate") and not payload.state.has("home_edit"),"Draft is never serialized")
+	var loaded: Dictionary=farm.read_single_save(path)
+	check(loaded==saved,"Exact disk round trip retains farm data and furniture")
+	check(farm.restore_state(loaded) and not farm.home_edit and not farm.inside_home,"Restore cancels draft and returns outdoors")
+	farm.open_menu(2)
+	farm.menu_action(Home.HOME_ACTION)
+	check(farm.scene_3d.home.furniture_nodes.side_table.position.is_equal_approx(Vector3(1,0,-2)),"Re-entry renders saved placement")
+	farm.rebuild_world()
+	check(farm.home_layout==saved.home_layout and farm.scene_3d.home.furniture_nodes.side_table.position.is_equal_approx(Vector3(1,0,-2)),"World rebuild preserves furniture")
+	farm.leave_home()
+	# Exact schema 23 shape without any home fields.
+	var older:=payload.duplicate(true)
+	older.schema=23
+	older.state.erase("home_layout")
+	write_payload(path+".v23",older)
+	var migrated: Dictionary=farm.read_single_save(path+".v23")
+	var expected:=saved.duplicate(true)
+	expected.home_layout=Furniture.defaults()
+	check(migrated==expected,"Schema 23 migration adds starter furnishings and changes no other state")
+	check(farm.restore_state(migrated) and farm.write_save(path+".v23"),"Migrated save writes schema 24")
+	check(farm.read_single_save(path+".v23")==expected,"Starter furniture granted exactly once")
+	# Invalid geometry, types and missing data must never overwrite a good backup.
+	write_payload(path+".bak",payload)
+	for invalid in [null,{},{"wardrobe":{}},saved.home_layout.duplicate(true)]:
+		var broken:=payload.duplicate(true)
+		broken.state.home_layout=invalid
+		if invalid is Dictionary and invalid.has("chair"):
+			broken.state.home_layout.chair.cell=Vector2i(0,0)
+		write_payload(path,broken)
+		check(farm.read_single_save(path).is_empty(),"Reject invalid furniture data")
+		check(farm.read_save(path)==saved,"Recover intact backup")
+	var unknown:=payload.duplicate(true)
+	unknown.state.home_layout["future_sofa"]={"cell":Vector2i(2,2),"rotation":0}
+	write_payload(path,unknown)
+	var original_bytes:=FileAccess.get_file_as_bytes(path)
+	var backup_bytes:=FileAccess.get_file_as_bytes(path+".bak")
+	check(farm.read_save(path).is_empty(),"Unknown furniture protects save rather than discarding possessions")
+	check(not farm.write_save(path),"Protected furniture prevents overwrite")
+	check(FileAccess.get_file_as_bytes(path)==original_bytes and FileAccess.get_file_as_bytes(path+".bak")==backup_bytes,"Protected save copies unchanged")
+	clean_path(path)
+	clean_path(path+".v23")
