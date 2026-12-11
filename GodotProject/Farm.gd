@@ -333,15 +333,26 @@ var save_enabled := false
 var save_tick := 0.0
 var save_status := ""
 var save_blocked := ""
+const LivestockPanel = preload("res://UI/LivestockPanel.gd")
+const CozyStyle = preload("res://UI/CozyStyle.gd")
 var husbandry_tab := 0
+var livestock_filter := 0
+var livestock_return_parent := -1
+var livestock_return_filter := 0
+var livestock_return_page := 0
+var menu_touch_id := -99
+var menu_touch_start := Vector2.ZERO
+var menu_touch_index := -1
+var menu_touch_action := 0
+var menu_touch_has_action := false
 var pet_call_parent := -1
 var menu_styles: Dictionary={}
-const COZY_CREAM := Color("#f5e2b9")
-const COZY_INK := Color("#533a28")
-const COZY_WOOD := Color("#9b633c")
-const COZY_EDGE := Color("#bc8d56")
-const COZY_LIGHT := Color("#fff1d2")
-const COZY_GREEN := Color("#a8c987")
+const COZY_CREAM := Color("#EDE4CF")
+const COZY_INK := Color("#65543D")
+const COZY_WOOD := Color("#697F47")
+const COZY_EDGE := Color("#C7BDA5")
+const COZY_LIGHT := Color("#FFF9EC")
+const COZY_GREEN := Color("#D6E1BD")
 const PET_CALL_BASE := 500
 const PET_CALL_NEXT := 245
 const PET_LIST_TAB := 3
@@ -706,7 +717,7 @@ func set_joy(pt: Vector2) -> void:
 	joy = ((pt-stick_center())/(37*ui)).limit_length(1.0)
 
 func daily_care_rect() -> Rect2:
-	return FarmLayout.daily_care_rect(ui)
+	return FarmLayout.daily_care_rect(screen,ui)
 
 func call_next_rect() -> Rect2:
 	return FarmLayout.call_next_rect(screen,ui)
@@ -1080,7 +1091,12 @@ func open_menu(index: int) -> void:
 		if inside_home or player.distance_to(CARPENTER_POSITION)>=1.10: return
 		refresh_carpenter_quotes()
 	if index==ORDER_BIRDS: order_animal_group=-1
-	if index in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER]: husbandry_tab=0
+	livestock_return_parent=-1
+	menu_touch_id=-99
+	menu_touch_has_action=false
+	if LivestockPanel.is_ledger(self,index):
+		husbandry_tab=0
+		livestock_filter=0
 	menu_content_page=0
 	menu_content_pages=1
 	use_finger=NO_USE_FINGER
@@ -1102,6 +1118,12 @@ func open_menu(index: int) -> void:
 	queue_redraw()
 
 func close_menu() -> void:
+	menu_touch_id=-99
+	menu_touch_has_action=false
+	livestock_return_parent=-1
+	finger=-99
+	joy=Vector2.ZERO
+	use_finger=NO_USE_FINGER
 	menu=-1
 	menu_animal_id=-1
 	save_progress()
@@ -1812,6 +1834,41 @@ func buy_furniture(id: String) -> bool:
 	return true
 
 func menu_action(action: int) -> void:
+	if action==LivestockPanel.UPGRADES_ACTION:
+		if LivestockPanel.is_ledger(self,menu):
+			husbandry_tab=LivestockPanel.UPGRADE_TAB
+			menu_content_page=0
+			menu_buttons.clear()
+			queue_redraw()
+		return
+	if action<=LivestockPanel.FILTER_BASE and action>LivestockPanel.FILTER_BASE-4:
+		if LivestockPanel.is_ledger(self,menu) and husbandry_tab==1:
+			livestock_filter=LivestockPanel.FILTER_BASE-action
+			menu_content_page=0
+			menu_buttons.clear()
+			queue_redraw()
+		return
+	if LivestockPanel.is_select(action):
+		if not LivestockPanel.is_ledger(self,menu) or husbandry_tab!=1: return
+		var entry: Vector2i=LivestockPanel.entry_for(action)
+		if entry not in LivestockPanel.entries(self,menu,livestock_filter): return
+		var parent: int=menu
+		var filter: int=livestock_filter
+		var page: int=menu_content_page
+		open_menu(animal_menu_id(entry.x,entry.y))
+		livestock_return_parent=parent
+		livestock_return_filter=filter
+		livestock_return_page=page
+		return
+	if action in [1580,1581] and bird_kind()>=0 and livestock_return_parent>=0:
+		var parent: int=livestock_return_parent
+		var filter: int=livestock_return_filter
+		var page: int=livestock_return_page
+		open_menu(parent)
+		husbandry_tab=1
+		livestock_filter=filter
+		menu_content_page=page
+		return
 	if action>=CARPENTER_BUY_BASE and action<CARPENTER_BUY_BASE+HomeLayout.SHOP_IDS.size():
 		buy_furniture(HomeLayout.SHOP_IDS[action-CARPENTER_BUY_BASE])
 		return
@@ -1992,8 +2049,11 @@ func menu_action(action: int) -> void:
 		if not record.is_empty() and not bool(record.petted): call_animal(kind,index)
 		return
 	if action in [241,242,243,244]:
+		if not LivestockPanel.is_ledger(self,menu): return
+		if husbandry_tab!=1 and action==242: livestock_filter=0
 		husbandry_tab=action-241
 		menu_content_page=0
+		menu_buttons.clear()
 		queue_redraw()
 		return
 	if action==-4 or action==-5:
