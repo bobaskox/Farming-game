@@ -21,7 +21,7 @@ static func snapshot_state(farm: Node) -> Dictionary:
 	return data
 
 static func validate_state(farm: Node, data: Dictionary) -> bool:
-	if not HomeLayout.valid_layout(data.get("home_layout")): return false
+	if not data.get("house_level") is int or not HomeLayout.valid_layout(data.get("home_layout"),int(data.house_level)): return false
 	var extra: Variant = data.get("extra_stock", {})
 	if not extra is Dictionary: return false
 	for place in extra:
