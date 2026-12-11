@@ -113,7 +113,7 @@ static func connected(solids: Array, player: Vector2, anchors: Array) -> bool:
 		if not reached: return false
 	return true
 
-static func reason(id: String, pose: Dictionary, layout: Dictionary, fixed: Array, player: Vector2, anchors: Array) -> String:
+static func reason(id: String, pose: Dictionary, layout: Dictionary, fixed: Array, player: Vector2, anchors: Array, check_routes: bool=true) -> String:
 	if not DEFS.has(id) or not pose.get("cell") is Vector2i or not pose.get("rotation") is int: return "Unknown furniture"
 	if int(pose.rotation)<0 or int(pose.rotation)>3: return "Invalid rotation"
 	var rect:=rect_of(id,pose)
@@ -129,6 +129,7 @@ static func reason(id: String, pose: Dictionary, layout: Dictionary, fixed: Arra
 		if rect.intersects(solid_rect(o)): return "Blocked by a wall or fixed furniture"
 	for other in IDS:
 		if other!=id and rect.intersects(rect_of(other,layout[other])): return "Another piece of furniture is here"
+	if not check_routes: return ""
 	var proposed:=layout.duplicate(true)
 	proposed[id]=pose.duplicate(true)
 	if not connected(collision_list(fixed,proposed),player,anchors): return "Keep all rooms and the exit reachable"
@@ -155,5 +156,5 @@ static func valid_layout(value: Variant) -> bool:
 		if int(pose.rotation)<0 or int(pose.rotation)>3: return false
 	var fixed:=fixed_obstacles()
 	for id in IDS:
-		if not reason(id,value[id],value,fixed,SPAWN,ACCESS_POINTS).is_empty(): return false
-	return true
+		if not reason(id,value[id],value,fixed,SPAWN,ACCESS_POINTS,false).is_empty(): return false
+	return connected(collision_list(fixed,value),SPAWN,ACCESS_POINTS)
