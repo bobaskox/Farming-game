@@ -2842,6 +2842,12 @@ func update_scene(delta: float) -> void:
 		desired_offset=Vector3(0,12,10)
 		desired_size=8.3 if aspect<1.0 else 8.7
 		focus=farmer.position+Vector3(0,.35,0)
+		if farm.home_edit:
+			var rect: Rect2=farm.HomeLayout.rect_of(farm.home_selected,farm.home_candidate)
+			var center:=rect.get_center()
+			focus=HomeInterior.ORIGIN+Vector3(center.x,.15,center.y+.55)
+			desired_offset=Vector3(0,15,7)
+			desired_size=7.6 if aspect<1.0 else 8.3
 		daylight.light_energy=.72
 		daylight.light_color=Color("#ffe5bd")
 		farm_environment.background_color=Color("#493a2d")
