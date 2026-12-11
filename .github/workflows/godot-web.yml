@@ -1,7 +1,7 @@
 name: Godot Web build and Pages
 on:
   push:
-    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'assets/ui-stage5']
+    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'assets/ui-stage5', 'assets/vfx-stage6']
     paths:
       - 'GodotProject/**'
       - '.github/workflows/godot-web.yml'
@@ -16,6 +16,7 @@ on:
       - 'Tools/prepare_animal_catalogue.py'
       - 'Tools/convert_animal.py'
       - 'Tools/prepare_ui_catalogue.py'
+      - 'Tools/prepare_vfx_catalogue.py'
   workflow_dispatch:
 
 permissions:
@@ -147,6 +148,10 @@ jobs:
           cp AssetCatalogue/ui.html site/ui/index.html
           cp AssetCatalogue/ui.js site/ui/
           python3 Tools/prepare_ui_catalogue.py site/ui
+          mkdir -p site/vfx
+          cp AssetCatalogue/vfx.html site/vfx/index.html
+          cp AssetCatalogue/vfx.js site/vfx/
+          python3 Tools/prepare_vfx_catalogue.py site/vfx
           python3 Tools/build_asset_library.py site
       - name: Test exported game in Chromium
         shell: bash
@@ -224,6 +229,8 @@ jobs:
           node /tmp/farm-browser/composition-check.cjs
           cp AssetCatalogue/ui-test.cjs /tmp/farm-browser/ui-check.cjs
           node /tmp/farm-browser/ui-check.cjs
+          cp AssetCatalogue/vfx-test.cjs /tmp/farm-browser/vfx-check.cjs
+          node /tmp/farm-browser/vfx-check.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: cozy-farm-visual-check
