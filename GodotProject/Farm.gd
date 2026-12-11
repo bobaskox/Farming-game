@@ -997,7 +997,14 @@ func home_edit_command(action: String) -> void:
 		"place":
 			refresh_home_edit()
 			if not home_edit_error.is_empty(): return
-			home_layout[home_selected]=home_candidate.duplicate(true)
+			var committed_layout:=home_layout.duplicate(true)
+			committed_layout[home_selected]=home_candidate.duplicate(true)
+			if not HomeLayout.valid_layout(committed_layout):
+				home_edit_error="Keep the entrance and all rooms accessible"
+				scene_3d.home.refresh_furniture()
+				queue_redraw()
+				return
+			home_layout=committed_layout
 			end_home_edit()
 			notice="Furniture placed."
 			save_progress()
