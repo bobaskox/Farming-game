@@ -984,7 +984,7 @@ func begin_home_edit() -> void:
 
 func refresh_home_edit() -> void:
 	if not home_edit: return
-	home_edit_error=HomeLayout.reason(home_selected,home_candidate,home_layout,scene_3d.home.obstacles,home_position,HobbitHome.ACCESS_POINTS)
+	home_edit_error=HomeLayout.reason(home_selected,home_candidate,home_layout,scene_3d.home.obstacles,home_position,HomeLayout.access_points(house_level),true,house_level)
 	scene_3d.home.refresh_furniture()
 	queue_redraw()
 
@@ -998,14 +998,14 @@ func home_edit_command(action: String) -> void:
 			home_candidate=home_layout[home_selected].duplicate(true)
 		"left","right","up","down":
 			var delta: Vector2i={"left":Vector2i.LEFT,"right":Vector2i.RIGHT,"up":Vector2i.UP,"down":Vector2i.DOWN}[action]
-			home_candidate.cell=(Vector2i(home_candidate.cell)+delta).clamp(Vector2i.ZERO,Vector2i.ONE*15)
+			home_candidate.cell=(Vector2i(home_candidate.cell)+delta).clamp(Vector2i.ZERO,Vector2i(HomeLayout.GRID_COUNT-1,HomeLayout.grid_depth(house_level)-1))
 		"rotate": home_candidate.rotation=(int(home_candidate.rotation)+1)%4
 		"place":
 			refresh_home_edit()
 			if not home_edit_error.is_empty(): return
 			var committed_layout:=home_layout.duplicate(true)
 			committed_layout[home_selected]=home_candidate.duplicate(true)
-			if not HomeLayout.valid_layout(committed_layout):
+			if not HomeLayout.valid_layout(committed_layout,house_level):
 				home_edit_error="Keep the entrance and all rooms accessible"
 				scene_3d.home.refresh_furniture()
 				queue_redraw()
@@ -1785,7 +1785,7 @@ func sale_amount(stock: int) -> int:
 func refresh_carpenter_quotes() -> void:
 	carpenter_quotes.clear()
 	for id in HomeLayout.SHOP_IDS:
-		if not home_layout.has(id): carpenter_quotes[id]=HomeLayout.find_purchase_pose(id,home_layout)
+		if not home_layout.has(id): carpenter_quotes[id]=HomeLayout.find_purchase_pose(id,home_layout,house_level)
 
 func buy_furniture(id: String) -> bool:
 	if menu!=CARPENTER_MENU or inside_home or player.distance_to(CARPENTER_POSITION)>=1.10: return false
@@ -1794,13 +1794,13 @@ func buy_furniture(id: String) -> bool:
 	if gold<price:
 		notice="Not enough gold."
 		return false
-	var pose:=HomeLayout.find_purchase_pose(id,home_layout)
+	var pose:=HomeLayout.find_purchase_pose(id,home_layout,house_level)
 	if pose.is_empty():
 		notice="No safe space in your home."
 		return false
 	var proposed:=home_layout.duplicate(true)
 	proposed[id]=pose
-	if not HomeLayout.valid_layout(proposed): return false
+	if not HomeLayout.valid_layout(proposed,house_level): return false
 	gold-=price
 	home_layout=proposed
 	if is_instance_valid(scene_3d.home): scene_3d.home.refresh_furniture()
