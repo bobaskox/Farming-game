@@ -1,7 +1,7 @@
 name: Godot Web build and Pages
 on:
   push:
-    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4']
+    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'feature/hobbit-home-stage1']
     paths:
       - 'GodotProject/**'
       - '.github/workflows/godot-web.yml'
@@ -94,6 +94,13 @@ jobs:
           timeout 180s godot --headless --path GodotProject --script "$GITHUB_WORKSPACE/Tests/architecture.gd" 2>&1 | tee /tmp/architecture.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/architecture.log; then exit 1; fi
           grep -q 'ARCHITECTURE PASS' /tmp/architecture.log
+      - name: Hobbit Home interior regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 180s godot --headless --path GodotProject --script "$GITHUB_WORKSPACE/Tests/hobbit_home.gd" 2>&1 | tee /tmp/home.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/home.log; then exit 1; fi
+          grep -q 'HOBBIT_HOME PASS' /tmp/home.log
       - name: Validate imported nature decorations
         shell: bash
         run: |
