@@ -408,6 +408,10 @@ static func restore_state(farm: Node, data: Dictionary) -> bool:
 	# Indoor session is transient; saved player position remains safely outdoors.
 	farm.inside_home=false
 	farm.home_position=farm.HobbitHome.SPAWN
+	farm.home_edit=false
+	farm.home_candidate.clear()
+	farm.home_edit_error=""
+	farm.home_layout=farm.HomeLayout.defaults()
 	for key in farm.SAVE_FIELDS:
 		if key in farm.SAVE_ARRAY_FIELDS:
 			var destination: Array=farm.get(key)
