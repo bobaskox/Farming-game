@@ -1,7 +1,7 @@
 name: Godot Web build and Pages
 on:
   push:
-    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'assets/ui-stage5', 'assets/vfx-stage6']
+    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'assets/ui-stage5', 'assets/vfx-stage6', 'assets/materials-stage7']
     paths:
       - 'GodotProject/**'
       - '.github/workflows/godot-web.yml'
@@ -17,6 +17,7 @@ on:
       - 'Tools/convert_animal.py'
       - 'Tools/prepare_ui_catalogue.py'
       - 'Tools/prepare_vfx_catalogue.py'
+      - 'Tools/prepare_material_catalogue.py'
   workflow_dispatch:
 
 permissions:
@@ -152,6 +153,10 @@ jobs:
           cp AssetCatalogue/vfx.html site/vfx/index.html
           cp AssetCatalogue/vfx.js site/vfx/
           python3 Tools/prepare_vfx_catalogue.py site/vfx
+          mkdir -p site/materials
+          cp AssetCatalogue/materials.html site/materials/index.html
+          cp AssetCatalogue/materials.js site/materials/
+          python3 Tools/prepare_material_catalogue.py site/materials
           python3 Tools/build_asset_library.py site
       - name: Test exported game in Chromium
         shell: bash
@@ -228,9 +233,13 @@ jobs:
           cp ModelCatalogue/composition-test.cjs /tmp/farm-browser/composition-check.cjs
           node /tmp/farm-browser/composition-check.cjs
           cp AssetCatalogue/ui-test.cjs /tmp/farm-browser/ui-check.cjs
-          node /tmp/farm-browser/ui-check.cjs
+          catalogue_test_status=0
+          node /tmp/farm-browser/ui-check.cjs || catalogue_test_status=1
           cp AssetCatalogue/vfx-test.cjs /tmp/farm-browser/vfx-check.cjs
-          node /tmp/farm-browser/vfx-check.cjs
+          node /tmp/farm-browser/vfx-check.cjs || catalogue_test_status=1
+          cp AssetCatalogue/materials-test.cjs /tmp/farm-browser/materials-check.cjs
+          node /tmp/farm-browser/materials-check.cjs || catalogue_test_status=1
+          test "$catalogue_test_status" -eq 0
       - uses: actions/upload-artifact@v4
         with:
           name: cozy-farm-visual-check
