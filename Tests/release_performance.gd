@@ -94,6 +94,15 @@ func run() -> void:
 			quit(1)
 			return
 		print("PROFILE START ",profile_id," us=",duration)
+		if profile_id==2:
+			# Compare the visible geometry nodes under the same home in both releases.
+			var house=f.scene_3d.find_child("HalflingBurrow",true,false)
+			var geometry:int=house.find_children("*","GeometryInstance3D",true,false).size()
+			print("HILLS HOME geometry nodes=",geometry)
+			if geometry<1 or (house.has_node("BurrowGarden") and geometry>70):
+				push_error("Unexpected Hills home geometry count")
+				quit(1)
+				return
 		measure("human_tick" if profile_id==1 else "hills_tick",func(_i): f._process(.016),60)
 	print("RELEASE BENCH PASS")
 	f.queue_free()

@@ -79,6 +79,7 @@ func add_snow_cap(roof: MeshInstance3D, height: float=.64) -> void:
 	cap.visible=SeasonSystem.season(farm.day)==3
 	snow_caps.append(cap)
 
+const HillsGarden = preload("res://Art/HillsGarden.gd")
 const HomeInterior = preload("res://Art/HalflingHome.gd")
 var home: Node3D
 var farmer: Node3D
@@ -658,7 +659,7 @@ func flower_patch(parent: Node3D,at: Vector3,count: int,seed_value: int) -> void
 			meadow_flower(patch,pos,tone,height)
 	batch_static(patch,patch.get_children())
 
-func lantern(parent: Node3D,at: Vector3) -> void:
+func lantern(parent: Node3D,at: Vector3,merge_into_home:=false) -> void:
 	var lamp := group(parent,at)
 	lamp.name="HalflingLantern"
 	rod(lamp,Vector3(0,.19,-.12),Vector3(0,.19,0),.018,"#765439")
@@ -669,7 +670,10 @@ func lantern(parent: Node3D,at: Vector3) -> void:
 			box(lamp,Vector3(x,-.045,z),Vector3(.024,.27,.024),"#795136")
 	box(lamp,Vector3(0,-.18,0),Vector3(.22,.04,.22),"#795136")
 	cone(lamp,Vector3(0,.10,0),Vector3(.27,.12,.27),"#795136")
-	batch_static(lamp,lamp.get_children())
+	if merge_into_home:
+		for part in lamp.get_children(): part.reparent(parent,true)
+	else:
+		batch_static(lamp,lamp.get_children())
 
 func decorate_burrow(home: Node3D) -> void:
 	var trim := group(home)
@@ -683,8 +687,8 @@ func decorate_burrow(home: Node3D) -> void:
 		var x := float(side)*.60
 		for k in range(2):
 			box(trim,Vector3(x,.23+float(k)*.17,1.72),Vector3(.15,.16,.13),"#c9ac85")
-	lantern(home,Vector3(-1.43,.88,1.52))
-	lantern(home,Vector3(1.43,.88,1.52))
+	lantern(home,Vector3(-1.43,.88,1.52),farm.profile==farm.HILLS)
+	lantern(home,Vector3(1.43,.88,1.52),farm.profile==farm.HILLS)
 	# Roof vegetation hugs the hill; leaves and flowers are static batched detail.
 	var roof := group(home)
 	roof.name="LivingRoof"
@@ -807,6 +811,14 @@ func build_house() -> void:
 		var log := cylinder(home,Vector3(x,.12,.95),Vector3(.17,.55,.17),"#986944")
 		log.rotation_degrees.x=90
 	decorate_burrow(home)
+	if farm.profile==farm.HILLS:
+		var garden:=HillsGarden.new()
+		garden.burrow(home)
+		var vines:=group(home)
+		vines.name="SpringVines"
+		vines.visible=SeasonSystem.season(farm.day)<2
+		seasonal_flowers.append(vines)
+		garden.blossoms(vines)
 	# The same round front door stays in place. New rooms extend west and back
 	# beneath a continuous grassy hillside instead of adding floors.
 	for k in range(1,int(farm.house_level)):
@@ -830,7 +842,7 @@ func build_house() -> void:
 			ball(wing,Vector3(-.09+j*.16,.67,1.58),Vector3(.12,.10,.10),"#e79aa4" if j%2==0 else "#f2cd72")
 		for j in range(4):
 			ball(wing,Vector3(-.38+j*.43,.045,2.04),Vector3(.38,.07,.27),"#c9b797")
-		lantern(wing,Vector3(.86,.95,1.40))
+		lantern(wing,Vector3(.86,.95,1.40),farm.profile==farm.HILLS)
 		flower_patch(wing,Vector3(-.43,.03,1.75),3,610+k)
 		if k>=2:
 			box(wing,Vector3(.75,1.70,-.35),Vector3(.32,.85,.35),"#a79680")
@@ -842,10 +854,17 @@ func build_house() -> void:
 			box(wing,Vector3(-.06,.42,2.48),Vector3(1.42,.09,.08),"#b58a54")
 			obstacle_box(Vector2(2.3+x-.06,2.02+2.48),Vector2(.71,.05))
 
+		if farm.profile==farm.HILLS:
+			# Group identical materials across extensions. Keep seasonal clusters independent.
+			for part in wing.get_children():
+				if part is MeshInstance3D: part.reparent(home,true)
+	if farm.profile==farm.HILLS: batch_static(home,home.get_children())
+
 func build_pond() -> void:
 	var pond := group(self,Vector3(2.1,0,8.55))
 	obstacle_ellipse(Vector2(2.1,8.55),Vector2(1.36,1.06))
 	ball(pond,Vector3(0,.035,0),Vector3(2.65,.18,2.05),"#a9b191")
+	if farm.profile==farm.HILLS: HillsGarden.new().bank(pond)
 	pond_surface=ball(pond,Vector3(0,.10,0),Vector3(2.45,.12,1.86),"#69b2b5")
 	var water := material("#69b2b5")
 	water.roughness=.38
@@ -1686,10 +1705,15 @@ func build_temporary_shelter(pen: Node3D,at: Vector3) -> void:
 		box(shelter,Vector3(0,.18+float(k)*.19,-.46),Vector3(width,.16,.09),"#a48153" if k%2==0 else "#bd9b68")
 		for side in [-1,1]:
 			box(shelter,Vector3(float(side)*.70,.17+float(k)*.19,-.20),Vector3(.075,.16,.55),"#a48153")
-	for k in range(5):
-		var plank := box(shelter,Vector3(-.69+float(k)*.345,.90,0),Vector3(.32,.08,1.32),"#a88857" if k%2==0 else "#c1a06d")
-		plank.rotation_degrees.x=-14
-		add_snow_cap(plank)
+	if farm.profile==farm.HILLS:
+		build_turf_roof(shelter,width,depth,0.0)
+		for side in [-1,1]:
+			box(shelter,Vector3(.67*side,.92,0),Vector3(.12,.27,1.14),"#785839")
+	else:
+		for k in range(5):
+			var plank := box(shelter,Vector3(-.69+float(k)*.345,.90,0),Vector3(.32,.08,1.32),"#a88857" if k%2==0 else "#c1a06d")
+			plank.rotation_degrees.x=-14
+			add_snow_cap(plank)
 	for k in range(8):
 		var straw := box(shelter,Vector3(-.51+float(k)*.14,.045,.02),Vector3(.14,.035,.80),"#d9b675")
 		straw.rotation.y=sin(float(k))*.24
@@ -1699,6 +1723,21 @@ func build_temporary_shelter(pen: Node3D,at: Vector3) -> void:
 		pig_wall_blocks.append(Rect2(center+Vector2(float(side)*.70-.05,-depth*.5),Vector2(.10,.70)))
 	obstacle_box(center,Vector2(width*.5,depth*.5))
 
+func build_turf_roof(shelter: Node3D,width: float,depth: float,rise: float) -> void:
+	var canopy:=group(shelter,Vector3(0,rise,0))
+	canopy.scale=Vector3((width+.22)/1.74,1,(depth+.38)/1.43)
+	HillsGarden.new().shelter(canopy)
+	var turf: MultiMeshInstance3D=canopy.get_node("TurfCanopy")
+	var snow:=MultiMeshInstance3D.new()
+	snow.name="WinterTurf"
+	snow.multimesh=turf.multimesh
+	snow.material_override=material("#f3f7f7")
+	snow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	snow.position.y=.055
+	snow.visible=SeasonSystem.season(farm.day)==3
+	canopy.add_child(snow)
+	snow_caps.append(snow)
+
 func build_pig_shelter(pen: Node3D,at: Vector3,width: float,depth: float) -> void:
 	var shelter := group(pen,at)
 	box(shelter,Vector3(0,.06,0),Vector3(width,.12,depth),"#c9ac68")
@@ -1706,9 +1745,12 @@ func build_pig_shelter(pen: Node3D,at: Vector3,width: float,depth: float) -> voi
 	for side in [-1,1]:
 		box(shelter,Vector3(float(side)*(width*.5-.06),.89,0),Vector3(.12,1.78,depth),"#af8050")
 		box(shelter,Vector3(float(side)*(width*.5-.06),.89,depth*.44),Vector3(.15,1.78,.15),"#785135")
-	var roof := box(shelter,Vector3(0,1.88,0),Vector3(width+.3,.17,depth+.29),"#9c6443")
-	roof.rotation_degrees.x=-9
-	add_snow_cap(roof)
+	if farm.profile==farm.HILLS:
+		build_turf_roof(shelter,width,depth,.77)
+	else:
+		var roof := box(shelter,Vector3(0,1.88,0),Vector3(width+.3,.17,depth+.29),"#9c6443")
+		roof.rotation_degrees.x=-9
+		add_snow_cap(roof)
 	var count := ceili(width/.27)
 	for i in range(count):
 		var straw := box(shelter,Vector3(-width*.45+float(i)*width*.9/float(count),.13,.06),Vector3(.18,.04,depth*.75),"#dabb76")

@@ -64,6 +64,7 @@ func run() -> void:
 		check(farm.scene_3d.has_node("HumanCottage") and farm.scene_3d.farmer.name=="HumanFarmer","Human home and avatar")
 		check(farm.pig_data[0].special_ania and farm.pig_data[0].protected and farm.pig_data[0].name=="Ania" and farm.pig_data[0].coat==0,"Human farm has original pink Ania")
 		check(farm.scene_3d.find_children("AniaRibbon","",true,false).size()==1,"Ania alone wears ribbon")
+		check(farm.scene_3d.find_child("BurrowGarden",true,false)==null,"No Hills trim on human farm")
 		farm.gold=357
 		farm.open_menu(farm.FARMS_MENU)
 		farm.menu_action(farm.SELECT_FARM+farm.HILLS)
@@ -72,6 +73,19 @@ func run() -> void:
 		check(not farm.can_begin_build(1) and not farm.coop_built and farm.flock_size()==0,"No traditional poultry on hills")
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
+		var view=farm.scene_3d
+		for label in ["BurrowGarden","TrailingWisteria","ReedBank","TurfCanopy","SnoutSign"]:
+			var part=view.find_child(label,true,false)
+			check(part is MultiMeshInstance3D and part.multimesh.instance_count>0,"Batched "+label)
+		var vines=view.find_child("SpringVines",true,false)
+		var snow=view.find_child("WinterTurf",true,false)
+		var today:int=farm.day
+		for d in [1,60,61,91,121]:
+			farm.day=d
+			view.update_season_visuals()
+			check(vines.visible==(d<=60 or d==121) and snow.visible==(d==91),"Seasonal trim day "+str(d))
+		farm.day=today
+		view.update_season_visuals()
 		farm.gold=121
 		farm.open_menu(farm.FARMS_MENU)
 		farm.menu_action(farm.SELECT_FARM+farm.HUMAN)
