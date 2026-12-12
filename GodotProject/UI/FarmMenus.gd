@@ -250,14 +250,8 @@ static func menu_wrap(farm: Node, value: String,width: float,size: int) -> Array
 	if not line.is_empty(): lines.append(line)
 	return lines
 
-static func draw_menu(farm: Node) -> void:
-	farm.menu_buttons.clear()
-	farm.draw_rect(Rect2(Vector2.ZERO,farm.screen),Color(.14,.20,.10,.44))
-	farm.menu_ui=clampf(minf(farm.screen.x/420.0,farm.screen.y/520.0),.9,1.5)
-	var m = farm.menu_ui
-	var w = minf(farm.screen.x-16*m,620*m)
-	var h = minf(farm.screen.y-16*m,620*m)
-	var origin = (farm.screen-Vector2(w,h))*.5
+static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
+	var m: float=farm.menu_ui
 	farm.rounded_panel(Rect2(origin+Vector2(0,4*m),Vector2(w,h)),Color(0,0,0,.24),Color.TRANSPARENT,int(16*m),0)
 	farm.rounded_panel(Rect2(origin,Vector2(w,h)),Style.BACKGROUND,Style.EDGE,int(14*m),1)
 	farm.rounded_panel(Rect2(origin+Vector2(5*m,5*m),Vector2(w-10*m,39*m)),Style.CARD,Style.EDGE,int(10*m),1)
@@ -303,6 +297,17 @@ static func draw_menu(farm: Node) -> void:
 	farm.draw_string(farm.font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,heading_width,heading_size,Style.INK)
 	if farm.session_active or farm.menu not in [farm.TITLE_MENU,farm.SETTINGS_MENU,farm.HELP_MENU,farm.NEW_GAME_MENU]:
 		farm.menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
+
+static func draw_menu(farm: Node) -> void:
+	farm.menu_buttons.clear()
+	farm.draw_rect(Rect2(Vector2.ZERO,farm.screen),Color(.14,.20,.10,.44))
+	farm.menu_ui=clampf(minf(farm.screen.x/420.0,farm.screen.y/520.0),.9,1.5)
+	var m = farm.menu_ui
+	var w = minf(farm.screen.x-16*m,620*m)
+	var h = minf(farm.screen.y-16*m,620*m)
+	var origin = (farm.screen-Vector2(w,h))*.5
+	if ShopCards.supports(farm) or farm.menu==6 or Livestock.is_ledger(farm,farm.menu):
+		draw_frame(farm,origin,w,h)
 	if ShopCards.supports(farm):
 		draw_shop(farm,origin,w,h)
 		return
@@ -817,10 +822,11 @@ static func draw_menu(farm: Node) -> void:
 				farm.draw_string(farm.font,rect.position+Vector2(2*m,22*m),filter_names[k],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x-4*m,label_size,Style.LIGHT if active else Style.INK)
 				farm.menu_buttons.append({"rect":rect,"action":Livestock.FILTER_BASE-k})
 			livestock_top=160*m
+	var back_action := -1
 	# Keep Back in the header on every content page; remove the duplicate bottom row.
 	for k in range(rows.size()-1,-1,-1):
 		if str(rows[k].text)=="Back" or str(rows[k].text).begins_with("Back "):
-			farm.menu_button(Rect2(origin+Vector2(w-88*m,7*m),Vector2(37,34)*m),"",int(rows[k].id))
+			back_action=int(rows[k].id)
 			rows.remove_at(k)
 			break
 	# Build pages of readable blocks. Never compress buttons to fit a crowded menu.
@@ -841,6 +847,17 @@ static func draw_menu(farm: Node) -> void:
 		var lines = farm.menu_wrap(str(row.text),button_width-inset-8*m,maxi(15,int(19*m)))
 		var section: bool=row.get("section",false)
 		blocks.append({"kind":"section" if section else "button","row":row,"lines":lines,"height":29*m if section else maxf(44*m,float(lines.size())*24*m+12*m)})
+	# Keep tabs fixed when switching categories. Short dialogs use their measured height.
+	var compact := false
+	if not Livestock.is_ledger(farm,farm.menu):
+		var fitted: float=livestock_top+(46*m if qty_needed else 0.0)+46*m
+		for block in blocks: fitted+=float(block.height)
+		compact=fitted<=h
+		h=minf(h,fitted)
+		origin=(farm.screen-Vector2(w,h))*.5
+		draw_frame(farm,origin,w,h)
+	if back_action>=0:
+		farm.menu_button(Rect2(origin+Vector2(w-88*m,7*m),Vector2(37,34)*m),"",back_action)
 	var pages: Array[Array]=[[]]
 	var top: float=livestock_top
 	if farm.menu in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER] and farm.husbandry_tab==farm.PET_LIST_TAB:
@@ -855,7 +872,7 @@ static func draw_menu(farm: Node) -> void:
 			bar.size.x*=float(done)/float(total)
 			farm.rounded_panel(bar,Color("#7fa75c"),Color.TRANSPARENT,int(4*m),0)
 		top=168*m
-	var capacity = maxf(45*m,h-top-82*m-(46*m if qty_needed else 0.0))
+	var capacity = h if compact else maxf(45*m,h-top-82*m-(46*m if qty_needed else 0.0))
 	var used = 0.0
 	for block in blocks:
 		var block_h: float=block.height
