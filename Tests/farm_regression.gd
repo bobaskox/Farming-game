@@ -525,7 +525,7 @@ func run_test() -> void:
     finish_fixture_builds(breeding_farm)
     check(breeding_farm.pig_capacity()==20 and breeding_farm.pig_feeder_capacity()==112 and is_equal_approx(breeding_farm.scene_3d.pig_pen_depth,7.6), "Maximum enclosure and feeder")
     var paths: Node3D=breeding_farm.scene_3d.get_node("FarmPaths")
-    check(paths.get_child_count()==12, "Six continuous dirt paths including the showcase and their batched detail meshes")
+    check(paths.get_child_count()==14, "Seven continuous dirt paths including the market and showcase and their batched detail meshes")
     for route in paths.get_children():
         check(route is MeshInstance3D and route.mesh.get_surface_count()==1 and route.mesh.get_faces().size()>0, "Path geometry generated")
     var access: Node3D=breeding_farm.scene_3d.pig_pen_root.get_node("PigAccessPath")
@@ -581,6 +581,11 @@ func run_test() -> void:
     field_farm.player=Vector2(25,25)
     field_farm.mode=0
     check(field_farm.nearest_work_plot()==-1, "No remote work")
+    for counter in [0,1]:
+        var station: Vector2=field_farm.station_position(counter)
+        var approach := Vector2(station.x,6.38)
+        field_farm.player=field_farm.scene_3d.move_on_ground(approach,station+Vector2(0,.82)-approach)
+        check(field_farm.resolve_use_target().x==counter,"Market counter accessible from road")
     field_farm.player=field_farm.STATIONS[0]
     field_farm.press(use_pt,11)
     check(field_farm.menu==0 and field_farm.use_finger==field_farm.NO_USE_FINGER, "Stations still open without repeat")
@@ -635,6 +640,21 @@ func run_test() -> void:
     check(trade_farm.delivered_wheat_seeds==3 and trade_farm.delivered_feed==3 and trade_farm.hens==5, "Remaining supplies and animal arrive")
     check(trade_farm.scene_3d.delivery_display.visible and trade_farm.scene_3d.merchant_cart.visible, "Morning merchant and delivered goods visible")
     check(trade_farm.scene_3d.merchant_cart.find_child("MiniaturePony",true,false)!=null and trade_farm.scene_3d.merchant_cart.find_child("HobbitMerchant",true,false)!=null and trade_farm.scene_3d.merchant_wheels.size()==4, "Open cart driver and pony built")
+    var team: Node3D=trade_farm.scene_3d.merchant_cart
+    var stop_x: float=(trade_farm.station_position(0).x+trade_farm.station_position(1).x)*.5
+    var visit_time: float=trade_farm.day_elapsed
+    var last_x := INF
+    var clear_route := true
+    for tick in range(160):
+        trade_farm.day_elapsed=tick*.1
+        trade_farm.scene_3d.update_merchant()
+        var edge: float=team.scale.x*.65
+        clear_route=clear_route and team.position.x<=last_x and team.position.z+edge<6.835 and team.position.z-edge>=6.0 and is_equal_approx(team.rotation.y,-PI*.5)
+        if tick>=80 and tick<=110: clear_route=clear_route and is_equal_approx(team.position.x,stop_x)
+        last_x=team.position.x
+    check(clear_route and last_x<trade_farm.MAP_MIN,"Whole cart clears coop and fields, stops at market and exits west")
+    trade_farm.day_elapsed=visit_time
+    trade_farm.scene_3d.update_merchant()
     trade_farm.menu_action(12)
     trade_farm.menu_action(22)
     trade_farm.scene_3d.update_trade_displays()

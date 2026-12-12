@@ -216,6 +216,7 @@ var shipment_groups: Array[Node3D]=[]
 var construction_sites: Dictionary={}
 var cow_models: Dictionary={}
 var sheep_models: Dictionary={}
+const MARKET_ROAD_Z := 6.38
 var merchant_cart: Node3D
 var merchant_wave_arm: Node3D
 var merchant_wheels: Array[Node3D]=[]
@@ -543,8 +544,13 @@ func build_ground() -> void:
 	paths.name="FarmPaths"
 	var soil := Color("#d6ad75")
 	var verge := Color("#95bf5c")
-	# Main road, connected from the home across the farm and into the orchard.
-	build_dirt_path(paths,PackedVector2Array([Vector2(.05,6.5),Vector2(2.4,6.55),Vector2(4.5,6.5),Vector2(7.5,6.55),Vector2(10.5,6.48),Vector2(12.5,6.5),Vector2(17,6.35),Vector2(22,6.63),Vector2(26,6.45),Vector2(29.8,6.5)]),1.22,.012,210,soil,verge)
+	# A through road keeps the full team parallel to the narrow coop fence.
+	var road := PackedVector2Array()
+	for x in [-10,-7,-4,-1,2,5,8,11,14,17,20,23,26,29,32]:
+		road.append(Vector2(x,MARKET_ROAD_Z))
+	build_dirt_path(paths,road,1.04,.012,210,soil,verge)
+	# A worn apron joins the cellar steps, both counters and the quern.
+	build_dirt_path(paths,PackedVector2Array([Vector2(-5.65,5.42),Vector2(-3.32,5.5),Vector2(-1.32,5.46),Vector2(.58,5.45),Vector2(2.45,5.16)]),1.52,.014,216,soil,verge)
 	build_dirt_path(paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.0,.016,211,soil,verge)
 	# Short branch to the round front door.
 	build_dirt_path(paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),.89,.019,212,soil,verge)
@@ -556,6 +562,7 @@ func build_ground() -> void:
 	for i in range(60):
 		var x := rng.randf_range(-7.6,29.6)
 		var z := rng.randf_range(-7.6,29.6)
+		if absf(z-MARKET_ROAD_Z)<.75 or (x<2 and z>4.35 and z<6): continue
 		if x>=0 and x<=22 and z>=0 and z<=22:
 			continue
 		if absf(x-PIG_PEN_ORIGIN.x)<4.2 and absf(z-PIG_PEN_ORIGIN.z)<4.1:
@@ -595,6 +602,7 @@ func build_ground() -> void:
 	for i in range(90):
 		var x := rng.randf_range(.15,10.8)
 		var z := rng.randf_range(.15,10.8)
+		if x<1.6 and z>4.3 and z<6: continue
 		if (x>4.65 and x<14.3 and z>2.65 and z<6.9) or (x>6 and z>7) or absf(z-6.5)<.65 or absf(x-4.5)<.6:
 			continue
 		if Vector2(x,z).distance_to(Vector2(2.4,2.4))<2.1 or Vector2(x,z).distance_to(Vector2(2.2,7.3))<1.6:
@@ -606,7 +614,7 @@ func build_ground() -> void:
 		else:
 			ball(self,at,Vector3(.18,.09,.11),"#759e4f")
 	# Curated low flower clumps away from roads, buildings and crop beds.
-	for at in [Vector3(.45,.02,3.8),Vector3(.40,.02,4.2),Vector3(1.15,.02,5.45),Vector3(3.24,.02,5.85),Vector3(1.12,.02,9.20),Vector3(2.10,.02,10.6),Vector3(4.0,.02,1.6),Vector3(5.15,.02,2.25),Vector3(14.05,.02,2.2),Vector3(15.85,.02,5.1),Vector3(-.8,.02,5.6),Vector3(-1.55,.02,7.0)]:
+	for at in [Vector3(.45,.02,3.8),Vector3(.40,.02,4.2),Vector3(1.56,.02,4.52),Vector3(3.24,.02,5.85),Vector3(1.12,.02,9.20),Vector3(2.10,.02,10.6),Vector3(4.0,.02,1.6),Vector3(5.15,.02,2.25),Vector3(14.05,.02,2.2),Vector3(15.85,.02,5.1),Vector3(-4.52,.02,4.91),Vector3(-1.55,.02,7.0)]:
 		flower_patch(self,at,3,int(absf(at.x*101.0+at.z*97.0)))
 	batch_static(flowers,flowers.get_children())
 	# Distant, low hills are behind the farm, never above the chickens.
@@ -615,6 +623,7 @@ func build_ground() -> void:
 		ball(self,Vector3(x,-.45,-11.1),Vector3(4.2,2.6,4.0),"#86ae69")
 	for i in range(15):
 		var z := -10.0+i*2.7
+		if absf(z-MARKET_ROAD_Z)<2.8: continue
 		ball(self,Vector3(-11.1,-.55,z),Vector3(4,2.3,4),"#8eb473")
 
 # A tiny daisy cluster with sculpted petals; no separate physics or scripts.
@@ -1251,10 +1260,12 @@ func trade_parcel(parent: Node3D,kind: int) -> void:
 		ball(parent,Vector3(0,.14,.164),Vector3(.065,.065,.016),"#e28d3b" if kind==0 else "#bd9b42")
 
 func build_economy_stations() -> void:
-	var mail := group(self,Vector3(3.8,0,4.2))
+	var post: Vector2=farm.station_position(0)
+	var dispatch: Vector2=farm.station_position(1)
+	var mail := group(self,Vector3(post.x,0,post.y))
 	mail.name="TradingPost"
-	obstacle_box(Vector2(3.8,4.2),Vector2(.29,.20))
-	obstacle_box(Vector2(4.19,4.26),Vector2(.15,.15),true)
+	obstacle_box(post+Vector2(-.28,-.06),Vector2(.57,.26))
+	obstacle_box(post+Vector2(.46,.12),Vector2(.26,.22),true)
 	box(mail,Vector3(0,.41,0),Vector3(.16,.82,.16),"#8e653e")
 	box(mail,Vector3(0,.82,0),Vector3(.55,.35,.37),"#547b58")
 	var roof_a := box(mail,Vector3(-.14,1.03,0),Vector3(.36,.09,.46),"#b47749")
@@ -1287,9 +1298,9 @@ func build_economy_stations() -> void:
 			var parcel := group(category,Vector3(-.20+float(k)*.20,float(j/2)*.24,-.11+float(j%2)*.22))
 			parcel.scale=Vector3.ONE*.72
 			trade_parcel(parcel,k)
-	var shipping := group(self,Vector3(5.5,0,7.6))
+	var shipping := group(self,Vector3(dispatch.x,0,dispatch.y))
 	shipping.name="ShippingStation"
-	obstacle_box(Vector2(5.5,7.6),Vector2(.58,.42))
+	obstacle_box(dispatch,Vector2(.68,.44))
 	box(shipping,Vector3(0,.075,0),Vector3(1.38,.15,.87),"#ae8556")
 	for side in [-1,1]:
 		var k := float(side)
@@ -1299,6 +1310,12 @@ func build_economy_stations() -> void:
 		roof.rotation_degrees.x=k*18
 		add_snow_cap(roof)
 	box(shipping,Vector3(0,1.34,0),Vector3(1.60,.09,.10),"#795033")
+	# Matching green canvas valance and a short plank loading step.
+	for i in range(9):
+		box(shipping,Vector3((i-4)*.16,1.08,.54),Vector3(.158,.16,.045),"#547b58" if i%2==0 else "#f0d7a4")
+	for i in range(3):
+		box(shipping,Vector3(0,.028,.53+.14*i),Vector3(1.42,.045,.128),"#b88c57" if i%2==0 else "#c99d68")
+	batch_static(shipping,shipping.get_children())
 	# Merchant's sign on the front and a low loading shelf.
 	box(shipping,Vector3(0,.98,.44),Vector3(.50,.21,.08),"#8c603c")
 	box(shipping,Vector3(0,.98,.487),Vector3(.38,.12,.015),"#d8b986")
@@ -1328,6 +1345,9 @@ func build_economy_stations() -> void:
 func build_merchant() -> void:
 	merchant_cart=group(self)
 	merchant_cart.name="MorningMerchant"
+	# Wheel hubs must clear the field edge at 6 and the fence at 6.835.
+	merchant_cart.scale=Vector3.ONE*.58
+	merchant_cart.rotation.y=-PI*.5
 	# Low, open, four-wheeled wooden cart; no canopy.
 	var wagon := group(merchant_cart,Vector3(0,0,-.88))
 	box(wagon,Vector3(0,.37,0),Vector3(1.02,.12,1.36),"#9e7148")
@@ -1335,7 +1355,7 @@ func build_merchant() -> void:
 		var k := float(side)
 		box(wagon,Vector3(k*.48,.56,0),Vector3(.085,.30,1.36),"#b38858")
 		for z in [-.46,.46]:
-			var wheel := group(wagon,Vector3(k*.57,.28,z))
+			var wheel := group(wagon,Vector3(k*.55,.28,z))
 			merchant_wheels.append(wheel)
 			var tire := cylinder(wheel,Vector3.ZERO,Vector3(.54,.10,.54),"#604736")
 			tire.rotation_degrees.z=90
@@ -1398,32 +1418,28 @@ func update_merchant() -> void:
 	if not is_instance_valid(merchant_cart): return
 	# Only actual trade triggers a visit; farm settles when cart stops.
 	var elapsed: float=farm.day_elapsed
-	merchant_cart.visible=int(farm.merchant_day)==int(farm.day) and elapsed<20.0
+	merchant_cart.visible=int(farm.merchant_day)==int(farm.day) and elapsed<16.0
 	if not merchant_cart.visible: return
-	var moving := elapsed<8.0 or elapsed>11.0
+	var arrival: float=farm.MERCHANT_ARRIVAL
+	var departure := arrival+3.0
+	var moving := elapsed<arrival or elapsed>departure
 	if is_instance_valid(merchant_wave_arm):
 		var waving := elapsed>=4.0 and elapsed<10.0
 		merchant_wave_arm.rotation.x=-1.85 if waving else 0.0
 		merchant_wave_arm.rotation.z=.45+sin(elapsed*8.0)*.35 if waving else 0.0
-	var distance := 0.0
-	if elapsed<8.0:
-		merchant_cart.position=Vector3(lerpf(29.5,8.0,elapsed/8.0),0,6.15)
-		merchant_cart.rotation.y=-PI*.5
-		distance=elapsed/8.0*21.5
-	elif elapsed<11.0:
-		merchant_cart.position=Vector3(8.0,0,6.15)
-		merchant_cart.rotation.y=-PI*.5
-		distance=21.5
-	elif elapsed<14.0:
-		var angle := PI*(elapsed-11.0)/3.0
-		merchant_cart.position=Vector3(8.0-sin(angle)*.55,0,6.70-cos(angle)*.55)
-		merchant_cart.rotation.y=-PI*.5+angle
-		distance=21.5+angle*.55
-	else:
-		var t := (elapsed-14.0)/6.0
-		merchant_cart.position=Vector3(lerpf(8.0,29.5,t),0,lerpf(7.25,6.5,clampf(t*5.0,0,1)))
-		merchant_cart.rotation.y=PI*.5
-		distance=21.5+PI*.55+(elapsed-14.0)/6.0*21.5
+	var stop: float=(farm.station_position(0).x+farm.station_position(1).x)*.5
+	var entry: float=farm.MAP_MAX+2.0
+	var exit_x: float=farm.MAP_MIN-2.0
+	var x := stop
+	if elapsed<arrival:
+		var t := elapsed/arrival
+		# Ease to a stop without reversing the pony or swinging the rear axle.
+		x=lerpf(entry,stop,t+t*t*(1.0-t))
+	elif elapsed>departure:
+		var t := (elapsed-departure)/(16.0-departure)
+		x=lerpf(stop,exit_x,t*t*(2.0-t))
+	merchant_cart.position=Vector3(x,0,MARKET_ROAD_Z)
+	var distance := (entry-x)/merchant_cart.scale.z
 	var walk := distance*7.0
 	for i in range(pony_legs.size()):
 		pony_legs[i].rotation.x=sin(walk+float(i%2)*PI+float(i/2)*PI)*.38 if moving else 0.0
@@ -1456,12 +1472,19 @@ func update_trade_displays() -> void:
 
 func build_grain_mill() -> void:
 	# Starter hand quern: two exposed stone discs and one wooden handle.
-	# Off the path, just south-east of the pond. Single position for model, collision and interaction.
+	# Stone working pad at the home end of the market.
 	var at: Vector2=farm.MILL_POSITION
 	var mill := group(self,Vector3(at.x,0,at.y))
 	mill.name="HandQuern"
 	obstacle_box(at,Vector2(.56,.48))
-	ball(mill,Vector3(0,.015,0),Vector3(1.48,.04,1.30),"#c9b18a")
+	for i in range(3):
+		for j in range(3):
+			box(mill,Vector3((i-1)*.54,.034,(j-1)*.46),Vector3(.526,.064,.446),"#b5a488" if (i+j)%2==0 else "#c8b698")
+	batch_static(mill,mill.get_children())
+	var sack := Vector3(-.6,.24,-.19)
+	ball(mill,sack,Vector3(.43,.48,.42),"#cb9e65")
+	cylinder(mill,sack+Vector3(0,.20,0),Vector3(.33,.10,.33),"#94673e")
+	ball(mill,sack+Vector3(0,.25,0),Vector3(.31,.09,.31),"#ecbf59")
 	box(mill,Vector3(0,.13,0),Vector3(.88,.26,.76),"#865f3e")
 	box(mill,Vector3(0,.28,0),Vector3(1.10,.10,.95),"#bb9561")
 	cylinder(mill,Vector3(0,.43,0),Vector3(.96,.22,.96),"#787c75")
