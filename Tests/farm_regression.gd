@@ -1529,24 +1529,25 @@ func run_test() -> void:
     mixed.rebuild_world()
     check(mixed.scene_3d.cow_models.size()==12 and mixed.scene_3d.sheep_models.size()==18,"Maximum new herds render all models")
     # A full stride has staggered footfalls and ground contact during stance.
-    var world=mixed.scene_3d
+    var herd_world=mixed.scene_3d
     var foot_lift:=0
     var feet: Array[Vector2]=[]
     for j in range(4):
-        var pose: Vector2=world.herd_foot_pose(.10,j,.26,.065)
+        var pose: Vector2=herd_world.herd_foot_pose(.10,j,.26,.065)
         feet.append(pose)
         if pose.y>.001: foot_lift+=1
     check(foot_lift>0 and foot_lift<4 and feet[0]!=feet[1] and feet[0]!=feet[2],"Four-beat herd gait, not synchronized pairs")
     var herd_before: Dictionary=mixed.snapshot_state()
-    for model in [world.cow_models.values()[0],world.sheep_models.values()[0]]:
+    for species_index in range(2):
+        var model: Dictionary=herd_world.cow_models.values()[0] if species_index==0 else herd_world.sheep_models.values()[0]
         var animal_root: Node3D=model.root
         var start: Vector3=animal_root.position
         var target: Vector3=start+Vector3(0,0,.7)
         animal_root.rotation.y=0.0
-        for tick in range(30): world.herd_animate(model,target,.66,.033,true,false,0,true)
+        for tick in range(30): herd_world.herd_animate(model,target,.66,.033,true,false,0,species_index==0)
         check(animal_root.position.distance_to(start)>.2 and float(model.gait)>0.0,"Herd stride advances with actual travel")
         var stopped: Vector3=animal_root.position
-        for tick in range(15): world.herd_animate(model,stopped,.66,.033,false,false,0,true)
+        for tick in range(15): herd_world.herd_animate(model,stopped,.66,.033,false,false,0,species_index==0)
         check(animal_root.position==stopped and is_zero_approx(float(model.gait_blend)),"Herd settles to standing pose")
     check(mixed.snapshot_state()==herd_before,"Herd animation does not change farm state")
     check(mixed.validate_state(mixed.snapshot_state()),"Mixed species save validates")
