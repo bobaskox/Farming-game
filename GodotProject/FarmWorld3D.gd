@@ -20,10 +20,10 @@ var roof_texture: ImageTexture
 var window_material: StandardMaterial3D
 var pond_ripples: Array[Node3D]=[]
 const COZY_PALETTE := {
-	"#789f59":"#7ba64c","#91b963":"#9cc960","#719648":"#729a43","#a3c16b":"#9dc95b",
-	"#598a43":"#568c41","#72a14c":"#77ad44","#9bbf65":"#a8cd5d",
-	"#e3bf89":"#efd3a1","#b38758":"#b77c48","#557d4b":"#568a47",
-	"#41623e":"#365c35","#805637":"#86532e","#b48a58":"#c89a64",
+	"#789f59":"#7ba64c","#91b963":"#94bd52","#719648":"#729a43","#a3c16b":"#9dc95b",
+	"#598a43":"#467a39","#72a14c":"#77ad44","#9bbf65":"#a8cd5d",
+	"#e3bf89":"#efd3a1","#b38758":"#b77c48","#557d4b":"#417439",
+	"#41623e":"#294932","#805637":"#86532e","#b48a58":"#c89a64",
 	"#a45d40":"#bd6346","#854830":"#a94e37","#c79a65":"#e0ad70",
 	"#b9a17c":"#cbb088","#c8bea5":"#d6c9aa","#69b2b5":"#64bbc9",
 	"#e7aaa5":"#efa6a8","#efbbb3":"#f8c3b9","#d78d91":"#e98d98",
@@ -36,18 +36,18 @@ const ROOF_COLORS := ["#a45d40","#854830","#9c6443","#b47a4c","#97613d"]
 # Seasonal materials are shared and recolored in place, not rebuilt each frame.
 const SEASON_PALETTES := {
 	"#789f59": ["#95bb69","#7ba64c","#b2a065","#dce7e9"],
-	"#91b963": ["#b4d77b","#9cc960","#bba66b","#f1f5f4"],
-	"#719648": ["#8eb45b","#729a43","#a99358","#d7e5e9"],
-	"#a3c16b": ["#b5d77b","#9dc95b","#cfb26b","#f5f8f6"],
+	"#91b963": ["#a4c85e","#94bd52","#bba66b","#f1f5f4"],
+	"#719648": ["#789b42","#729a43","#a99358","#d7e5e9"],
+	"#a3c16b": ["#adca4f","#9dc95b","#cfb26b","#f5f8f6"],
 	"#86ae69": ["#a0c17b","#86ae69","#b0a378","#d0dfe4"],
 	"#8eb473": ["#a8c987","#8eb473","#b9aa81","#dce6e9"],
 	"#80aa56": ["#a0c96d","#80aa56","#ba9e56","#d9e5e4"],
 	"#759e4f": ["#9cbe65","#759e4f","#af9253","#d6e3e3"],
-	"tree_dark": ["#8bb65a","#568c41","#a06532","#a5b8b8"],
-	"tree_mid": ["#a8cc70","#77ad44","#cf8439","#c5d5d7"],
-	"tree_light": ["#c2df8d","#a8cd5d","#e9b64d","#eff5f5"],
-	"tree_tip": ["#b2d27b","#77ad44","#d79a40","#d7e4e6"],
-	"tree_bright": ["#cde9a2","#a8cd5d","#e9c363","#f3f7f7"],
+	"tree_dark": ["#699945","#467a39","#a06532","#a5b8b8"],
+	"tree_mid": ["#8bb947","#77ad44","#cf8439","#c5d5d7"],
+	"tree_light": ["#b3d45a","#a8cd5d","#e9b64d","#eff5f5"],
+	"tree_tip": ["#95bf47","#77ad44","#d79a40","#d7e4e6"],
+	"tree_bright": ["#c4da6a","#a8cd5d","#e9c363","#f3f7f7"],
 	"#81b64f": ["#a6d274","#81b64f","#bb9b51","#e1ebeb"],
 	"#a6cf63": ["#c0de85","#a6cf63","#d3b369","#f0f5f4"],
 	"#6c9f43": ["#96bf63","#6c9f43","#a9904d","#d3e2e4"]
@@ -86,6 +86,7 @@ func add_snow_cap(roof: MeshInstance3D, height: float=.64) -> void:
 	cap.visible=SeasonSystem.season(farm.day)==3
 	snow_caps.append(cap)
 
+const Storybook=preload("res://Art/Storybook.gd")
 const HillsGarden = preload("res://Art/HillsGarden.gd")
 const HomeInterior = preload("res://Art/HalflingHome.gd")
 var home: Node3D
@@ -243,8 +244,14 @@ func cozy_texture(kind: int) -> ImageTexture:
 			var v := float(y)/64.0*TAU
 			var shade := .94
 			match kind:
-				0: shade=.94+.027*sin(u*3.0+cos(v*2.0))+.025*cos(v*5.0+sin(u*2.0))+.022*random.randf()
-				1: shade=.94+.035*sin(u*7.0+sin(v*2.0)*.8)+.02*sin(u*14.0+cos(v))+.014*random.randf()
+				0:
+					var patch:=sin(u*2+cos(v*3))+.65*cos(v*3+sin(u*4))
+					shade=.945+.027*roundf(patch*1.6)+.012*random.randf()
+					if sin(u*7+v*5+sin(v*4))>.84 and patch>.15: shade+=.042
+				1:
+					var grain:=u*7.0+sin(v*2.0)*.8+sin(v+u*2)*.55
+					shade=.94+.046*sin(grain)+.025*sin(grain*2)+.012*random.randf()
+					if cos(grain)>.94: shade-=.085
 				2: shade=.91+.045*sin(u*5.0+cos(v*6.0))+.035*random.randf()
 				3: shade=.94+.035*cos(v*4.0)+.025*random.randf()
 			shade=clampf(shade,.75,1.0)
@@ -263,7 +270,7 @@ func material(hex: String) -> StandardMaterial3D:
 	if hex=="#91b963":
 		mat.albedo_texture=grass_texture
 		mat.uv1_scale=Vector3(22,22,22)
-	elif hex in WOOD_COLORS:
+	elif hex in WOOD_COLORS or hex in ["#557d4b","#69492e"]:
 		mat.albedo_texture=wood_texture
 		mat.uv1_scale=Vector3(2,1,1)
 	elif hex in ROOF_COLORS:
@@ -536,6 +543,19 @@ func build_dirt_path(parent: Node3D,points: PackedVector2Array,width: float,heig
 			# Small irregular ochre and stone-colored flecks, all in one mesh.
 			var at := center+lateral*half_width*random.randf_range(-.78,.78)
 			var radius := random.randf_range(.022,.069)
+			if i%6==0 and width>.8:
+				# Broken stone edges and a shallow shaded bevel in the existing scatter mesh.
+				var stone:=center+lateral*.09*sin(i)
+				for k in 7:
+					var a:=TAU*k/7.0
+					var b:=TAU*(k+1)/7.0
+					var p:=Vector2(.188*cos(a),.129*sin(a))
+					var q:=Vector2(.188*cos(b),.129*sin(b))
+					path_vertex(scatter,stone,height+.030,Color("#d3af83"))
+					path_vertex(scatter,stone+p,height+.018,Color("#c79c71"))
+					path_vertex(scatter,stone+q,height+.018,Color("#c79c71"))
+					for edge in [p,q,q*1.15,p,q*1.15,p*1.15]:
+						path_vertex(scatter,stone+edge,height+(.018 if edge==p or edge==q else .001),Color("#a87c55"))
 			var tint := soil.darkened(random.randf_range(.12,.25)) if i%4==0 else soil.lightened(random.randf_range(.12,.28))
 			for j in range(5):
 				var angle := float(j)*TAU/5.0
@@ -552,14 +572,15 @@ func build_ground() -> void:
 	flowers.name="SeasonalMeadowFlowers"
 	flowers.visible=SeasonSystem.season(farm.day)<2
 	seasonal_flowers.append(flowers)
+	if farm.profile==farm.HILLS: HillsGarden.new().meadow(flowers)
 	var extent: float=farm.MAP_SIZE
 	var center: float=(float(farm.MAP_MIN)+float(farm.MAP_MAX))*.5
 	box(self,Vector3(center,-.32,center),Vector3(extent+18,.55,extent+18),"#789f59")
 	box(self,Vector3(center,-.12,center),Vector3(extent,.22,extent),"#91b963")
 	var paths := group(self)
 	paths.name="FarmPaths"
-	var soil := Color("#d6ad75")
-	var verge := Color("#95bf5c")
+	var soil := Color("#daaa6b")
+	var verge := Color("#a6bb58")
 	# A through road keeps the full team parallel to the narrow coop fence.
 	var road := PackedVector2Array()
 	for x in [-10,-7,-4,-1,2,5,8,11,14,17,20,23,26,29,32]:
@@ -802,7 +823,10 @@ func build_house() -> void:
 		var x := i*.15
 		var h := sqrt(.40*.40-x*x)
 		rod(home,Vector3(x,.58-h,1.85),Vector3(x,.58+h,1.85),.012,"#41623e")
-	ball(home,Vector3(.23,.58,1.89),Vector3(.11,.11,.08),"#ebc16b")
+	if farm.profile==farm.HILLS:
+		ball(home,Vector3(.21,.62,1.895),Vector3(.09,.09,.11),"#ebad45")
+	else:
+		ball(home,Vector3(.23,.58,1.89),Vector3(.11,.11,.08),"#ebc16b")
 	for side in [-1,1]:
 		var x := float(side)*.92
 		var rim := cylinder(home,Vector3(x,.85,1.62),Vector3(.59,.13,.59),"#795136")
@@ -880,28 +904,36 @@ func build_pond() -> void:
 	obstacle_ellipse(Vector2(2.1,8.55),Vector2(1.36,1.06))
 	ball(pond,Vector3(0,.035,0),Vector3(2.65,.18,2.05),"#a9b191")
 	if farm.profile==farm.HILLS: HillsGarden.new().bank(pond)
-	pond_surface=ball(pond,Vector3(0,.10,0),Vector3(2.45,.12,1.86),"#69b2b5")
-	var water := material("#69b2b5")
-	water.roughness=.38
-	water.metallic=.02
-	water.metallic_specular=.45
+	pond_surface=MeshInstance3D.new()
+	pond_surface.name="TurquoisePond"
+	pond_surface.mesh=Storybook.pool()
+	pond_surface.scale=Vector3(1.225,1,.93)
+	var water:=StandardMaterial3D.new()
+	water.vertex_color_use_as_albedo=true
+	water.roughness=.49
+	pond_surface.material_override=water
+	pond_surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pond.add_child(pond_surface)
 	for i in range(12):
 		var a := i*TAU/12
 		if nature.place(pond,"rock",Vector3(cos(a)*1.25,.005,sin(a)*.95),.32,.23,a)==null:
 			ball(pond,Vector3(cos(a)*1.25,.12,sin(a)*.95),Vector3(.32,.23,.27),"#c8bea5")
+	var lilies:=group(pond)
+	lilies.name="WaterLilies"
 	for i in range(4):
 		var x := -.65+i*.38
 		var z := sin(i*2.4)*.42
-		ball(pond,Vector3(x,.18,z),Vector3(.34,.035,.27),"#78a94e")
+		ball(lilies,Vector3(x,.18,z),Vector3(.34,.035,.27),"#78a94e")
 		if i%2==0:
-			ball(pond,Vector3(x,.24,z),Vector3(.15,.13,.15),"#edb0c9")
+			ball(lilies,Vector3(x,.24,z),Vector3(.15,.13,.15),"#edb0c9")
 	# Delicate pink and ivory water lilies with a small, animated surface ripple.
 	for point in [Vector3(-.48,.182,-.22),Vector3(.52,.182,.26)]:
 		for k in range(6):
 			var angle := float(k)*TAU/6.0
-			var petal := ball(pond,point+Vector3(cos(angle)*.078,.045,sin(angle)*.078),Vector3(.13,.065,.09),"#fff0e3" if k%2==0 else "#efb0c9")
+			var petal := ball(lilies,point+Vector3(cos(angle)*.078,.045,sin(angle)*.078),Vector3(.13,.065,.09),"#fff0e3" if k%2==0 else "#efb0c9")
 			petal.rotation.y=-angle
-		ball(pond,point+Vector3(0,.083,0),Vector3(.10,.055,.10),"#f3d37e")
+		ball(lilies,point+Vector3(0,.083,0),Vector3(.10,.055,.10),"#f3d37e")
+	batch_static(lilies,lilies.get_children())
 	var ripple_mesh := TorusMesh.new()
 	ripple_mesh.inner_radius=.43
 	ripple_mesh.outer_radius=.48
@@ -941,10 +973,13 @@ func build_tree(at: Vector3) -> void:
 		var tuft := ball(crown,Vector3(cos(a)*.54,.48+sin(a*2.0)*.15,sin(a)*.54),Vector3(.47,.32,.49),"tree_bright" if i%2==0 else "tree_tip")
 		tuft.rotation.y=a
 		if at.x>=16.0 and at.x<24.0 and at.z<5.0:
-			ball(fruit_group,Vector3(cos(a)*.73,.19+sin(a)*.17,sin(a)*.67),Vector3(.17,.16,.17),"#d96543")
+			ball(fruit_group,Vector3(cos(a)*.79,.21+sin(a)*.21,sin(a)*.78),Vector3(.218,.213,.212),"#e34e2e")
 	for k in range(3):
 		var a := float(k)*TAU/3.0
 		rod(root,Vector3(0,.14,0),Vector3(cos(a)*.31,.04,sin(a)*.31),.075,"#916943")
+	for piece in crown.get_children():
+		if piece is MeshInstance3D: piece.mesh=Storybook.canopy()
+	crown.name="OrchardCrown"
 	batch_static(fruit_group,fruit_group.get_children())
 	batch_static(crown,crown.get_children())
 	tree_crowns.append(crown)
@@ -1378,6 +1413,9 @@ func build_economy_stations() -> void:
 	var shipping := group(self,Vector3(dispatch.x,0,dispatch.y))
 	shipping.name="ShippingStation"
 	obstacle_box(dispatch,Vector2(.68,.44))
+	var canvas:=StandardMaterial3D.new()
+	canvas.albedo_texture=Storybook.striped_canvas()
+	canvas.roughness=1
 	box(shipping,Vector3(0,.075,0),Vector3(1.38,.15,.87),"#ae8556")
 	for side in [-1,1]:
 		var k := float(side)
@@ -1385,11 +1423,16 @@ func build_economy_stations() -> void:
 		box(shipping,Vector3(k*.62,.58,.34),Vector3(.10,1.12,.10),"#795435")
 		var roof := box(shipping,Vector3(0,1.23,k*.26),Vector3(1.54,.12,.62),"#b47a4c" if side<0 else "#97613d")
 		roof.rotation_degrees.x=k*18
+		roof.name="CanvasFront" if side>0 else "CanvasBack"
+		roof.material_override=canvas
 		add_snow_cap(roof)
 	box(shipping,Vector3(0,1.34,0),Vector3(1.60,.09,.10),"#795033")
 	# Matching green canvas valance and a short plank loading step.
 	for i in range(9):
-		box(shipping,Vector3((i-4)*.16,1.08,.54),Vector3(.158,.16,.045),"#547b58" if i%2==0 else "#f0d7a4")
+		var shade:="#63844b" if i%2==0 else "#ffedba"
+		var x:=(i-4)*.171
+		box(shipping,Vector3(x,1.113,.54),Vector3(.171,.104,.045),shade)
+		ball(shipping,Vector3(x,1.064,.54),Vector3(.17,.148,.055),shade)
 	for i in range(3):
 		box(shipping,Vector3(0,.028,.53+.14*i),Vector3(1.42,.045,.128),"#b88c57" if i%2==0 else "#c99d68")
 	batch_static(shipping,shipping.get_children())
@@ -1656,8 +1699,8 @@ func build_pig_pen() -> void:
 	access_points.append(Vector2(-2.2,approach_z+.04))
 	access_points.append(Vector2(-3.8,approach_z))
 	access_points.append(Vector2(-3.8,gate_z))
-	build_dirt_path(access,access_points,1.18,.026,215,Color("#d6ad75"),Color("#95bf5c"))
-	build_dirt_path(pen,PackedVector2Array([Vector2(0,depth+.03),Vector2(0,depth-.5),Vector2(.08,depth-1.25)]),1.10,.042,216,Color("#d6ad75"),Color("#cbb088"))
+	build_dirt_path(access,access_points,1.18,.026,215,Color("#daaa6b"),Color("#a6bb58"))
+	build_dirt_path(pen,PackedVector2Array([Vector2(0,depth+.03),Vector2(0,depth-.5),Vector2(.08,depth-1.25)]),1.10,.042,216,Color("#daaa6b"),Color("#cbb088"))
 	var ledger_at: Vector2=farm.pig_pen_position()
 	management_ledger(pen,Vector3(ledger_at.x-pig_pen_center.x,0,ledger_at.y-pig_pen_center.z),true)
 	obstacle_box(ledger_at,Vector2(.27,.23))
@@ -1793,6 +1836,9 @@ func build_pig(index: int) -> Dictionary:
 				var angle:=float(tuft-3)*.51+.08*float(row%2)
 				var radius:=.27-.023*absf(row-2)
 				ball(fleece,Vector3(sin(angle)*radius,.065+cos(angle)*radius,-.34+row*.14),Vector3(.19,.17,.19),highlight_color if (row+tuft)%4==0 else base_color)
+		for curl in fleece.get_children():
+			curl.mesh=Storybook.canopy()
+			curl.rotation.y=curl.position.z*8.0+curl.position.x*4.0
 		batch_static(fleece,fleece.get_children())
 	ball(body,Vector3(0,.04,-.04),Vector3(.62,.60,.84),base_color)
 	ball(body,Vector3(0,.12,-.20),Vector3(.52,.46,.54),highlight_color)
@@ -3056,27 +3102,30 @@ func update_scene(delta: float) -> void:
 	for i in range(pond_ripples.size()):
 		var wave := .70+.13*sin(float(farm.clock)*1.25+float(i)*PI)
 		pond_ripples[i].scale=Vector3(wave,.035,wave)
-	var egg_state: Array[int]=[]
-	for i in range(eggs_display.size()):
-		egg_state.append(int(farm.visible_egg_quality(i)) if i<int(farm.nest_eggs)+farm.incubating.size() else -1)
-	if egg_state!=egg_visual_state:
-		egg_visual_state=egg_state
+	# The hills have no poultry buildings. Their hidden grain, water and
+	# egg models need no updates until a coop is actually available.
+	if farm.profile!=farm.HILLS or farm.coop_built:
+		var egg_state: Array[int]=[]
 		for i in range(eggs_display.size()):
-			var quality: int=egg_state[i]
-			eggs_display[i].visible=quality>=0
-			if quality>=0: eggs_display[i].scale=Vector3(.13,.19,.13)*float(farm.EGG_SCALES[quality])
-	var trough_state: Array[int]=[int(farm.watered),int(farm.stored_feed),int(farm.feeder_capacity()),int(farm.feeder_level)]
-	if trough_state!=poultry_trough_state:
-		poultry_trough_state=trough_state
-		water_surface.visible=bool(farm.watered)
-		grain_display.visible=int(farm.stored_feed)>0
-		var fill := float(farm.stored_feed)/maxf(1.0,float(farm.feeder_capacity()))
-		grain_display.scale.y=clampf(fill*2,.24,1.0)
-		if is_instance_valid(reserve_grain):
-			reserve_grain.visible=fill>0
-			var height := .68 if int(farm.feeder_level)==2 else 1.02
-			reserve_grain.scale.y=height*.56*fill
-			reserve_grain.position.y=height*.22+height*.28*fill
+			egg_state.append(int(farm.visible_egg_quality(i)) if i<int(farm.nest_eggs)+farm.incubating.size() else -1)
+		if egg_state!=egg_visual_state:
+			egg_visual_state=egg_state
+			for i in range(eggs_display.size()):
+				var quality: int=egg_state[i]
+				eggs_display[i].visible=quality>=0
+				if quality>=0: eggs_display[i].scale=Vector3(.13,.19,.13)*float(farm.EGG_SCALES[quality])
+		var trough_state: Array[int]=[int(farm.watered),int(farm.stored_feed),int(farm.feeder_capacity()),int(farm.feeder_level)]
+		if trough_state!=poultry_trough_state:
+			poultry_trough_state=trough_state
+			water_surface.visible=bool(farm.watered)
+			grain_display.visible=int(farm.stored_feed)>0
+			var fill := float(farm.stored_feed)/maxf(1.0,float(farm.feeder_capacity()))
+			grain_display.scale.y=clampf(fill*2,.24,1.0)
+			if is_instance_valid(reserve_grain):
+				reserve_grain.visible=fill>0
+				var height := .68 if int(farm.feeder_level)==2 else 1.02
+				reserve_grain.scale.y=height*.56*fill
+				reserve_grain.position.y=height*.22+height*.28*fill
 	update_trade_displays()
 	update_construction_crews()
 	if is_instance_valid(mill_wheel) and float(farm.clock)<float(farm.mill_until):

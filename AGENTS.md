@@ -2,6 +2,8 @@
 
 Obowiązują w całym repozytorium, również w kolejnych sesjach.
 
+Kierunek graficzny całej gry to [Cozy Low Poly × Stylized Fantasy](Documentation/ArtDirection.md). Stosuj go przy projektowaniu nowych modeli, materiałów i regionów.
+
 ## Każda zmiana mechaniki
 
 1. Każda nowa lub zmieniona mechanika musi przejść testy poprawności i wydajności przed publikacją. Dodaj do wykonywanego zestawu przypadek typowy, graniczny i test niedozwolonej akcji. Potwierdź zachowanie na zwykłej i w pełni rozbudowanej farmie. Jeżeli funkcja wymaga odblokowania, sprawdź też wcześniejszą blokadę.

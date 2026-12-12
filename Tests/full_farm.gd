@@ -77,7 +77,7 @@ func run() -> void:
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
 		check_landscape(farm)
 		var view=farm.scene_3d
-		for label in ["BurrowGarden","TrailingWisteria","ReedBank","TurfCanopy","SnoutSign"]:
+		for label in ["WildflowerBanks","BurrowGarden","TrailingWisteria","ReedBank","TurfCanopy","SnoutSign"]:
 			var part=view.find_child(label,true,false)
 			check(part is MultiMeshInstance3D and part.multimesh.instance_count>0,"Batched "+label)
 		var vines=view.find_child("SpringVines",true,false)
@@ -86,6 +86,7 @@ func run() -> void:
 		for d in [1,60,61,91,121]:
 			farm.day=d
 			view.update_season_visuals()
+			check(view.get_node("SeasonalMeadowFlowers").visible==(d<=60 or d==121),"Meadow flowers follow seasons")
 			check(vines.visible==(d<=60 or d==121) and snow.visible==(d==91),"Seasonal trim day "+str(d))
 		farm.day=today
 		view.update_season_visuals()
@@ -114,6 +115,16 @@ func run() -> void:
 
 func check_landscape(farm) -> void:
 	var world=farm.scene_3d
+	var stall=world.get_node("ShippingStation")
+	var front=stall.get_node("CanvasFront")
+	check(front.material_override==stall.get_node("CanvasBack").material_override and front.material_override.albedo_texture.get_size()==Vector2(144,32),"Shared striped canvas")
+	var cloth:=preload("res://Art/Storybook.gd").canvas_image()
+	check(cloth.has_mipmaps() and cloth.get_pixel(8,16)!=cloth.get_pixel(24,16),"Striped canvas mipmaps and alternating colours")
+	check(front.has_node("SeasonalSnowCap"),"Canvas accepts snow")
+	check(world.pond_surface.mesh.get_surface_count()==1 and world.pond_surface.material_override.vertex_color_use_as_albedo,"Faceted pond")
+	check(world.find_child("WaterLilies",true,false).get_child_count()==5,"Twenty lily parts grouped into five batches")
+	check(world.find_children("OrchardCrown","Node3D",true,false).size()==8,"Seven orchard trees plus the eastern boundary apple tree")
+	check((world.find_child("WildflowerBanks",true,false)!=null)==(farm.profile==farm.HILLS),"Meadow trim isolated")
 	var start:Vector2=farm.player
 	var time:float=farm.day_elapsed
 	var weather:int=farm.weather

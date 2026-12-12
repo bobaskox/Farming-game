@@ -61,6 +61,15 @@ func burrow(home: Node3D) -> void:
 		for i in range(6):
 			var p:=Vector3(side*(1.64+.10*sin(i)),.19+i*.038,1.04-i*.24)
 			oval(p,Vector3(.63,.48,.56),["#426646","#648542","#86a544"][i%3])
+	# Brass inlay on the door, joined to the original static garden batches.
+	for i in 16:
+		var a:=TAU*i/16
+		beam(Vector3(.21+.093*cos(a),.524+.093*sin(a),1.936),Vector3(.042,.027,.032),"#ffd36a" if i<8 else "#cc8531",a+PI*.5)
+	for i in 8:
+		var t:=i/7.0
+		var point:=Vector3(-.14-.075*sin(PI*t),.30+.55*t,1.885)
+		beam(point,Vector3(.017,.088,.023),"#ce8b35",.42*cos(PI*t))
+		oval(point+Vector3(.047 if i%2 else -.05,.015,.006),Vector3(.118,.048,.024),"#ffd269" if i%2 else "#e9ab40",.67 if i%2 else -.67)
 	# Patinated hinges, brass studs and a small sun motif at the keystone.
 	for y in [.38,.78]:
 		beam(Vector3(-.285,y,1.874),Vector3(.23,.05,.024),"#493837")
@@ -113,3 +122,21 @@ func shelter(parent: Node3D) -> void:
 	for side in [-1,1]:
 		oval(Vector3(side*.05,1.19,.862),Vector3(.034,.061,.022),"#743d32")
 	finish(parent,"SnoutSign")
+
+func meadow(parent:Node3D) -> void:
+	# Hand placed banks outside the central walking and cart lanes.
+	for center in [Vector3(.53,0,3.54),Vector3(3.91,0,3.53),Vector3(.52,0,8.48),Vector3(3.34,0,9.34),Vector3(1.47,0,9.74),Vector3(3.02,0,7.53),Vector3(-1.63,0,-.55),Vector3(2.4,0,-.45)]:
+		for j in 6:
+			var angle:=j*2.39996
+			var p:Vector3=center+Vector3(cos(angle)*.095*j,.022,sin(angle)*.048*j)
+			for k in range(-1,2):
+				oval(p+Vector3(k*.05,.088,0),Vector3(.068,.245,.072),["#548339","#87a93c","#99bf46"][k+1],-.49*k,angle)
+			if j%2==0:
+				for k in 5:
+					var a:=TAU*k/5.0
+					oval(p+Vector3(cos(a)*.06,.205,sin(a)*.06),Vector3(.101,.065,.097),"#fff0c1" if j==0 else "#e8ac36")
+				oval(p+Vector3(0,.232,0),Vector3(.087,.062,.087),"#d98325")
+			else:
+				for k in 4:
+					oval(p+Vector3(.022*k,.17+.061*k,0),Vector3(.112-.014*k,.109,.115),"#9767b2" if k<2 else "#cc9edf")
+	finish(parent,"WildflowerBanks")

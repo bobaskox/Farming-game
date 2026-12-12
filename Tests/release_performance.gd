@@ -94,6 +94,23 @@ func run() -> void:
 			quit(1)
 			return
 		print("PROFILE START ",profile_id," us=",duration)
+		# Compare the same water and market area, including the animated ripples.
+		var pond=f.scene_3d.pond_surface
+		var triangles:int=pond.mesh.get_faces().size()/3
+		print("POND triangles=",triangles)
+		if triangles<1 or triangles>650 or f.scene_3d.pond_ripples.size()!=2:
+			push_error("Invalid pond geometry")
+			quit(1)
+			return
+		var spawn:Vector2=f.player
+		measure("market_human" if profile_id==1 else "market_hills",func(i):
+			f.player=Vector2(4.5,6.6+i*.05)
+			f._process(.016),60)
+		if f.player.y<9.5 or not pond.is_visible_in_tree():
+			push_error("Market route incomplete")
+			quit(1)
+			return
+		f.player=spawn
 		if profile_id==2:
 			# Compare the visible geometry nodes under the same home in both releases.
 			var house=f.scene_3d.find_child("HalflingBurrow",true,false)
