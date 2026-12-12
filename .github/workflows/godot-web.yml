@@ -7,6 +7,9 @@ on:
       - '.github/workflows/godot-web.yml'
       - 'index.html'
       - 'Tests/**'
+      - 'Tools/release_gate.py'
+      - 'Tools/test_release_gate.py'
+      - 'AGENTS.md'
       - 'Tools/prepare_kenney.py'
       - 'Tools/prepare_model_catalogue.py'
       - 'ModelCatalogue/**'
@@ -20,6 +23,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -115,6 +119,36 @@ jobs:
           timeout 180s godot --headless --path GodotProject --script "$GITHUB_WORKSPACE/Tests/full_farm.gd" 2>&1 | tee /tmp/full-farm.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/full-farm.log; then exit 1; fi
           grep -q 'FULL_FARM PASS' /tmp/full-farm.log
+      - name: Verify release gate rules
+        run: python3 -B Tools/test_release_gate.py
+      - name: Find last successful main release
+        id: baseline
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const {data} = await github.rest.actions.listWorkflowRuns({
+              ...context.repo, workflow_id: 'godot-web.yml', branch: 'main',
+              status: 'success', per_page: 1
+            })
+            const sha = data.workflow_runs[0]?.head_sha
+            if (!sha || !/^[0-9a-f]{40}$/.test(sha)) throw Error('A verified baseline is required')
+            core.setOutput('sha', sha)
+      - name: Compare both farms on the same runner
+        timeout-minutes: 10
+        env:
+          BASE_SHA: ${{ steps.baseline.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          python3 Tools/release_gate.py "$BASE_SHA"
+      - name: Keep performance history including failed comparisons
+        if: always() && hashFiles('performance.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: performance.json
+          retention-days: 90
+          if-no-files-found: error
       - name: Export Web
         shell: bash
         run: |

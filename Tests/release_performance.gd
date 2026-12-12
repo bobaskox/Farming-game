@@ -1,0 +1,86 @@
+extends SceneTree
+# Headless CPU measurements. File writes use isolated benchmark paths.
+func _initialize() -> void:
+	call_deferred("run")
+
+func measure(label: String, action: Callable, count: int) -> void:
+	for i in range(10): action.call(i)
+	var times: Array[float]=[]
+	for trial in range(7):
+		var start:=Time.get_ticks_usec()
+		for i in range(count): action.call(i)
+		times.append(float(Time.get_ticks_usec()-start)/count)
+	times.sort()
+	print("METRIC ",label," ",times[3])
+
+func run() -> void:
+	var f=load("res://Farm.tscn").instantiate()
+	root.add_child(f)
+	f.set_process(false)
+	f.save_enabled=false
+	for full in [false,true]:
+		var tag: String="full" if full else "normal"
+		f.sandbox_mode=full
+		var path: String="user://ci-%s-%d-%d.save" % [tag,OS.get_process_id(),Time.get_ticks_usec()]
+		f.save_path=path
+		f.start_new_session()
+		if not f.session_active or (full and f.gold!=f.FullFarm.Gold):
+			push_error("Missing benchmark fixture")
+			quit(1)
+			return
+		f.joy=Vector2.RIGHT
+		measure(tag+"_walk",func(i):
+			if i%50==0: f.player=Vector2(4,6.65)
+			f._process(1.0/60.0),100)
+		f.joy=Vector2.ZERO
+		measure(tag+"_menu",func(_i):
+			f.open_menu(f.PIG_PEN_MENU)
+			f.close_menu(false),100)
+		var saves: Array[int]=[]
+		for i in range(21):
+			f.day_elapsed+=.1
+			var start:=Time.get_ticks_usec()
+			var ok: bool=f.write_save(path)
+			saves.append(Time.get_ticks_usec()-start)
+			if not ok:
+				push_error("Save benchmark failed")
+				quit(1)
+				return
+		saves.sort()
+		print("METRIC ",tag,"_save ",saves[10])
+		if f.read_single_save(path)!=f.snapshot_state():
+			push_error("Benchmark round trip failed")
+			quit(1)
+			return
+		for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
+			if FileAccess.file_exists(path+suffix):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+	# Deliberately exceed the sandbox's typical occupancy, up to each pen limit.
+	for i in range(f.flock_size(),f.coop_capacity()):
+		f.hen_data.append(f.new_bird("Hen",f.LivestockRules.POULTRY.growth))
+	f.hens=f.hen_data.size()
+	for i in range(f.pig_data.size(),f.pig_capacity()): f.pig_data.append(f.new_pig())
+	for i in range(f.cow_data.size(),f.cow_capacity()): f.cow_data.append(f.new_cow(false,true))
+	for i in range(f.sheep_data.size(),f.sheep_capacity()): f.sheep_data.append(f.new_sheep(false,true))
+	for bed in f.plots:
+		bed.crop="carrot"
+		bed.age=3
+	f.scene_3d.update_scene(0.0)
+	f.player=Vector2(8,10)
+	for weather in [f.WeatherSystem.RAINY,f.WeatherSystem.SNOWY]:
+		f.weather=weather
+		measure("rain" if weather==f.WeatherSystem.RAINY else "snow",func(_i): f._process(.016),80)
+	measure("pet",func(_i):
+		f.hen_data[0].petted=false
+		f.call_next_animal(3)
+		f.scene_3d.animal_node(0,0).position=Vector3(8.35,0,10)
+		f.pet_animal(0,0)
+		f.hud_care_left(),50)
+	if not f.hen_data[0].petted:
+		push_error("Pet benchmark did not complete")
+		quit(1)
+		return
+	print("RELEASE BENCH PASS")
+	f.queue_free()
+	await process_frame
+	quit()

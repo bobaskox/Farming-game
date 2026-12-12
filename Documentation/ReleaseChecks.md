@@ -1,0 +1,39 @@
+# Wydawanie Greenhill Farm
+
+## 1. Poprawność i zapis
+
+Użyj wersji Godot wskazanej w `.github/workflows/godot-web.yml`. Z głównego katalogu po przygotowaniu zasobów wykonaj poniższe polecenia w Bash. Wybierz BASE jako SHA ostatniego zielonego wydania main. Porównanie zmian plików obejmuje commity do HEAD.
+
+```bash
+set -euo pipefail
+python3 Tools/prepare_kenney.py
+godot --headless --path GodotProject --editor --import
+for test in farm_regression architecture halfling_home nature_preview full_farm
+do
+  godot --headless --path GodotProject --script "$PWD/Tests/$test.gd"
+done
+python3 -B Tools/test_release_gate.py
+python3 Tools/release_gate.py "${BASE:?Set BASE to the latest successful release SHA}"
+```
+
+Sprawdź komunikaty PASS i brak błędów silnika. Test architektury uruchamia też menu_layout. CI wymaga zmian w wykonywanym teście poprawności i release_performance przy zmianie skryptów, scen, zasobów tekstowych, shaderów i ustawień projektu. To kontrola minimalna. Osoba przeglądająca kod ocenia, czy przypadki rzeczywiście sprawdzają każdą nową mechanikę. Nowe zestawy najpierw podłącz do workflow oraz listy FUNCTIONAL.
+
+## 2. Czas operacji
+
+GitHub pobiera ostatni udany przebieg workflow dla main. Identyczny skrypt mierzy oba projekty na tym samym serwerze, naprzemiennie zmieniając kolejność. Porównujemy medianę ilorazów czasów trzech par. Jeżeli przekroczy limit lub budżet, wykonujemy jeszcze dwie pary i oceniamy wszystkie pięć. Dozwolony wzrost wynosi maksymalnie 10%. Brak wyniku, duplikat, błąd silnika, nieprawidłowa liczba lub brak wersji odniesienia zatrzymuje publikację.
+
+| Scenariusz CPU | Budżet mediany |
+|---|---:|
+| Krok podczas chodzenia, zwykła / pełna farma | 3 / 6 ms |
+| Zapis z walidacją i obsługą kopii | 10 ms |
+| Otwarcie i zamknięcie menu bez zapisu | 100 ms |
+| Pełne zagrody i obsadzone pola podczas deszczu lub śniegu | 12 ms na krok |
+| Wołanie, głaskanie i odświeżanie licznika bez zapisu | 5 ms |
+
+Są to początkowe limity projektu. Test bez obrazu mierzy logikę CPU. Nie mierzy czasu renderowania, pracy GPU, wyświetlenia menu ani trwałego zapisu IndexedDB. Cele dla pomiarów na urządzeniach to 16,67 ms na klatkę przy 60 FPS oraz 33,33 ms przy 30 FPS. Do sprawdzenia ręcznie pozostają pamięć podczas długiej sesji i płynność na starszym sprzęcie.
+
+## 3. Raport i publikacja
+
+W GitHub Actions otwórz Godot Web build and Pages. Podsumowanie zawiera tabelę wyników. Artefakt performance z numerem przebiegu i próby zawiera performance.json, oba identyfikatory commitów, pomiary każdej pary i wynik. Raporty porównań są przechowywane do 90 dni, również gdy przekroczono limit. Porównuj kolejne wydania pod kątem małych wzrostów. Limit procentowy dotyczy poprzedniej udanej wersji, a limity bezwzględne działają niezależnie.
+
+Po pomiarach CI sprawdza eksporty i ponowne wczytanie obu gier w Chromium. Tylko pomyślny build na main uruchamia deploy. Porównaj commit z godot/release.json i sandbox/release.json po wdrożeniu. Reguła dotyczy publikacji tym workflow. Nie blokuje wysyłania commitów na main.
