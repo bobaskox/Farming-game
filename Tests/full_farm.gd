@@ -65,6 +65,7 @@ func run() -> void:
 		check(farm.pig_data[0].special_ania and farm.pig_data[0].protected and farm.pig_data[0].name=="Ania" and farm.pig_data[0].coat==0,"Human farm has original pink Ania")
 		check(farm.scene_3d.find_children("AniaRibbon","",true,false).size()==1,"Ania alone wears ribbon")
 		check(farm.scene_3d.find_child("BurrowGarden",true,false)==null,"No Hills trim on human farm")
+		check_landscape(farm)
 		farm.gold=357
 		farm.open_menu(farm.FARMS_MENU)
 		farm.menu_action(farm.SELECT_FARM+farm.HILLS)
@@ -73,6 +74,7 @@ func run() -> void:
 		check(not farm.can_begin_build(1) and not farm.coop_built and farm.flock_size()==0,"No traditional poultry on hills")
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
+		check_landscape(farm)
 		var view=farm.scene_3d
 		for label in ["BurrowGarden","TrailingWisteria","ReedBank","TurfCanopy","SnoutSign"]:
 			var part=view.find_child(label,true,false)
@@ -108,3 +110,60 @@ func run() -> void:
 	await process_frame
 	print("FULL_FARM ", "PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
+
+func check_landscape(farm) -> void:
+	var world=farm.scene_3d
+	var start:Vector2=farm.player
+	var time:float=farm.day_elapsed
+	var weather:int=farm.weather
+	farm.weather=farm.WeatherSystem.SUNNY
+	var previous:=0.0
+	for tick in [0,12,25,40,55]:
+		farm.day_elapsed=tick
+		world.update_lighting()
+		var energy:float=world.daylight.light_energy
+		check(energy>previous,"Dawn light increases gradually")
+		if tick==0: check(energy<.70 and world.farm_environment.ambient_light_energy<.40,"Reduced glare at dawn")
+		if tick==25: check(energy<.95,"No early jump to full daylight")
+		if tick==55: check(is_equal_approx(energy,1.12),"Daytime light restored")
+		previous=energy
+	farm.day_elapsed=time
+	farm.weather=weather
+	if farm.profile==farm.HUMAN:
+		check(world.ground_height(Vector2(1,-6.5))==0,"Human farm stays level")
+		return
+	var ridge=world.get_node("WalkableRidge")
+	var vertices:PackedVector3Array=ridge.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var indices:PackedInt32Array=ridge.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	for i in range(0,indices.size(),3):
+		var mid:Vector3=(vertices[indices[i]]+vertices[indices[i+1]]+vertices[indices[i+2]])/3
+		check(absf(world.ground_height(Vector2(mid.x,mid.z))-mid.y)<.00001,"Feet match terrain triangle")
+	for peak in [Vector2(-6,-6),Vector2(1,-6.5),Vector2(8,-6)]:
+		farm.player=Vector2(peak.x,-3.5)
+		var prev:=0.0
+		for direction in [-1,1]:
+			for step in roundi(absf(peak.y+3.5)*10):
+				farm.player=world.move_on_ground(farm.player,Vector2(0,.1*direction))
+				world.update_scene(.016)
+				var h:float=world.farmer.position.y
+				check(absf(h-prev)<.10 and (h-prev)*direction<=.00001,"Continuous ascent and descent")
+				prev=h
+			check(prev>1.2 if direction<0 else prev<.001,"Reach summit and return to flat field")
+	farm.player=start
+	world.update_scene(0)
+	var original:Dictionary=farm.plots[7].duplicate(true)
+	var bed:Dictionary=farm.plots[7]
+	bed.age=-1
+	bed.prepared=false
+	for tier in [1,2,3]:
+		bed.debris=2
+		bed.hardness=tier
+		world.sync_bed(7)
+		var piece=world.plants[7].get_child(0)
+		check(piece.name==("FallenBranch" if tier==1 else "RootedStump"),"Wood tool tier")
+		check(piece.mesh.get_surface_count()==1 and piece.mesh.get_aabb().size.x<.94,"One wood mesh fits each bed")
+		bed.debris=0
+		world.sync_bed(7)
+		check(world.plants[7].get_child_count()==0,"No leftover wood after clearing")
+	farm.plots[7]=original
+	world.sync_bed(7)

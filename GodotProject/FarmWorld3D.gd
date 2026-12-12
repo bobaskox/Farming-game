@@ -4,6 +4,13 @@ const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
 const GroundMotion = preload("res://Systems/GroundMotion.gd")
 const NatureVisuals = preload("res://Art/NatureVisuals.gd")
 var nature := NatureVisuals.new()
+var field_wood:=preload("res://Art/FieldWood.gd").new()
+const Terrain=preload("res://Art/HillsTerrain.gd")
+var terrain: Terrain
+
+func ground_height(p: Vector2) -> float:
+	return terrain.height(p) if terrain!=null and p.y< -3.5 else 0.0
+
 # Low-poly storybook assets built from reusable Godot meshes and materials.
 var materials: Dictionary = {}
 var grass_texture: ImageTexture
@@ -557,8 +564,9 @@ func build_ground() -> void:
 	build_dirt_path(paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.30,.016,211,soil,verge)
 	if farm.profile==farm.HILLS:
 		build_dirt_path(paths,PackedVector2Array([Vector2(-1.5,-3.3),Vector2(-1.5,-1.7),Vector2(-2,.12),Vector2(-4.1,.64),Vector2(-4.33,2.6),Vector2(-4.45,5.55)]),.89,.025,492,soil,verge)
-		for point in [Vector3(-6,0,-6),Vector3(1,0,-6.7),Vector3(8,0,-6)]:
-			ball(self,point-Vector3(0,.85,0),Vector3(7,4.2,4.6),"#719648")
+		terrain=Terrain.new()
+		var ridge:=mesh(self,terrain.build(),Vector3.ZERO,Vector3.ONE,"#91b963")
+		ridge.name="WalkableRidge"
 	# Short branch to the round front door.
 	build_dirt_path(paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),1.14,.019,212,soil,verge)
 	# Temporary comparison plaza, connected to the existing meadow walk.
@@ -575,15 +583,16 @@ func build_ground() -> void:
 			continue
 		if absf(x-PIG_PEN_ORIGIN.x)<4.2 and absf(z-PIG_PEN_ORIGIN.z)<4.1:
 			continue
+		var floor_y:=ground_height(Vector2(x,z))
 		if i%3==0:
-			if nature.place(self,"grass",Vector3(x,0,z),.40,.23,float(i)*2.39996)==null:
-				ball(self,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
-		else: ball(self,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
+			if nature.place(self,"grass",Vector3(x,floor_y,z),.40,.23,float(i)*2.39996)==null:
+				ball(self,Vector3(x,floor_y+.065,z),Vector3(.28,.11,.21),"#80aa56")
+		else: ball(self,Vector3(x,floor_y+.065,z),Vector3(.28,.11,.21),"#80aa56")
 		if i%3==0:
-			if nature.place(flowers,"flower",Vector3(x,0,z),.24,.25,float(i)*2.39996)==null:
-				ball(flowers,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
+			if nature.place(flowers,"flower",Vector3(x,floor_y,z),.24,.25,float(i)*2.39996)==null:
+				ball(flowers,Vector3(x,floor_y+.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
 	for at in [Vector3(-5.6,0,-4.8),Vector3(-2.8,0,-5.7),Vector3(7.5,0,-4.5),Vector3(23.7,0,3.8),Vector3(26.0,0,10.7),Vector3(25.0,0,23.5),Vector3(17.5,0,26.8),Vector3(5.0,0,27.0),Vector3(-6.5,0,26.0)]:
-		build_tree(at)
+		build_tree(at+Vector3.UP*ground_height(Vector2(at.x,at.z)))
 	# Low orchard away from the hens.
 	for i in range(7):
 		build_tree(Vector3(16.2+float(i%4)*2.1,0,1.3+float(i/4)*2.0))
@@ -2151,14 +2160,11 @@ func sync_bed(i: int) -> void:
 				for k in range(5):
 					rod(root,Vector3(-.25+k*.11,0,0),Vector3(-.23+k*.11,.23,.09),.025,"#547d3f")
 			2:
-				if hardness==1:
-					rod(root,Vector3(-.3,.04,-.2),Vector3(.31,.10,.26),.075,"#80613e")
-					rod(root,Vector3(.03,.07,.05),Vector3(.17,.18,-.21),.045,"#9c7951")
-				else:
-					var width := .46 if hardness==2 else .78
-					var height := .28 if hardness==2 else .48
-					rod(root,Vector3(0,0,0),Vector3(0,height,0),width,"#805b3c")
-					ball(root,Vector3(0,height,0),Vector3(width,.055,width),"#c9a06d")
+				var wood:=MeshInstance3D.new()
+				wood.name="FallenBranch" if hardness==1 else "RootedStump"
+				wood.mesh=field_wood.model(hardness)
+				wood.rotation.y=float(i)*2.39996
+				root.add_child(wood)
 			3:
 				var scale_factor := 1.0+float(hardness-1)*.52
 				ball(root,Vector3(.03,.12*scale_factor,0),Vector3(.43,.29,.37)*scale_factor,"#858b80")
@@ -2871,12 +2877,13 @@ func update_construction_crews() -> void:
 			old.queue_free()
 			construction_sites.erase(kind)
 
+const DAWN_DURATION:=55.0
 var lighting_state := Vector4(-1,-1,-1,-1)
 
 func update_lighting() -> void:
 	var elapsed: float=farm.day_elapsed
 	# Between morning and dusk there is no need to re-submit identical light uniforms.
-	var state := Vector4(visual_season,farm.weather,minf(elapsed,25.0),clampf(elapsed-farm.EVENING_AT,0,30))
+	var state := Vector4(visual_season,farm.weather,minf(elapsed,DAWN_DURATION),clampf(elapsed-farm.EVENING_AT,0,30))
 	if farm.inside_home: state=Vector4(-2,0,0,0)
 	if state==lighting_state: return
 	lighting_state=state
@@ -2887,7 +2894,7 @@ func update_lighting() -> void:
 		farm_environment.ambient_light_color=Color("#fff0d6")
 		farm_environment.ambient_light_energy=.82
 		return
-	var morning := smoothstep(0.0,25.0,float(farm.day_elapsed))
+	var morning := smoothstep(0.0,DAWN_DURATION,elapsed)
 	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
 	var weather: int=int(farm.weather)
 	var overcast: bool=weather!=WeatherSystem.SUNNY
@@ -2897,11 +2904,11 @@ func update_lighting() -> void:
 	if overcast:
 		light_color=light_color.lerp(Color("#c5d4e5"),.50)
 		sky_color=sky_color.lerp(Color("#899eaf" if weather==WeatherSystem.RAINY else "#b8c5d1"),.65)
-	daylight.light_energy=lerpf(lerpf(.72,1.12,morning)*light_factor,.16,dusk)
-	daylight.light_color=light_color.lerp(Color("#9eb6e9"),dusk)
-	farm_environment.ambient_light_energy=lerpf(lerpf(.50,.78,morning)*(.90 if overcast else 1.0),.44,dusk)
-	farm_environment.ambient_light_color=Color("#fff1df").lerp(Color("#c3d5eb"),.35 if overcast else 0.0).lerp(Color("#abc2ee"),dusk)
-	farm_environment.background_color=sky_color.lerp(Color("#354d75"),dusk)
+	daylight.light_energy=lerpf(lerpf(.66,1.12,morning)*light_factor,.16,dusk)
+	daylight.light_color=Color("#e2b693").lerp(light_color,morning).lerp(Color("#9eb6e9"),dusk)
+	farm_environment.ambient_light_energy=lerpf(lerpf(.34,.78,morning)*(.90 if overcast else 1.0),.44,dusk)
+	farm_environment.ambient_light_color=Color("#c1cee4").lerp(Color("#fff1df"),morning).lerp(Color("#c3d5eb"),.35 if overcast else 0.0).lerp(Color("#abc2ee"),dusk)
+	farm_environment.background_color=Color("#8d9daf").lerp(sky_color,morning).lerp(Color("#354d75"),dusk)
 	if is_instance_valid(window_material):
 		window_material.emission_energy_multiplier=lerpf(.12,.85,dusk)
 
@@ -2923,7 +2930,7 @@ func update_scene(delta: float) -> void:
 		farmer.position=HomeInterior.ORIGIN+Vector3(local.x,0,local.y)
 	else:
 		if is_instance_valid(home): home.hide()
-		farmer.position=Vector3(uv.x,0,uv.y)
+		farmer.position=Vector3(uv.x,ground_height(uv),uv.y)
 	var face: Vector2=farm.facing
 	var direction := face.normalized()
 	if direction.length()>.01:
@@ -3056,7 +3063,7 @@ func update_scene(delta: float) -> void:
 	var view := clampi(int(farm.camera_mode),0,CAMERA_OFFSETS.size()-1)
 	var desired_offset: Vector3=CAMERA_OFFSETS[view]
 	var desired_size := base_size*float(CAMERA_ZOOMS[view])
-	var focus := Vector3(uv.x,.4,uv.y)
+	var focus := Vector3(uv.x,.4+farmer.position.y,uv.y)
 	if farm.inside_home:
 		desired_offset=Vector3(0,12,10)
 		desired_size=8.3 if aspect<1.0 else 8.7
@@ -3099,7 +3106,7 @@ func screen_to_grid(pt: Vector2) -> Vector2:
 	return Vector2(hit.x,hit.z)
 
 func grid_to_screen(uv: Vector2) -> Vector2:
-	return camera.unproject_position(Vector3(uv.x,.15,uv.y))
+	return camera.unproject_position(Vector3(uv.x,ground_height(uv)+.15,uv.y))
 
 func build_cowshed() -> void:
 	var at: Vector2=farm.COW_SITE

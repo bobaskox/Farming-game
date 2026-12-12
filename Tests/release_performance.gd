@@ -104,6 +104,15 @@ func run() -> void:
 				quit(1)
 				return
 		measure("human_tick" if profile_id==1 else "hills_tick",func(_i): f._process(.016),60)
+	# Identical north slope route and dawn lighting interval on both releases.
+	f.day_elapsed=0
+	measure("ridge_dawn",func(i):
+		f.player=Vector2(1,-3.5-float(i%31)*.1)
+		f._process(.016),62)
+	if f.day_elapsed<=0 or (f.scene_3d.has_method("ground_height") and f.scene_3d.farmer.position.y<1.2):
+		push_error("Dawn ascent incomplete")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame
