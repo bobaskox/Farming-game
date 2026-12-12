@@ -80,11 +80,12 @@ static func draw_hud(farm: Node) -> void:
 	var s: float=farm.ui
 	var phase: String=farm.day_phase()
 	var phase_icon: String="moon" if phase=="Night" else ("sunset" if phase=="Evening" else "sun")
+	var weather_icon: String=["sun","cloudy","rainy","snowy"][clampi(farm.weather,0,3)]
 	var phase_color: Color=Color("#b5c9f3") if phase=="Night" else Color("#f0c77e")
 	if Layout.landscape(farm.screen):
 		var date_rect:=Rect2(Vector2(6,5)*s,Vector2(185,44)*s)
 		farm.rounded_panel(date_rect,Style.CARD,Style.EDGE,int(8*s),1)
-		farm.icon_at(phase_icon,date_rect.position+Vector2(19,22)*s,30*s)
+		farm.icon_at(weather_icon,date_rect.position+Vector2(19,22)*s,30*s)
 		farm.draw_string(farm.font,date_rect.position+Vector2(38,18)*s,"%s | Day %d" % [farm.SeasonSystem.season_name(farm.day),farm.SeasonSystem.season_day(farm.day)],HORIZONTAL_ALIGNMENT_LEFT,143*s,int(15*s),Style.INK)
 		farm.draw_string(farm.font,date_rect.position+Vector2(38,36)*s,"Y%d | %s" % [farm.SeasonSystem.year(farm.day),farm.WeatherSystem.weather_name(farm.weather)],HORIZONTAL_ALIGNMENT_LEFT,143*s,int(13*s),Style.INK)
 		var gold_rect:=Rect2(Vector2(farm.screen.x*.5-66*s,5*s),Vector2(132,44)*s)
@@ -102,7 +103,7 @@ static func draw_hud(farm: Node) -> void:
 	else:
 		farm.rounded_panel(Rect2(Vector2(3,2)*s,Vector2(farm.screen.x-6*s,53*s)),Style.CARD,Style.EDGE,int(10*s),1)
 		farm.draw_string(farm.font,Vector2(10,18)*s,farm.SeasonSystem.label(farm.day),HORIZONTAL_ALIGNMENT_LEFT,farm.screen.x-20*s,int(14*s),Style.INK)
-		farm.icon_at(phase_icon,Vector2(16,35)*s,19*s)
+		farm.icon_at(weather_icon,Vector2(16,35)*s,19*s)
 		farm.draw_string(farm.font,Vector2(29,40)*s,farm.WeatherSystem.weather_name(farm.weather)+" | "+str(farm.gold)+" G",HORIZONTAL_ALIGNMENT_LEFT,farm.screen.x-40*s,int(14*s),Style.INK)
 	if farm.menu<0 and ((farm.day_elapsed>=farm.EVENING_AT and farm.day_elapsed<farm.EVENING_AT+5.0) or (farm.day_elapsed>=farm.NIGHT_AT and farm.day_elapsed<farm.NIGHT_AT+5.0)):
 		var banner = "Evening - the farm grows quiet" if phase=="Evening" else "Night - the farm is resting"

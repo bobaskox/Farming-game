@@ -1,5 +1,6 @@
 extends RefCounted
 const Style = preload("res://UI/CozyStyle.gd")
+const ShopCards = preload("res://UI/ShopCards.gd")
 const Livestock = preload("res://UI/LivestockPanel.gd")
 # Presentation/input adapter. All draw calls target the existing Farm CanvasItem.
 # Gameplay operations remain in the Farm facade and domain systems.
@@ -9,6 +10,15 @@ static func load_menu_icons(farm: Node) -> void:
 		var image = Image.new()
 		if image.load_svg_from_string(farm.ICON_ART[key]) == OK:
 			farm.icon_textures[key]=ImageTexture.create_from_image(image)
+	var weather_shapes: Dictionary={
+		"cloudy":'<path d="M6 22 C0 22 1 11 8 11 C9 2 23 3 24 12 C32 12 33 23 25 23Z" fill="#c6d0d5" stroke="#657883" stroke-width="1.5"/>',
+		"rainy":'<path d="M6 19 C0 19 1 9 8 9 C9 1 23 2 24 10 C32 10 33 20 25 20Z" fill="#a5bac6" stroke="#657883" stroke-width="1.5"/><path d="M9 23l-2 5m10-5l-2 5m10-5l-2 5" stroke="#4b8aa9" stroke-width="2.5" stroke-linecap="round"/>',
+		"snowy":'<path d="M16 2v28M4 9l24 14M4 23L28 9M12 5l4 4 4-4M12 27l4-4 4 4" fill="none" stroke="#729aad" stroke-width="2" stroke-linecap="round"/>'
+	}
+	for key in weather_shapes:
+		var image:=Image.new()
+		var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">'+str(weather_shapes[key])+'</svg>'
+		if image.load_svg_from_string(svg)==OK: farm.icon_textures[key]=ImageTexture.create_from_image(image)
 
 static func icon_at(farm: Node, key: String,center: Vector2,size: float,muted: bool=false) -> void:
 	if not farm.icon_textures.has(key):
@@ -194,7 +204,7 @@ static func draw_menu_pagination(farm: Node, origin: Vector2,w: float,h: float) 
 	if farm.menu_content_pages<=1: return
 	var m = farm.menu_ui
 	var y = origin.y+h-41*m
-	farm.menu_button(Rect2(Vector2(origin.x+12*m,y),Vector2(93*m,32*m)),"Previous",-4,farm.menu_content_page>0)
+	farm.menu_button(Rect2(Vector2(origin.x+12*m,y),Vector2(93*m,32*m)),"Prev",-4,farm.menu_content_page>0)
 	farm.menu_button(Rect2(Vector2(origin.x+w-105*m,y),Vector2(93*m,32*m)),"Next",-5,farm.menu_content_page+1<farm.menu_content_pages)
 	farm.draw_string(farm.font,Vector2(origin.x+110*m,y+22*m),"%d / %d" % [farm.menu_content_page+1,farm.menu_content_pages],HORIZONTAL_ALIGNMENT_CENTER,w-220*m,int(16*m),farm.COZY_INK)
 
@@ -260,6 +270,9 @@ static func draw_menu(farm: Node) -> void:
 	var heading_size = mini(int(24*m),maxi(15,int(heading_width/maxf(1.0,farm.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
 	farm.draw_string(farm.font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,heading_width,heading_size,Style.INK)
 	farm.menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
+	if ShopCards.supports(farm):
+		draw_shop(farm,origin,w,h)
+		return
 	if farm.menu==6:
 		farm.draw_bag_items(origin,w,h)
 		return
@@ -859,8 +872,33 @@ static func draw_menu(farm: Node) -> void:
 		y+=bh
 	var footer_y = h-(48 if farm.menu_content_pages>1 else 12)*m
 	var notice_lines = farm.menu_wrap(farm.notice,w-32*m,int(13*m))
-	if not notice_lines.is_empty():
+	if not notice_lines.is_empty() and farm.notice!=farm.menu_open_notice:
 		farm.rounded_panel(Rect2(origin+Vector2(10*m,footer_y-17*m),Vector2(w-20*m,22*m)),Style.CARD,Style.EDGE,int(6*m),0)
 		farm.draw_string(farm.font,origin+Vector2(16*m,footer_y),notice_lines[0]+("..." if notice_lines.size()>1 else ""),HORIZONTAL_ALIGNMENT_LEFT,w-32*m,int(13*m),farm.COZY_INK)
 	farm.draw_menu_pagination(origin,w,h)
 
+
+static func draw_shop(farm: Node,origin: Vector2,w: float,h: float) -> void:
+	var m: float=farm.menu_ui
+	var buying: bool=ShopCards.ordering(farm)
+	var back: int=87 if buying else 148
+	farm.menu_button(Rect2(origin+Vector2(w-88*m,7*m),Vector2(37,34)*m),"",back)
+	var summary: String="%d G" % farm.gold if buying else "%d G packed" % farm.shipment_value()
+	farm.icon_at("coin",origin+Vector2(25*m,72*m),25*m)
+	farm.draw_string(farm.font,origin+Vector2(42*m,79*m),summary,HORIZONTAL_ALIGNMENT_LEFT,w-235*m,int(20*m),Style.INK)
+	var show_all: bool=farm.menu==farm.SHIP_ADD_MENU
+	var right: float=origin.x+w-12*m
+	if show_all:
+		farm.menu_button(Rect2(Vector2(right-48*m,origin.y+53*m),Vector2(48,40)*m),"All",-6)
+		right-=54*m
+	farm.menu_button(Rect2(Vector2(right-43*m,origin.y+53*m),Vector2(43,40)*m),"+",-3)
+	farm.draw_string(farm.font,Vector2(right-105*m,origin.y+79*m),"All" if farm.quantity_all else str(farm.quantity),HORIZONTAL_ALIGNMENT_CENTER,62*m,int(20*m),Style.INK)
+	farm.menu_button(Rect2(Vector2(right-148*m,origin.y+53*m),Vector2(43,40)*m),"-",-2)
+	farm.menu_content_pages=1
+	farm.menu_content_page=0
+	var list_rect:=Rect2(origin+Vector2(12*m,102*m),Vector2(w-24*m,maxf(30*m,h-136*m)))
+	farm.shop_panel.sync(list_rect,m)
+	var footer: String="Delivery tomorrow" if buying else ("Choose products to pack" if farm.menu==farm.SHIP_ADD_MENU else "Return products to your bag")
+	if farm.merchant_pending: footer="Merchant on the way"
+	elif farm.notice!=farm.menu_open_notice: footer=farm.notice
+	farm.draw_string(farm.font,origin+Vector2(12*m,h-12*m),footer,HORIZONTAL_ALIGNMENT_CENTER,w-24*m,int(13*m),Style.INK)

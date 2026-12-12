@@ -345,6 +345,12 @@ var menu_touch_start := Vector2.ZERO
 var menu_touch_index := -1
 var menu_touch_action := 0
 var menu_touch_has_action := false
+const ShopCards = preload("res://UI/ShopCards.gd")
+var shop_panel: ShopCards
+var menu_open_notice := ""
+var menu_scroll_drag := false
+var menu_scroll_start := 0.0
+var menu_touch_moved := false
 var pet_call_parent := -1
 var menu_styles: Dictionary={}
 const COZY_CREAM := Color("#EDE4CF")
@@ -534,6 +540,9 @@ func _ready() -> void:
 	illness_rolls_enabled=DisplayServer.get_name()!="headless"
 	font = ThemeDB.fallback_font
 	load_menu_icons()
+	shop_panel=ShopCards.new()
+	add_child(shop_panel)
+	shop_panel.setup(self)
 	for i in range(hens):
 		hen_data.append(new_bird("Hen",LivestockRules.POULTRY.growth))
 	for i in range(rooster_count):
@@ -1092,6 +1101,9 @@ func open_menu(index: int) -> void:
 		refresh_carpenter_quotes()
 	if index==ORDER_BIRDS: order_animal_group=-1
 	livestock_return_parent=-1
+	menu_open_notice=notice
+	menu_scroll_drag=false
+	if is_instance_valid(shop_panel): shop_panel.reset()
 	menu_touch_id=-99
 	menu_touch_has_action=false
 	if LivestockPanel.is_ledger(self,index):
@@ -1118,6 +1130,8 @@ func open_menu(index: int) -> void:
 	queue_redraw()
 
 func close_menu() -> void:
+	if is_instance_valid(shop_panel): shop_panel.reset()
+	menu_scroll_drag=false
 	menu_touch_id=-99
 	menu_touch_has_action=false
 	livestock_return_parent=-1
@@ -2433,6 +2447,7 @@ func draw_precipitation() -> void:
 	FarmHud.draw_precipitation(self)
 
 func _draw() -> void:
+	if is_instance_valid(shop_panel) and not ShopCards.supports(self): shop_panel.hide()
 	FarmHud.draw_hud(self)
 
 func cow_capacity() -> int:

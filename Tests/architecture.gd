@@ -277,6 +277,27 @@ func run() -> void:
 	bad_file.store_var(bad,false)
 	bad_file.close()
 	check(farm.read_single_save(protected_path).is_empty() and not farm.read_save(protected_path).is_empty(),"Reject malformed schema type and recover backup")
+	# Shop cards mirror existing partial-fill orders and never change state on scroll.
+	farm.open_menu(farm.ORDER_SEEDS_MENU)
+	farm.gold=43
+	farm.merchant_pending=false
+	farm.quantity=99
+	var shop=preload("res://UI/ShopCards.gd")
+	var q: Vector2i=shop.quote(farm,"seeds")
+	check(q.x==mini(99,farm.gold/q.y),"Card quote matches affordable quantity")
+	check(shop.entries(farm).size()==Trade.SEED_MENU.size(),"One card per seed")
+	var before_scroll: Dictionary=farm.snapshot_state()
+	farm.shop_panel.sync(Rect2(10,100,500,140),1.0)
+	check(farm.shop_panel.max_offset>0.0,"Long shop clips and scrolls")
+	farm.shop_panel.scroll_to(55)
+	check(is_equal_approx(farm.shop_panel.offset,55.0),"Continuous pixel scroll")
+	check(farm.snapshot_state()==before_scroll,"Scrolling changes no farm data")
+	var old_gold: int=farm.gold
+	var old_ordered: int=farm.stock.amount(farm,"orders","seeds")
+	farm.menu_action(10)
+	check(farm.gold==old_gold-q.x*q.y and farm.stock.amount(farm,"orders","seeds")==old_ordered+q.x,"Card quote matches existing transaction")
+	farm.close_menu()
+	check(not farm.shop_panel.visible,"Shop hides on close")
 	for suffix in ["",".tmp",".bak"]:
 		if FileAccess.file_exists(protected_path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(protected_path+suffix))
 	# Compare catalog prices with every legacy item order index.

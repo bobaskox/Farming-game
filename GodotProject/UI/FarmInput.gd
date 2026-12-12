@@ -94,6 +94,9 @@ static func modal_begin(farm: Node, pt: Vector2,id: int) -> void:
 	farm.menu_touch_start=pt
 	farm.menu_touch_index=farm.menu
 	farm.menu_touch_has_action=false
+	farm.menu_touch_moved=false
+	farm.menu_scroll_drag=is_instance_valid(farm.shop_panel) and farm.shop_panel.visible and farm.shop_panel.get_rect().has_point(pt)
+	if farm.menu_scroll_drag: farm.menu_scroll_start=farm.shop_panel.offset
 	for button in farm.menu_buttons:
 		var rect: Rect2=button.rect
 		if rect.has_point(pt):
@@ -101,8 +104,21 @@ static func modal_begin(farm: Node, pt: Vector2,id: int) -> void:
 			farm.menu_touch_has_action=true
 			break
 
+static func modal_move(farm: Node, pt: Vector2,id: int) -> void:
+	if farm.menu_touch_id!=id or farm.menu<0: return
+	var delta: Vector2=pt-farm.menu_touch_start
+	if delta.length()>12*farm.menu_ui: farm.menu_touch_moved=true
+	if farm.menu_scroll_drag and farm.menu_touch_moved:
+		farm.shop_panel.scroll_to(farm.menu_scroll_start-delta.y)
+		farm.menu_buttons.clear()
+		farm.queue_redraw()
+
 static func modal_end(farm: Node, pt: Vector2,id: int,canceled: bool=false) -> void:
 	if farm.menu_touch_id!=id: return
+	if not canceled: modal_move(farm,pt,id)
+	var was_scroll: bool=farm.menu_scroll_drag
+	var moved: bool=farm.menu_touch_moved
+	farm.menu_scroll_drag=false
 	var same: bool=farm.menu_touch_index==farm.menu and farm.menu>=0
 	var motion: Vector2=pt-farm.menu_touch_start
 	var chosen: int=farm.menu_touch_action
@@ -110,7 +126,8 @@ static func modal_end(farm: Node, pt: Vector2,id: int,canceled: bool=false) -> v
 	farm.menu_touch_id=-99
 	farm.menu_touch_has_action=false
 	if not same or canceled: return
-	if motion.length()>30*farm.menu_ui:
+	if was_scroll and moved: return
+	if moved or motion.length()>30*farm.menu_ui:
 		if absf(motion.y)>=absf(motion.x) and farm.menu_content_pages>1:
 			farm.menu_action(-5 if motion.y<0 else -4)
 		return
@@ -180,11 +197,18 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 		else:
 			farm.release(event.index)
 	elif event is InputEventScreenDrag:
-		if farm.menu>=0: return
+		if farm.menu>=0:
+			modal_move(farm,event.position,event.index)
+			return
 		if event.index==farm.finger:
 			farm.set_joy(event.position)
 	elif event is InputEventMouseButton and farm.menu>=0 and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-		if event.pressed: farm.menu_action(-4 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -5)
+		if event.pressed:
+			if is_instance_valid(farm.shop_panel) and farm.shop_panel.visible:
+				farm.shop_panel.scroll_to(farm.shop_panel.offset+(-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1)*65*farm.menu_ui)
+				farm.menu_buttons.clear()
+				farm.queue_redraw()
+			else: farm.menu_action(-4 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -5)
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if farm.menu>=0 or farm.menu_touch_id==-1:
 			if event.pressed: modal_begin(farm,event.position,-1)
@@ -194,6 +218,7 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 			farm.press(event.position,-1)
 		else:
 			farm.release(-1)
-	elif event is InputEventMouseMotion and farm.finger==-1:
-		farm.set_joy(event.position)
+	elif event is InputEventMouseMotion:
+		if farm.menu>=0: modal_move(farm,event.position,-1)
+		elif farm.finger==-1: farm.set_joy(event.position)
 
