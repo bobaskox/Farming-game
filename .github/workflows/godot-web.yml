@@ -275,7 +275,32 @@ jobs:
               // Stop periodic writes and allow Web's asynchronous IndexedDB flush
               // to finish. Verify persistence by actually reopening the game.
               await page.keyboard.press('Escape');
-              await page.waitForTimeout(12000);
+              // A file in Godot's in-memory filesystem can precede the IndexedDB
+              // transaction by several rendered frames on software WebGL.
+              const started = Date.now();
+              await page.waitForFunction(async () => {
+                const databases = await indexedDB.databases();
+                for (const {name} of databases) {
+                  if (!name) continue;
+                  const db = await new Promise((resolve,reject) => {
+                    const open = indexedDB.open(name);
+                    open.onsuccess = () => resolve(open.result);
+                    open.onerror = () => reject(open.error);
+                  });
+                  try {
+                    if (!db.objectStoreNames.contains('FILE_DATA')) continue;
+                    const keys = await new Promise((resolve,reject) => {
+                      const req = db.transaction('FILE_DATA','readonly').objectStore('FILE_DATA').getAllKeys();
+                      req.onsuccess = () => resolve(req.result);
+                      req.onerror = () => reject(req.error);
+                    });
+                    if (keys.some(key => String(key).endsWith('/greenhill-full-farm-human.save'))) return true;
+                  } finally { db.close(); }
+                }
+                return false;
+              }, undefined, {timeout:45000, polling:500});
+              console.log('Sandbox file committed to IndexedDB after',Date.now()-started,'ms');
+              await page.waitForTimeout(Math.max(0,12000-(Date.now()-started)));
               ready=false; session='';
               await page.reload({waitUntil:'domcontentloaded'});
               for(let i=0;i<90&&!ready&&!errors.length;i++) await page.waitForTimeout(1000);
