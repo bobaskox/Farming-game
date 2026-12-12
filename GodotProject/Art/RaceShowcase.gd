@@ -41,8 +41,9 @@ func setup(source: Node3D) -> void:
 		pedestal.set_meta("race_id",id)
 		pedestal.set_meta("prototype",id not in ["Halfling","Dwarf","Human"])
 		world.obstacle_ellipse(at,Vector2(.44,.40))
-		label(pedestal,id,Vector3(0,2.70,0),42,.0065)
-		label(pedestal,"In-game model" if id in ["Halfling","Dwarf","Human"] else "Prototype",Vector3(0,2.46,0),27,.005)
+		var lift:=.30 if id=="Orc" else 0.0
+		label(pedestal,id,Vector3(0,2.70+lift,0),42,.0065)
+		label(pedestal,"In-game model" if id in ["Halfling","Dwarf","Human"] else "Prototype",Vector3(0,2.46+lift,0),27,.005)
 	# Signs face the straight camera; separate from models.
 	build_sign(Vector3(9.85,0,24.95),"RACE SHOWCASE","8 races | Visual prototypes")
 	build_sign(Vector3(13.45,0,17.65),"RACE SHOWCASE","South-west")
@@ -105,12 +106,12 @@ func build_prototype(parent: Node3D,id: String) -> Node3D:
 			tunic="#8e6549"
 			pants="#5d4b3b"
 			accent="#d7c6a9"
-			width=.76
-			head_width=.69
-			head_y=1.60
-			shoulder=1.19
-			leg_height=.66
-			body_height=.88
+			width=.94
+			head_width=.73
+			head_y=1.95
+			shoulder=1.50
+			leg_height=.84
+			body_height=1.00
 		"Panshu":
 			skin="#303739"
 			tunic="#658b65"
@@ -153,15 +154,25 @@ func build_prototype(parent: Node3D,id: String) -> Node3D:
 	world.ball(root,Vector3(0,body_y,0),Vector3(width,body_height,.40 if id!="Orc" else .50),tunic).name="Chest"
 	for side in [-1,1]:
 		var k:=float(side)
+		if id=="Orc":
+			# Rounded deltoids, exposed upper arms and leather cuffs.
+			world.ball(root,Vector3(k*.43,1.48,0),Vector3(.42,.39,.45),"#73482f")
+			world.ball(root,Vector3(k*.524,1.306,.015),Vector3(.317,.45,.36),skin)
+			world.ball(root,Vector3(k*.555,1.08,.063),Vector3(.287,.34,.334),skin)
+			world.cylinder(root,Vector3(k*.552,1.014,.078),Vector3(.292,.146,.342),"#573724")
+			world.cylinder(root,Vector3(k*.552,1.076,.078),Vector3(.30,.035,.35),"#d7a752")
+			world.ball(root,Vector3(k*.546,.879,.11),Vector3(.249,.266,.284),skin)
+			world.ball(root,Vector3(k*.451,.904,.184),Vector3(.11,.14,.12),skin)
+			continue
 		var arm_x:=k*width*.57
-		world.rod(root,Vector3(arm_x,shoulder,0),Vector3(arm_x+k*.07,body_y-.19,.06),.105 if id=="Orc" else .075,tunic)
-		world.ball(root,Vector3(arm_x+k*.07,body_y-.21,.06),Vector3(.19,.20,.18) if id=="Orc" else Vector3(.145,.16,.14),skin)
-	world.box(root,Vector3(0,leg_height+.06,.17),Vector3(width*.87,.095,.13),"#735039")
-	world.box(root,Vector3(0,leg_height+.06,.25),Vector3(.115,.10,.045),accent)
-	# V-shaped collar and tunic seam.
+		world.rod(root,Vector3(arm_x,shoulder,0),Vector3(arm_x+k*.07,body_y-.19,.06),.075,tunic)
+		world.ball(root,Vector3(arm_x+k*.07,body_y-.21,.06),Vector3(.145,.16,.14),skin)
+	var front:=.30 if id=="Orc" else .235
+	world.box(root,Vector3(0,leg_height+.06,front-.065),Vector3(width*.87,.095,.13),"#735039")
+	world.box(root,Vector3(0,leg_height+.06,front+.015),Vector3(.115,.10,.045),accent)
 	for side in [-1,1]:
-		world.rod(root,Vector3(float(side)*width*.28,shoulder+.08,.16),Vector3(0,shoulder-.19,.235),.035,accent)
-	world.rod(root,Vector3(0,shoulder-.18,.225),Vector3(0,leg_height+.13,.235),.018,accent)
+		world.rod(root,Vector3(float(side)*width*.28,shoulder+.08,front-.075),Vector3(0,shoulder-.19,front),.035,accent)
+	world.rod(root,Vector3(0,shoulder-.18,front-.01),Vector3(0,leg_height+.13,front),.018,accent)
 	var head: Node3D=world.group(root,Vector3(0,head_y,0))
 	if animal: animal_head(root,head,id,head_width,skin,accent)
 	else: humanoid_head(root,head,id,head_width,skin,hair,accent)
@@ -202,7 +213,7 @@ func humanoid_head(root: Node3D,head: Node3D,id: String,w: float,skin: String,ha
 		world.ball(head,Vector3(-.27,.20,.18),Vector3(.09,.13,.07),"#84a25c")
 	elif id=="Orc":
 		world.ball(head,Vector3(0,.15,-.34),Vector3(.23,.41,.25),hair)
-		world.rod(root,Vector3(-.37,1.17,-.08),Vector3(.37,1.17,-.08),.09,accent)
+		world.rod(root,Vector3(-.37,1.53,-.08),Vector3(.37,1.53,-.08),.12,accent)
 
 func animal_head(root: Node3D,head: Node3D,id: String,w: float,skin: String,accent: String) -> void:
 	if id=="Panshu":

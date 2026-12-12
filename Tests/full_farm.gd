@@ -203,6 +203,13 @@ func check_human(farm) -> void:
 		widths[id]=chest.global_transform.basis.x.length()*chest.mesh.get_aabb().size.x
 		print("RACE ",id," height=",size.y," chest=",widths[id])
 		check(size.y>1.0 and size.y<2.35 and widths[id]>.35,"Model fits pedestal "+id)
+	var orc:=model_size(models.Orc)
+	for id in models:
+		if id=="Orc": continue
+		check(orc.y>model_size(models[id]).y+.08 and widths.Orc>widths[id]+.08,"Orc taller and broader than "+id)
+	check(orc.x<1.46,"Orc fits the pedestal")
+	for caption in models.Orc.get_parent().get_children():
+		if caption is Label3D: check(caption.position.y>orc.y+.35,"Orc caption clears the head")
 	check(widths.Human>widths.Elf*1.05 and widths.Human<widths.Elf*1.15,"Human slightly broader than elf")
 	check(human.y>2.0 and human.y<elf.y-.12,"Human taller than old rig and shorter than elf")
 	check(human.x<dwarf.x*.8 and human.y>dwarf.y+.06 and human.y<elf.y-.12,"Human build between dwarf and elf")

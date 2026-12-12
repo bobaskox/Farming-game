@@ -110,6 +110,13 @@ func run() -> void:
 				push_error("Missing or inconsistent race display")
 				quit(1)
 				return
+			# Bound the static orc geometry, including the repeated arm details.
+			var orc_nodes:int=lineup.Orc.find_children("*","GeometryInstance3D",true,false).size()
+			print("ORC geometry nodes=",orc_nodes)
+			if orc_nodes<1 or orc_nodes>32:
+				push_error("Unexpected orc render complexity")
+				quit(1)
+				return
 			# Animate the playable human rig in both releases, including direction changes.
 			measure("human_stride",func(i):
 				f.joy=Vector2.RIGHT if i%20<10 else Vector2.LEFT
