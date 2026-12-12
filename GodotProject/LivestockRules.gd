@@ -1,7 +1,7 @@
 extends RefCounted
 # Shared, deterministic mammal rules. The farm owns stock, transactions and save data.
 # Cow and sheep share these rules with the pig system.
-const Base = preload("res://Content/Hobbit/Animals.gd")
+const Base = preload("res://Content/Halfling/Animals.gd")
 const SPECIES := Base.SPECIES
 const POULTRY := Base.POULTRY
 const ILLNESS_CHANCE := Base.ILLNESS_CHANCE

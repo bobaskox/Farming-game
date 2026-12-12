@@ -1,7 +1,7 @@
 extends RefCounted
 # Adapter from generic production rules to the original quern save fields.
 # Queued inputs are already paid; loading never reserves them again.
-const Recipes = preload("res://Content/Hobbit/Recipes.gd")
+const Recipes = preload("res://Content/Halfling/Recipes.gd")
 const Rules = preload("res://Systems/ProductionRules.gd")
 
 static func queue_mill(farm: Node, kind: int,amount: int) -> void:

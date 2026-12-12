@@ -1,25 +1,25 @@
 # Greenhill Farm — approved design
 
 ## World and playable races
-A cozy halfling fantasy farming world. Straight is the default camera. The four approved playable races use the existing hobbit as the reference height (100%).
+A cozy halfling fantasy farming world. Straight is the default camera. The four approved playable races use the existing halfling as the reference height (100%).
 
 | Race | Height | Silhouette |
 |---|---:|---|
-| Hobbit | 100% | Short, stocky, large bare feet |
+| Halfling | 100% | Short, stocky, large bare feet |
 | Dwarf | 132% | Broadest, muscular, characteristic beard options |
 | Human | 165% | Balanced proportions |
 | Elf | 175% | Slender, long limbs, pointed ears |
 
-Use distinct proportions rather than uniformly scaling one model. Future character creation: race, sex, name, appearance. Racial mechanical bonuses are NOT approved yet; discuss before implementing. The current playable farmer stays a hobbit until character creation is implemented.
+Use distinct proportions rather than uniformly scaling one model. Future character creation: race, sex, name, appearance. Racial mechanical bonuses are NOT approved yet; discuss before implementing. The current playable farmer stays a halfling until character creation is implemented.
 
 ## Trade
-Orders and shipping are separate physical stations. Orders have categories, deliveries and refundable pending orders. Shipping shows packed goods, value and withdrawals before dawn. A hobbit merchant travels with a low, stocky pony and an OPEN wooden cart (no canopy), delivering and collecting at dawn. Animation is cosmetic and must never block access to deliveries or earnings. Preserve the existing daily economy.
+Orders and shipping are separate physical stations. Orders have categories, deliveries and refundable pending orders. Shipping shows packed goods, value and withdrawals before dawn. A halfling merchant travels with a low, stocky pony and an OPEN wooden cart (no canopy), delivering and collecting at dawn. Animation is cosmetic and must never block access to deliveries or earnings. Preserve the existing daily economy.
 
 
 ## New farm — approved 20 decisions plus home (Alpha 0.8.0)
 New sessions: no prescribed backstory, no tutorial, no stamina, no season system or obligatory goal. One young protected pig Ania (three care days until adult), provisional enclosure, six plots, 20 gold, six carrot seeds and six wheat seeds, 20 feed portions (ten days for Ania). All basic tools available. Each planting needs hoed soil; harvested beds must be prepared again. Buy six additional beds for 60 G, then twelve for 180 G; remove weeds with hoe, branches with axe, stones with pickaxe. Tool kit tiers 1/2/3: costs 90/250 G, increased work speed and up to 2/3 adjacent eligible beds per action, stronger clearing. Fixed building sites, one construction at a time: initial coop 60 G / 2 days, full pig pen 100 G / 2 days, hand quern 45 G / 1 day. Animals purchased separately. Existing upgrades take days in new sessions. Current trade station, day/night and fixed prices retained. Quern takes seconds, incubation already takes days; future processing recipes can use seconds or days.
 
-Home is a hobbit burrow, preserving round front door and grassy hillside. Expand sideways into hill, no new floors:
+Home is a halfling burrow, preserving round front door and grassy hillside. Expand sideways into hill, no new floors:
 1. Little burrow — starter, sleeping.
 2. Cozy burrow — 120 G / 2 days, extra round window, pantry 100 items.
 3. Spacious burrow — 350 G / 3 days, more frontage, chimney, pantry 250.
@@ -31,8 +31,8 @@ Later ideas, not implemented now: optional materials reducing construction cost,
 ## Alpha 0.8.1 — icons and Ania's provisional pen
 Unique illustrated icons for tools, construction, menus, animal groups, grades of eggs and resources, consistent across the HUD, backpack and buttons. Ania starts in a physically smaller 3.5 × 4 m fenced patch with uneven reused boards, low lean-to with straw, and two simple troughs. No mud bath or truffle foraging until the permanent 6.4 × 5.6 m enclosure is built. Keep the entrance, collision, feeding and animal navigation aligned with the actual dimensions. Existing permanent pens unchanged.
 
-## Alpha 0.9.0 — Cozy Hobbit + cozy farming sim art direction
-Approved art direction inspired by the warm, readable stylized 3D of Harvest Moon-like farming games, with original hobbit-burrow architecture. Preserve the existing four camera modes, farming progression, save format and game balance. Sunny gold, leaf green, terracotta, warm timber and cream parchment palette. More sculpted burrow details (stone arch, living roof, amber lanterns and flowers), leafy trees with fruit reserved for the orchard, lily pond and animated ripples, tiled coop roofs, fuller wheat/carrot models, expressive animals and a straw-hatted bare-footed hobbit. Shared 64×64 procedural grass, earth, wood and roof textures; batched static decoration; no required high-end post-processing. Cream/wood UI, golden selected tools, green primary actions, consistent existing icons. Generated visual concept is inspiration, not a literal rendered gameplay screenshot; no premium currency, task requirements or seasons added. Keep both existing save progression modes. Physical phone performance and exact visual fidelity need playtesting.
+## Alpha 0.9.0 — Cozy Halfling + cozy farming sim art direction
+Approved art direction inspired by the warm, readable stylized 3D of Harvest Moon-like farming games, with original halfling-burrow architecture. Preserve the existing four camera modes, farming progression, save format and game balance. Sunny gold, leaf green, terracotta, warm timber and cream parchment palette. More sculpted burrow details (stone arch, living roof, amber lanterns and flowers), leafy trees with fruit reserved for the orchard, lily pond and animated ripples, tiled coop roofs, fuller wheat/carrot models, expressive animals and a straw-hatted bare-footed halfling. Shared 64×64 procedural grass, earth, wood and roof textures; batched static decoration; no required high-end post-processing. Cream/wood UI, golden selected tools, green primary actions, consistent existing icons. Generated visual concept is inspiration, not a literal rendered gameplay screenshot; no premium currency, task requirements or seasons added. Keep both existing save progression modes. Physical phone performance and exact visual fidelity need playtesting.
 
 ## Alpha 0.10.0 — Storage and backpack
 Approved: no decay, no freshness penalties, no root clamps. Root cellar protects reserves from selling and feeding; fixed building west of house, 90 G, 2 days, 200 produce (currently carrots and wheat). Separate from existing pantry. Backpack uses 12/24/36/48 slots, 50 units per item/egg-grade stack, gold and tools exempt. Upgrade prices 100/300/700 G, available in backpack menu. Old saves may exceed capacity without losing anything. Harvest requires space for whole yield; deliveries and collections leave excess at source; returned basic feed overflow waits at trading post, ground feed waits at quern. Schema 4 migration. No seasonal prices or additional crops yet; later integrate potatoes and other crops with this inventory system.

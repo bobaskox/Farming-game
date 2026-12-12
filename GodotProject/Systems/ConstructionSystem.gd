@@ -2,7 +2,7 @@ extends RefCounted
 # Quotes, work crews, site conflicts, progress and upgrades.
 # Stateless service: Farm owns all persisted and runtime fields. No retained Farm reference.
 # Call the stable Farm methods when another subsystem is needed.
-const Buildings = preload("res://Content/Hobbit/Buildings.gd")
+const Buildings = preload("res://Content/Halfling/Buildings.gd")
 const Rules = preload("res://Systems/BuildingRules.gd")
 const Tasks = preload("res://Systems/TaskRules.gd")
 

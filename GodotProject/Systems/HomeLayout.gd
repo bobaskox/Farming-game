@@ -135,7 +135,7 @@ static func reason(id: String, pose: Dictionary, layout: Dictionary, fixed: Arra
 	# Doorway approaches and exit must remain clear even if another route exists.
 	for point in anchors:
 		if rect.grow(.35).has_point(Vector2(point)): return "Keep doors and bed access clear"
-	if rect.grow(RADIUS).has_point(player): return "Move away from the hobbit"
+	if rect.grow(RADIUS).has_point(player): return "Move away from the halfling"
 	for o in fixed:
 		if rect.intersects(solid_rect(o)): return "Blocked by a wall or fixed furniture"
 	for other in owned_ids(layout):

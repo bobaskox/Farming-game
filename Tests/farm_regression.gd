@@ -583,7 +583,7 @@ func run_test() -> void:
     check(field_farm.nearest_work_plot()==-1, "No remote work")
     for counter in [0,1]:
         var station: Vector2=field_farm.station_position(counter)
-        var approach := Vector2(station.x,6.38)
+        var approach := Vector2(station.x,field_farm.scene_3d.MARKET_ROAD_Z)
         field_farm.player=field_farm.scene_3d.move_on_ground(approach,station+Vector2(0,.82)-approach)
         check(field_farm.resolve_use_target().x==counter,"Market counter accessible from road")
     field_farm.player=field_farm.STATIONS[0]
@@ -639,19 +639,28 @@ func run_test() -> void:
     check(trade_farm.cash_due==124 and trade_farm.shipment_value()==0 and trade_farm.pending_order_value()==0, "Cart arrival settles trade once")
     check(trade_farm.delivered_wheat_seeds==3 and trade_farm.delivered_feed==3 and trade_farm.hens==5, "Remaining supplies and animal arrive")
     check(trade_farm.scene_3d.delivery_display.visible and trade_farm.scene_3d.merchant_cart.visible, "Morning merchant and delivered goods visible")
-    check(trade_farm.scene_3d.merchant_cart.find_child("MiniaturePony",true,false)!=null and trade_farm.scene_3d.merchant_cart.find_child("HobbitMerchant",true,false)!=null and trade_farm.scene_3d.merchant_wheels.size()==4, "Open cart driver and pony built")
+    check(trade_farm.scene_3d.merchant_cart.find_child("MiniaturePony",true,false)!=null and trade_farm.scene_3d.merchant_cart.find_child("HalflingMerchant",true,false)!=null and trade_farm.scene_3d.merchant_wheels.size()==4, "Open cart driver and pony built")
     var team: Node3D=trade_farm.scene_3d.merchant_cart
     var stop_x: float=(trade_farm.station_position(0).x+trade_farm.station_position(1).x)*.5
     var visit_time: float=trade_farm.day_elapsed
     var last_x := INF
     var clear_route := true
+    var cart_parts := team.find_children("*","MeshInstance3D",true,false)
+    var driver := team.find_child("HalflingMerchant",true,false) as Node3D
+    check(driver.global_basis.get_scale().y>1.0 and driver.find_child("ChestnutCurls",true,false)!=null,"Full-sized seated Halfling merchant")
+    var min_edge := INF
+    var max_edge := -INF
     for tick in range(160):
         trade_farm.day_elapsed=tick*.1
         trade_farm.scene_3d.update_merchant()
-        var edge: float=team.scale.x*.65
-        clear_route=clear_route and team.position.x<=last_x and team.position.z+edge<6.835 and team.position.z-edge>=6.0 and is_equal_approx(team.rotation.y,-PI*.5)
+        for part in cart_parts:
+            var bounds: AABB=part.global_transform*part.get_aabb()
+            min_edge=minf(min_edge,bounds.position.z)
+            max_edge=maxf(max_edge,bounds.end.z)
+        clear_route=clear_route and team.position.x<=last_x and max_edge<7.385 and min_edge>=6.0 and is_equal_approx(team.rotation.y,-PI*.5)
         if tick>=80 and tick<=110: clear_route=clear_route and is_equal_approx(team.position.x,stop_x)
         last_x=team.position.x
+    print("CART CLEARANCE ",min_edge," to ",max_edge)
     check(clear_route and last_x<trade_farm.MAP_MIN,"Whole cart clears coop and fields, stops at market and exits west")
     trade_farm.day_elapsed=visit_time
     trade_farm.scene_3d.update_merchant()
@@ -905,8 +914,8 @@ func run_test() -> void:
     check(audit.mode==0 and audit.selected_crop=="carrot","Seed slot still selects carrots")
     audit.mode=audit.HOE_MODE
     check(audit.scene_3d.grass_texture.get_width()==64 and audit.scene_3d.wood_texture.get_width()==64 and audit.scene_3d.earth_texture.get_width()==64 and audit.scene_3d.roof_texture.get_width()==64,"Cozy procedural surface textures initialized")
-    check(audit.scene_3d.find_child("CarvedDoorArch",true,false)!=null and audit.scene_3d.find_child("LivingRoof",true,false)!=null and audit.scene_3d.find_child("HobbitLantern",true,false)!=null,"Burrow retains round entrance with cozy decor")
-    check(audit.scene_3d.farmer.find_child("StrawHat",true,false)!=null and audit.scene_3d.pigs[0].root.find_child("AniaRibbon",true,false)!=null,"Farmer straw hat and Ania bow")
+    check(audit.scene_3d.find_child("CarvedDoorArch",true,false)!=null and audit.scene_3d.find_child("LivingRoof",true,false)!=null and audit.scene_3d.find_child("HalflingLantern",true,false)!=null,"Burrow retains round entrance with cozy decor")
+    check(audit.scene_3d.farmer.find_child("ChestnutCurls",true,false)!=null and audit.scene_3d.farmer.find_child("BareFoot",true,false)!=null and audit.scene_3d.farmer.find_child("StrawHat",true,false)==null and audit.scene_3d.pigs[0].root.find_child("AniaRibbon",true,false)!=null,"Halfling curls, bare feet and Ania bow")
     check(audit.scene_3d.pond_ripples.size()==2 and is_instance_valid(audit.scene_3d.window_material),"Pond ripples and warm windows")
     check(audit.scene_3d.sphere_mesh.radial_segments==16,"Soft stylized meshes initialized")
     check(audit.scene_3d.pig_pen_root.name=="TemporaryAniaPen" and audit.scene_3d.pig_pen_root.has_node("AniaLeanTo"),"New farm has improvised lean-to")

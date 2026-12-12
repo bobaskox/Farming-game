@@ -1,6 +1,6 @@
 extends Node3D
 # Temporary visual review only. No NPC state, economy, or save fields.
-const IDS := ["Hobbit","Dwarf","Elf","Human","Panshu","Fennari","Orc","Tanuro"]
+const IDS := ["Halfling","Dwarf","Elf","Human","Panshu","Fennari","Orc","Tanuro"]
 const ORIGIN := Vector2(9.8,21.8)
 const ROWS := [20.0,23.5]
 const COLUMNS := [6.4,8.7,11.0,13.3]
@@ -20,8 +20,8 @@ func setup(source: Node3D) -> void:
 		var pedestal: Node3D=world.group(self,Vector3(at.x,.067,at.y))
 		pedestal.name=id
 		var model: Node3D
-		if id=="Hobbit":
-			# Actual current player character, including its proportions and hat.
+		if id=="Halfling":
+			# Actual current player character, including its proportions and curls.
 			model=world.farmer.duplicate(0)
 			pedestal.add_child(model)
 			model.position=Vector3.ZERO
@@ -34,10 +34,10 @@ func setup(source: Node3D) -> void:
 			model=build_prototype(pedestal,id)
 		models[id]=model
 		pedestal.set_meta("race_id",id)
-		pedestal.set_meta("prototype",id not in ["Hobbit","Dwarf"])
+		pedestal.set_meta("prototype",id not in ["Halfling","Dwarf"])
 		world.obstacle_ellipse(at,Vector2(.44,.40))
-		label(pedestal,id,Vector3(0,2.38,0),42,.0065)
-		label(pedestal,"In-game model" if id in ["Hobbit","Dwarf"] else "Prototype",Vector3(0,2.14,0),27,.005)
+		label(pedestal,id,Vector3(0,2.70,0),42,.0065)
+		label(pedestal,"In-game model" if id in ["Halfling","Dwarf"] else "Prototype",Vector3(0,2.46,0),27,.005)
 	# Signs face the straight camera; separate from models.
 	build_sign(Vector3(9.85,0,24.95),"RACE SHOWCASE","8 races | Visual prototypes")
 	build_sign(Vector3(13.45,0,17.65),"RACE SHOWCASE","South-west")
@@ -90,10 +90,10 @@ func build_prototype(parent: Node3D,id: String) -> Node3D:
 			accent="#e4d7a4"
 			width=.46
 			head_width=.53
-			head_y=1.55
-			shoulder=1.15
-			leg_height=.76
-			body_height=.76
+			head_y=1.83
+			shoulder=1.40
+			leg_height=.95
+			body_height=.87
 		"Human":
 			skin="#dca77e"
 			hair="#845036"

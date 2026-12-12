@@ -1,6 +1,6 @@
 extends RefCounted
 # Stable compatibility facade for existing annual beds, UI and saves.
-const Base = preload("res://Content/Hobbit/Crops.gd")
+const Base = preload("res://Content/Halfling/Crops.gd")
 const CARROT_GROWTH := Base.CARROT_GROWTH
 const CARROT_YIELD := Base.CARROT_YIELD
 const FERTILIZED_CARROT_YIELD := Base.FERTILIZED_CARROT_YIELD

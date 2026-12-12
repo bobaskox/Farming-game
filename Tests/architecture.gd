@@ -1,20 +1,20 @@
 extends SceneTree
 
 const Content = preload("res://Core/ContentRegistry.gd")
-const BasePack = preload("res://Content/Hobbit/Pack.gd")
-const Map = preload("res://Content/Hobbit/GreenhillMap.gd")
+const BasePack = preload("res://Content/Halfling/Pack.gd")
+const Map = preload("res://Content/Halfling/GreenhillMap.gd")
 const Save = preload("res://Systems/SaveSystem.gd")
 
 const Registry = preload("res://Core/ItemRegistry.gd")
-const Items = preload("res://Content/Hobbit/Items.gd")
+const Items = preload("res://Content/Halfling/Items.gd")
 const Crops = preload("res://Systems/CropCatalog.gd")
 const Trade = preload("res://Systems/TradeSystem.gd")
 const Plants = preload("res://Systems/PlantLifecycle.gd")
 const Animals = preload("res://LivestockRules.gd")
-const Buildings = preload("res://Content/Hobbit/Buildings.gd")
+const Buildings = preload("res://Content/Halfling/Buildings.gd")
 const BuildingRules = preload("res://Systems/BuildingRules.gd")
 const Construction = preload("res://Systems/ConstructionSystem.gd")
-const Recipes = preload("res://Content/Hobbit/Recipes.gd")
+const Recipes = preload("res://Content/Halfling/Recipes.gd")
 const Production = preload("res://Systems/ProductionSystem.gd")
 const ProductionRules = preload("res://Systems/ProductionRules.gd")
 const Tasks = preload("res://Systems/TaskRules.gd")
@@ -128,9 +128,9 @@ func run() -> void:
 	check(Motion.can_step(obstacles,Vector2(1,2),Vector2(1.7,2),.23,no_delivery),"Empty delivery spot is traversable")
 	# Verify dependency ordering and ownership without installing a playable DLC.
 	var content := Content.new()
-	var dlc := {"id":"fixture","version":1,"free":false,"dependencies":["hobbit"],"maps":["fixture:valley"],"races":["fixture:farmer"]}
-	check(content.register_batch([dlc,BasePack.manifest()])=="" and content.load_order==["hobbit","fixture"],"Dependency order")
-	check(content.accessible("hobbit") and not content.accessible("fixture"),"Installed is not owned")
+	var dlc := {"id":"fixture","version":1,"free":false,"dependencies":["halfling"],"maps":["fixture:valley"],"races":["fixture:farmer"]}
+	check(content.register_batch([dlc,BasePack.manifest()])=="" and content.load_order==["halfling","fixture"],"Dependency order")
+	check(content.accessible("halfling") and not content.accessible("fixture"),"Installed is not owned")
 	content.owned.append("fixture")
 	check(content.accessible("fixture"),"Explicit ownership")
 	var missing := {"id":"missing_test","version":1,"free":true,"dependencies":["absent"],"maps":[],"races":[]}
@@ -138,11 +138,11 @@ func run() -> void:
 	var cycle_a := {"id":"cycle_a","version":1,"free":true,"dependencies":["cycle_b"],"maps":[],"races":[]}
 	var cycle_b := {"id":"cycle_b","version":1,"free":true,"dependencies":["cycle_a"],"maps":[],"races":[]}
 	check(content.register_batch([cycle_a,cycle_b])!="" and not content.packs.has("cycle_a"),"Cycle atomic rejection")
-	check(content.compatibility_error({"map":"fixture:valley","race":"fixture:farmer","packs":{"fixture":1,"hobbit":1}},Map.ID,Map.RACE_ID)!="","Unimplemented map is never loaded")
+	check(content.compatibility_error({"map":"fixture:valley","race":"fixture:farmer","packs":{"fixture":1,"halfling":1}},Map.ID,Map.RACE_ID)!="","Unimplemented map is never loaded")
 	var positions := Map.plot_positions()
 	check(positions.size()==24 and positions[0]==Vector2(5,3) and positions[11]==Vector2(8,5) and positions[12]==Vector2(10,3) and positions[23]==Vector2(13,5),"Stable base plot indices")
 	var registry := Registry.new()
-	check(registry.register("hobbit", Items.definitions(), Crops.CROPS) == "", "Register base items")
+	check(registry.register("halfling", Items.definitions(), Crops.CROPS) == "", "Register base items")
 	check(registry.bag_keys.size() == 33 and registry.items.size() == 40, "All carried items and equipment")
 	for crop in Crops.CROPS.values():
 		check(registry.by_key.has(crop.product_key) and registry.by_key.has(crop.seed_key), "Catalog references")
@@ -175,7 +175,18 @@ func run() -> void:
 	var f := FileAccess.open(path,FileAccess.READ)
 	var payload: Dictionary = f.get_var(false)
 	f.close()
-	check(payload.schema == farm.SAVE_SCHEMA and payload.content.map==Map.ID and payload.content.race==Map.RACE_ID and payload.content.packs=={"hobbit":1} and not payload.state.has("cellar_carrots") and payload.state.stores.cellar["hobbit:carrots"] == 17, "Store canonical IDs once")
+	check(payload.schema == farm.SAVE_SCHEMA and payload.content.map==Map.ID and payload.content.race==Map.RACE_ID and payload.content.packs=={"halfling":1} and not payload.state.has("cellar_carrots") and payload.state.stores.cellar["halfling:carrots"] == 17, "Store canonical IDs once")
+	var legacy_pack: Dictionary=payload.duplicate(true)
+	legacy_pack.content={"map":Save.LEGACY_PACK+":greenhill","race":Save.LEGACY_PACK+":"+Save.LEGACY_PACK,"packs":{Save.LEGACY_PACK:1}}
+	for store in legacy_pack.state.stores.values():
+		for id in store.keys():
+			store[id.replace("halfling:",Save.LEGACY_PACK+":")]=store[id]
+			store.erase(id)
+	var legacy_file:=FileAccess.open(path+".old",FileAccess.WRITE)
+	legacy_file.store_var(legacy_pack,false)
+	legacy_file.close()
+	check(farm.read_single_save(path+".old")==original,"Pre-rename pack retains map, inventory and farm")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path+".old"))
 	# Finish both jobs from the real migrated fixture without charging wheat again.
 	var wheat_before: int=farm.wheat
 	var feed_expected: int=farm.mill_ready

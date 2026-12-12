@@ -1,10 +1,10 @@
 extends Node2D
-const GreenhillMap = preload("res://Content/Hobbit/GreenhillMap.gd")
+const GreenhillMap = preload("res://Content/Halfling/GreenhillMap.gd")
 const ACTIVE_MAP := GreenhillMap.ID
 const ACTIVE_RACE := GreenhillMap.RACE_ID
 const LivestockRules = preload("res://LivestockRules.gd")
-const Buildings = preload("res://Content/Hobbit/Buildings.gd")
-const Recipes = preload("res://Content/Hobbit/Recipes.gd")
+const Buildings = preload("res://Content/Halfling/Buildings.gd")
+const Recipes = preload("res://Content/Halfling/Recipes.gd")
 const Production = preload("res://Systems/ProductionSystem.gd")
 const FarmMenus = preload("res://UI/FarmMenus.gd")
 const FarmHud = preload("res://UI/FarmHud.gd")
@@ -506,9 +506,9 @@ const InventorySystem = preload("res://Systems/InventorySystem.gd")
 const ConstructionSystem = preload("res://Systems/ConstructionSystem.gd")
 const AnimalSystem = preload("res://Systems/AnimalSystem.gd")
 var scene_3d: Node3D
-const HobbitHome = preload("res://Art/HobbitHome.gd")
+const HalflingHome = preload("res://Art/HalflingHome.gd")
 var inside_home := false
-var home_position := HobbitHome.SPAWN
+var home_position := HalflingHome.SPAWN
 const HomeLayout = preload("res://Systems/HomeLayout.gd")
 var home_layout: Dictionary=HomeLayout.defaults()
 const CARPENTER_MENU := 1710
@@ -523,7 +523,7 @@ const HOME_RETURN := Vector2(2.3,4.65)
 var names := ["Sow","Water","Sickle"]
 
 const ItemRegistry = preload("res://Core/ItemRegistry.gd")
-const HobbitPack = preload("res://Content/Hobbit/Pack.gd")
+const HalflingPack = preload("res://Content/Halfling/Pack.gd")
 const ContentRegistry = preload("res://Core/ContentRegistry.gd")
 var content_registry := ContentRegistry.new()
 var item_registry := ItemRegistry.new()
@@ -543,7 +543,7 @@ func _set(property: StringName, value: Variant) -> bool:
 	return false
 
 func _ready() -> void:
-	var registration_error := HobbitPack.install(content_registry,item_registry)
+	var registration_error := HalflingPack.install(content_registry,item_registry)
 	if not registration_error.is_empty():
 		push_error(registration_error)
 		return
@@ -1121,7 +1121,7 @@ func end_home_edit() -> void:
 func enter_home() -> void:
 	if inside_home or work_index>=0 or player.distance_to(station_position(2))>1.3: return
 	inside_home=true
-	home_position=HobbitHome.SPAWN
+	home_position=HalflingHome.SPAWN
 	player=HOME_RETURN
 	called_id=-1
 	pet_call_parent=-1
@@ -1429,7 +1429,7 @@ func nearest_pet_target(only_unpetted: bool=true) -> Vector2i:
 func interact_or_pet() -> void:
 	if menu>=0 or work_index>=0 or home_edit: return
 	if inside_home:
-		match HobbitHome.action_at(home_position,house_level):
+		match HalflingHome.action_at(home_position,house_level):
 			"Leave home": leave_home()
 			"Sleep": open_menu(2)
 			"Pantry": open_menu(PANTRY_MENU)
@@ -1959,7 +1959,7 @@ func menu_action(action: int) -> void:
 	if action>=CARPENTER_BUY_BASE and action<CARPENTER_BUY_BASE+HomeLayout.SHOP_IDS.size():
 		buy_furniture(HomeLayout.SHOP_IDS[action-CARPENTER_BUY_BASE])
 		return
-	if action==HobbitHome.HOME_ACTION and menu==2:
+	if action==HalflingHome.HOME_ACTION and menu==2:
 		if inside_home: leave_home()
 		else: enter_home()
 		return

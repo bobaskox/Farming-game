@@ -79,7 +79,7 @@ func add_snow_cap(roof: MeshInstance3D, height: float=.64) -> void:
 	cap.visible=SeasonSystem.season(farm.day)==3
 	snow_caps.append(cap)
 
-const HomeInterior = preload("res://Art/HobbitHome.gd")
+const HomeInterior = preload("res://Art/HalflingHome.gd")
 var home: Node3D
 var farmer: Node3D
 var torso: Node3D
@@ -216,7 +216,7 @@ var shipment_groups: Array[Node3D]=[]
 var construction_sites: Dictionary={}
 var cow_models: Dictionary={}
 var sheep_models: Dictionary={}
-const MARKET_ROAD_Z := 6.38
+const MARKET_ROAD_Z := 6.68
 var merchant_cart: Node3D
 var merchant_wave_arm: Node3D
 var merchant_wheels: Array[Node3D]=[]
@@ -548,17 +548,17 @@ func build_ground() -> void:
 	var road := PackedVector2Array()
 	for x in [-10,-7,-4,-1,2,5,8,11,14,17,20,23,26,29,32]:
 		road.append(Vector2(x,MARKET_ROAD_Z))
-	build_dirt_path(paths,road,1.04,.012,210,soil,verge)
+	build_dirt_path(paths,road,1.56,.012,210,soil,verge)
 	# A worn apron joins the cellar steps, both counters and the quern.
 	build_dirt_path(paths,PackedVector2Array([Vector2(-5.65,5.42),Vector2(-3.32,5.5),Vector2(-1.32,5.46),Vector2(.58,5.45),Vector2(2.45,5.16)]),1.52,.014,216,soil,verge)
-	build_dirt_path(paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.0,.016,211,soil,verge)
+	build_dirt_path(paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.30,.016,211,soil,verge)
 	# Short branch to the round front door.
-	build_dirt_path(paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),.89,.019,212,soil,verge)
+	build_dirt_path(paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),1.14,.019,212,soil,verge)
 	# Temporary comparison plaza, connected to the existing meadow walk.
-	build_dirt_path(paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(12.5,17.9),Vector2(10.0,18.75),Vector2(9.85,21.75)]),.94,.023,215,soil,verge)
+	build_dirt_path(paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(12.5,17.9),Vector2(10.0,18.75),Vector2(9.85,21.75)]),1.20,.023,215,soil,verge)
 	# Meadow walks remain narrow and softly winding.
-	build_dirt_path(paths,PackedVector2Array([Vector2(14.55,6.5),Vector2(14.5,10),Vector2(14.7,13.8),Vector2(14.55,17.5),Vector2(14.4,22),Vector2(14.6,26),Vector2(14.55,29.8)]),1.02,.022,213,soil,verge)
-	build_dirt_path(paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),.92,.025,214,soil,verge)
+	build_dirt_path(paths,PackedVector2Array([Vector2(14.55,6.5),Vector2(14.5,10),Vector2(14.7,13.8),Vector2(14.55,17.5),Vector2(14.4,22),Vector2(14.6,26),Vector2(14.55,29.8)]),1.32,.022,213,soil,verge)
+	build_dirt_path(paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),1.18,.025,214,soil,verge)
 	for i in range(60):
 		var x := rng.randf_range(-7.6,29.6)
 		var z := rng.randf_range(-7.6,29.6)
@@ -591,7 +591,7 @@ func build_ground() -> void:
 	for i in range(12):
 		var x := 3.1+float(i)*.63
 		var side := -1.0 if i%2==0 else 1.0
-		var z := 6.5+side*.78
+		var z := MARKET_ROAD_Z+side*.96
 		if x>4.65 and side<0: continue
 		if x>6.0 and side>0: continue
 		var at := Vector3(x,.022,z)
@@ -603,7 +603,7 @@ func build_ground() -> void:
 		var x := rng.randf_range(.15,10.8)
 		var z := rng.randf_range(.15,10.8)
 		if x<1.6 and z>4.3 and z<6: continue
-		if (x>4.65 and x<14.3 and z>2.65 and z<6.9) or (x>6 and z>7) or absf(z-6.5)<.65 or absf(x-4.5)<.6:
+		if (x>4.65 and x<14.3 and z>2.65 and z<6.9) or (x>6 and z>7) or absf(z-MARKET_ROAD_Z)<.87 or absf(x-4.5)<.6:
 			continue
 		if Vector2(x,z).distance_to(Vector2(2.4,2.4))<2.1 or Vector2(x,z).distance_to(Vector2(2.2,7.3))<1.6:
 			continue
@@ -653,7 +653,7 @@ func flower_patch(parent: Node3D,at: Vector3,count: int,seed_value: int) -> void
 
 func lantern(parent: Node3D,at: Vector3) -> void:
 	var lamp := group(parent,at)
-	lamp.name="HobbitLantern"
+	lamp.name="HalflingLantern"
 	rod(lamp,Vector3(0,.19,-.12),Vector3(0,.19,0),.018,"#765439")
 	rod(lamp,Vector3(0,.19,0),Vector3(0,.08,0),.016,"#765439")
 	box(lamp,Vector3(0,-.045,0),Vector3(.17,.23,.17),"#ffd58c")
@@ -727,7 +727,7 @@ func build_cellar() -> void:
 
 func build_house() -> void:
 	var home := group(self,Vector3(2.3,0,2.2))
-	home.name="HobbitBurrow"
+	home.name="HalflingBurrow"
 	obstacle_ellipse(Vector2(2.3,2.2),Vector2(1.86,1.61))
 	obstacle_ellipse(Vector2(2.3,3.55),Vector2(1.40,.43))
 	ball(home,Vector3(0,.62,0),Vector3(3.9,2.5,3.4),"#719648")
@@ -803,8 +803,8 @@ func build_house() -> void:
 			obstacle_box(Vector2(2.3+x-.06,2.02+2.48),Vector2(.71,.05))
 
 func build_pond() -> void:
-	var pond := group(self,Vector3(2.1,0,8.0))
-	obstacle_ellipse(Vector2(2.1,8.0),Vector2(1.36,1.06))
+	var pond := group(self,Vector3(2.1,0,8.55))
+	obstacle_ellipse(Vector2(2.1,8.55),Vector2(1.36,1.06))
 	ball(pond,Vector3(0,.035,0),Vector3(2.65,.18,2.05),"#a9b191")
 	pond_surface=ball(pond,Vector3(0,.10,0),Vector3(2.45,.12,1.86),"#69b2b5")
 	var water := material("#69b2b5")
@@ -901,7 +901,7 @@ func rebuild_coop() -> void:
 	build_coop()
 	rebuild_nests()
 
-# A low hobbit-sized management lectern with an open farm ledger.
+# A low halfling-sized management lectern with an open farm ledger.
 func management_ledger(parent: Node3D,at: Vector3,pig: bool,animal_icon: String="") -> Node3D:
 	var stand := group(parent,at)
 	stand.name="PigLedger" if pig else "CoopLedger"
@@ -1103,10 +1103,11 @@ func cozy_roof_tiles(roof: MeshInstance3D) -> void:
 func build_coop() -> void:
 	chicken_nav_dirty=true
 	coop_root=group(self,Vector3(8.1,0,7.55))
-	var coop := coop_root
+	var coop := group(coop_root,Vector3(0,0,.49))
+	coop.scale.z=.64
 	if not farm.coop_built: return
-	poultry_obstacle(Vector2(8.1,7.55),Vector2(.65,.55),coop_obstacles)
-	poultry_obstacle(Vector2(8.1,8.51),Vector2(.24,.43),coop_obstacles)
+	poultry_obstacle(Vector2(8.1,8.04),Vector2(.65,.352),coop_obstacles)
+	poultry_obstacle(Vector2(8.1,8.65),Vector2(.24,.28),coop_obstacles)
 	for x in [-.46,.46]:
 		for z in [-.32,.32]:
 			box(coop,Vector3(x,.22,z),Vector3(.11,.44,.11),"#765036")
@@ -1136,7 +1137,9 @@ func build_coop() -> void:
 		box(coop,Vector3(x,1.59,0),Vector3(.12,.12,1.32),"#78432e")
 		box(coop,Vector3(x,.81,.56),Vector3(.36,.34,.06),"#795136")
 		box(coop,Vector3(x,.81,.60),Vector3(.27,.25,.04),"#dfbc77")
-		poultry_obstacle(Vector2(8.1+x,7.55),Vector2(.58,.55),coop_obstacles)
+		poultry_obstacle(Vector2(8.1+x,8.04),Vector2(.58,.352),coop_obstacles)
+	batch_static(coop,coop.get_children())
+	coop=coop_root
 	# Enlarged open-front yard; a clear walking route remains between stations.
 	var right := 2.4+float(int(farm.coop_level)-1)*1.12
 	var depth := 3.9+float(int(farm.coop_level)-1)*1.55
@@ -1144,18 +1147,18 @@ func build_coop() -> void:
 	var width := right-left
 	for i in range(ceili(width/.65)+1):
 		var x := left+width*float(i)/float(ceili(width/.65))
-		box(coop,Vector3(x,.27,-.65),Vector3(.09,.54,.09),"#997348")
+		box(coop,Vector3(x,.27,-.10),Vector3(.09,.54,.09),"#997348")
 	for y in [.23,.42]:
-		box(coop,Vector3((right+left)*.5,y,-.65),Vector3(width,.085,.08),"#b58a54")
+		box(coop,Vector3((right+left)*.5,y,-.10),Vector3(width,.085,.08),"#b58a54")
 	for side in [-1,1]:
 		var x := left if side<0 else right
 		for i in range(ceili(depth/.7)+1):
 			box(coop,Vector3(x,.22,float(i)*depth/float(ceili(depth/.7))),Vector3(.09,.44,.09),"#997348")
-		box(coop,Vector3(x,.22,(depth-.65)*.5),Vector3(.08,.08,depth+.65),"#b58a54")
+		box(coop,Vector3(x,.22,(depth-.10)*.5),Vector3(.08,.08,depth+.10),"#b58a54")
 	# Solid player fence segments. The gate is clear on every level.
-	poultry_obstacle(Vector2(8.1+(left+right)*.5,6.90),Vector2(width*.5,.065),coop_fence_obstacles)
+	poultry_obstacle(Vector2(8.1+(left+right)*.5,7.45),Vector2(width*.5,.065),coop_fence_obstacles)
 	for x in [left,right]:
-		poultry_obstacle(Vector2(8.1+x,7.55+(depth-.65)*.5),Vector2(.065,(depth+.65)*.5),coop_fence_obstacles)
+		poultry_obstacle(Vector2(8.1+x,7.55+(depth-.10)*.5),Vector2(.065,(depth+.10)*.5),coop_fence_obstacles)
 	# Front rails with a broad entrance; leave the feeder and water inside.
 	for side in [-1,1]:
 		var outer := left if side<0 else right
@@ -1345,8 +1348,8 @@ func build_economy_stations() -> void:
 func build_merchant() -> void:
 	merchant_cart=group(self)
 	merchant_cart.name="MorningMerchant"
-	# Wheel hubs must clear the field edge at 6 and the fence at 6.835.
-	merchant_cart.scale=Vector3.ONE*.58
+	# Wheel hubs must clear the field edge at 6 and the fence at 7.385.
+	merchant_cart.scale=Vector3.ONE*.94
 	merchant_cart.rotation.y=-PI*.5
 	# Low, open, four-wheeled wooden cart; no canopy.
 	var wagon := group(merchant_cart,Vector3(0,0,-.88))
@@ -1370,27 +1373,26 @@ func build_merchant() -> void:
 	for i in range(3):
 		var cargo := group(wagon,Vector3(-.30+i*.30,.44,-.30))
 		trade_parcel(cargo,i)
-	# Hobbit driver, same short broad proportions as the current farmer.
+	# Halfling driver, same short broad proportions as the current farmer.
 	var driver := group(wagon,Vector3(0,.70,.38))
-	driver.name="HobbitMerchant"
+	driver.name="HalflingMerchant"
+	driver.scale=Vector3.ONE*1.15
 	ball(driver,Vector3(0,.26,0),Vector3(.43,.43,.32),"#9b6946")
 	ball(driver,Vector3(0,.64,.04),Vector3(.58,.55,.53),"#e9ba8c")
-	ball(driver,Vector3(0,.77,-.06),Vector3(.59,.32,.51),"#795039")
+	halfling_curls(driver,Vector3(0,.64,.04),"#603c29")
 	for side in [-1,1]:
 		var k := float(side)
 		ball(driver,Vector3(k*.28,.63,.03),Vector3(.14,.11,.13),"#e2af83")
 		ball(driver,Vector3(k*.11,.65,.29),Vector3(.07,.09,.035),"#49362b")
 		ball(driver,Vector3(k*.13,.09,.19),Vector3(.18,.17,.27),"#76563f")
-		ball(driver,Vector3(k*.14,.02,.36),Vector3(.22,.11,.27),"#e1b186")
+		halfling_foot(driver,Vector3(k*.14,.02,.36),k)
 		if side==1:
 			merchant_wave_arm=group(driver,Vector3(.21,.34,0))
 			rod(merchant_wave_arm,Vector3.ZERO,Vector3(.04,-.12,.33),.065,"#e1c49c")
 			ball(merchant_wave_arm,Vector3(.04,-.12,.33),Vector3(.11,.12,.11),"#e9ba8c")
 		else: rod(driver,Vector3(k*.21,.34,.0),Vector3(k*.25,.22,.33),.065,"#e1c49c")
 		rod(merchant_cart,Vector3(k*.25,.92,-.10),Vector3(k*.20,.72,1.0),.012,"#684b35")
-	ball(driver,Vector3(0,.84,.02),Vector3(.69,.10,.60),"#777e49")
-	ball(driver,Vector3(0,.91,.02),Vector3(.42,.18,.37),"#777e49")
-	# Stocky little pony, approximately hobbit shoulder height, with short legs.
+	# Stocky little pony, approximately halfling shoulder height, with short legs.
 	var pony := group(merchant_cart,Vector3(0,0,.87))
 	pony.name="MiniaturePony"
 	ball(pony,Vector3(0,.55,0),Vector3(.59,.60,.91),"#a67950")
@@ -1580,8 +1582,8 @@ func build_pig_pen() -> void:
 	access_points.append(Vector2(-2.2,approach_z+.04))
 	access_points.append(Vector2(-3.8,approach_z))
 	access_points.append(Vector2(-3.8,gate_z))
-	build_dirt_path(access,access_points,.95,.026,215,Color("#d6ad75"),Color("#95bf5c"))
-	build_dirt_path(pen,PackedVector2Array([Vector2(0,depth+.03),Vector2(0,depth-.5),Vector2(.08,depth-1.25)]),.85,.042,216,Color("#d6ad75"),Color("#cbb088"))
+	build_dirt_path(access,access_points,1.18,.026,215,Color("#d6ad75"),Color("#95bf5c"))
+	build_dirt_path(pen,PackedVector2Array([Vector2(0,depth+.03),Vector2(0,depth-.5),Vector2(.08,depth-1.25)]),1.10,.042,216,Color("#d6ad75"),Color("#cbb088"))
 	var ledger_at: Vector2=farm.pig_pen_position()
 	management_ledger(pen,Vector3(ledger_at.x-pig_pen_center.x,0,ledger_at.y-pig_pen_center.z),true)
 	obstacle_box(ledger_at,Vector2(.27,.23))
@@ -2206,6 +2208,31 @@ func sync_bed(i: int) -> void:
 				cone(root,at+Vector3(0,.025,0),Vector3(size,.19*vigor,size),"#f3983c").rotation_degrees.z=180
 	batch_static(root,root.get_children())
 
+func halfling_curls(parent: Node3D,center: Vector3,tone: String) -> void:
+	var curls:=group(parent,center)
+	curls.name="ChestnutCurls"
+	ball(curls,Vector3(0,.15,-.09),Vector3(.66,.45,.56),tone)
+	for ring in range(2):
+		for i in range(12):
+			var a:=TAU*(float(i)+ring*.5)/12.0
+			var r:=.27 if ring==0 else .17
+			var y:=.14+.055*sin(a) if ring==0 else .29
+			var size:=.17+.025*sin(5*a)
+			ball(curls,Vector3(r*cos(a),y+.025*cos(3*a),r*sin(a)-.035),Vector3(size,size*1.08,size),tone if i%3 else "#a16a40")
+	for side in [-1,1]:
+		ball(curls,Vector3(.29*side,.045,.095),Vector3(.115,.17,.13),tone)
+	batch_static(curls,curls.get_children())
+
+func halfling_foot(parent: Node3D,at: Vector3,side: float) -> void:
+	var foot:=group(parent,at)
+	foot.name="BareFoot"
+	ball(foot,Vector3.ZERO,Vector3(.23,.12,.33),"#e6b28a")
+	for i in range(4):
+		var size:=.074-i*.008
+		ball(foot,Vector3(side*(-.065+i*.048),-.016,.14-i*.01),Vector3(size,size,size*1.2),"#efc097")
+		ball(foot,Vector3(side*(-.059+i*.039),.055,.045+.015*sin(i*2.0)),Vector3(.059,.046,.078),"#855334")
+	batch_static(foot,foot.get_children())
+
 func build_farmer() -> void:
 	farmer=group(self)
 	torso=group(farmer)
@@ -2220,10 +2247,7 @@ func build_farmer() -> void:
 	ball(torso,Vector3(.25,.34,-.03),Vector3(.18,.21,.20),"#aa7646")
 	var head := group(torso,Vector3(0,.91,0))
 	ball(head,Vector3.ZERO,Vector3(.64,.62,.58),"#edbc91")
-	ball(head,Vector3(0,.13,-.11),Vector3(.65,.48,.54),"#785136")
-	for i in range(9):
-		var a := i*TAU/9
-		ball(head,Vector3(cos(a)*.23,.22+sin(a*2)*.035,sin(a)*.20),Vector3(.19,.19,.19),"#9c7048" if i%3==0 else "#805438")
+	halfling_curls(head,Vector3.ZERO,"#79492f")
 	for side in [-1,1]:
 		var k := float(side)
 		var ear := ball(head,Vector3(k*.34,-.015,0),Vector3(.19,.12,.15),"#e4ad85")
@@ -2234,20 +2258,12 @@ func build_farmer() -> void:
 		ball(head,Vector3(k*.19,-.095,.252),Vector3(.11,.065,.028),"#e5a08c")
 	ball(head,Vector3(0,-.075,.288),Vector3(.082,.066,.075),"#e3a97a")
 	ball(head,Vector3(0,-.15,.266),Vector3(.10,.028,.024),"#a2674c")
-	# Straw hat, green band and small feather: a recognizable farming silhouette.
-	var hat := group(head,Vector3(0,.27,-.015))
-	hat.name="StrawHat"
-	hat.rotation_degrees.z=-7
-	cylinder(hat,Vector3(0,0,0),Vector3(.88,.065,.76),"#d9b36b")
-	ball(hat,Vector3(0,.105,0),Vector3(.57,.30,.52),"#e9c779")
-	cylinder(hat,Vector3(0,.075,0),Vector3(.59,.072,.55),"#587f46")
-	ball(hat,Vector3(.27,.11,.08),Vector3(.10,.095,.07),"#efdd9d")
 	box(torso,Vector3(0,.60,.16),Vector3(.30,.09,.08),"#d6a858")
 	for side in [-1,1]:
 		var k := float(side)
 		var leg := group(farmer,Vector3(k*.12,.31,0))
 		ball(leg,Vector3(0,-.11,0),Vector3(.17,.29,.19),"#75583d")
-		ball(leg,Vector3(0,-.25,.075),Vector3(.22,.12,.34),"#e3b18a")
+		halfling_foot(leg,Vector3(0,-.25,.075),k)
 		legs.append(leg)
 		var arm := group(torso,Vector3(k*.25,.55,0))
 		ball(arm,Vector3(0,-.095,0),Vector3(.15,.25,.16),"#ead7ad")
@@ -2589,7 +2605,7 @@ func update_bird_care(delta: float) -> void:
 
 func construction_position(kind: int) -> Vector3:
 	match kind:
-		1: return Vector3(8.1,0,7.55)
+		1: return Vector3(8.1,0,8.04)
 		2: return PIG_PEN_ORIGIN+Vector3(-1.0,0,-1.2)
 		3: return Vector3(farm.MILL_POSITION.x,0,farm.MILL_POSITION.y)
 		4: return Vector3(.35,0,2.4)
@@ -2621,7 +2637,7 @@ func build_dwarf(parent: Node3D,index: int) -> Dictionary:
 	ball(body,Vector3(0,1.10,.28),Vector3(.13,.12,.12),"#d6a177")
 	ball(body,Vector3(0,1.43,0),Vector3(.66,.41,.58),"#b9a36a")
 	box(body,Vector3(0,1.32,.08),Vector3(.69,.09,.55),"#806a40")
-	root.scale=Vector3.ONE*1.12
+	root.scale=Vector3(1.26,1.12,1.17)
 	var feet: Array[Node3D]=[]
 	for side in [-1,1]:
 		var leg := group(root,Vector3(float(side)*.17,.37,0))
@@ -2691,11 +2707,11 @@ func update_construction_crews() -> void:
 			var left: Node3D=dwarf.left
 			var right: Node3D=dwarf.right
 			var lane := float(i)*.78
-			var entry := Vector3(29.5,0,6.15+lane)
+			var entry := Vector3(29.5,0,MARKET_ROAD_Z+lane)
 			var greeting: Vector3=site.greeting+Vector3(0,0,lane)
 			var work_at := origin+Vector3(side*.85,0,-.8+float(i)*1.58)
-			var road := Vector3(work_at.x,0,6.15+lane)
-			var greet_road := Vector3(greeting.x,0,6.15+lane)
+			var road := Vector3(work_at.x,0,MARKET_ROAD_Z+lane)
+			var greet_road := Vector3(greeting.x,0,MARKET_ROAD_Z+lane)
 			var position := work_at
 			var direction := Vector3(-side,0,0)
 			var walking := false
@@ -3248,23 +3264,20 @@ func update_sheep_models(delta: float) -> void:
 func build_carpenter() -> void:
 	var at: Vector2=farm.CARPENTER_POSITION
 	var stall:=group(self,Vector3(at.x,0,at.y))
-	stall.name="HobbitCarpenter"
-	# Hobbit proportions and bare feet match the farmer, not the dwarf builders.
+	stall.name="HalflingCarpenter"
+	# Halfling proportions and bare feet match the farmer, not the dwarf builders.
 	var npc:=group(stall)
 	ball(npc,Vector3(0,.52,0),Vector3(.51,.52,.36),"#d8bd95")
 	ball(npc,Vector3(0,.49,.11),Vector3(.39,.42,.23),"#996d48")
 	box(npc,Vector3(0,.64,.19),Vector3(.29,.11,.08),"#b58a54")
 	ball(npc,Vector3(0,.96,0),Vector3(.59,.58,.54),"#e6b98c")
-	ball(npc,Vector3(0,1.10,-.08),Vector3(.61,.34,.49),"#936b42")
-	for i in range(7):
-		var angle:=float(i)*TAU/7.0
-		ball(npc,Vector3(cos(angle)*.21,1.14,sin(angle)*.16-.05),Vector3(.19,.18,.18),"#a87a4d")
+	halfling_curls(npc,Vector3(0,.96,0),"#97603c")
 	for side in [-1,1]:
 		var k:=float(side)
 		ball(npc,Vector3(k*.30,.96,0),Vector3(.15,.11,.13),"#e2af83")
 		ball(npc,Vector3(k*.11,.98,.25),Vector3(.075,.09,.04),"#49362b")
 		ball(npc,Vector3(k*.13,.20,0),Vector3(.18,.32,.20),"#795136")
-		ball(npc,Vector3(k*.15,.065,.09),Vector3(.24,.13,.32),"#e1b186")
+		halfling_foot(npc,Vector3(k*.15,.065,.09),k)
 		rod(npc,Vector3(k*.24,.65,.0),Vector3(k*.31,.40,.12),.065,"#d8bd95")
 		ball(npc,Vector3(k*.31,.40,.12),Vector3(.14,.14,.13),"#e6b98c")
 	ball(npc,Vector3(0,.90,.27),Vector3(.085,.07,.07),"#dca47d")

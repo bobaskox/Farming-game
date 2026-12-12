@@ -20,7 +20,7 @@ const ACCESS_POINTS := Layout.ACCESS_POINTS
 func setup(source: Node3D) -> void:
 	world=source
 	position=ORIGIN
-	name="HobbitHome"
+	name="HalflingHome"
 	# Cutaway: tall back walls, low foreground edges, two open arches.
 	floor_room(Vector2(0,2),Vector2(8,4),"#b78d5a")
 	floor_room(Vector2(-2,-2),Vector2(4,4),"#c39d70")

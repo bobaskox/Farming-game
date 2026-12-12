@@ -1,5 +1,5 @@
 extends SceneTree
-const Home = preload("res://Art/HobbitHome.gd")
+const Home = preload("res://Art/HalflingHome.gd")
 const Furniture = preload("res://Systems/HomeLayout.gd")
 const UI = preload("res://UI/FarmLayout.gd")
 const Save = preload("res://Systems/SaveSystem.gd")
@@ -117,7 +117,7 @@ func run() -> void:
 	test_livestock_ui(farm,saved)
 
 	farm.free()
-	if failures==0: print("HOBBIT_HOME PASS")
+	if failures==0: print("HALFLING_HOME PASS")
 	quit(0 if failures==0 else 1)
 
 func write_payload(path: String,payload: Dictionary) -> void:
@@ -134,7 +134,7 @@ func clean_path(path: String) -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 
 func test_home_save(farm: Node, saved: Dictionary) -> void:
-	var path: String="user://hobbit-home-regression.save"
+	var path: String="user://halfling-home-regression.save"
 	clean_path(path)
 	check(Furniture.valid_layout(Furniture.defaults()),"Default layout validates without a rendered home")
 	check(farm.restore_state(saved),"Restore committed fixture")
@@ -191,7 +191,7 @@ func test_home_save(farm: Node, saved: Dictionary) -> void:
 
 func test_carpenter(farm: Node, saved: Dictionary) -> void:
 	check(farm.restore_state(saved),"Restore furniture shop fixture")
-	check(is_instance_valid(farm.scene_3d.get_node_or_null("HobbitCarpenter")),"Hobbit carpenter and workshop exist on map")
+	check(is_instance_valid(farm.scene_3d.get_node_or_null("HalflingCarpenter")),"Halfling carpenter and workshop exist on map")
 	farm.close_menu()
 	farm.player=Vector2(4.85,1.65)
 	farm.target=farm.player
@@ -237,7 +237,7 @@ func test_carpenter(farm: Node, saved: Dictionary) -> void:
 	for id in bought:
 		check(id in selected,"Purchased furniture can be decorated: "+id)
 	farm.home_edit_command("cancel")
-	var path: String="user://hobbit-carpenter-regression.save"
+	var path: String="user://halfling-carpenter-regression.save"
 	clean_path(path)
 	check(farm.write_save(path),"Write purchased furniture")
 	var read: Dictionary=farm.read_single_save(path)
@@ -260,7 +260,7 @@ func test_expansion(farm: Node, saved: Dictionary) -> void:
 	check(farm.restore_state(saved),"Restore starter expansion fixture")
 	farm.gold=6000
 	var original: Dictionary=farm.home_layout.duplicate(true)
-	var path: String="user://hobbit-expansion-regression.save"
+	var path: String="user://halfling-expansion-regression.save"
 	clean_path(path)
 	for level in range(2,5):
 		var quote: Vector2i=farm.build_quote(4)
@@ -331,12 +331,12 @@ func test_race_showcase(farm: Node, saved: Dictionary) -> void:
 	check(is_instance_valid(display),"Race showcase exists")
 	if not is_instance_valid(display): return
 	check(display.models.size()==8,"All eight races represented")
-	for id in ["Hobbit","Dwarf","Elf","Human","Panshu","Fennari","Orc","Tanuro"]:
+	for id in ["Halfling","Dwarf","Elf","Human","Panshu","Fennari","Orc","Tanuro"]:
 		check(display.models.has(id),"Race model "+id)
 		var pedestal: Node3D=display.get_node_or_null(id)
 		check(is_instance_valid(pedestal),"Named display "+id)
 		if not is_instance_valid(pedestal): continue
-		check(pedestal.get_meta("prototype")== (id not in ["Hobbit","Dwarf"]),"Actual models distinguished from prototypes")
+		check(pedestal.get_meta("prototype")== (id not in ["Halfling","Dwarf"]),"Actual models distinguished from prototypes")
 		var labels:=0
 		for child in pedestal.get_children():
 			if child is Label3D: labels+=1

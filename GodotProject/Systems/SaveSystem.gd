@@ -312,7 +312,29 @@ static func read_payload(path: String) -> Variant:
 	if file==null or file.get_length()>2000000: return null
 	var payload: Variant=file.get_var(false)
 	file.close()
+	if payload is Dictionary and payload.get("schema") in [22,23,24]:
+		migrate_base_pack(payload)
 	return payload
+
+# Historical disk identifier only. Never change player-entered text.
+const LEGACY_PACK := "hobbit"
+static func migrate_base_pack(payload: Dictionary) -> void:
+	var meta: Variant=payload.get("content")
+	if meta is Dictionary:
+		if meta.get("map")==LEGACY_PACK+":greenhill": meta.map="halfling:greenhill"
+		if meta.get("race")==LEGACY_PACK+":"+LEGACY_PACK: meta.race="halfling:halfling"
+		if meta.get("packs") is Dictionary and meta.packs.has(LEGACY_PACK) and not meta.packs.has("halfling"):
+			meta.packs["halfling"]=meta.packs[LEGACY_PACK]
+			meta.packs.erase(LEGACY_PACK)
+	if not payload.get("state") is Dictionary or not payload.state.get("stores") is Dictionary: return
+	for store in payload.state.stores.values():
+		if not store is Dictionary: continue
+		for id in store.keys():
+			if not id is String or not id.begins_with(LEGACY_PACK+":"): continue
+			var key: String="halfling:"+id.trim_prefix(LEGACY_PACK+":")
+			if not store.has(key):
+				store[key]=store[id]
+				store.erase(id)
 
 # An unsupported but structurally recognizable save is NOT a corrupt file.
 # Preserve both copies rather than falling back to an older save and overwriting it.
@@ -434,7 +456,7 @@ static func restore_state(farm: Node, data: Dictionary) -> bool:
 	if not farm.validate_state(data): return false
 	# Indoor session is transient; saved player position remains safely outdoors.
 	farm.inside_home=false
-	farm.home_position=farm.HobbitHome.SPAWN
+	farm.home_position=farm.HalflingHome.SPAWN
 	farm.home_edit=false
 	farm.home_candidate.clear()
 	farm.home_edit_error=""

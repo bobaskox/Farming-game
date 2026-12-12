@@ -19,7 +19,7 @@ static func simulate(test, grind: bool) -> Array:
 	var bought_feed := 0
 	var bought_wheat := 0
 	var consumed := 0
-	var yield_per_wheat: int=preload("res://Content/Hobbit/Recipes.gd").FEED_PER_WHEAT
+	var yield_per_wheat: int=preload("res://Content/Halfling/Recipes.gd").FEED_PER_WHEAT
 	var balances := []
 	var season_open := opening
 	var revenue := 0

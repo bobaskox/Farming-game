@@ -1,7 +1,7 @@
 extends RefCounted
 # Historical map geometry; saved plot indices must never be reordered.
-const ID := "hobbit:greenhill"
-const RACE_ID := "hobbit:hobbit"
+const ID := "halfling:greenhill"
+const RACE_ID := "halfling:halfling"
 const MAP_MIN := -8.0
 const MAP_MAX := 30.0
 const PLAYER_START := Vector2(4.5,6.8)

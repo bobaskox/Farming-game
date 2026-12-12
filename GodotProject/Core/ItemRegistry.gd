@@ -15,7 +15,7 @@ func register(pack: String, definitions: Array, crops: Dictionary) -> String:
 			return "Incomplete item definition"
 		if not entry.key is String or not entry.key.is_valid_identifier(): return "Invalid item key"
 		var id: String = pack + ":" + entry.key
-		var key: String = entry.key if pack == "hobbit" else id
+		var key: String = entry.key if pack == "halfling" else id
 		if items.has(id) or batch.has(id) or by_key.has(key): return "Duplicate item " + id
 		if not entry.stack is int or entry.stack < 1: return "Invalid stack for " + id
 		if not entry.name is String or entry.name.is_empty() or not entry.category is String or entry.category.is_empty() or not entry.icon is String: return "Invalid item metadata " + id

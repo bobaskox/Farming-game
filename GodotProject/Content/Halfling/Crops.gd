@@ -1,5 +1,5 @@
 extends RefCounted
-# Base hobbit annual crop definitions. Rules and runtime state live in Systems.
+# Base halfling annual crop definitions. Rules and runtime state live in Systems.
 const CARROT_GROWTH := 6
 const CARROT_YIELD := 3
 const FERTILIZED_CARROT_YIELD := 5
