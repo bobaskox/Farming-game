@@ -136,7 +136,15 @@ func clean_path(path: String) -> void:
 func test_home_save(farm: Node, saved: Dictionary) -> void:
 	var path: String="user://halfling-home-regression.save"
 	clean_path(path)
-	check(Furniture.valid_layout(Furniture.defaults()),"Default layout validates without a rendered home")
+	var plan:=Furniture.defaults()
+	check(Furniture.valid_layout(plan),"Default layout validates without a rendered home")
+	var first_id: String=Furniture.STARTER_IDS[0]
+	var second_id: String=Furniture.STARTER_IDS[1]
+	plan[first_id].cell=plan[second_id].cell
+	check(not Furniture.valid_layout(plan),"In-place overlap invalidates previously verified furniture")
+	plan=Furniture.defaults()
+	plan[first_id].rotation=float(plan[first_id].rotation)
+	check(not Furniture.valid_layout(plan),"Cached layout still rejects malformed rotation types")
 	check(farm.restore_state(saved),"Restore committed fixture")
 	farm.open_menu(2)
 	farm.menu_action(Home.HOME_ACTION)

@@ -157,6 +157,10 @@ static func fixed_obstacles(level: int=1) -> Array[Dictionary]:
 		result.append({"center":fixture.center,"half":fixture.size*.5,"ellipse":false,"delivery":false})
 	return result
 
+# Last two successful floor plans per level cover the current and previous
+# save during furniture edits. Only geometry is reusable, never file validity.
+static var _verified_plans := {}
+
 # Strict schema check before accessing any untrusted saved coordinates.
 static func valid_layout(value: Variant, level: int=1) -> bool:
 	if level<1 or level>4: return false
@@ -171,10 +175,19 @@ static func valid_layout(value: Variant, level: int=1) -> bool:
 		var cell: Vector2i=pose.cell
 		if cell.x<0 or cell.y<0 or cell.x>=GRID_COUNT or cell.y>=grid_depth(level): return false
 		if int(pose.rotation)<0 or int(pose.rotation)>3: return false
+	var plans: Array=_verified_plans.get(level,[])
+	for plan in plans:
+		if plan==value: return true
 	var fixed:=fixed_obstacles(level)
+	var anchors:=access_points(level)
 	for id in owned_ids(value):
-		if not reason(id,value[id],value,fixed,SPAWN,access_points(level),false,level).is_empty(): return false
-	return connected(collision_list(fixed,value),SPAWN,access_points(level),level)
+		if not reason(id,value[id],value,fixed,SPAWN,anchors,false,level).is_empty(): return false
+	if not connected(collision_list(fixed,value),SPAWN,anchors,level): return false
+	# Editing a nested pose in place must invalidate the match.
+	plans.append(value.duplicate(true))
+	if plans.size()>2: plans.pop_front()
+	_verified_plans[level]=plans
+	return true
 
 static func owned_ids(layout: Dictionary) -> Array[String]:
 	var result: Array[String]=[]
