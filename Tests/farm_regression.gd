@@ -2414,6 +2414,8 @@ func run_test() -> void:
     check(playtest.pig_data.size()==3 and playtest.pig_reserved_places()==3,"Unused piglet slot released")
     check(playtest.sheep_data.size()==3 and playtest.sheep_reserved_places()==3,"Unused lamb slot released")
     playtest.queue_free()
+    var annual_test = load(get_script().resource_path.get_base_dir().path_join("annual_economy.gd"))
+    await annual_test.run(self)
     await process_frame
     await process_frame
     var orphan_nodes: int=int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
