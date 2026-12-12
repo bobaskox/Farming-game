@@ -340,6 +340,7 @@ var hud_pet_counts := {}
 var hud_care_count := -1
 
 var save_tick := 0.0
+var first_backup_left := 0.0
 var save_status := ""
 var save_blocked := ""
 const LivestockPanel = preload("res://UI/LivestockPanel.gd")
@@ -589,6 +590,7 @@ func _ready() -> void:
 	initial_state=snapshot_state()
 	save_enabled=DisplayServer.get_name()!="headless"
 	save_available=not read_save(save_path).is_empty()
+	if sandbox_mode: print("SANDBOX LOAD exists=",FileAccess.file_exists(save_path)," backup=",FileAccess.file_exists(save_path+".bak")," valid=",save_available)
 	session_active=not save_enabled
 	rebuild_world()
 	if save_enabled: open_menu(TITLE_MENU)
@@ -698,6 +700,8 @@ func start_new_session() -> void:
 	reset_save_history=save_enabled
 	session_active=true
 	close_menu()
+	# Bootstrap a verified backup after the initial browser write, even on pause.
+	if save_enabled and save_available and OS.has_feature("web"): first_backup_left=2.0
 	notice="Full Farm Sandbox - all upgrades unlocked" if sandbox_mode else "Welcome to Greenhill Farm!"
 	if sandbox_mode:
 		print("FULL_FARM_READY gold=",gold," home=",house_level," bag=",bag_level," animals=",flock_size()+pig_data.size()+cow_data.size()+sheep_data.size())
@@ -796,6 +800,10 @@ func visible_notice() -> String:
 	return notice if notice_left>0.0 else ""
 
 func _process(delta: float) -> void:
+	if first_backup_left>0.0 and session_active and work_index<0:
+		first_backup_left=maxf(0.0,first_backup_left-delta)
+		if first_backup_left==0.0 and not FileAccess.file_exists(save_path+".bak"):
+			save_progress()
 	var had_notice := notice_left>0.0
 	# Presentation time continues in paused menus, independently of the farm clock.
 	notice_left=maxf(0.0,notice_left-delta)
