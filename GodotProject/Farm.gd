@@ -699,7 +699,9 @@ func start_new_session() -> void:
 	session_active=true
 	close_menu()
 	notice="Full Farm Sandbox - all upgrades unlocked" if sandbox_mode else "Welcome to Greenhill Farm!"
-	if sandbox_mode: print("FULL_FARM_READY gold=",gold," home=",house_level," bag=",bag_level," animals=",flock_size()+pig_data.size()+cow_data.size()+sheep_data.size())
+	if sandbox_mode:
+		print("FULL_FARM_READY gold=",gold," home=",house_level," bag=",bag_level," animals=",flock_size()+pig_data.size()+cow_data.size()+sheep_data.size())
+		print("FULL_FARM_SAVE status=",save_status," available=",save_available," path=",save_path)
 	print("FARM_SESSION_READY NEW")
 
 func continue_session() -> void:

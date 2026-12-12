@@ -238,7 +238,10 @@ jobs:
               await page.keyboard.press('Enter');
               for(let i=0;i<40&&!session&&!errors.length;i++) await page.waitForTimeout(500);
               if(!session.includes('NEW')||!sandboxReady) throw new Error('Full farm did not start: '+session);
-              await page.waitForTimeout(5000);
+              // Stop periodic writes and allow Web's asynchronous IndexedDB flush
+              // to finish. Verify persistence by actually reopening the game.
+              await page.keyboard.press('Escape');
+              await page.waitForTimeout(12000);
               ready=false; session='';
               await page.reload({waitUntil:'domcontentloaded'});
               for(let i=0;i<90&&!ready&&!errors.length;i++) await page.waitForTimeout(1000);
@@ -250,6 +253,16 @@ jobs:
               if(!session.includes('CONTINUE')) throw new Error('Sandbox save did not persist');
               if(errors.length) throw new Error(errors.join('\n'));
               console.log('WEB SANDBOX READY');
+              ready=false; session=''; sandboxMode=false;
+              await page.goto('http://127.0.0.1:8765/godot/', {waitUntil:'domcontentloaded'});
+              for(let i=0;i<90&&!ready&&!errors.length;i++) await page.waitForTimeout(1000);
+              if(!ready||sandboxMode) throw new Error('Normal game mode affected');
+              await page.waitForTimeout(1500);
+              await page.locator('canvas').focus();
+              await page.keyboard.press('Enter');
+              for(let i=0;i<30&&!session&&!errors.length;i++) await page.waitForTimeout(500);
+              if(!session.includes('CONTINUE')) throw new Error('Normal save lost after sandbox');
+              if(errors.length) throw new Error(errors.join('\n'));
             } finally { await browser.close(); }
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
