@@ -74,7 +74,7 @@ static func menu_detail_icon(farm: Node, index: int) -> String:
 	return icons[clampi(index,0,icons.size()-1)]
 
 static func rounded_panel(farm: Node, rect: Rect2,fill: Color,border: Color,radius: int=10,thickness: int=1) -> void:
-	var key = "%s:%s:%d:%d" % [fill.to_html(),border.to_html(),radius,thickness]
+	var key := Vector4i(fill.to_rgba32(),border.to_rgba32(),radius,thickness)
 	if not farm.menu_styles.has(key):
 		var style = StyleBoxFlat.new()
 		style.bg_color=fill
@@ -384,7 +384,7 @@ static func draw_menu(farm: Node) -> void:
 			rows=[{"text":"Start new farm","id":232,"ok":farm.save_blocked.is_empty()},{"text":"Cancel","id":234,"ok":true}]
 		farm.SETTINGS_MENU:
 			details=[]
-			rows=[{"text":"Graphics   |   "+("Standard" if farm.graphics_quality==1 else "Low (no shadows)"),"id":235,"ok":true},{"text":"Sound   |   %d%%" % farm.sound_level,"id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
+			rows=[{"text":"Graphics   |   "+("Standard" if farm.graphics_quality==1 else "Low (lighter models, no shadows)"),"id":235,"ok":true},{"text":"Sound   |   %d%%" % farm.sound_level,"id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
 		farm.HELP_MENU:
 			details=["Move: WASD / arrows or touch joystick","Interact / pet: E or Space / USE","1: seeds | 2: water | 3: choose tool | 4: fertilizer | 5: pet | B/I: bag | V: camera","N: call next unpetted animal","Escape: close menu / pause","Autosave: local browser storage"]
 			rows=[{"text":"Back","id":234,"ok":true}]

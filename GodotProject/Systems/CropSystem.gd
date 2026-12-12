@@ -295,12 +295,14 @@ static func plot_can_use(farm: Node, index: int,tool: int) -> bool:
 
 static func nearest_work_plot(farm: Node) -> int:
 	var chosen = -1
-	var distance = farm.PLOT_USE_RANGE+.0001
-	for i in range(farm.plots.size()):
-		if not farm.plot_can_use(i,farm.mode): continue
-		var center: Vector2=farm.plots[i].uv+Vector2(.5,.5)
-		var d = farm.player.distance_to(center)
-		if d<distance:
+	var distance: float = farm.PLOT_USE_RANGE+.0001
+	var player: Vector2=farm.player
+	var plots: Array=farm.plots
+	for i in range(plots.size()):
+		var center: Vector2=plots[i].uv+Vector2(.5,.5)
+		var d := player.distance_to(center)
+		# Eligibility can scan the whole backpack. Only a closer plot can win.
+		if d<distance and farm.plot_can_use(i,farm.mode):
 			distance=d
 			chosen=i
 	return chosen

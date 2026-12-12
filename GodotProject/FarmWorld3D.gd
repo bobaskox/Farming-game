@@ -120,11 +120,33 @@ var behavior_rng := RandomNumberGenerator.new()
 # Ground-plane collision footprints; birds intentionally never register here.
 const PLAYER_RADIUS := .23
 var obstacles: Array[Dictionary] = []
+var nearby_obstacles: Array[Dictionary]=[]
+var nearby_origin := Vector2.INF
+const NEARBY_RANGE := 2.0
+
+# Every intermediate axis step stays in this square. Keep the full list for
+# long moves and out-of-map starts where clamping could move the player farther.
+func motion_candidates(start: Vector2, motion: Vector2) -> Array:
+	var low: float=farm.MAP_MIN+PLAYER_RADIUS
+	var high: float=farm.MAP_MAX-PLAYER_RADIUS
+	if motion.length_squared()>1.0 or start.x<low or start.y<low or start.x>high or start.y>high:
+		return obstacles
+	if start.distance_squared_to(nearby_origin)>1.0:
+		nearby_origin=start
+		nearby_obstacles.clear()
+		for obstacle in obstacles:
+			var half: Vector2=obstacle.half
+			var diff: Vector2=(start-Vector2(obstacle.center)).abs()
+			if diff.x<=half.x+PLAYER_RADIUS+NEARBY_RANGE and diff.y<=half.y+PLAYER_RADIUS+NEARBY_RANGE:
+				nearby_obstacles.append(obstacle)
+	return nearby_obstacles
 
 func obstacle_ellipse(at: Vector2,radii: Vector2) -> void:
+	nearby_origin=Vector2.INF
 	obstacles.append({"center":at,"half":radii,"ellipse":true,"delivery":false})
 
 func obstacle_box(at: Vector2,half: Vector2,delivery: bool=false) -> void:
+	nearby_origin=Vector2.INF
 	obstacles.append({"center":at,"half":half,"ellipse":false,"delivery":delivery})
 
 func obstacle_clearance(pt: Vector2,obstacle: Dictionary) -> float:
@@ -134,7 +156,7 @@ func can_step(from: Vector2,to: Vector2) -> bool:
 	return GroundMotion.can_step(obstacles,from,to,PLAYER_RADIUS,Callable(farm,"delivery_item_count"))
 
 func move_on_ground(from: Vector2,motion: Vector2) -> Vector2:
-	return GroundMotion.move_on_ground(obstacles,from,motion,PLAYER_RADIUS,float(farm.MAP_MIN),float(farm.MAP_MAX),Callable(farm,"delivery_item_count"))
+	return GroundMotion.move_on_ground(motion_candidates(from,motion),from,motion,PLAYER_RADIUS,float(farm.MAP_MIN),float(farm.MAP_MAX),Callable(farm,"delivery_item_count"))
 
 var rooster_models: Array[Dictionary] = []
 var chicks: Array[Node3D] = []
@@ -284,6 +306,13 @@ func rod(parent: Node3D, a: Vector3,b: Vector3,r: float,color: String) -> MeshIn
 	return node
 
 func set_quality(level: int) -> void:
+	# Shared primitive meshes also cover batched instances. HUD and physics stay native.
+	var segments := 12 if level==0 else 16
+	if is_instance_valid(sphere_mesh) and sphere_mesh.radial_segments!=segments:
+		sphere_mesh.radial_segments=segments
+		sphere_mesh.rings=6 if level==0 else 9
+		cylinder_mesh.radial_segments=12 if level==0 else 20
+		cone_mesh.radial_segments=8 if level==0 else 10
 	if is_instance_valid(daylight):
 		daylight.shadow_enabled=level>0
 		daylight.directional_shadow_max_distance=36 if level>0 else 12
@@ -839,11 +868,13 @@ func build_tree(at: Vector3) -> void:
 
 func poultry_obstacle(at: Vector2,half: Vector2,owned: Array[Dictionary]) -> void:
 	var record := {"center":at,"half":half,"ellipse":false,"delivery":false}
+	nearby_origin=Vector2.INF
 	obstacles.append(record)
 	owned.append(record)
 
 func remove_poultry_obstacles(owned: Array[Dictionary]) -> void:
 	for record in owned:
+		nearby_origin=Vector2.INF
 		obstacles.erase(record)
 	owned.clear()
 
@@ -1401,8 +1432,11 @@ func update_merchant() -> void:
 		wheel.rotation.x=distance/.27
 
 func update_trade_displays() -> void:
-	var deliveries := [int(farm.delivered_seeds)+int(farm.delivered_carrots)+int(farm.delivered_potato_seeds)+int(farm.delivered_cabbage_seeds)+int(farm.delivered_cucumber_seeds)+int(farm.delivered_strawberry_seeds)+int(farm.delivered_tomato_seeds)+int(farm.delivered_pumpkin_seeds),int(farm.delivered_wheat_seeds)+int(farm.delivered_wheat),int(farm.delivered_feed)+int(farm.delivered_pig_medicine)+int(farm.delivered_poultry_medicine)+int(farm.delivered_cow_medicine)+int(farm.delivered_sheep_medicine)]
-	var shipments := [int(farm.shipping_carrots)+int(farm.shipping_potatoes)+int(farm.shipping_cabbages)+int(farm.shipping_cucumbers)+int(farm.shipping_strawberries)+int(farm.shipping_tomatoes)+int(farm.shipping_pumpkins),int(farm.shipping_eggs),int(farm.shipping_wheat)+int(farm.shipping_flour)+int(farm.shipping_milk)+int(farm.shipping_wool),int(farm.shipping_truffles)]
+	# Read the canonical storage directly instead of resolving old save aliases every frame.
+	var incoming: Dictionary=farm.stock.locations.deliveries
+	var outgoing: Dictionary=farm.stock.locations.shipment
+	var deliveries := [int(incoming.seeds)+int(incoming.carrots)+int(incoming.potato_seeds)+int(incoming.cabbage_seeds)+int(incoming.cucumber_seeds)+int(incoming.strawberry_seeds)+int(incoming.tomato_seeds)+int(incoming.pumpkin_seeds),int(incoming.wheat_seeds)+int(incoming.wheat),int(incoming.feed)+int(incoming.pig_medicine)+int(incoming.poultry_medicine)+int(incoming.cow_medicine)+int(incoming.sheep_medicine)]
+	var shipments := [int(outgoing.carrots)+int(outgoing.potatoes)+int(outgoing.cabbages)+int(outgoing.cucumbers)+int(outgoing.strawberries)+int(outgoing.tomatoes)+int(outgoing.pumpkins),int(farm.shipping_eggs),int(outgoing.wheat)+int(outgoing.flour)+int(outgoing.milk)+int(outgoing.wool),int(outgoing.truffles)]
 	var visual_state: Array[int]=[]
 	for amount in deliveries+shipments: visual_state.append(mini(3,ceili(float(amount)/6.0)))
 	if visual_state!=trade_display_state:
@@ -1451,6 +1485,7 @@ func rebuild_pig_pen() -> void:
 		pig_pen_root.hide()
 		pig_pen_root.queue_free()
 	for obstacle in pig_pen_obstacles:
+		nearby_origin=Vector2.INF
 		obstacles.erase(obstacle)
 	pig_pen_obstacles.clear()
 	clear_pig_feed_visit()
@@ -1966,6 +2001,8 @@ func refresh_all_beds() -> void:
 	for i in range(beds.size()): sync_bed(i)
 	bed_refresh_elapsed=0.0
 
+const BED_CODES := {"":0,"carrot":1,"wheat":2,"potato":3,"cabbage":4,"cucumber":5,"strawberry":6,"tomato":7,"pumpkin":8}
+
 func sync_bed(i: int) -> void:
 	var data: Dictionary=farm.plots[i]
 	var age: int=data.age
@@ -1975,7 +2012,7 @@ func sync_bed(i: int) -> void:
 	var prepared: bool=not farm.progression or bool(data.get("prepared",false))
 	var debris: int=int(data.get("debris",0)) if farm.progression else 0
 	var hardness: int=int(data.get("hardness",1))
-	var crop_code: int = ["","carrot","wheat","potato","cabbage","cucumber","strawberry","tomato","pumpkin"].find(crop)
+	var crop_code: int = BED_CODES.get(crop,-1)
 	var partner: int = int(data.get("crop_partner",-1))
 	var key := (age+1) | (int(wet)<<5) | (crop_code<<6) | (int(fertilized)<<10) | (int(prepared)<<11) | (debris<<12) | (hardness<<14) | (int(data.get("harvest_count",0))<<16) | ((partner+1)<<19)
 	if key==bed_state[i]:
@@ -2607,6 +2644,7 @@ func crew_route(points: Array[Vector3],progress: float) -> Vector3:
 	return points[-1]
 
 func update_construction_crews() -> void:
+	if construction_sites.is_empty() and farm.construction_jobs.is_empty(): return
 	var active := {}
 	for job in farm.construction_jobs:
 		if int(farm.day)<int(job.start_day): continue
@@ -2683,6 +2721,42 @@ func update_construction_crews() -> void:
 			old.queue_free()
 			construction_sites.erase(kind)
 
+var lighting_state := Vector4(-1,-1,-1,-1)
+
+func update_lighting() -> void:
+	var elapsed: float=farm.day_elapsed
+	# Between morning and dusk there is no need to re-submit identical light uniforms.
+	var state := Vector4(visual_season,farm.weather,minf(elapsed,25.0),clampf(elapsed-farm.EVENING_AT,0,30))
+	if farm.inside_home: state=Vector4(-2,0,0,0)
+	if state==lighting_state: return
+	lighting_state=state
+	if farm.inside_home:
+		daylight.light_energy=.72
+		daylight.light_color=Color("#ffe5bd")
+		farm_environment.background_color=Color("#493a2d")
+		farm_environment.ambient_light_color=Color("#fff0d6")
+		farm_environment.ambient_light_energy=.82
+		return
+	var morning := smoothstep(0.0,25.0,float(farm.day_elapsed))
+	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
+	var weather: int=int(farm.weather)
+	var overcast: bool=weather!=WeatherSystem.SUNNY
+	var light_factor: float=1.0 if not overcast else (.66 if weather==WeatherSystem.RAINY else .80)
+	var light_color: Color=SEASON_LIGHT[visual_season]
+	var sky_color: Color=SEASON_SKY[visual_season]
+	if overcast:
+		light_color=light_color.lerp(Color("#c5d4e5"),.50)
+		sky_color=sky_color.lerp(Color("#899eaf" if weather==WeatherSystem.RAINY else "#b8c5d1"),.65)
+	daylight.light_energy=lerpf(lerpf(.72,1.12,morning)*light_factor,.16,dusk)
+	daylight.light_color=light_color.lerp(Color("#9eb6e9"),dusk)
+	farm_environment.ambient_light_energy=lerpf(lerpf(.50,.78,morning)*(.90 if overcast else 1.0),.44,dusk)
+	farm_environment.ambient_light_color=Color("#fff1df").lerp(Color("#c3d5eb"),.35 if overcast else 0.0).lerp(Color("#abc2ee"),dusk)
+	farm_environment.background_color=sky_color.lerp(Color("#354d75"),dusk)
+	if is_instance_valid(window_material):
+		window_material.emission_energy_multiplier=lerpf(.12,.85,dusk)
+
+var previous_work_active := true
+
 func update_scene(delta: float) -> void:
 	if not is_instance_valid(farmer):
 		return
@@ -2732,26 +2806,28 @@ func update_scene(delta: float) -> void:
 		elif work==farm.HARVEST_MODE:
 			arms[1].rotation.x=-bend*1.65
 			arms[0].rotation.x=-bend*.9
-	for i in range(tools.size()):
-		tools[i].visible=active and work==i and (i!=farm.HARVEST_MODE or progress>.62)
-	var bed_at := farmer.position
-	if active:
-		var bed_uv: Vector2=farm.plots[farm.work_index].uv
-		bed_at=Vector3(bed_uv.x+.5,.19,bed_uv.y+.5)
-	for i in range(droplets.size()):
-		var drop: Node3D=droplets[i]
-		drop.visible=active and work==1 and progress>.22
-		if drop.visible:
-			var t := fmod(progress*2.7+i*.071,1.0)
-			var dest := bed_at+Vector3(cos(i*2.4)*.27,0,sin(i*2.4)*.27)
-			drop.position=(farmer.position+Vector3(direction.x*.30,.65,direction.y*.30)).lerp(dest,t)+Vector3(0,sin(t*PI)*.20,0)
-	for i in range(seeds_fx.size()):
-		var seed_node: Node3D=seeds_fx[i]
-		var t := clampf((progress-.25)*1.6-i*.04,0,1)
-		seed_node.visible=active and work==0 and t>0 and t<1
-		if seed_node.visible:
-			var dest := bed_at+Vector3(cos(i*2.4)*.23,0,sin(i*2.4)*.23)
-			seed_node.position=(farmer.position+Vector3(0,.55,0)).lerp(dest,t)+Vector3(0,sin(t*PI)*.30,0)
+	if active or previous_work_active:
+		for i in range(tools.size()):
+			tools[i].visible=active and work==i and (i!=farm.HARVEST_MODE or progress>.62)
+		var bed_at := farmer.position
+		if active:
+			var bed_uv: Vector2=farm.plots[farm.work_index].uv
+			bed_at=Vector3(bed_uv.x+.5,.19,bed_uv.y+.5)
+		for i in range(droplets.size()):
+			var drop: Node3D=droplets[i]
+			drop.visible=active and work==1 and progress>.22
+			if drop.visible:
+				var t := fmod(progress*2.7+i*.071,1.0)
+				var dest := bed_at+Vector3(cos(i*2.4)*.27,0,sin(i*2.4)*.27)
+				drop.position=(farmer.position+Vector3(direction.x*.30,.65,direction.y*.30)).lerp(dest,t)+Vector3(0,sin(t*PI)*.20,0)
+		for i in range(seeds_fx.size()):
+			var seed_node: Node3D=seeds_fx[i]
+			var t := clampf((progress-.25)*1.6-i*.04,0,1)
+			seed_node.visible=active and work==0 and t>0 and t<1
+			if seed_node.visible:
+				var dest := bed_at+Vector3(cos(i*2.4)*.23,0,sin(i*2.4)*.23)
+				seed_node.position=(farmer.position+Vector3(0,.55,0)).lerp(dest,t)+Vector3(0,sin(t*PI)*.30,0)
+	previous_work_active=active
 	while chickens.size()<int(farm.hens):
 		build_chicken(chickens.size())
 	while chickens.size()>int(farm.hens):
@@ -2785,23 +2861,7 @@ func update_scene(delta: float) -> void:
 	update_cow_models(delta)
 	update_sheep_models(delta)
 	# Gentle morning light, then normal daylight and cosmetic dusk.
-	var morning := smoothstep(0.0,25.0,float(farm.day_elapsed))
-	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
-	var weather: int=int(farm.weather)
-	var overcast: bool=weather!=WeatherSystem.SUNNY
-	var light_factor: float=1.0 if not overcast else (.66 if weather==WeatherSystem.RAINY else .80)
-	var light_color: Color=SEASON_LIGHT[visual_season]
-	var sky_color: Color=SEASON_SKY[visual_season]
-	if overcast:
-		light_color=light_color.lerp(Color("#c5d4e5"),.50)
-		sky_color=sky_color.lerp(Color("#899eaf" if weather==WeatherSystem.RAINY else "#b8c5d1"),.65)
-	daylight.light_energy=lerpf(lerpf(.72,1.12,morning)*light_factor,.16,dusk)
-	daylight.light_color=light_color.lerp(Color("#9eb6e9"),dusk)
-	farm_environment.ambient_light_energy=lerpf(lerpf(.50,.78,morning)*(.90 if overcast else 1.0),.44,dusk)
-	farm_environment.ambient_light_color=Color("#fff1df").lerp(Color("#c3d5eb"),.35 if overcast else 0.0).lerp(Color("#abc2ee"),dusk)
-	farm_environment.background_color=sky_color.lerp(Color("#354d75"),dusk)
-	if is_instance_valid(window_material):
-		window_material.emission_energy_multiplier=lerpf(.12,.85,dusk)
+	update_lighting()
 	for i in range(pond_ripples.size()):
 		var wave := .70+.13*sin(float(farm.clock)*1.25+float(i)*PI)
 		pond_ripples[i].scale=Vector3(wave,.035,wave)
@@ -2830,9 +2890,12 @@ func update_scene(delta: float) -> void:
 	update_construction_crews()
 	if is_instance_valid(mill_wheel) and float(farm.clock)<float(farm.mill_until):
 		mill_wheel.rotate_y(delta*5.0)
-	for i in range(tree_crowns.size()):
-		if delta<=0.0 or cosmetic_frame==i%4 or tree_crowns[i].global_position.distance_squared_to(farmer.position)<144.0:
-			tree_crowns[i].rotation.z=sin(float(farm.clock)*.9+i)*.012
+	if not farm.inside_home:
+		var low_detail: bool=farm.graphics_quality==0 and delta>0.0
+		var clock_phase: float=farm.clock*.9
+		for i in range(cosmetic_frame if low_detail else 0,tree_crowns.size(),4 if low_detail else 1):
+			if low_detail or delta<=0.0 or cosmetic_frame==i%4 or tree_crowns[i].global_position.distance_squared_to(farmer.position)<144.0:
+				tree_crowns[i].rotation.z=sin(clock_phase+i)*.012
 	bed_refresh_elapsed+=delta
 	if delta<=0.0 or bed_refresh_elapsed>=.25: refresh_all_beds()
 	var viewport_size := get_viewport().get_visible_rect().size
@@ -2854,11 +2917,6 @@ func update_scene(delta: float) -> void:
 			focus=HomeInterior.ORIGIN+Vector3(center.x,.15,center.y+.55)
 			desired_offset=Vector3(0,15,7)
 			desired_size=7.6 if aspect<1.0 else 8.3
-		daylight.light_energy=.72
-		daylight.light_color=Color("#ffe5bd")
-		farm_environment.background_color=Color("#493a2d")
-		farm_environment.ambient_light_color=Color("#fff0d6")
-		farm_environment.ambient_light_energy=.82
 	var blend := 1-exp(-7*maxf(delta,.016))
 	# Smoothly change camera orientation, pitch and zoom.
 	if not camera_initialized:

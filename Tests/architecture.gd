@@ -419,6 +419,38 @@ func run() -> void:
 	check(daily.read_save(slot).get("day")==1,"New game starts fresh")
 	for suffix in Save.BACKUPS:
 		check(not FileAccess.file_exists(slot+suffix),"New game clears old history "+suffix)
+	# Compare the fast broad phase to full collision checks, including sliding.
+	var world=daily.scene_3d
+	var delivery:=Callable(daily,"delivery_item_count")
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=341
+	for obstacle in world.obstacles:
+		for trial in range(10):
+			var at: Vector2=obstacle.center+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0.1,2.1)
+			var motion:=Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0.02,1.2)
+			var reference:=Motion.move_on_ground(world.obstacles,at,motion,world.PLAYER_RADIUS,daily.MAP_MIN,daily.MAP_MAX,delivery)
+			check(world.move_on_ground(at,motion).is_equal_approx(reference),"Nearby collision filter preserves motion")
+	world.set_quality(0)
+	check(world.sphere_mesh.radial_segments==12 and not world.daylight.shadow_enabled,"Low mode reduces geometry and shadows")
+	world.set_quality(1)
+	check(world.sphere_mesh.radial_segments==16 and world.sphere_mesh.rings==9 and world.cylinder_mesh.radial_segments==20 and world.daylight.shadow_enabled,"Standard restores mesh detail")
+	var old_player: Vector2=daily.player
+	var old_mode: int=daily.mode
+	for tool in [daily.HOE_MODE,daily.AXE_MODE,daily.PICK_MODE,0,1,2,daily.HARVEST_MODE]:
+		daily.mode=tool
+		for plot in daily.plots:
+			daily.player=plot.uv+Vector2(.6,.4)
+			var target_plot := -1
+			var best: float=daily.PLOT_USE_RANGE+.0001
+			for i in range(daily.plots.size()):
+				if not daily.plot_can_use(i,tool): continue
+				var distance: float=daily.player.distance_to(daily.plots[i].uv+Vector2(.5,.5))
+				if distance<best:
+					best=distance
+					target_plot=i
+			check(daily.nearest_work_plot()==target_plot,"Nearest eligible plot matches exhaustive search")
+	daily.player=old_player
+	daily.mode=old_mode
 	daily.gold=0
 	daily.seeds=0
 	daily.wheat_seeds=0

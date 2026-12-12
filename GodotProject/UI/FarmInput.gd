@@ -90,6 +90,7 @@ static func release(farm: Node, id: int) -> void:
 # an item or sends a touch through to the world below.
 static func modal_begin(farm: Node, pt: Vector2,id: int) -> void:
 	if farm.menu_touch_id!=-99: return
+	farm.queue_redraw()
 	farm.menu_touch_id=id
 	farm.menu_touch_start=pt
 	farm.menu_touch_index=farm.menu
@@ -115,6 +116,7 @@ static func modal_move(farm: Node, pt: Vector2,id: int) -> void:
 
 static func modal_end(farm: Node, pt: Vector2,id: int,canceled: bool=false) -> void:
 	if farm.menu_touch_id!=id: return
+	farm.queue_redraw()
 	if not canceled: modal_move(farm,pt,id)
 	var was_scroll: bool=farm.menu_scroll_drag
 	var moved: bool=farm.menu_touch_moved

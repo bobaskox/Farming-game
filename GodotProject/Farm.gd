@@ -355,6 +355,7 @@ var menu_scroll_start := 0.0
 var menu_touch_moved := false
 var pet_call_parent := -1
 var menu_styles: Dictionary={}
+var menu_refresh_left := 0.0
 const COZY_CREAM := Color("#EDE4CF")
 const COZY_INK := Color("#65543D")
 const COZY_WOOD := Color("#697F47")
@@ -762,11 +763,17 @@ func visible_notice() -> String:
 	return notice if notice_left>0.0 else ""
 
 func _process(delta: float) -> void:
+	var had_notice := notice_left>0.0
 	# Presentation time continues in paused menus, independently of the farm clock.
 	notice_left=maxf(0.0,notice_left-delta)
 	var dt := minf(delta,.05)
+	if menu>=0:
+		var resized := screen!=get_viewport_rect().size
+		if resized:
+			screen=get_viewport_rect().size
+			ui=clampf(minf(screen.x/420.0,screen.y/520.0),0.72,1.6)
+		if resized or (had_notice and notice_left==0.0): queue_redraw()
 	if menu==TITLE_MENU or menu==NEW_GAME_MENU or menu==SETTINGS_MENU or menu==HELP_MENU:
-		queue_redraw()
 		return
 	save_tick+=delta
 	if save_tick>=5.0 and work_index<0:
@@ -779,7 +786,12 @@ func _process(delta: float) -> void:
 	if menu>=0:
 		walking=false
 		update_camera(dt)
-		queue_redraw()
+		# User input and navigation redraw immediately. Only background changes
+		# (animal care, production timers) need periodic menu refreshes.
+		menu_refresh_left-=delta
+		if menu_refresh_left<=0.0 or menu_buttons.is_empty():
+			menu_refresh_left=0.15 if graphics_quality==0 else 0.10
+			queue_redraw()
 		return
 	if work_index >= 0:
 		walking=false
@@ -1868,6 +1880,7 @@ func buy_furniture(id: String) -> bool:
 	return true
 
 func menu_action(action: int) -> void:
+	queue_redraw()
 	if action==LivestockPanel.UPGRADES_ACTION:
 		if LivestockPanel.is_ledger(self,menu):
 			husbandry_tab=LivestockPanel.UPGRADE_TAB
