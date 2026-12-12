@@ -346,9 +346,13 @@ static func content_block(farm: Node, payload: Variant) -> String:
 				if not payload.content.packs.has(id): return "Incomplete required dependency: "+id
 	return ""
 
+const BACKUPS := [".bak", ".bak2", ".bak3"]
+
 static func refresh_block(farm: Node,path: String) -> String:
 	var reason: String=content_block(farm,read_payload(path))
-	if reason.is_empty(): reason=content_block(farm,read_payload(path+".bak"))
+	for suffix in BACKUPS:
+		if not reason.is_empty(): break
+		reason=content_block(farm,read_payload(path+suffix))
 	if path==farm.save_path: farm.save_blocked=reason
 	return reason
 
@@ -369,8 +373,21 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 
 static func read_save(farm: Node, path: String) -> Dictionary:
 	if not refresh_block(farm,path).is_empty(): return {}
-	var primary = farm.read_single_save(path)
-	return farm.read_single_save(path+".bak") if primary.is_empty() else primary
+	for suffix in [""] + BACKUPS:
+		var candidate: Dictionary = farm.read_single_save(path+suffix)
+		if not candidate.is_empty(): return candidate
+	return {}
+
+# Move older days first. A failed rotation always leaves the primary or its backup readable.
+static func archive_day(farm: Node, path: String, previous_day: int) -> bool:
+	var absolute := ProjectSettings.globalize_path(path)
+	var newest: Dictionary = farm.read_single_save(path+".bak")
+	if not newest.is_empty() and newest.day != previous_day:
+		var second: Dictionary = farm.read_single_save(path+".bak2")
+		if not second.is_empty() and second.day != newest.day:
+			if DirAccess.rename_absolute(absolute+".bak2",absolute+".bak3") != OK: return false
+		if DirAccess.rename_absolute(absolute+".bak",absolute+".bak2") != OK: return false
+	return DirAccess.rename_absolute(absolute,absolute+".bak") == OK
 
 static func write_save(farm: Node, path: String) -> bool:
 	if farm.work_index>=0 or not refresh_block(farm,path).is_empty(): return false
@@ -388,19 +405,20 @@ static func write_save(farm: Node, path: String) -> bool:
 	file.close()
 	if error!=OK: return false
 	var absolute = ProjectSettings.globalize_path(path)
-	var backup = absolute+".bak"
-	# Verify the completed temp file before touching either existing copy.
 	if farm.read_single_save(path+".tmp").is_empty(): return false
-	if FileAccess.file_exists(path):
-		if not farm.read_single_save(path).is_empty():
-			if FileAccess.file_exists(path+".bak") and DirAccess.remove_absolute(backup)!=OK: return false
-			if DirAccess.rename_absolute(absolute,backup)!=OK: return false
-		else:
-			# The primary is damaged. Never overwrite the known-good backup with it.
-			if DirAccess.remove_absolute(absolute)!=OK: return false
-	if DirAccess.rename_absolute(absolute+".tmp",absolute)!=OK:
-		# Leave backup in place: read_save can use it even if primary is missing.
-		return false
+	if farm.reset_save_history and path == farm.save_path:
+		# Only a confirmed new game may discard the old farm's history.
+		for suffix in BACKUPS:
+			if FileAccess.file_exists(path+suffix) and DirAccess.remove_absolute(absolute+suffix) != OK: return false
+	else:
+		var previous: Dictionary = farm.read_single_save(path)
+		if not previous.is_empty():
+			# Bootstrap a fallback on day one, then only rotate across days.
+			var first_backup := not FileAccess.file_exists(path+".bak") and not FileAccess.file_exists(path+".bak2") and not FileAccess.file_exists(path+".bak3")
+			if previous.day < state.day or first_backup:
+				if not archive_day(farm,path,previous.day): return false
+	if DirAccess.rename_absolute(absolute+".tmp",absolute) != OK: return false
+	if path == farm.save_path: farm.reset_save_history=false
 	return true
 
 static func save_progress(farm: Node) -> void:

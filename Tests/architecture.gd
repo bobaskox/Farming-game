@@ -385,6 +385,42 @@ func run() -> void:
 	for suffix in ["",".tmp",".bak"]:
 		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 	farm.queue_free()
+	# Exercise real menu, sleep and recovery paths in a separate save slot.
+	var slot := "user://daily-history-test.save"
+	var daily = load("res://Farm.tscn").instantiate()
+	root.add_child(daily)
+	daily.save_path=slot
+	daily.save_enabled=true
+	daily.start_new_session()
+	for d in range(1,6):
+		daily.gold=100+d
+		daily.next_day()
+	check(daily.day==6,"Five sleeps advance to day six")
+	for i in range(3):
+		var copy: Dictionary=daily.read_single_save(slot+Save.BACKUPS[i])
+		check(copy.get("day")==5-i and copy.get("gold")==105-i,"Archive last changes on day %d" % (5-i))
+	var previous := FileAccess.get_file_as_bytes(slot+".bak")
+	daily.save_tick=2.0
+	daily.continue_session()
+	check(daily.save_tick==2.0,"Continue leaves a healthy save untouched")
+	daily.gold=555
+	daily.save_progress()
+	daily.save_progress()
+	check(FileAccess.get_file_as_bytes(slot+".bak")==previous,"Continue and autosaves preserve yesterday")
+	for suffix in ["",".bak",".bak2"]:
+		var damaged := FileAccess.open(slot+suffix,FileAccess.WRITE)
+		damaged.store_var({})
+		damaged.close()
+		var history_day: int=5-["",".bak",".bak2"].find(suffix)
+		check(daily.read_save(slot).get("day")==history_day,"Recover newest intact day %d" % history_day)
+	daily.continue_session()
+	check(daily.day==3 and daily.read_single_save(slot).get("gold")==103,"Restore primary from third backup")
+	daily.start_new_session()
+	check(daily.read_save(slot).get("day")==1,"New game starts fresh")
+	for suffix in Save.BACKUPS:
+		check(not FileAccess.file_exists(slot+suffix),"New game clears old history "+suffix)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
+	daily.queue_free()
 	await process_frame
 	print("ARCHITECTURE ", "PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)

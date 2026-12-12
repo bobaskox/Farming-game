@@ -330,6 +330,7 @@ var initial_state: Dictionary={}
 var save_available := false
 var session_active := false
 var save_enabled := false
+var reset_save_history := false
 var save_tick := 0.0
 var save_status := ""
 var save_blocked := ""
@@ -658,11 +659,11 @@ func start_new_session() -> void:
 		fresh.plots[i].vacant_days=0
 	fresh.graphics_quality=graphics_quality
 	fresh.sound_level=sound_level
-	restore_state(fresh)
+	if not restore_state(fresh): return
+	reset_save_history=save_enabled
 	session_active=true
 	close_menu()
 	notice="Welcome to Greenhill Farm!"
-	save_progress()
 	print("FARM_SESSION_READY NEW")
 
 func continue_session() -> void:
@@ -672,10 +673,12 @@ func continue_session() -> void:
 		save_available=false
 		return
 	if restore_state(data):
+		reset_save_history=false
 		session_active=true
-		close_menu()
-		notice="Welcome back!"
-		save_progress()
+		var recovered := read_single_save(save_path).is_empty()
+		close_menu(false)
+		if recovered: save_progress()
+		notice="Recovered day %d from backup." % day if recovered else "Welcome back!"
 		print("FARM_SESSION_READY CONTINUE")
 
 func recovery_available() -> bool:
@@ -1129,7 +1132,7 @@ func open_menu(index: int) -> void:
 	pending_station=-1
 	queue_redraw()
 
-func close_menu() -> void:
+func close_menu(persist: bool=true) -> void:
 	if is_instance_valid(shop_panel): shop_panel.reset()
 	menu_scroll_drag=false
 	menu_touch_id=-99
@@ -1140,7 +1143,7 @@ func close_menu() -> void:
 	use_finger=NO_USE_FINGER
 	menu=-1
 	menu_animal_id=-1
-	save_progress()
+	if persist: save_progress()
 	menu_buttons.clear()
 	queue_redraw()
 
@@ -1602,6 +1605,8 @@ func next_day() -> void:
 		return
 	if work_index>=0:
 		return
+	# Capture changes since the last autosave before advancing the calendar.
+	save_progress()
 	use_finger=NO_USE_FINGER
 	settle_pending_care()
 	if feeder_level==1:
