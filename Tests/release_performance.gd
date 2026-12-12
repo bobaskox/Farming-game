@@ -104,6 +104,12 @@ func run() -> void:
 				quit(1)
 				return
 		if profile_id==1:
+			# Include the comparison plaza in the same human-profile frame budget.
+			var lineup=f.scene_3d.get_node("RaceShowcase").models
+			if lineup.size()!=8 or lineup.Human.scale!=f.scene_3d.farmer.scale:
+				push_error("Missing or inconsistent race display")
+				quit(1)
+				return
 			# Animate the playable human rig in both releases, including direction changes.
 			measure("human_stride",func(i):
 				f.joy=Vector2.RIGHT if i%20<10 else Vector2.LEFT

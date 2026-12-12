@@ -150,7 +150,7 @@ func build_prototype(parent: Node3D,id: String) -> Node3D:
 		world.ball(root,Vector3(k*width*.23,leg_height*.48,0),Vector3(width*.37,leg_height,.24),pants)
 		world.ball(root,Vector3(k*width*.24,.09,.07),Vector3(width*.40,.18,.33),skin if animal else "#72513b")
 	var body_y:=shoulder-body_height*.28
-	world.ball(root,Vector3(0,body_y,0),Vector3(width,body_height,.40 if id!="Orc" else .50),tunic)
+	world.ball(root,Vector3(0,body_y,0),Vector3(width,body_height,.40 if id!="Orc" else .50),tunic).name="Chest"
 	for side in [-1,1]:
 		var k:=float(side)
 		var arm_x:=k*width*.57
@@ -166,8 +166,8 @@ func build_prototype(parent: Node3D,id: String) -> Node3D:
 	if animal: animal_head(root,head,id,head_width,skin,accent)
 	else: humanoid_head(root,head,id,head_width,skin,hair,accent)
 	# Batch repeating static meshes on each parent to keep draw calls modest.
-	world.batch_static(head,head.get_children())
-	world.batch_static(root,root.get_children())
+	world.batch_static(head,head.get_children(),true)
+	world.batch_static(root,root.get_children(),true)
 	return root
 
 func eyes(head: Node3D,width: float,z: float) -> void:

@@ -328,7 +328,7 @@ func set_quality(level: int) -> void:
 
 # Batch immutable small meshes sharing a shape and material. Keep animated
 # rigs, individual interactive objects, and dirt paths independent.
-func batch_static(parent: Node3D,nodes: Array) -> void:
+func batch_static(parent: Node3D,nodes: Array,measure_bounds:=false) -> void:
 	var batches := {}
 	for item in nodes:
 		if not item is MeshInstance3D: continue
@@ -348,6 +348,12 @@ func batch_static(parent: Node3D,nodes: Array) -> void:
 		for i in range(list.size()):
 			var instance: MeshInstance3D=list[i]
 			multi.set_instance_transform(i,instance.transform)
+		# Static character bounds also work on the headless renderer.
+		if measure_bounds:
+			var bounds:=first.transform*first.get_aabb()
+			for part in list:
+				bounds=bounds.merge(part.transform*part.get_aabb())
+			multi.custom_aabb=bounds
 		var merged := MultiMeshInstance3D.new()
 		merged.multimesh=multi
 		merged.material_override=first.material_override
@@ -2320,7 +2326,7 @@ func halfling_curls(parent: Node3D,center: Vector3,tone: String) -> void:
 			ball(curls,Vector3(r*cos(a),y+.025*cos(3*a),r*sin(a)-.035),Vector3(size,size*1.08,size),tone if i%3 else "#a16a40")
 	for side in [-1,1]:
 		ball(curls,Vector3(.29*side,.045,.095),Vector3(.115,.17,.13),tone)
-	batch_static(curls,curls.get_children())
+	batch_static(curls,curls.get_children(),true)
 
 func halfling_foot(parent: Node3D,at: Vector3,side: float) -> void:
 	var foot:=group(parent,at)
@@ -2330,19 +2336,30 @@ func halfling_foot(parent: Node3D,at: Vector3,side: float) -> void:
 		var size:=.074-i*.008
 		ball(foot,Vector3(side*(-.065+i*.048),-.016,.14-i*.01),Vector3(size,size,size*1.2),"#efc097")
 		ball(foot,Vector3(side*(-.059+i*.039),.055,.045+.015*sin(i*2.0)),Vector3(.059,.046,.078),"#855334")
-	batch_static(foot,foot.get_children())
+	batch_static(foot,foot.get_children(),true)
 
 # Retain the animated rig and tool sockets. The showcase already has a
 # separate copy of the barefoot character by the time this runs.
 func dress_human_farmer(model: Node3D) -> void:
 	model.name="HumanFarmer"
-	model.scale=Vector3(.96,1.44,.98)
+	model.scale=Vector3(1.055,1.54,1.075)
 	# Raise the waist inside the animated rig so walking and bending keep their pivots.
 	var body: Node3D=model.get_node("FarmerTorso")
 	for part in body.get_children():
 		part.position.y+=.16
+		if part.name.begins_with("Sleeve"):
+			part.position.x*=1.225
+			part.position.y+=.04
+			# Move tool sockets with the hands without enlarging the tools.
+			for item in part.get_children():
+				item.position.y*=1.14
+				if item is MeshInstance3D: item.scale*=Vector3(1.23,1.14,1.14)
+			var side:=signf(part.position.x)
+			ball(body,Vector3(side*.25,.745,0),Vector3(.208,.164,.198),"#ead7ad").name="Shoulder%d" % int(side)
+	cylinder(body,Vector3(0,.866,0),Vector3(.20,.17,.19),"#e3ae83")
 	var head: Node3D=body.get_node("FarmerHead")
-	head.scale=Vector3(.82,.72,.84)
+	head.scale=Vector3(.87,.64,.87)
+	head.position.y+=.022
 	head.get_node("ChestnutCurls").hide()
 	ball(head,Vector3(0,.16,-.09),Vector3(.68,.42,.55),"#70432e")
 	for side in [-1,1]:
@@ -2366,7 +2383,7 @@ func build_farmer() -> void:
 	farmer=group(self)
 	torso=group(farmer)
 	torso.name="FarmerTorso"
-	ball(torso,Vector3(0,.46,0),Vector3(.49,.48,.35),"#ead9b5")
+	ball(torso,Vector3(0,.46,0),Vector3(.49,.48,.35),"#ead9b5").name="Chest"
 	ball(torso,Vector3(0,.45,-.04),Vector3(.47,.43,.34),"#54764a")
 	for side in [-1,1]:
 		ball(torso,Vector3(float(side)*.13,.46,.11),Vector3(.20,.41,.13),"#527748" if side<0 else "#42643d")
@@ -2399,6 +2416,7 @@ func build_farmer() -> void:
 		halfling_foot(leg,Vector3(0,-.25,.075),k)
 		legs.append(leg)
 		var arm := group(torso,Vector3(k*.25,.55,0))
+		arm.name="Sleeve%d" % side
 		ball(arm,Vector3(0,-.095,0),Vector3(.15,.25,.16),"#ead7ad")
 		ball(arm,Vector3(0,-.22,.025),Vector3(.13,.14,.13),"#e3ae83")
 		arms.append(arm)
@@ -2755,7 +2773,7 @@ func build_dwarf(parent: Node3D,index: int) -> Dictionary:
 	var root := group(parent)
 	root.name="DwarfBuilder%d" % (index+1)
 	var body := group(root)
-	ball(body,Vector3(0,.66,0),Vector3(.66,.62,.47),"#6b777d" if index==0 else "#95674a")
+	ball(body,Vector3(0,.66,0),Vector3(.66,.62,.47),"#6b777d" if index==0 else "#95674a").name="Chest"
 	box(body,Vector3(0,.53,.24),Vector3(.48,.35,.10),"#805637")
 	box(body,Vector3(0,.42,.25),Vector3(.58,.095,.095),"#4c3a2b")
 	box(body,Vector3(0,.42,.31),Vector3(.12,.10,.045),"#d9b469")

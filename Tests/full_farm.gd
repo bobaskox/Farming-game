@@ -181,6 +181,10 @@ func model_size(model: Node3D) -> Vector3:
 		if part.is_visible_in_tree():
 			var relative:Transform3D=model.get_parent().global_transform.affine_inverse()*part.global_transform
 			bounds=bounds.merge(relative*part.get_aabb())
+	for part in model.find_children("*","MultiMeshInstance3D",true,false):
+		if part.is_visible_in_tree():
+			var relative:Transform3D=model.get_parent().global_transform.affine_inverse()*part.global_transform
+			bounds=bounds.merge(relative*part.multimesh.custom_aabb)
 	return bounds.size
 
 func check_human(farm) -> void:
@@ -189,7 +193,18 @@ func check_human(farm) -> void:
 	var human:=model_size(models.Human)
 	var dwarf:=model_size(models.Dwarf)
 	var elf:=model_size(models.Elf)
-	print("RACE SIZES ",human,dwarf,elf)
+	var widths:Dictionary={}
+	for id in models:
+		var avatar:Node3D=models[id]
+		var chest:MeshInstance3D=avatar.find_child("Chest",true,false)
+		check(is_instance_valid(chest),"Visible chest for "+id)
+		if not chest: continue
+		var size:=model_size(avatar)
+		widths[id]=chest.global_transform.basis.x.length()*chest.mesh.get_aabb().size.x
+		print("RACE ",id," height=",size.y," chest=",widths[id])
+		check(size.y>1.0 and size.y<2.35 and widths[id]>.35,"Model fits pedestal "+id)
+	check(widths.Human>widths.Elf*1.05 and widths.Human<widths.Elf*1.15,"Human slightly broader than elf")
+	check(human.y>2.0 and human.y<elf.y-.12,"Human taller than old rig and shorter than elf")
 	check(human.x<dwarf.x*.8 and human.y>dwarf.y+.06 and human.y<elf.y-.12,"Human build between dwarf and elf")
 	check(world.farmer.scale==models.Human.scale,"Playable human and display use matching proportions")
 	for leg in world.legs:
