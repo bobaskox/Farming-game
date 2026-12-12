@@ -63,6 +63,7 @@ func run() -> void:
 		check(farm.profile==farm.HUMAN and farm.session_active,"Open human farm")
 		check(farm.scene_3d.has_node("HumanCottage") and farm.scene_3d.farmer.name=="HumanFarmer","Human home and avatar")
 		check_human(farm)
+		check(farm.scene_3d.find_child("MangalitsaCoat",true,false)==null,"No wool on human pigs")
 		check(farm.pig_data[0].special_ania and farm.pig_data[0].protected and farm.pig_data[0].name=="Ania" and farm.pig_data[0].coat==0,"Human farm has original pink Ania")
 		check(farm.scene_3d.find_children("AniaRibbon","",true,false).size()==1,"Ania alone wears ribbon")
 		check(farm.scene_3d.find_child("BurrowGarden",true,false)==null,"No Hills trim on human farm")
@@ -75,6 +76,7 @@ func run() -> void:
 		check(not farm.can_begin_build(1) and not farm.coop_built and farm.flock_size()==0,"No traditional poultry on hills")
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check_halfling(farm)
+		check_mangalitsa(farm)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
 		check_landscape(farm)
 		var view=farm.scene_3d
@@ -271,3 +273,24 @@ func check_halfling(farm) -> void:
 	farm.work_duration=duration
 	world.update_scene(.016)
 	for tool in world.tools: check(not tool.visible,"Tools hidden after work")
+
+func check_mangalitsa(farm):
+	var world=farm.scene_3d
+	var original=farm.pig_data[0].coat
+	var clock_before=farm.clock
+	var coats=[]
+	for id in range(4):
+		farm.pig_data[0].coat=id
+		var rig=world.build_pig(0)
+		var wool=rig.body.get_node("MangalitsaCoat").mesh
+		check(not coats.has(wool),"Distinct fleece "+str(id))
+		coats.append(wool)
+		if id==original:
+			check(wool==world.pigs[0].body.get_node("MangalitsaCoat").mesh,"Reuse fleece")
+		check(rig.head.has_node("PigFace") and rig.tail.has_node("CurlyTail") and rig.feet.size()==4,"Complete pig rig")
+		farm.clock=.1
+		world.pig_walk(rig,rig.root.position+Vector3(.4,0,0),.85,.016)
+		check(rig.feet[0].rotation.x*rig.feet[1].rotation.x<0,"Alternating hooves")
+		rig.root.free()
+	farm.pig_data[0].coat=original
+	farm.clock=clock_before

@@ -1820,22 +1820,10 @@ func build_pig(index: int) -> Dictionary:
 	var root := group(self,pig_pen_center+Vector3(-1.25+float(index%3)*1.25,0,clampf(.55+float(index/3)*.65,-pig_pen_depth+.7,pig_pen_depth-.7)))
 	var body := group(root,Vector3(0,.31,0))
 	var coat: int=farm.pig_data[index].coat
+	if farm.profile==farm.HILLS:
+		return preload("res://Art/Mangalitsa.gd").new().build(self,root,body,coat)
 	var base_color: String=["#e7aaa5","#e2bea1","#8d7773","#dab6aa"][coat]
 	var highlight_color: String=["#efbbb3","#ebd0b4","#ad9590","#e8c6b8"][coat]
-	if farm.profile==farm.HILLS:
-		base_color=["#d9b786","#bc8152","#554641","#9c704c"][coat]
-		highlight_color=["#efd1a0","#dcaa77","#78605a","#ca9569"][coat]
-		var fleece:=group(body)
-		fleece.name="MangalitsaCoat"
-		for row in range(5):
-			for tuft in range(7):
-				var angle:=float(tuft-3)*.51+.08*float(row%2)
-				var radius:=.27-.023*absf(row-2)
-				ball(fleece,Vector3(sin(angle)*radius,.065+cos(angle)*radius,-.34+row*.14),Vector3(.19,.17,.19),highlight_color if (row+tuft)%4==0 else base_color)
-		for curl in fleece.get_children():
-			curl.mesh=Storybook.canopy()
-			curl.rotation.y=curl.position.z*8.0+curl.position.x*4.0
-		batch_static(fleece,fleece.get_children())
 	ball(body,Vector3(0,.04,-.04),Vector3(.62,.60,.84),base_color)
 	ball(body,Vector3(0,.12,-.20),Vector3(.52,.46,.54),highlight_color)
 	if coat==3 and farm.profile!=farm.HILLS:

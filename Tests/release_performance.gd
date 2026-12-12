@@ -130,6 +130,30 @@ func run() -> void:
 				return
 			f.joy=Vector2.ZERO
 			f.player=spawn
+			var animal=f.scene_3d.pigs[0]
+			if animal.head.has_node("PigFace"):
+				var pieces=animal.root.find_children("*","MeshInstance3D",true,false)
+				var pig_triangles:=0
+				for piece in pieces:
+					pig_triangles+=piece.mesh.get_faces().size()/3
+				print("MANGALITSA pig_triangles ",pig_triangles)
+				if pieces.size()!=7 or pig_triangles<=0 or pig_triangles>7000:
+					push_error("Unexpected Mangalitsa complexity")
+					quit(1)
+					return
+			var start_pos:Vector3=animal.root.position
+			var motion={"distance":0.0}
+			measure("mangalitsa_walk",func(i):
+				animal.state="walk"
+				animal.until=f.clock+2
+				animal.target=start_pos+Vector3(.5 if i%30<15 else -.5,0,0)
+				var before:Vector3=animal.root.position
+				f._process(.016)
+				motion.distance+=before.distance_to(animal.root.position),60)
+			if motion.distance<.1:
+				push_error("Mangalitsa did not walk")
+				quit(1)
+				return
 			# Compare the visible geometry nodes under the same home in both releases.
 			var house=f.scene_3d.find_child("HalflingBurrow",true,false)
 			var geometry:int=house.find_children("*","GeometryInstance3D",true,false).size()
