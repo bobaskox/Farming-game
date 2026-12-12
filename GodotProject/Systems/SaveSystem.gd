@@ -123,6 +123,8 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	if data.hens+data.rooster_count+data.chick_data.size()+data.incubating.size()+data.ordered_hens+data.ordered_chicks+data.ordered_male_chicks+data.ordered_roosters>farm.COOP_CAPACITIES[data.coop_level-1]: return false
 	if data.pig_data.size()+data.ordered_pigs+data.ordered_male_piglets+data.ordered_sows+data.ordered_boars>farm.PIG_CAPACITIES[data.pig_pen_level-1]: return false
 	var seen = {}
+	var hills: bool=farm.profile==farm.HILLS
+	if hills and (data.coop_built or data.cow_level!=0 or data.sheep_level!=0): return false
 	var protected_count = 0
 	var litter_count = 0
 	for key in ["hen_data","chick_data","rooster_data","pig_data","cow_data","sheep_data"]:
@@ -151,6 +153,10 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 				if record.has("birth_count") and (not record.birth_count is int or int(record.litter)!=2 or int(record.birth_count) not in [1,2]): return false
 				if int(record.pregnancy)>0 and (bool(record.male) or int(record.growth)<farm.PIG_GROWTH or bool(record.get("for_sale",false)) or int(record.recovery)>0): return false
 				litter_count+=int(record.litter)
+				if farm.profile!=farm.LEGACY:
+					if not record.special_ania is bool or not record.protected is bool: return false
+					if record.special_ania!=record.protected: return false
+					if record.special_ania and (hills or record.name!="Ania" or record.male or record.coat!=0): return false
 				if bool(record.protected):
 					protected_count+=1
 					if bool(record.get("for_sale",false)): return false
@@ -189,7 +195,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if bool(sheep.male) and int(sheep.pregnancy)>0: return false
 		if int(sheep.growth)<LivestockRules.SPECIES.sheep.growth and (int(sheep.pregnancy)>0 or int(sheep.wool_days)>0): return false
 		if int(sheep.pregnancy)>0 and bool(sheep.get("for_sale",false)): return false
-	if protected_count!=1 or data.pig_data.size()+data.ordered_pigs+data.ordered_male_piglets+data.ordered_sows+data.ordered_boars+litter_count>farm.PIG_CAPACITIES[data.pig_pen_level-1]: return false
+	if protected_count!=(0 if hills else 1) or data.pig_data.size()+data.ordered_pigs+data.ordered_male_piglets+data.ordered_sows+data.ordered_boars+litter_count>farm.PIG_CAPACITIES[data.pig_pen_level-1]: return false
 	if int(data.fed)>int(data.hens) or int(data.drunk_hens)>int(data.hens) or int(data.fed_roosters)>int(data.rooster_count) or int(data.drunk_roosters)>int(data.rooster_count) or int(data.fed_chicks)>data.chick_ages.size() or int(data.drunk_chicks)>data.chick_ages.size(): return false
 	for age in data.chick_ages:
 		if not age is int or age<0 or age>=LivestockRules.POULTRY.growth: return false
@@ -469,6 +475,9 @@ static func restore_state(farm: Node, data: Dictionary) -> bool:
 		for key in farm.stock.locations[place]:
 			if farm.stock.is_extra(farm,place,key):
 				farm.stock.put(farm,place,key,int(data.get("extra_stock",{}).get(place,{}).get(key,0)))
+	farm.first_backup_left=0.0
+	farm.rename_bird={}
+	farm.invalidate_care_counts()
 	farm.target=farm.player
 	farm.menu_animal_id=-1
 	farm.work_index=-1

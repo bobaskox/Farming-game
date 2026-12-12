@@ -51,6 +51,45 @@ func run() -> void:
 	for path in [normal,sandbox]:
 		for suffix in ["",".tmp",".bak",".bak2",".bak3"]:
 			if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+	# Use isolated files, including when switching back to a live session.
+	farm.slot_prefix="user://profiles-%d" % Time.get_ticks_usec()
+	for full in [false,true]:
+		farm.sandbox_mode=full
+		farm.session_active=false
+		farm.save_enabled=true
+		farm.open_menu(farm.TITLE_MENU)
+		farm.menu_action(farm.FARMS_MENU)
+		farm.menu_action(farm.SELECT_FARM+farm.HUMAN)
+		check(farm.profile==farm.HUMAN and farm.session_active,"Open human farm")
+		check(farm.scene_3d.has_node("HumanCottage") and farm.scene_3d.farmer.name=="HumanFarmer","Human home and avatar")
+		check(farm.pig_data[0].special_ania and farm.pig_data[0].protected and farm.pig_data[0].name=="Ania" and farm.pig_data[0].coat==0,"Human farm has original pink Ania")
+		check(farm.scene_3d.find_children("AniaRibbon","",true,false).size()==1,"Ania alone wears ribbon")
+		farm.gold=357
+		farm.open_menu(farm.FARMS_MENU)
+		farm.menu_action(farm.SELECT_FARM+farm.HILLS)
+		check(farm.profile==farm.HILLS and farm.session_active and farm.gold!=357,"Open separate hills farm")
+		check(farm.scene_3d.find_child("AniaRibbon",true,false)==null and farm.scene_3d.find_child("MangalitsaCoat",true,false)!=null,"Mangalitsas have curls without Ania")
+		check(not farm.can_begin_build(1) and not farm.coop_built and farm.flock_size()==0,"No traditional poultry on hills")
+		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
+		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
+		farm.gold=121
+		farm.open_menu(farm.FARMS_MENU)
+		farm.menu_action(farm.SELECT_FARM+farm.HUMAN)
+		check(farm.profile==farm.HUMAN and farm.gold==357 and farm.pig_data[0].name=="Ania","Human progress preserved")
+		farm.open_menu(farm.FARMS_MENU)
+		farm.menu_action(farm.SELECT_FARM+farm.HILLS)
+		check(farm.profile==farm.HILLS and farm.gold==121,"Hills progress preserved")
+		var corrupt:=FileAccess.open(farm.slot_path(farm.LEGACY),FileAccess.WRITE)
+		corrupt.store_var({})
+		corrupt.close()
+		farm.open_menu(farm.FARMS_MENU)
+		farm.menu_action(farm.SELECT_FARM+farm.LEGACY)
+		check(farm.profile==farm.HILLS and farm.gold==121 and not farm.farm_error.is_empty() and farm.save_path==farm.slot_path(farm.HILLS),"Corrupt target preserves active farm")
+		for id in [farm.LEGACY,farm.HUMAN,farm.HILLS]:
+			for suffix in ["",".tmp",".bak",".bak2",".bak3"]:
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(farm.slot_path(id)+suffix))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(farm.preference_path()))
+	farm.save_enabled=false
 	farm.queue_free()
 	await process_frame
 	print("FULL_FARM ", "PASS" if failures==0 else "FAIL")

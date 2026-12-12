@@ -94,4 +94,9 @@ static func populate(farm: Node, fresh: Dictionary) -> bool:
 	fresh.pantry_carrots=40
 	fresh.pantry_seeds=40
 	for key in farm.CELLAR_KEYS: fresh["cellar_"+key]=10
+	if farm.profile==farm.HILLS:
+		for key in ["hen_data","rooster_data","chick_data","chick_ages","chick_male","nest_records","cow_data","sheep_data"]: fresh[key].clear()
+		for key in ["hens","rooster_count","fed","drunk_hens","fed_roosters","drunk_roosters","fed_chicks","drunk_chicks","stored_feed","cow_level","sheep_level","cow_feed_reserve","sheep_feed_reserve","cow_manure_ready","sheep_manure_ready","nest_eggs","fertile_eggs"]: fresh[key]=0
+		for key in ["coop_built","watered","cow_watered","sheep_watered"]: fresh[key]=false
+		for key in ["coop_level","feeder_level","cow_feeder_level","sheep_feeder_level"]: fresh[key]=1
 	return farm.validate_state(fresh)

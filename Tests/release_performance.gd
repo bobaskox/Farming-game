@@ -21,6 +21,7 @@ func run() -> void:
 	for full in [false,true]:
 		var tag: String="full" if full else "normal"
 		f.sandbox_mode=full
+		if f.has_method("set_profile"): f.set_profile(f.HUMAN)
 		var path: String="user://ci-%s-%d-%d.save" % [tag,OS.get_process_id(),Time.get_ticks_usec()]
 		f.save_path=path
 		f.start_new_session()
@@ -80,6 +81,20 @@ func run() -> void:
 		push_error("Pet benchmark did not complete")
 		quit(1)
 		return
+	# Time both map starts separately from scene updates. The previous release
+	# uses its original farm when multiple profiles are not yet available.
+	for profile_id in [1,2]:
+		if f.has_method("set_profile"): f.set_profile(profile_id)
+		f.save_path="user://profile-bench-%d.save" % Time.get_ticks_usec()
+		var start:=Time.get_ticks_usec()
+		f.start_new_session()
+		var duration:=Time.get_ticks_usec()-start
+		if duration>8000000 or not f.validate_state(f.snapshot_state()):
+			push_error("Farm setup invalid or too slow")
+			quit(1)
+			return
+		print("PROFILE START ",profile_id," us=",duration)
+		measure("human_tick" if profile_id==1 else "hills_tick",func(_i): f._process(.016),60)
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

@@ -434,6 +434,7 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	if farm.coop_built: ball(self,Vector3(7.5,.015,10.45),Vector3(.94,.025,.69),"#c8af83")
 	# No tall vegetation in or in front of the chicken yard.
 	for uv in [Vector2(.6,1.0),Vector2(1.7,.1),Vector2(4.5,.1),Vector2(8.7,.35),Vector2(10.3,1.2)]:
+		if farm.profile==farm.HILLS and uv.x<3: continue
 		if int(farm.house_level)>1 and uv.x<1.8 and uv.y<2.0: continue
 		build_tree(Vector3(uv.x,0,uv.y))
 	for i in range(int(farm.hens)):
@@ -446,6 +447,7 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	var race_showcase:=preload("res://Art/RaceShowcase.gd").new()
 	add_child(race_showcase)
 	race_showcase.setup(self)
+	if farm.profile==farm.HUMAN: dress_human_farmer()
 	update_scene(0.0)
 	if not nature.placed_counts.is_empty(): print("KENNEY_VISUALS ",nature.placed_counts)
 
@@ -552,6 +554,10 @@ func build_ground() -> void:
 	# A worn apron joins the cellar steps, both counters and the quern.
 	build_dirt_path(paths,PackedVector2Array([Vector2(-5.65,5.42),Vector2(-3.32,5.5),Vector2(-1.32,5.46),Vector2(.58,5.45),Vector2(2.45,5.16)]),1.52,.014,216,soil,verge)
 	build_dirt_path(paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.30,.016,211,soil,verge)
+	if farm.profile==farm.HILLS:
+		build_dirt_path(paths,PackedVector2Array([Vector2(-1.5,-3.3),Vector2(-1.5,-1.7),Vector2(-2,.12),Vector2(-4.1,.64),Vector2(-4.33,2.6),Vector2(-4.45,5.55)]),.89,.025,492,soil,verge)
+		for point in [Vector3(-6,0,-6),Vector3(1,0,-6.7),Vector3(8,0,-6)]:
+			ball(self,point-Vector3(0,.85,0),Vector3(7,4.2,4.6),"#719648")
 	# Short branch to the round front door.
 	build_dirt_path(paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),1.14,.019,212,soil,verge)
 	# Temporary comparison plaza, connected to the existing meadow walk.
@@ -563,6 +569,7 @@ func build_ground() -> void:
 		var x := rng.randf_range(-7.6,29.6)
 		var z := rng.randf_range(-7.6,29.6)
 		if absf(z-MARKET_ROAD_Z)<.75 or (x<2 and z>4.35 and z<6): continue
+		if farm.profile==farm.HILLS and x<3 and z>=-3.5 and z<.5: continue
 		if x>=0 and x<=22 and z>=0 and z<=22:
 			continue
 		if absf(x-PIG_PEN_ORIGIN.x)<4.2 and absf(z-PIG_PEN_ORIGIN.z)<4.1:
@@ -725,7 +732,40 @@ func build_cellar() -> void:
 		ball(cellar,Vector3(0,.05,1.14+float(k)*.28),Vector3(.85,.13,.28),"#c9b797")
 	batch_static(cellar,cellar.get_children())
 
+func build_cottage() -> void:
+	var house:=group(self,Vector3(2.3,0,2.2))
+	house.name="HumanCottage"
+	for i in range(farm.house_level):
+		var x: float=0.0 if i==0 else -1.60-float(i)*1.32
+		var width: float=3.10 if i==0 else 1.32
+		var height: float=2.04 if i==0 else 1.66
+		var depth: float=3.18 if i==0 else 2.66
+		obstacle_box(Vector2(2.3+x,2.2),Vector2(width*.5,depth*.5))
+		box(house,Vector3(x,height*.5,0),Vector3(width,height,depth),"#e3bf89")
+		for side in [-1,1]:
+			var k:=float(side)
+			var roof:=box(house,Vector3(x,height+.37,k*depth*.25),Vector3(width+.24,.14,depth*.64),"#a45d40" if side==1 else "#854830")
+			roof.rotation_degrees.x=k*27
+			add_snow_cap(roof)
+			box(house,Vector3(x+k*(width*.5-.05),height*.5,depth*.5),Vector3(.1,height,.12),"#795136")
+		box(house,Vector3(x,height-.07,depth*.5),Vector3(width,.15,.13),"#795136")
+		for dx in ([-.96,.96] if i==0 else [0.0]):
+			var at:=Vector3(x+dx,1.02,depth*.5)
+			box(house,at,Vector3(.71,.81,.14),"#795136")
+			box(house,at+Vector3(0,0,.08),Vector3(.58,.68,.04),"#ffd58c")
+			box(house,at+Vector3(0,0,.12),Vector3(.05,.70,.04),"#795136")
+			box(house,at+Vector3(0,0,.12),Vector3(.60,.05,.04),"#795136")
+	box(house,Vector3(0,.92,1.62),Vector3(.96,1.84,.12),"#69492e")
+	box(house,Vector3(0,.87,1.70),Vector3(.79,1.74,.07),"#557d4b")
+	ball(house,Vector3(.28,.91,1.77),Vector3(.09,.09,.09),"#ebc16b")
+	box(house,Vector3(.9,2.52,-.54),Vector3(.42,1.32,.42),"#997660")
+	box(house,Vector3(.9,3.18,-.54),Vector3(.53,.13,.53),"#795136")
+	batch_static(house,house.get_children())
+
 func build_house() -> void:
+	if farm.profile==farm.HUMAN:
+		build_cottage()
+		return
 	var home := group(self,Vector3(2.3,0,2.2))
 	home.name="HalflingBurrow"
 	obstacle_ellipse(Vector2(2.3,2.2),Vector2(1.86,1.61))
@@ -1530,7 +1570,7 @@ func build_pig_pen() -> void:
 	pig_water_at=PIG_WATER_AT if farm.pen_built else PIG_PEN_ORIGIN+Vector3(1.12,0,.15)
 	var pen := group(self,pig_pen_center)
 	pig_pen_root=pen
-	pen.name="PermanentPigPen" if farm.pen_built else "TemporaryAniaPen"
+	pen.name="PermanentPigPen" if farm.pen_built else ("StarterPigPen" if farm.profile==farm.HILLS else "TemporaryAniaPen")
 	var width := pig_pen_width
 	var depth := pig_pen_depth
 	if farm.pen_built:
@@ -1636,7 +1676,7 @@ func build_pig_pen() -> void:
 func build_temporary_shelter(pen: Node3D,at: Vector3) -> void:
 	# A low improvised lean-to, four rough posts, salvaged planks and straw.
 	var shelter := group(pen,at)
-	shelter.name="AniaLeanTo"
+	shelter.name="StarterLeanTo" if farm.profile==farm.HILLS else "AniaLeanTo"
 	var width := 1.52
 	var depth := 1.05
 	for x in [-.67,.67]:
@@ -1686,9 +1726,20 @@ func build_pig(index: int) -> Dictionary:
 	var coat: int=farm.pig_data[index].coat
 	var base_color: String=["#e7aaa5","#e2bea1","#8d7773","#dab6aa"][coat]
 	var highlight_color: String=["#efbbb3","#ebd0b4","#ad9590","#e8c6b8"][coat]
+	if farm.profile==farm.HILLS:
+		base_color=["#d9b786","#bc8152","#554641","#9c704c"][coat]
+		highlight_color=["#efd1a0","#dcaa77","#78605a","#ca9569"][coat]
+		var fleece:=group(body)
+		fleece.name="MangalitsaCoat"
+		for row in range(5):
+			for tuft in range(7):
+				var angle:=float(tuft-3)*.51+.08*float(row%2)
+				var radius:=.27-.023*absf(row-2)
+				ball(fleece,Vector3(sin(angle)*radius,.065+cos(angle)*radius,-.34+row*.14),Vector3(.19,.17,.19),highlight_color if (row+tuft)%4==0 else base_color)
+		batch_static(fleece,fleece.get_children())
 	ball(body,Vector3(0,.04,-.04),Vector3(.62,.60,.84),base_color)
 	ball(body,Vector3(0,.12,-.20),Vector3(.52,.46,.54),highlight_color)
-	if coat==3:
+	if coat==3 and farm.profile!=farm.HILLS:
 		ball(body,Vector3(.23,.13,-.13),Vector3(.13,.25,.30),"#715c55")
 		ball(body,Vector3(-.19,.18,.11),Vector3(.17,.18,.23),"#715c55")
 	var head := group(body,Vector3(0,.06,.36))
@@ -1703,7 +1754,7 @@ func build_pig(index: int) -> Dictionary:
 		var ear := cone(head,Vector3(k*.14,.25,-.035),Vector3(.14,.28,.13),"#db969b")
 		ear.rotation_degrees.z=-k*28
 	# The bow belongs to this animal's identity, never to its name or list index.
-	if bool(farm.pig_data[index].get("special_ania",false)):
+	if farm.profile!=farm.HILLS and bool(farm.pig_data[index].get("special_ania",false)):
 		var ribbon := group(head,Vector3(.155,.265,.085))
 		ribbon.name="AniaRibbon"
 		ribbon.rotation_degrees=Vector3(-18,0,-12)
@@ -2233,6 +2284,23 @@ func halfling_foot(parent: Node3D,at: Vector3,side: float) -> void:
 		ball(foot,Vector3(side*(-.059+i*.039),.055,.045+.015*sin(i*2.0)),Vector3(.059,.046,.078),"#855334")
 	batch_static(foot,foot.get_children())
 
+# Retain the animated rig and tool sockets. The showcase already has a
+# separate copy of the barefoot character by the time this runs.
+func dress_human_farmer() -> void:
+	farmer.name="HumanFarmer"
+	farmer.scale=Vector3(1.09,1.32,1.09)
+	var head: Node3D=torso.get_node("FarmerHead")
+	head.scale=Vector3(.95,.83,.97)
+	head.get_node("ChestnutCurls").hide()
+	ball(head,Vector3(0,.16,-.09),Vector3(.68,.42,.55),"#70432e")
+	for side in [-1,1]:
+		var k:=float(side)
+		ball(head,Vector3(k*.24,.18,.10),Vector3(.18,.26,.23),"#70432e")
+	for leg in legs:
+		leg.get_node("BareFoot").hide()
+		box(leg,Vector3(0,-.19,0),Vector3(.19,.21,.21),"#835637")
+		ball(leg,Vector3(0,-.24,.07),Vector3(.225,.14,.33),"#573b2d")
+
 func build_farmer() -> void:
 	farmer=group(self)
 	torso=group(farmer)
@@ -2246,6 +2314,7 @@ func build_farmer() -> void:
 		ball(torso,Vector3(0,.39+i*.065,.19),Vector3(.04,.04,.03),"#b08a55")
 	ball(torso,Vector3(.25,.34,-.03),Vector3(.18,.21,.20),"#aa7646")
 	var head := group(torso,Vector3(0,.91,0))
+	head.name="FarmerHead"
 	ball(head,Vector3.ZERO,Vector3(.64,.62,.58),"#edbc91")
 	halfling_curls(head,Vector3.ZERO,"#79492f")
 	for side in [-1,1]:

@@ -267,7 +267,7 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
 	elif farm.bird_kind()==3:
 		title=str(farm.bird_record(3,farm.bird_index()).get("name","Pig"))
 	elif farm.menu>=farm.SELL_MENU:
-		title={farm.TITLE_MENU:("Full Farm Sandbox" if farm.sandbox_mode else "Greenhill Farm"),farm.SETTINGS_MENU:"Settings",farm.NEW_GAME_MENU:"New game",farm.HELP_MENU:"Controls",farm.BUILD_MENU:"Farm construction",farm.LAND_MENU:"Field expansion",farm.TOOLS_MENU:"Tools",farm.FIELD_TOOLS_MENU:"Choose tool",farm.PANTRY_MENU:"Pantry",farm.CELLAR_MENU:"Root Cellar",farm.BAG_UPGRADE_MENU:"Backpack upgrades",farm.DAILY_CARE_MENU:"Daily Check",farm.RESOURCE_CHEST_MENU:"Resource Chest",farm.PIG_PEN_MENU:"Pig Pen",farm.SELL_PIGS_MENU:"Sell pigs",farm.PIG_BREED_MENU:"Breed pigs",farm.PIG_FEED_MENU:"Pig feed",farm.PIG_PRODUCTS_MENU:"Pig products",farm.SELL_MENU:"Sell birds",farm.SELL_HENS:"Sell hens",farm.SELL_CHICKS:"Sell chicks",farm.SELL_ROOSTERS:"Sell roosters",farm.ORDER_BIRDS:"Order animals",farm.SHIP_EGGS_MENU:"Ship eggs",farm.MILL_MENU:"Hand Quern",farm.SOW_MENU:"Choose seeds",farm.ORDER_PRODUCE_MENU:"Order produce",farm.SHIP_SUMMARY_MENU:"Shipment summary",farm.ORDER_SEEDS_MENU:"Order seeds",farm.ORDER_SUPPLIES_MENU:"Animal supplies",farm.ORDER_DELIVERIES_MENU:"Deliveries",farm.ORDER_SUMMARY_MENU:"Order summary",farm.ORDER_CANCEL_MENU:"Cancel orders",farm.PIG_WATER_MENU:"Pig water",farm.ANIMAL_LIST_MENU:"Animals",farm.ANIMAL_GROUP_MENU:"Choose animals",farm.COOP_PRODUCTS_MENU:"Eggs & incubation",farm.SHIP_ADD_MENU:"Add products",farm.SHIP_REMOVE_MENU:"Remove products",farm.SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(farm.menu,"Birds")
+		title={farm.FARMS_MENU:"My Farms",farm.TITLE_MENU:("Full Farm Sandbox" if farm.sandbox_mode else "Greenhill Farm"),farm.SETTINGS_MENU:"Settings",farm.NEW_GAME_MENU:"New game",farm.HELP_MENU:"Controls",farm.BUILD_MENU:"Farm construction",farm.LAND_MENU:"Field expansion",farm.TOOLS_MENU:"Tools",farm.FIELD_TOOLS_MENU:"Choose tool",farm.PANTRY_MENU:"Pantry",farm.CELLAR_MENU:"Root Cellar",farm.BAG_UPGRADE_MENU:"Backpack upgrades",farm.DAILY_CARE_MENU:"Daily Check",farm.RESOURCE_CHEST_MENU:"Resource Chest",farm.PIG_PEN_MENU:"Pig Pen",farm.SELL_PIGS_MENU:"Sell pigs",farm.PIG_BREED_MENU:"Breed pigs",farm.PIG_FEED_MENU:"Pig feed",farm.PIG_PRODUCTS_MENU:"Pig products",farm.SELL_MENU:"Sell birds",farm.SELL_HENS:"Sell hens",farm.SELL_CHICKS:"Sell chicks",farm.SELL_ROOSTERS:"Sell roosters",farm.ORDER_BIRDS:"Order animals",farm.SHIP_EGGS_MENU:"Ship eggs",farm.MILL_MENU:"Hand Quern",farm.SOW_MENU:"Choose seeds",farm.ORDER_PRODUCE_MENU:"Order produce",farm.SHIP_SUMMARY_MENU:"Shipment summary",farm.ORDER_SEEDS_MENU:"Order seeds",farm.ORDER_SUPPLIES_MENU:"Animal supplies",farm.ORDER_DELIVERIES_MENU:"Deliveries",farm.ORDER_SUMMARY_MENU:"Order summary",farm.ORDER_CANCEL_MENU:"Cancel orders",farm.PIG_WATER_MENU:"Pig water",farm.ANIMAL_LIST_MENU:"Animals",farm.ANIMAL_GROUP_MENU:"Choose animals",farm.COOP_PRODUCTS_MENU:"Eggs & incubation",farm.SHIP_ADD_MENU:"Add products",farm.SHIP_REMOVE_MENU:"Remove products",farm.SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(farm.menu,"Birds")
 	elif farm.bird_kind()>=0:
 		title=str(farm.bird_record(farm.bird_kind(),farm.bird_index()).get("name","Bird"))
 	var title_icon: String=farm.MENU_ICONS[farm.menu] if farm.menu<7 else ("chick" if farm.bird_kind()==1 else ("egg" if farm.menu==farm.SHIP_EGGS_MENU else ("quern" if farm.menu==farm.MILL_MENU else ("carrot_seed" if farm.menu==farm.SOW_MENU else "hen"))))
@@ -282,11 +282,13 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
 	if farm.bird_kind()==farm.SHEEP_KIND or farm.menu==farm.SHEEP_LEDGER: title_icon="sheep"
 	if farm.menu==farm.PIG_PEN_MENU:
 		title_icon="pen" if farm.pen_built else "starter_pen"
-		if not farm.pen_built: title="Ania's temporary pen"
+		if farm.profile==farm.HILLS: title="Mangalitsa Pen"
+		elif not farm.pen_built: title="Ania's temporary pen"
 	var special_icons = {farm.BUILD_MENU:"hammer",farm.LAND_MENU:"land",farm.TOOLS_MENU:"toolkit",farm.FIELD_TOOLS_MENU:"toolkit",farm.PANTRY_MENU:"pantry",farm.CELLAR_MENU:"cellar",farm.BAG_UPGRADE_MENU:"bag",farm.DAILY_CARE_MENU:"book",farm.RESOURCE_CHEST_MENU:"crate",farm.TITLE_MENU:"home",farm.SETTINGS_MENU:"settings",farm.NEW_GAME_MENU:"home",farm.HELP_MENU:"book",farm.ORDER_BIRDS:"animals",farm.SELL_HENS:"hen",farm.SELL_CHICKS:"chick",farm.SELL_ROOSTERS:"rooster",farm.SELL_MENU:"animals",farm.ANIMAL_GROUP_MENU:"animals",farm.PIG_FEED_MENU:"feeder",farm.PIG_WATER_MENU:"trough",farm.ORDER_PRODUCE_MENU:"carrot",farm.SHIP_SUMMARY_MENU:"book",farm.ORDER_SEEDS_MENU:"seed",farm.ORDER_SUPPLIES_MENU:"feed_sack",farm.ORDER_DELIVERIES_MENU:"parcel",farm.ORDER_SUMMARY_MENU:"book",farm.ORDER_CANCEL_MENU:"cancel"}
 	title_icon=str(special_icons.get(farm.menu,title_icon))
 	if farm.menu==farm.ORDER_BIRDS and farm.order_animal_group in [0,1,2,3]:
 		title=["Order poultry","Order pigs","Order cattle","Order sheep"][farm.order_animal_group]
+		if farm.profile==farm.HILLS: title="Order Mangalitsas"
 		title_icon=["hen","pig","cow","sheep"][farm.order_animal_group]
 	if farm.menu==farm.CARPENTER_MENU:
 		title="Carpenter"
@@ -368,19 +370,31 @@ static func draw_menu(farm: Node) -> void:
 			for k in [12,13]:
 				var quote = farm.build_quote(k)
 				if quote.x>0: rows.append({"text":"Upgrade %s | %d G | %d days" % [farm.BUILD_NAMES[k],quote.x,quote.y],"id":1400+k,"ok":farm.can_begin_build(k)})
+		farm.FARMS_MENU:
+			details=[farm.farm_error if not farm.farm_error.is_empty() else "Separate saves. Only the farm you play advances."]
+			for id in [farm.HUMAN,farm.HILLS,farm.LEGACY]:
+				var saved: bool=farm.occupied_slots[id]
+				if id==farm.LEGACY and not saved: continue
+				var verb: String="Resume" if farm.session_active and id==farm.profile else ("Play" if saved else "Start")
+				var animals: String=["Original save","Ania","Mangalitsas"][id]
+				rows.append({"text":"%s  |  %s  ·  %s" % [verb,farm.FARM_NAMES[id],animals],"id":farm.SELECT_FARM+id,"ok":true})
+			rows.append({"text":"Back","id":234,"ok":true})
 		farm.TITLE_MENU:
+			details=[farm.FARM_NAMES[farm.profile]]
 			if not farm.save_blocked.is_empty(): details.append(farm.save_blocked)
 			elif not farm.save_status.is_empty(): details.append(farm.save_status)
 			if farm.session_active: details.append(farm.SeasonSystem.label(farm.day))
 			if not farm.save_blocked.is_empty(): details.append("Save preserved. Restore required content before playing.")
 			if farm.session_active: rows.append({"text":"Resume farm","id":240,"ok":true})
 			elif farm.save_available: rows.append({"text":"Continue saved game","id":230,"ok":true})
-			rows.append({"text":"New game","id":231,"ok":farm.save_blocked.is_empty()})
+			rows.append({"text":"My Farms","id":farm.FARMS_MENU,"ok":true})
+			if farm.profile!=farm.LEGACY:
+				rows.append({"text":("Restart " if farm.save_available else "Start ")+farm.FARM_NAMES[farm.profile],"id":231,"ok":farm.save_blocked.is_empty()})
 			rows.append({"text":"Settings","id":233,"ok":true})
 			rows.append({"text":"Controls","id":238,"ok":true})
 			if farm.session_active: rows.append({"text":"Save now","id":239,"ok":true})
 		farm.NEW_GAME_MENU:
-			details=["Start over? This replaces your local farm and its backup saves."]
+			details=["Restart "+farm.FARM_NAMES[farm.profile]+"? Its progress and backups will be replaced."]
 			rows=[{"text":"Start new farm","id":232,"ok":farm.save_blocked.is_empty()},{"text":"Cancel","id":234,"ok":true}]
 		farm.SETTINGS_MENU:
 			details=[]
@@ -596,6 +610,8 @@ static func draw_menu(farm: Node) -> void:
 					for k in range(4): rows.append({"text":"%s | %d G" % [farm.ORDER_NAMES[20+k],farm.ORDER_PRICES[20+k]],"id":1420+k,"ok":farm.can_order_sheep(k)})
 				_:
 					rows=[{"text":"Poultry" if farm.coop_built else "Poultry (locked)","id":1530,"ok":true},{"text":"Pigs" if farm.pen_built else "Pigs (locked)","id":1531,"ok":true},{"text":"Cattle" if farm.cow_level>0 else "Cattle (locked)","id":1532,"ok":true},{"text":"Sheep" if farm.sheep_level>0 else "Sheep (locked)","id":1533,"ok":true}]
+			if farm.profile==farm.HILLS and farm.order_animal_group<0:
+				rows=[{"text":"Mangalitsa pigs","id":1531,"ok":true}]
 			if farm.order_animal_group>=0: rows.append({"text":"Back to animal types","id":1534,"ok":true})
 			else: rows.append({"text":"Back to orders","id":87,"ok":true})
 		farm.SELL_MENU:

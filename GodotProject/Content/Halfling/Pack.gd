@@ -4,7 +4,7 @@ const Items = preload("res://Content/Halfling/Items.gd")
 const Crops = preload("res://Content/Halfling/Crops.gd")
 
 static func manifest() -> Dictionary:
-	return {"id":"halfling","version":1,"free":true,"dependencies":[],"races":[Map.RACE_ID],"maps":[Map.ID]}
+	return {"id":"halfling","version":1,"free":true,"dependencies":[],"races":[Map.RACE_ID],"maps":[Map.ID,"halfling:hills"]}
 
 static func install(content, items) -> String:
 	var error: String=content.register_batch([manifest()])

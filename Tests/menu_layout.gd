@@ -34,7 +34,7 @@ static func run(test) -> void:
 	f.menu_action(102)
 	test.check(f.menu==f.PIG_PEN_MENU and f.husbandry_tab==4,"Back restores pig upgrades")
 	var menus: Array=range(7)+range(f.SELL_MENU,f.HELP_MENU+1)+range(f.BUILD_MENU,f.SHIP_SUMMARY_MENU+1)
-	menus.append_array([f.RESOURCE_CHEST_MENU,f.COW_LEDGER,f.SHEEP_LEDGER,f.CARPENTER_MENU])
+	menus.append_array([f.FARMS_MENU,f.RESOURCE_CHEST_MENU,f.COW_LEDGER,f.SHEEP_LEDGER,f.CARPENTER_MENU])
 	for kind in range(6):
 		if not f.animal_records(kind).is_empty(): menus.append(f.animal_menu_id(kind,0))
 	f.player=f.CARPENTER_POSITION
