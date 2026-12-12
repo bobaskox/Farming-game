@@ -3038,7 +3038,7 @@ func build_cow_model(record: Dictionary) -> Dictionary:
 	rod(tail,Vector3.ZERO,Vector3(0,-.56,-.11),.04,"#b69270")
 	ball(tail,Vector3(0,-.57,-.11),Vector3(.13,.21,.15),"#79533b")
 	batch_static(head,head.get_children())
-	return {"root":root,"body":body,"legs":legs,"head":head,"udder":udder,"tail":tail}
+	return {"root":root,"body":body,"legs":legs,"head":head,"udder":udder,"tail":tail,"gait":0.0,"gait_blend":0.0,"grazing":0.0,"head_pitch":0.0}
 
 func herd_wander_target(center: Vector3,index: int,count: int,half_width: float,phase: float,max_columns: int) -> Vector3:
 	# Spread animals across the available yard instead of a common circular route.
@@ -3047,6 +3047,63 @@ func herd_wander_target(center: Vector3,index: int,count: int,half_width: float,
 	var x := lerpf(-half_width,half_width,float(index%columns+.5)/float(columns))
 	var z := lerpf(-.55,2.7,float(index/columns+.5)/float(rows))
 	return center+Vector3(clampf(x+cos(phase)*.34,-half_width,half_width),0,clampf(z+sin(phase)*.30,-.75,2.8))
+
+# A four-beat lateral-sequence walk: left hind, left fore, right hind,
+# right fore. Each foot stays low in stance and rises only in swing.
+# The same phase is driven by actual distance, not absolute game time.
+static func herd_foot_pose(cycle: float,leg: int,amplitude: float,lift: float) -> Vector2:
+	var phase: float=fposmod(cycle+float(leg)*.25,1.0)
+	const STANCE := .64
+	if phase<STANCE:
+		return Vector2(lerpf(-amplitude,amplitude,phase/STANCE),0.0)
+	var u: float=(phase-STANCE)/(1.0-STANCE)
+	return Vector2(lerpf(amplitude,-amplitude,smoothstep(0.0,1.0,u)),sin(u*PI)*lift)
+
+func herd_animate(model: Dictionary,target: Vector3,speed: float,delta: float,allowed: bool,called: bool,id: int,is_cow: bool) -> void:
+	var root: Node3D=model.root
+	var before: Vector3=root.position
+	var motion: Vector3=target-before
+	var distance: float=motion.length()
+	if allowed and distance>.10 and delta>0.0:
+		var heading: float=atan2(motion.x,motion.z)
+		root.rotation.y=rotate_toward(root.rotation.y,heading,delta*(3.8 if is_cow else 5.0))
+		var error: float=absf(angle_difference(root.rotation.y,heading))
+		# Turn before advancing, avoiding the sideways skating of the old gait.
+		if error<.55:
+			var taper: float=clampf(distance/.30,.25,1.0)
+			root.position=root.position.move_toward(target,delta*speed*taper*cos(error))
+	var moved: float=before.distance_to(root.position)
+	var step_length: float=(.64 if is_cow else .46)*root.scale.x
+	model.gait=fposmod(float(model.gait)+moved/maxf(.05,step_length),1.0)
+	var desired: float=clampf(moved/maxf(.001,delta*speed),0.0,1.0) if delta>0.0 else 0.0
+	model.gait_blend=move_toward(float(model.gait_blend),desired,delta*5.0)
+	# Rest/graze in staggered intervals, without changing feed/water counters.
+	var rest_phase: float=fposmod(float(farm.clock)+float(id)*1.71,11.0)
+	var graze: bool=allowed and not called and moved<.0005 and rest_phase>4.0 and rest_phase<8.5
+	model.grazing=move_toward(float(model.grazing),1.0 if graze else 0.0,delta*1.5)
+	var blend: float=model.gait_blend
+	var cycle: float=model.gait
+	var pitch: float=float(model.grazing)*(.42 if is_cow else .48)+sin(cycle*TAU)*.045*blend
+	model.head_pitch=move_toward(float(model.head_pitch),pitch,delta*2.4)
+	if root.position.distance_squared_to(farmer.position)>=196.0 and cosmetic_frame!=id%4 and delta>0.0: return
+	var body: Node3D=model.body
+	var bob: float=(.012 if is_cow else .017)*sin(cycle*TAU*2.0)*blend
+	body.position.y=bob
+	var hip: float=.68 if is_cow else .45
+	var length: float=.675 if is_cow else .43
+	for j in range(4):
+		var leg: Node3D=model.legs[j]
+		var pose: Vector2=herd_foot_pose(cycle,j,.26 if is_cow else .31,.065 if is_cow else .060)
+		var swing: float=pose.x*blend
+		leg.rotation.x=swing
+		# Compensate for the shortened vertical leg during rotation, and for
+		# body bob, so planted hooves do not bounce in the air.
+		leg.position.y=hip-bob-length*(1.0-cos(swing))+pose.y*blend
+	var head: Node3D=model.head
+	head.rotation.x=float(model.head_pitch)+sin(float(farm.clock)*3.0+id)*.025*float(model.grazing)
+	head.rotation.y=sin(float(farm.clock)*.75+id)*.10*(1.0-blend)*(1.0-float(model.grazing))
+	var tail: Node3D=model.tail
+	tail.rotation.z=sin(float(farm.clock)*1.8+id)*(.10+.07*blend)
 
 func update_cow_models(delta: float) -> void:
 	var active := {}
@@ -3065,23 +3122,15 @@ func update_cow_models(delta: float) -> void:
 		var grown: bool=int(record.growth)>=8
 		root.scale=Vector3.ONE*lerpf(.53,1.0,float(record.growth)/8.0)*(1.12 if grown and bool(record.male) else 1.0)
 		model.udder.visible=grown and not bool(record.male)
-		var phase := float(farm.clock)*.38+float(id)*2.399
+		var phase := floorf((float(farm.clock)+float(id)*1.71)/8.5)*2.399+float(id)*2.399
 		var half_width := (5.8+float(farm.cow_level-1))*.5-.7
 		var target := herd_wander_target(center,i,farm.cow_data.size(),half_width,phase,4)
 		if is_called(4,i):
 			var call: Vector2=farm.call_target
 			target=Vector3(clampf(call.x,at.x-2.2,at.x+2.2),0,clampf(call.y,at.y-.8,at.y+3.0))
-		var motion := target-root.position
-		var moving := motion.length()>.12 and (float(farm.day_elapsed)<float(farm.EVENING_AT) or is_called(4,i))
-		if moving:
-			root.position=root.position.move_toward(target,delta*(.32 if bool(record.get("sick",false)) else .66))
-			root.rotation.y=lerp_angle(root.rotation.y,atan2(motion.x,motion.z),minf(1.0,delta*4.0))
-		# Distant animals retain movement and interaction; only limb/head/tail cosmetics update less often.
-		if root.position.distance_squared_to(farmer.position)<196.0 or cosmetic_frame==id%4:
-			for j in range(4):
-				model.legs[j].rotation.x=sin(float(farm.clock)*6.0+float(j%2)*PI)*.21 if moving else 0.0
-			model.head.rotation.x=.12*sin(phase*2.0)
-			model.tail.rotation.z=.23*sin(float(farm.clock)*2.5+float(id))
+		var called: bool=is_called(4,i)
+		var allowed: bool=float(farm.day_elapsed)<float(farm.EVENING_AT) or called
+		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .66,delta,allowed,called,id,true)
 	for id in cow_models.keys():
 		if not active.has(id):
 			var root: Node3D=cow_models[id].root
@@ -3158,7 +3207,7 @@ func build_sheep_model(record: Dictionary) -> Dictionary:
 	var tail := ball(body,Vector3(0,.60,-.54),Vector3(.19,.21,.23),"#ded0b7")
 	batch_static(fleece,fleece.get_children())
 	batch_static(head,head.get_children())
-	return {"root":root,"body":body,"legs":legs,"head":head,"fleece":fleece,"tail":tail}
+	return {"root":root,"body":body,"legs":legs,"head":head,"fleece":fleece,"tail":tail,"gait":0.0,"gait_blend":0.0,"grazing":0.0,"head_pitch":0.0}
 
 func update_sheep_models(delta: float) -> void:
 	var active := {}
@@ -3179,23 +3228,15 @@ func update_sheep_models(delta: float) -> void:
 		var stage: int=int(record.wool_days)
 		model.fleece.visible=stage>0
 		model.fleece.scale=Vector3.ONE*[.40,.63,.82,1.0][stage]
-		var phase := float(farm.clock)*.42+float(id)*2.399
+		var phase := floorf((float(farm.clock)+float(id)*1.37)/7.0)*2.399+float(id)*2.399
 		var half_width := (6.4+float(farm.sheep_level-1))*.5-.6
 		var target := herd_wander_target(center,i,farm.sheep_data.size(),half_width,phase,6)
 		if is_called(5,i):
 			var call: Vector2=farm.call_target
 			target=Vector3(clampf(call.x,at.x-2.4,at.x+2.4),0,clampf(call.y,at.y-.8,at.y+3.0))
-		var motion := target-root.position
-		var moving := motion.length()>.12 and (float(farm.day_elapsed)<float(farm.EVENING_AT) or is_called(5,i))
-		if moving:
-			root.position=root.position.move_toward(target,delta*(.32 if bool(record.get("sick",false)) else .72))
-			root.rotation.y=lerp_angle(root.rotation.y,atan2(motion.x,motion.z),minf(1.0,delta*4.0))
-		# Distant animals retain movement and interaction; only limb/head/tail cosmetics update less often.
-		if root.position.distance_squared_to(farmer.position)<196.0 or cosmetic_frame==id%4:
-			for j in range(4):
-				model.legs[j].rotation.x=sin(float(farm.clock)*7.0+float(j%2)*PI)*.24 if moving else 0.0
-			model.head.rotation.x=.15*sin(phase*2.0)
-			model.tail.rotation.z=.20*sin(float(farm.clock)*3.0+float(id))
+		var called: bool=is_called(5,i)
+		var allowed: bool=float(farm.day_elapsed)<float(farm.EVENING_AT) or called
+		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .72,delta,allowed,called,id,false)
 	for id in sheep_models.keys():
 		if not active.has(id):
 			var root: Node3D=sheep_models[id].root
