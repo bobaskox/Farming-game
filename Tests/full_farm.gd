@@ -62,6 +62,7 @@ func run() -> void:
 		farm.menu_action(farm.SELECT_FARM+farm.HUMAN)
 		check(farm.profile==farm.HUMAN and farm.session_active,"Open human farm")
 		check(farm.scene_3d.has_node("HumanCottage") and farm.scene_3d.farmer.name=="HumanFarmer","Human home and avatar")
+		check_human(farm)
 		check(farm.pig_data[0].special_ania and farm.pig_data[0].protected and farm.pig_data[0].name=="Ania" and farm.pig_data[0].coat==0,"Human farm has original pink Ania")
 		check(farm.scene_3d.find_children("AniaRibbon","",true,false).size()==1,"Ania alone wears ribbon")
 		check(farm.scene_3d.find_child("BurrowGarden",true,false)==null,"No Hills trim on human farm")
@@ -173,3 +174,30 @@ func check_landscape(farm) -> void:
 		check(world.plants[7].get_child_count()==0,"No leftover wood after clearing")
 	farm.plots[7]=original
 	world.sync_bed(7)
+
+func model_size(model: Node3D) -> Vector3:
+	var bounds:=AABB()
+	for part in model.find_children("*","MeshInstance3D",true,false):
+		if part.is_visible_in_tree():
+			var relative:Transform3D=model.get_parent().global_transform.affine_inverse()*part.global_transform
+			bounds=bounds.merge(relative*part.get_aabb())
+	return bounds.size
+
+func check_human(farm) -> void:
+	var world=farm.scene_3d
+	var models:Dictionary=world.get_node("RaceShowcase").models
+	var human:=model_size(models.Human)
+	var dwarf:=model_size(models.Dwarf)
+	var elf:=model_size(models.Elf)
+	print("RACE SIZES ",human,dwarf,elf)
+	check(human.x<dwarf.x*.8 and human.y>dwarf.y+.06 and human.y<elf.y-.12,"Human build between dwarf and elf")
+	check(world.farmer.scale==models.Human.scale,"Playable human and display use matching proportions")
+	for leg in world.legs:
+		var boot:Node3D=leg.get_node("Boot")
+		check(absf(leg.position.y+boot.position.y-boot.scale.y*.5)<.001 and not leg.get_node("BareFoot").visible,"Human boot on ground")
+	farm.walking=true
+	farm.walk_phase=PI*.5
+	world.update_scene(.016)
+	check(world.legs[0].rotation.x*world.legs[1].rotation.x<0,"Human walk cycle")
+	farm.walking=false
+	world.update_scene(0)

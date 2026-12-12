@@ -455,7 +455,7 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	var race_showcase:=preload("res://Art/RaceShowcase.gd").new()
 	add_child(race_showcase)
 	race_showcase.setup(self)
-	if farm.profile==farm.HUMAN: dress_human_farmer()
+	if farm.profile==farm.HUMAN: dress_human_farmer(farmer)
 	update_scene(0.0)
 	if not nature.placed_counts.is_empty(): print("KENNEY_VISUALS ",nature.placed_counts)
 
@@ -2334,24 +2334,38 @@ func halfling_foot(parent: Node3D,at: Vector3,side: float) -> void:
 
 # Retain the animated rig and tool sockets. The showcase already has a
 # separate copy of the barefoot character by the time this runs.
-func dress_human_farmer() -> void:
-	farmer.name="HumanFarmer"
-	farmer.scale=Vector3(1.09,1.32,1.09)
-	var head: Node3D=torso.get_node("FarmerHead")
-	head.scale=Vector3(.95,.83,.97)
+func dress_human_farmer(model: Node3D) -> void:
+	model.name="HumanFarmer"
+	model.scale=Vector3(.96,1.44,.98)
+	# Raise the waist inside the animated rig so walking and bending keep their pivots.
+	var body: Node3D=model.get_node("FarmerTorso")
+	for part in body.get_children():
+		part.position.y+=.16
+	var head: Node3D=body.get_node("FarmerHead")
+	head.scale=Vector3(.82,.72,.84)
 	head.get_node("ChestnutCurls").hide()
 	ball(head,Vector3(0,.16,-.09),Vector3(.68,.42,.55),"#70432e")
 	for side in [-1,1]:
 		var k:=float(side)
 		ball(head,Vector3(k*.24,.18,.10),Vector3(.18,.26,.23),"#70432e")
-	for leg in legs:
+		var ear:Node3D=head.get_node("Ear%d" % side)
+		ear.position.x=k*.313
+		ear.scale=Vector3(.10,.125,.11)
+		ear.rotation.z=0
+		var leg:Node3D=model.get_node("Leg%d" % side)
+		leg.position=Vector3(k*.105,.47,0)
 		leg.get_node("BareFoot").hide()
-		box(leg,Vector3(0,-.19,0),Vector3(.19,.21,.21),"#835637")
-		ball(leg,Vector3(0,-.24,.07),Vector3(.225,.14,.33),"#573b2d")
+		var trousers:Node3D=leg.get_node("Trousers")
+		trousers.position.y=-.175
+		trousers.scale=Vector3(.165,.43,.18)
+		box(leg,Vector3(0,-.35,0),Vector3(.178,.20,.195),"#835637")
+		var boot:=ball(leg,Vector3(0,-.40,.065),Vector3(.20,.14,.30),"#573b2d")
+		boot.name="Boot"
 
 func build_farmer() -> void:
 	farmer=group(self)
 	torso=group(farmer)
+	torso.name="FarmerTorso"
 	ball(torso,Vector3(0,.46,0),Vector3(.49,.48,.35),"#ead9b5")
 	ball(torso,Vector3(0,.45,-.04),Vector3(.47,.43,.34),"#54764a")
 	for side in [-1,1]:
@@ -2368,6 +2382,7 @@ func build_farmer() -> void:
 	for side in [-1,1]:
 		var k := float(side)
 		var ear := ball(head,Vector3(k*.34,-.015,0),Vector3(.19,.12,.15),"#e4ad85")
+		ear.name="Ear%d" % side
 		ear.rotation_degrees.z=k*22
 		ball(head,Vector3(k*.116,-.005,.268),Vector3(.118,.15,.045),"#fff5dc")
 		ball(head,Vector3(k*.116,-.005,.291),Vector3(.078,.106,.028),"#4c382a")
@@ -2379,7 +2394,8 @@ func build_farmer() -> void:
 	for side in [-1,1]:
 		var k := float(side)
 		var leg := group(farmer,Vector3(k*.12,.31,0))
-		ball(leg,Vector3(0,-.11,0),Vector3(.17,.29,.19),"#75583d")
+		leg.name="Leg%d" % side
+		ball(leg,Vector3(0,-.11,0),Vector3(.17,.29,.19),"#75583d").name="Trousers"
 		halfling_foot(leg,Vector3(0,-.25,.075),k)
 		legs.append(leg)
 		var arm := group(torso,Vector3(k*.25,.55,0))

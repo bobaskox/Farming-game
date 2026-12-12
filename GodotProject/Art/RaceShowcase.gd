@@ -20,12 +20,17 @@ func setup(source: Node3D) -> void:
 		var pedestal: Node3D=world.group(self,Vector3(at.x,.067,at.y))
 		pedestal.name=id
 		var model: Node3D
-		if id=="Halfling":
-			# Actual current player character, including its proportions and curls.
+		if id in ["Halfling","Human"]:
+			# Copy the base rig before the active farm applies its outfit.
 			model=world.farmer.duplicate(0)
 			pedestal.add_child(model)
 			model.position=Vector3.ZERO
 			model.rotation=Vector3.ZERO
+			if id=="Human":
+				world.dress_human_farmer(model)
+				# The pedestal never uses the player's tools or hidden halfling parts.
+				for child in model.find_children("*","Node3D",true,false):
+					if is_instance_valid(child) and not child.visible: child.free()
 		elif id=="Dwarf":
 			# Actual construction crew model.
 			var dwarf: Dictionary=world.build_dwarf(pedestal,0)
@@ -34,10 +39,10 @@ func setup(source: Node3D) -> void:
 			model=build_prototype(pedestal,id)
 		models[id]=model
 		pedestal.set_meta("race_id",id)
-		pedestal.set_meta("prototype",id not in ["Halfling","Dwarf"])
+		pedestal.set_meta("prototype",id not in ["Halfling","Dwarf","Human"])
 		world.obstacle_ellipse(at,Vector2(.44,.40))
 		label(pedestal,id,Vector3(0,2.70,0),42,.0065)
-		label(pedestal,"In-game model" if id in ["Halfling","Dwarf"] else "Prototype",Vector3(0,2.46,0),27,.005)
+		label(pedestal,"In-game model" if id in ["Halfling","Dwarf","Human"] else "Prototype",Vector3(0,2.46,0),27,.005)
 	# Signs face the straight camera; separate from models.
 	build_sign(Vector3(9.85,0,24.95),"RACE SHOWCASE","8 races | Visual prototypes")
 	build_sign(Vector3(13.45,0,17.65),"RACE SHOWCASE","South-west")
@@ -94,16 +99,6 @@ func build_prototype(parent: Node3D,id: String) -> Node3D:
 			shoulder=1.40
 			leg_height=.95
 			body_height=.87
-		"Human":
-			skin="#dca77e"
-			hair="#845036"
-			tunic="#a66b4c"
-			pants="#6c6d70"
-			accent="#e0c29a"
-			head_y=1.45
-			shoulder=1.04
-			leg_height=.65
-			body_height=.72
 		"Orc":
 			skin="#85a65c"
 			hair="#4c382d"
@@ -202,10 +197,7 @@ func humanoid_head(root: Node3D,head: Node3D,id: String,w: float,skin: String,ha
 	eyes(head,w,.257)
 	world.ball(head,Vector3(0,-.075,.284),Vector3(.12,.09,.10) if id=="Orc" else Vector3(.08,.07,.07),skin)
 	world.ball(head,Vector3(0,-.17,.264),Vector3(.15,.03,.025),"#75604c")
-	if id=="Human":
-		world.ball(head,Vector3(0,.13,-.30),Vector3(.28,.29,.26),hair)
-		world.rod(head,Vector3(-.25,.17,.19),Vector3(.26,.17,.19),.035,"#a66b4c")
-	elif id=="Elf":
+	if id=="Elf":
 		world.ball(head,Vector3(-.19,.25,.19),Vector3(.13,.09,.07),"#f2dfad")
 		world.ball(head,Vector3(-.27,.20,.18),Vector3(.09,.13,.07),"#84a25c")
 	elif id=="Orc":

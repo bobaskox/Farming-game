@@ -344,7 +344,7 @@ func test_race_showcase(farm: Node, saved: Dictionary) -> void:
 		var pedestal: Node3D=display.get_node_or_null(id)
 		check(is_instance_valid(pedestal),"Named display "+id)
 		if not is_instance_valid(pedestal): continue
-		check(pedestal.get_meta("prototype")== (id not in ["Halfling","Dwarf"]),"Actual models distinguished from prototypes")
+		check(pedestal.get_meta("prototype")== (id not in ["Halfling","Dwarf","Human"]),"Actual models distinguished from prototypes")
 		var labels:=0
 		for child in pedestal.get_children():
 			if child is Label3D: labels+=1

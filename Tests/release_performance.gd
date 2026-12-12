@@ -103,6 +103,16 @@ func run() -> void:
 				push_error("Unexpected Hills home geometry count")
 				quit(1)
 				return
+		if profile_id==1:
+			# Animate the playable human rig in both releases, including direction changes.
+			measure("human_stride",func(i):
+				f.joy=Vector2.RIGHT if i%20<10 else Vector2.LEFT
+				f._process(.016),60)
+			if not f.walking or f.scene_3d.legs[0].rotation.x*f.scene_3d.legs[1].rotation.x>=0:
+				push_error("Human walk animation missing")
+				quit(1)
+				return
+			f.joy=Vector2.ZERO
 		measure("human_tick" if profile_id==1 else "hills_tick",func(_i): f._process(.016),60)
 	# Identical north slope route and dawn lighting interval on both releases.
 	f.day_elapsed=0
