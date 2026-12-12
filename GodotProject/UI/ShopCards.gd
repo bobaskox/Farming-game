@@ -53,7 +53,7 @@ static func entries(f: Node) -> Array[Dictionary]:
 			button="Order"
 			cost="%d G" % (q.x*q.y)
 			enabled=q.x>0
-			if f.merchant_pending: sub="Merchant on the way"
+			if f.merchant_pending: cost="—"
 			elif q.x==0: sub="Not enough gold" if f.gold<q.y else "Order limit reached"
 			elif q.x<f.quantity: sub+="  ·  Only %d affordable" % q.x
 		elif f.menu==f.SHIP_ADD_MENU:
@@ -67,7 +67,7 @@ static func entries(f: Node) -> Array[Dictionary]:
 				sub="%d G / item" % f.crop_sale_price(key)
 				cost="%d items" % count
 			enabled=owned>0 and not f.merchant_pending
-			if not enabled: sub="Merchant on the way" if f.merchant_pending else "None in bag"
+			if not enabled and not f.merchant_pending: sub="None in bag"
 		else:
 			info="In bag: %d  ·  Packed: %d" % [owned,packed]
 			button="Return"
@@ -75,7 +75,7 @@ static func entries(f: Node) -> Array[Dictionary]:
 			cost="Choose" if is_egg else "%d items" % count
 			sub="Choose egg grade" if is_egg else "Return to backpack"
 			enabled=count>0 and not f.merchant_pending
-			if not enabled: sub="Merchant on the way" if f.merchant_pending else ("None packed" if packed==0 else "Backpack full")
+			if not enabled and not f.merchant_pending: sub=("None packed" if packed==0 else "Backpack full")
 		result.append({"title":title,"icon":icon_key,"info":info,"sub":sub,"button":button,"cost":cost,"enabled":enabled,"action":action})
 	return result
 

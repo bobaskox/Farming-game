@@ -197,6 +197,7 @@ var drunk_roosters := 0
 var pending_station := -1
 var menu := -1
 var menu_animal_id := -1
+var ledger_back_tab := 0
 var quantity := 1
 var quantity_all := false
 var menu_buttons: Array[Dictionary] = []
@@ -348,7 +349,7 @@ var menu_touch_action := 0
 var menu_touch_has_action := false
 const ShopCards = preload("res://UI/ShopCards.gd")
 var shop_panel: ShopCards
-var menu_open_notice := ""
+var notice_left := 0.0
 var menu_scroll_drag := false
 var menu_scroll_start := 0.0
 var menu_touch_moved := false
@@ -387,7 +388,10 @@ var work_duration := 1.0
 var work_applied := false
 var work_position := Vector2.ZERO
 var clock := 0.0
-var notice := "Drag in lower third to move. USE to interact."
+var notice := "":
+	set(value):
+		notice=value
+		notice_left=0.0 if value.is_empty() else (2.5 if value in ["Welcome back!","Welcome to Greenhill Farm!"] else clampf(2.5+value.length()*0.045,3.0,8.0))
 var view_scale := 1.0
 var offset := Vector2.ZERO
 var screen := Vector2(960,650)
@@ -750,7 +754,16 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	FarmInput.handle_input(self, event)
 
+func toolbar_slots() -> int:
+	# The horizontal HUD already provides a separate backpack button.
+	return BAG_SLOT if FarmLayout.landscape(screen) else TOOL_SLOTS
+
+func visible_notice() -> String:
+	return notice if notice_left>0.0 else ""
+
 func _process(delta: float) -> void:
+	# Presentation time continues in paused menus, independently of the farm clock.
+	notice_left=maxf(0.0,notice_left-delta)
 	var dt := minf(delta,.05)
 	if menu==TITLE_MENU or menu==NEW_GAME_MENU or menu==SETTINGS_MENU or menu==HELP_MENU:
 		queue_redraw()
@@ -1099,12 +1112,14 @@ func use_nearby() -> void:
 		notice="This crop cannot be planted in "+SeasonSystem.season_name(day)+"." if mode==0 and not CropCatalog.in_season(selected_crop,SeasonSystem.season(day)) else ("Backpack is full. Store or sell items first." if bag_used()>=bag_capacity() and mode in [2,HARVEST_MODE] else "No suitable plot or object nearby.")
 
 func open_menu(index: int) -> void:
+	if LivestockPanel.is_ledger(self,menu) and index in [4,5,PIG_FEED_MENU,PIG_WATER_MENU,COOP_PRODUCTS_MENU,PIG_PRODUCTS_MENU,SELL_MENU,SELL_PIGS_MENU,PIG_BREED_MENU]:
+		ledger_back_tab=husbandry_tab
 	if index==CARPENTER_MENU:
 		if inside_home or player.distance_to(CARPENTER_POSITION)>=1.10: return
 		refresh_carpenter_quotes()
 	if index==ORDER_BIRDS: order_animal_group=-1
 	livestock_return_parent=-1
-	menu_open_notice=notice
+	notice_left=0.0
 	menu_scroll_drag=false
 	if is_instance_valid(shop_panel): shop_panel.reset()
 	menu_touch_id=-99
@@ -1687,7 +1702,7 @@ func next_day() -> void:
 	drunk_roosters=0
 	feeding_requested=false
 	watered=false
-	notice="Good morning! Collect deliveries, earnings and eggs."
+	notice=""
 	if stalled:
 		notice="Some chicks need feed and water to grow."
 	if not pig_birth_notice.is_empty(): notice=pig_birth_notice
@@ -1695,7 +1710,7 @@ func next_day() -> void:
 	if not sheep_news.is_empty(): notice=sheep_news
 	if SeasonSystem.season_day(day)==1:
 		notice=SeasonSystem.season_name(day)+" has begun."+((" %d crops withered." % expired_crops) if expired_crops>0 else "")
-	elif weather==WeatherSystem.RAINY and notice=="Good morning! Collect deliveries, earnings and eggs.":
+	elif weather==WeatherSystem.RAINY and notice.is_empty():
 		notice="Rainy morning! Your crops are watered."
 	# New arrivals are counted before the daily automatic feeder queue starts.
 	feeding_requested=stored_feed>0 and flock_size()>0
@@ -2178,7 +2193,9 @@ func menu_action(action: int) -> void:
 		150: open_menu(4)
 		151: open_menu(5)
 		152: open_menu(COOP_PRODUCTS_MENU)
-		153: open_menu(3)
+		153:
+			open_menu(3)
+			husbandry_tab=ledger_back_tab
 		154:
 			animal_parent=3
 			open_menu(ANIMAL_GROUP_MENU)
@@ -2218,7 +2235,9 @@ func menu_action(action: int) -> void:
 			pig_watered=true
 			notice="Fresh water for the pigs."
 		101: open_menu(SELL_PIGS_MENU)
-		102: open_menu(PIG_PEN_MENU)
+		102:
+			open_menu(PIG_PEN_MENU)
+			husbandry_tab=ledger_back_tab
 		130: open_menu(PIG_BREED_MENU)
 		131: upgrade_pig_pen()
 		132: open_menu(PIG_FEED_MENU)
@@ -2272,6 +2291,7 @@ func menu_action(action: int) -> void:
 		49: open_menu(SELL_ROOSTERS)
 		84:
 			open_menu(SELL_MENU if menu!=SELL_MENU else 3)
+			if menu==3: husbandry_tab=ledger_back_tab
 		85: sale_page+=1
 		86: sale_page=maxi(0,sale_page-1)
 		87: open_menu(0)

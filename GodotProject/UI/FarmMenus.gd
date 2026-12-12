@@ -27,7 +27,19 @@ static func icon_at(farm: Node, key: String,center: Vector2,size: float,muted: b
 	farm.draw_texture_rect(farm.icon_textures[key],Rect2(center-Vector2.ONE*size*.5,Vector2.ONE*size),false,tint)
 
 static func menu_detail_icon(farm: Node, index: int) -> String:
-	# A safe fallback makes new detail rows independent of icon list length.
+	if farm.menu==farm.TITLE_MENU: return "save" if index==0 else "sun"
+	if farm.menu in [farm.NEW_GAME_MENU,farm.HELP_MENU]: return "book"
+	if farm.menu==farm.DAILY_CARE_MENU: return "medicine" if index==0 else "animals"
+	if farm.menu==farm.ORDER_DELIVERIES_MENU: return "parcel"
+	if farm.menu==farm.RESOURCE_CHEST_MENU: return "crate"
+	if farm.menu==farm.BAG_UPGRADE_MENU: return "bag"
+	if farm.menu==farm.CELLAR_MENU: return "cellar"
+	if farm.menu==farm.CARPENTER_MENU: return "coin" if index==0 else "hammer"
+	if Livestock.is_ledger(farm,farm.menu):
+		if farm.husbandry_tab==Livestock.UPGRADE_TAB: return "coin" if index==0 else "hammer"
+		if farm.husbandry_tab==0: return ["feeder","feed_sack","medicine"][mini(index,2)]
+		if farm.husbandry_tab==2: return {3:"egg",farm.PIG_PEN_MENU:"manure",farm.COW_LEDGER:"milk",farm.SHEEP_LEDGER:"wool"}[farm.menu]
+		return "animals"
 	var icons: Array[String]=["book"]
 	if farm.menu==farm.BUILD_MENU: icons=["coin","hammer"]
 	elif farm.menu==farm.LAND_MENU: icons=["land","hoe","coin"]
@@ -36,7 +48,7 @@ static func menu_detail_icon(farm: Node, index: int) -> String:
 	elif farm.menu==farm.PANTRY_MENU: icons=["pantry","crate"]
 	elif farm.menu==farm.SETTINGS_MENU: icons=["graphics","sound"]
 	elif farm.bird_kind()>=0:
-		icons=[["hen","chick","rooster","pig","cow","sheep"][farm.bird_kind()],"sun","heart","grain","water","egg","clock"]
+		icons=[["hen","chick","rooster","pig","cow","sheep"][farm.bird_kind()],"sun","heart","grain","medicine","book","clock"]
 	elif farm.menu in [farm.COW_LEDGER,farm.SHEEP_LEDGER]: icons=["cow" if farm.menu==farm.COW_LEDGER else "sheep","feeder","medicine","feed_sack","clock"]
 	elif farm.menu==farm.PIG_FEED_MENU: icons=["feeder","grain","feed_sack"]
 	elif farm.menu in [farm.PIG_PEN_MENU,farm.SELL_PIGS_MENU,farm.PIG_BREED_MENU,farm.PIG_PRODUCTS_MENU]:
@@ -55,7 +67,7 @@ static func menu_detail_icon(farm: Node, index: int) -> String:
 		match farm.menu:
 			0: icons=["coin","clock","parcel"]
 			1: icons=["coin","carrot","crate","coin"]
-			2: icons=["sun","moon","clock"]
+			2: icons=["home","sun","clock"]
 			3: icons=["hen","egg","chick","sun","egg"]
 			4: icons=["grain","hen","grain","coin"]
 			5: icons=["water","hen","sun"]
@@ -141,22 +153,28 @@ static func draw_modern_tab(farm: Node, rect: Rect2,label: String,action: int,ac
 	farm.draw_string(farm.font,Vector2(rect.position.x,rect.position.y+30*m),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,size,Style.LIGHT if active else Style.INK)
 	farm.menu_buttons.append({"rect":rect,"action":action})
 
-static func menu_button(farm: Node, rect: Rect2,label: String,action: int,enabled: bool=true) -> void:
+static func menu_button(farm: Node, rect: Rect2,label: String,action: int,enabled: bool=true,wrapped: String="") -> void:
 	var primary = enabled and (action in [30,230,232,240,farm.PET_CALL_NEXT] or (action==-6 and farm.quantity_all))
-	var danger: bool=Style.destructive(action,label)
+	var danger: bool=Style.destructive(action,label if wrapped.is_empty() else wrapped)
 	var fill: Color=Style.fill(enabled,primary,danger)
+	if enabled and farm.menu_touch_has_action and not farm.menu_touch_moved and farm.menu_touch_action==action:
+		fill=fill.darkened(0.12)
 	var edge: Color=Style.PRIMARY if primary else Style.EDGE
 	farm.rounded_panel(Rect2(rect.position+Vector2(0,2*farm.menu_ui),rect.size),Color(0.35,.20,.10,.18),Color.TRANSPARENT,int(9*farm.menu_ui),0)
 	farm.rounded_panel(rect,fill,edge,int(9*farm.menu_ui),1)
 	var color: Color=Style.ink(enabled,primary,danger)
-	var icon_key = farm.menu_action_icon(action)
+	var icon_key = "" if label.is_empty() and rect.size.x<=38*farm.menu_ui else farm.menu_action_icon(action)
 	var inset = 9*farm.menu_ui
 	if not icon_key.is_empty():
 		var icon_size = minf(29*farm.menu_ui,rect.size.y-6*farm.menu_ui)
 		farm.icon_at(icon_key,rect.position+Vector2(7*farm.menu_ui+icon_size*.5,rect.size.y*.5),icon_size,not enabled)
 		inset=12*farm.menu_ui+icon_size
 	var text_size = maxi(15,int(19*farm.menu_ui))
-	if action in [-1,-2,-3]:
+	if label.is_empty() and rect.size.x<=38*farm.menu_ui and action>=0:
+		var mid := rect.get_center()
+		for sign_y in [-1,1]:
+			farm.draw_line(mid-Vector2(4,0)*farm.menu_ui,mid+Vector2(4,sign_y*7)*farm.menu_ui,color,2.4*farm.menu_ui,true)
+	elif action in [-1,-2,-3]:
 		var center = rect.get_center()
 		var radius = 6*farm.menu_ui
 		if action==-1:
@@ -173,17 +191,20 @@ static func menu_button(farm: Node, rect: Rect2,label: String,action: int,enable
 		farm.menu_buttons.append({"rect":rect,"action":action})
 
 static func draw_bag_items(farm: Node, origin: Vector2,w: float,h: float) -> void:
-	var keys = farm.item_registry.bag_keys
+	var keys: Array=[]
+	for key in farm.item_registry.bag_keys:
+		if farm.bag_count(key)>0: keys.append(key)
 	var m = farm.menu_ui
-	var cols = 2 if w>=350*m else 1
+	var cols = 2 if w>=438*m else 1
 	var cell_w = (w-24*m-float(cols-1)*8*m)/float(cols)
 	var cell_h = 57*m
-	var rows_per_page = maxi(1,floori((h-143*m)/(cell_h+5*m)))
+	var rows_per_page = maxi(1,floori((h-154*m)/(cell_h+5*m)))
 	var cap_color = Color("#a45d49") if farm.bag_used()>=farm.bag_capacity() else Color("#52713d")
 	farm.draw_string(farm.font,origin+Vector2(12*m,64*m),"%d / %d slots | %d per stack" % [farm.bag_used(),farm.bag_capacity(),farm.STACK_SIZE],HORIZONTAL_ALIGNMENT_LEFT,w-24*m,int(15*m),cap_color)
 	farm.menu_button(Rect2(origin+Vector2(12*m,73*m),Vector2(w-24*m,32*m)),"Backpack upgrades",795)
 	var per_page = rows_per_page*cols
-	farm.menu_content_pages=ceili(float(keys.size())/float(per_page))
+	farm.menu_content_pages=maxi(1,ceili(float(keys.size())/float(per_page)))
+	if keys.is_empty(): farm.draw_string(farm.font,origin+Vector2(12*m,148*m),"Your backpack is empty.",HORIZONTAL_ALIGNMENT_CENTER,w-24*m,int(17*m),Style.INK)
 	farm.menu_content_page=clampi(farm.menu_content_page,0,farm.menu_content_pages-1)
 	var first = farm.menu_content_page*per_page
 	for i in range(first,mini(keys.size(),first+per_page)):
@@ -196,7 +217,8 @@ static func draw_bag_items(farm: Node, origin: Vector2,w: float,h: float) -> voi
 		farm.rounded_panel(rect,Style.CARD,Style.EDGE,int(9*m))
 		var icon_size = 33*m
 		farm.icon_at(item.icon,pos+Vector2(icon_size*.5+6*m,cell_h*.5),icon_size*(float(farm.EGG_SCALES[item.egg_grade])/1.45 if item.has("egg_grade") else 1.0))
-		var label_size = mini(int(16*m),maxi(10,int((cell_w-icon_size-14*m)/maxf(1.0,float(display_name.length())*.54))))
+		var label_size = maxi(13,int(16*m))
+		while label_size>12 and farm.font.get_string_size(display_name,HORIZONTAL_ALIGNMENT_LEFT,-1,label_size).x>cell_w-icon_size-14*m: label_size-=1
 		farm.draw_string(farm.font,pos+Vector2(icon_size+11*m,cell_h*.38),display_name,HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,label_size,Color("#805c3a"))
 		farm.draw_string(farm.font,pos+Vector2(icon_size+11*m,cell_h*.82),"%d (%d slots)" % [amount,farm.stack_slots(amount)],HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,int(15*m),Color("#52713d"))
 	farm.draw_menu_pagination(origin,w,h)
@@ -209,8 +231,14 @@ static func draw_menu_pagination(farm: Node, origin: Vector2,w: float,h: float) 
 	farm.menu_button(Rect2(Vector2(origin.x+w-105*m,y),Vector2(93*m,32*m)),"Next",-5,farm.menu_content_page+1<farm.menu_content_pages)
 	farm.draw_string(farm.font,Vector2(origin.x+110*m,y+22*m),"%d / %d" % [farm.menu_content_page+1,farm.menu_content_pages],HORIZONTAL_ALIGNMENT_CENTER,w-220*m,int(16*m),farm.COZY_INK)
 
+static func care_summary(fed: bool, watered: bool, petted: bool) -> String:
+	return "Fed: %s   |   Water: %s   |   Petted: %s" % ["Yes" if fed else "No","Yes" if watered else "No","Yes" if petted else "No"]
+
 static func menu_wrap(farm: Node, value: String,width: float,size: int) -> Array[String]:
 	var lines: Array[String]=[]
+	if value.contains("\n"):
+		for part in value.split("\n"): lines.append_array(menu_wrap(farm,part,width,size))
+		return lines
 	var line = ""
 	for word in value.split(" "):
 		var candidate = word if line.is_empty() else line+" "+word
@@ -263,6 +291,9 @@ static func draw_menu(farm: Node) -> void:
 		if not farm.pen_built: title="Ania's temporary pen"
 	var special_icons = {farm.BUILD_MENU:"hammer",farm.LAND_MENU:"land",farm.TOOLS_MENU:"toolkit",farm.FIELD_TOOLS_MENU:"toolkit",farm.PANTRY_MENU:"pantry",farm.CELLAR_MENU:"cellar",farm.BAG_UPGRADE_MENU:"bag",farm.DAILY_CARE_MENU:"book",farm.RESOURCE_CHEST_MENU:"crate",farm.TITLE_MENU:"home",farm.SETTINGS_MENU:"settings",farm.NEW_GAME_MENU:"home",farm.HELP_MENU:"book",farm.ORDER_BIRDS:"animals",farm.SELL_HENS:"hen",farm.SELL_CHICKS:"chick",farm.SELL_ROOSTERS:"rooster",farm.SELL_MENU:"animals",farm.ANIMAL_GROUP_MENU:"animals",farm.PIG_FEED_MENU:"feeder",farm.PIG_WATER_MENU:"trough",farm.ORDER_PRODUCE_MENU:"carrot",farm.SHIP_SUMMARY_MENU:"book",farm.ORDER_SEEDS_MENU:"seed",farm.ORDER_SUPPLIES_MENU:"feed_sack",farm.ORDER_DELIVERIES_MENU:"parcel",farm.ORDER_SUMMARY_MENU:"book",farm.ORDER_CANCEL_MENU:"cancel"}
 	title_icon=str(special_icons.get(farm.menu,title_icon))
+	if farm.menu==farm.ORDER_BIRDS and farm.order_animal_group in [0,1,2,3]:
+		title=["Order poultry","Order pigs","Order cattle","Order sheep"][farm.order_animal_group]
+		title_icon=["hen","pig","cow","sheep"][farm.order_animal_group]
 	if farm.menu==farm.CARPENTER_MENU:
 		title="Carpenter"
 		title_icon="hammer"
@@ -270,7 +301,8 @@ static func draw_menu(farm: Node) -> void:
 	var heading_width = w-145*m
 	var heading_size = mini(int(24*m),maxi(15,int(heading_width/maxf(1.0,farm.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
 	farm.draw_string(farm.font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,heading_width,heading_size,Style.INK)
-	farm.menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
+	if farm.session_active or farm.menu not in [farm.TITLE_MENU,farm.SETTINGS_MENU,farm.HELP_MENU,farm.NEW_GAME_MENU]:
+		farm.menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
 	if ShopCards.supports(farm):
 		draw_shop(farm,origin,w,h)
 		return
@@ -279,10 +311,10 @@ static func draw_menu(farm: Node) -> void:
 		return
 	var details: Array[String]=[]
 	var rows: Array[Dictionary]=[]
-	var qty_needed = farm.menu in [farm.ORDER_PRODUCE_MENU,farm.ORDER_SEEDS_MENU,farm.ORDER_SUPPLIES_MENU,farm.ORDER_CANCEL_MENU,farm.SHIP_ADD_MENU,farm.SHIP_REMOVE_MENU,farm.SHIP_REMOVE_EGGS_MENU,farm.SHIP_EGGS_MENU,farm.MILL_MENU,farm.PANTRY_MENU,farm.CELLAR_MENU,farm.RESOURCE_CHEST_MENU]
+	var qty_needed = farm.menu in [farm.ORDER_CANCEL_MENU,farm.SHIP_REMOVE_EGGS_MENU,farm.SHIP_EGGS_MENU,farm.MILL_MENU,farm.PANTRY_MENU,farm.CELLAR_MENU,farm.RESOURCE_CHEST_MENU]
 	match farm.menu:
 		farm.CARPENTER_MENU:
-			details=["Gold: %d G" % farm.gold,"Furniture appears in your home immediately.","One of each design for now. Use Decorate to move it.",farm.notice]
+			details=["%d G" % farm.gold,"Use Decorate at home to move purchased furniture."]
 			for i in range(farm.HomeLayout.SHOP_IDS.size()):
 				var id: String=farm.HomeLayout.SHOP_IDS[i]
 				var definition: Dictionary=farm.HomeLayout.DEFS[id]
@@ -291,22 +323,24 @@ static func draw_menu(farm: Node) -> void:
 				var label: String=definition.name+ (" | Owned" if owned else (" | No room" if not space else " | %d G" % definition.price))
 				rows.append({"text":label,"id":farm.CARPENTER_BUY_BASE+i,"ok":not owned and space and farm.gold>=int(definition.price)})
 		farm.RESOURCE_CHEST_MENU:
-			details=["Store materials, fertilizer and medicine safely.","Free storage | No items expire."]
+			details=["Materials, fertilizer and medicine   |   Free storage"]
 			for k in range(farm.RESOURCE_KEYS.size()):
 				var key: String=farm.RESOURCE_KEYS[k]
-				rows.append({"text":"Store %s (%d)" % [farm.RESOURCE_LABELS[k],int(farm.get(key))],"id":1510+k,"ok":int(farm.get(key))>0})
-				rows.append({"text":"Take %s (%d)" % [farm.RESOURCE_LABELS[k],int(farm.resource_chest[key])],"id":1518+k,"ok":int(farm.resource_chest[key])>0 and farm.bag_room(key)>0})
+				if int(farm.get(key))>0:
+					rows.append({"text":"Store %s (%d)" % [farm.RESOURCE_LABELS[k],int(farm.get(key))],"id":1510+k,"ok":int(farm.get(key))>0})
+				if int(farm.resource_chest[key])>0:
+					rows.append({"text":"Take %s (%d)" % [farm.RESOURCE_LABELS[k],int(farm.resource_chest[key])],"id":1518+k,"ok":int(farm.resource_chest[key])>0 and farm.bag_room(key)>0})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		farm.DAILY_CARE_MENU:
 			if farm.daily_care_unlocked:
-				details=[farm.SeasonSystem.label(farm.day)+" | "+farm.WeatherSystem.weather_name(farm.weather)+" | Read-only overview","Sick animals: %d" % (farm.sick_count()+farm.sick_count(true)+farm.cow_sick_count()+farm.sheep_sick_count())]
+				details=["Sick animals: %d" % (farm.sick_count()+farm.sick_count(true)+farm.cow_sick_count()+farm.sheep_sick_count())]
 				for kind in range(6):
 					var records = farm.animal_records(kind)
 					for i in range(records.size()):
 						details.append("%s (%s)\n%s" % [records[i].name,["Hen","Chick","Rooster","Pig","Cattle","Sheep"][kind],farm.care_line(kind,i)])
 			else: details=["Purchase Daily Check at home first."]
 		farm.COW_LEDGER:
-			details=["Level %d | Places %d/%d" % [farm.cow_level,farm.cow_reserved_places(),farm.cow_capacity()],"Feed: %d/%d | Water: %s" % [farm.cow_feed_reserve,farm.cow_feeder_capacity(),"Fresh" if farm.cow_watered else "Empty"],"Sick: %d | Fertilizer ready: %d" % [farm.cow_sick_count(),farm.cow_manure_ready],"Feed in bag: %d" % farm.stock.locations.bag.feed]
+
 			for job in farm.construction_jobs:
 				if farm.construction_site(int(job.kind))==10: details.append(farm.build_status(job))
 			rows=[{"text":"Add feed (%d)" % farm.cow_refill_amount(),"id":1330,"ok":farm.cow_refill_amount()>0},{"text":"Fill water trough","id":1331,"ok":not farm.cow_watered},{"text":"Collect fertilizer (%d)" % farm.cow_manure_ready,"id":1332,"ok":farm.cow_manure_ready>0 and farm.bag_room("manure")>0}]
@@ -318,7 +352,7 @@ static func draw_menu(farm: Node) -> void:
 				var quote = farm.build_quote(k)
 				if quote.x>0: rows.append({"text":"Upgrade %s | %d G | %d days" % [farm.BUILD_NAMES[k],quote.x,quote.y],"id":1300+k,"ok":farm.can_begin_build(k)})
 		farm.SHEEP_LEDGER:
-			details=["Level %d | Places %d/%d" % [farm.sheep_level,farm.sheep_reserved_places(),farm.sheep_capacity()],"Feed: %d/%d | Water: %s" % [farm.sheep_feed_reserve,farm.sheep_feeder_capacity(),"Fresh" if farm.sheep_watered else "Empty"],"Sick: %d | Fertilizer ready: %d" % [farm.sheep_sick_count(),farm.sheep_manure_ready],"Feed in bag: %d" % farm.stock.locations.bag.feed]
+
 			for job in farm.construction_jobs:
 				if farm.construction_site(int(job.kind))==12: details.append(farm.build_status(job))
 			rows=[{"text":"Add feed (%d)" % farm.sheep_refill_amount(),"id":1430,"ok":farm.sheep_refill_amount()>0},{"text":"Fill water trough","id":1431,"ok":not farm.sheep_watered},{"text":"Collect fertilizer (%d)" % farm.sheep_manure_ready,"id":1432,"ok":farm.sheep_manure_ready>0 and farm.bag_room("manure")>0}]
@@ -330,7 +364,9 @@ static func draw_menu(farm: Node) -> void:
 				var quote = farm.build_quote(k)
 				if quote.x>0: rows.append({"text":"Upgrade %s | %d G | %d days" % [farm.BUILD_NAMES[k],quote.x,quote.y],"id":1400+k,"ok":farm.can_begin_build(k)})
 		farm.TITLE_MENU:
-			details=[farm.save_blocked if not farm.save_blocked.is_empty() else (farm.save_status if not farm.save_status.is_empty() else ("Local save available" if farm.save_available else "Welcome to Greenhill Farm"))]
+			if not farm.save_blocked.is_empty(): details.append(farm.save_blocked)
+			elif not farm.save_status.is_empty(): details.append(farm.save_status)
+			if farm.session_active: details.append(farm.SeasonSystem.label(farm.day))
 			if not farm.save_blocked.is_empty(): details.append("Save preserved. Restore required content before playing.")
 			if farm.session_active: rows.append({"text":"Resume farm","id":240,"ok":true})
 			elif farm.save_available: rows.append({"text":"Continue saved game","id":230,"ok":true})
@@ -339,40 +375,24 @@ static func draw_menu(farm: Node) -> void:
 			rows.append({"text":"Controls","id":238,"ok":true})
 			if farm.session_active: rows.append({"text":"Save now","id":239,"ok":true})
 		farm.NEW_GAME_MENU:
-			details=["Start over? Your current local save will be replaced."]
+			details=["Start over? This replaces your local farm and its backup saves."]
 			rows=[{"text":"Start new farm","id":232,"ok":farm.save_blocked.is_empty()},{"text":"Cancel","id":234,"ok":true}]
 		farm.SETTINGS_MENU:
-			details=["Graphics: %s" % ("Standard" if farm.graphics_quality==1 else "Low (no shadows)"),"Sound: %d%%" % farm.sound_level]
-			rows=[{"text":"Toggle graphics quality","id":235,"ok":true},{"text":"Change sound volume","id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
+			details=[]
+			rows=[{"text":"Graphics   |   "+("Standard" if farm.graphics_quality==1 else "Low (no shadows)"),"id":235,"ok":true},{"text":"Sound   |   %d%%" % farm.sound_level,"id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
 		farm.HELP_MENU:
 			details=["Move: WASD / arrows or touch joystick","Interact / pet: E or Space / USE","1: seeds | 2: water | 3: choose tool | 4: fertilizer | 5: pet | B/I: bag | V: camera","N: call next unpetted animal","Escape: close menu / pause","Autosave: local browser storage"]
 			rows=[{"text":"Back","id":234,"ok":true}]
 		0:
-			details=["Gold: %d | Orders arrive tomorrow" % farm.gold,"Pending order value: %d gold" % farm.pending_order_value(),"Deliveries ready: %d items" % farm.delivery_item_count()]
+			details=["%d G   |   Orders: %d G" % [farm.gold,farm.pending_order_value()]]
+			if not farm.merchant_pending: details.append("Delivery tomorrow")
 			rows=[{"text":"Seeds","id":140,"ok":true},{"text":"Produce","id":812,"ok":true},{"text":"Animal supplies","id":141,"ok":true},{"text":"Animals","id":46,"ok":true},{"text":"Collect Delivery (%d)" % farm.delivery_item_count(),"id":142,"ok":farm.delivery_item_count()>0},{"text":"Order summary","id":143,"ok":true}]
 			if farm.recovery_available(): rows.append({"text":farm.InventorySystem.relief_label(farm.day),"id":237,"ok":true})
-		farm.ORDER_PRODUCE_MENU:
-			details=["Gold: %d" % farm.gold,"Carrots ordered: %d | Wheat ordered: %d" % [farm.stock.locations.orders.carrots,farm.stock.locations.orders.wheat]]
-			rows=[{"text":"Carrot | %d G each" % farm.produce_buy_price(0),"id":813,"ok":farm.gold>=farm.produce_buy_price(0) and not farm.merchant_pending},{"text":"Wheat | %d G each" % farm.produce_buy_price(1),"id":814,"ok":farm.gold>=farm.produce_buy_price(1) and not farm.merchant_pending},{"text":"Back","id":87,"ok":true}]
-		farm.ORDER_SEEDS_MENU:
-			details=["Gold: %d" % farm.gold]
-			for entry in farm.TradeSystem.SEED_MENU:
-				var key: String = entry[0]
-				var name_text: String = farm.tr(farm.item_registry.by_key[key].name)
-				var price: int = farm.TradeSystem.item_buy_price(farm,key)
-				details.append("%s: %d | Ordered: %d" % [name_text,farm.bag_count(key),farm.stock.amount(farm,"orders",key)])
-				rows.append({"text":"Order %s - %d G" % [name_text.to_lower(),price],"id":entry[1],"ok":farm.gold>=price and not farm.merchant_pending})
-			rows.append({"text":"Back","id":87,"ok":true})
-		farm.ORDER_SUPPLIES_MENU:
-			details=["Gold: %d | Feed in bag: %d" % [farm.gold,farm.stock.locations.bag.feed],"Feed ordered: %d" % farm.stock.locations.orders.feed,"Pig medicine: %d in bag, %d ordered" % [farm.stock.locations.bag.pig_medicine,farm.stock.locations.orders.pig_medicine],"Poultry medicine: %d in bag, %d ordered" % [farm.stock.locations.bag.poultry_medicine,farm.stock.locations.orders.poultry_medicine]]
-			for entry in farm.TradeSystem.SUPPLY_MENU:
-				var key: String = entry[0]
-				var price: int = farm.TradeSystem.item_buy_price(farm,key)
-				var name_text: String = farm.tr(farm.item_registry.by_key[key].name)
-				rows.append({"text":"%s - %d G" % ["Order feed" if key=="feed" else name_text,price],"id":entry[1],"ok":farm.gold>=price and not farm.merchant_pending})
-			rows.append({"text":"Back","id":87,"ok":true})
 		farm.ORDER_DELIVERIES_MENU:
-			details=["Carrot seeds: %d" % farm.stock.locations.deliveries.seeds,"Wheat seeds: %d" % farm.stock.locations.deliveries.wheat_seeds,"Potato seeds: %d" % farm.stock.locations.deliveries.potato_seeds,"Cabbage seeds: %d" % farm.stock.locations.deliveries.cabbage_seeds,"Cucumber seeds: %d" % farm.stock.locations.deliveries.cucumber_seeds,"Strawberry seeds: %d" % farm.stock.locations.deliveries.strawberry_seeds,"Tomato seeds: %d" % farm.stock.locations.deliveries.tomato_seeds,"Pumpkin seeds: %d" % farm.stock.locations.deliveries.pumpkin_seeds,"Feed portions: %d" % farm.stock.locations.deliveries.feed,"Pig medicine: %d" % farm.stock.locations.deliveries.pig_medicine,"Poultry medicine: %d" % farm.stock.locations.deliveries.poultry_medicine,"Carrots: %d | Wheat: %d" % [farm.stock.locations.deliveries.carrots,farm.stock.locations.deliveries.wheat],"Cow medicine: %d" % farm.stock.locations.deliveries.cow_medicine,"Sheep medicine: %d" % farm.stock.locations.deliveries.sheep_medicine,"Animals arrive at their pens when the cart stops."]
+			for key in farm.TradeSystem.delivery_keys(farm):
+				var amount: int=farm.stock.amount(farm,"deliveries",key)
+				if amount>0: details.append("%s   × %d" % [farm.item_registry.by_key[key].name,amount])
+			if details.is_empty(): details.append("No deliveries waiting.")
 			rows=[{"text":"Collect delivery","id":12,"ok":farm.delivery_item_count()>0},{"text":"Back","id":87,"ok":true}]
 		farm.ORDER_SUMMARY_MENU:
 			var counts = farm.pending_order_counts()
@@ -382,20 +402,22 @@ static func draw_menu(farm: Node) -> void:
 			rows=[{"text":"Cancel pending items","id":144,"ok":farm.pending_order_value()>0},{"text":"Back","id":87,"ok":true}]
 		farm.ORDER_CANCEL_MENU:
 			var counts = farm.pending_order_counts()
-			details=["Choose items to cancel. Full refund."]
+			details=["Select an item for a refund."]
 			for k in range(counts.size()):
 				if counts[k]>0: rows.append({"text":"%s (%d) - %d G paid" % [farm.ORDER_NAMES[k],counts[k],farm.order_paid_value(k,counts[k])],"id":170+k,"ok":not farm.merchant_pending})
-			if rows.is_empty(): details.append("No pending orders.")
+			if rows.is_empty():
+				details=["No pending orders."]
+				qty_needed=false
 			rows.append({"text":"Back to summary","id":149,"ok":true})
 		1:
-			details=["Gold: %d" % farm.gold,"Pending shipment: %d gold" % (farm.shipment_value()+farm.animal_sale_value()),"Earnings ready: %d gold" % farm.cash_due,"Merchant: "+("On the way" if farm.merchant_pending else "Orders depart tomorrow") ]
-			rows=[{"text":"Add products","id":145,"ok":not farm.merchant_pending},{"text":"Shipment summary","id":819,"ok":true},{"text":"Remove products","id":146,"ok":farm.shipment_value()>0 and not farm.merchant_pending},{"text":"Collect earnings","id":22,"ok":farm.cash_due>0}]
+			details=["%d G   |   Pending shipment: %d G" % [farm.gold,farm.shipment_value()+farm.animal_sale_value()]]
+			rows=[{"text":"Add products","id":145,"ok":not farm.merchant_pending},{"text":"Shipment summary","id":819,"ok":true},{"text":"Remove products","id":146,"ok":farm.shipment_value()>0 and not farm.merchant_pending},{"text":"Collect earnings (%d G)" % farm.cash_due,"id":22,"ok":farm.cash_due>0}]
 		farm.SHIP_SUMMARY_MENU:
 			details=["Shipment total: %d G" % (farm.shipment_value()+farm.animal_sale_value()),"Prices: "+("Previous fixed prices" if farm.merchant_pending and farm.legacy_shipment_quote else farm.SeasonSystem.season_name(farm.day-1 if farm.merchant_pending else farm.day))]
 			for key in farm.TradeSystem.shipment_summary_keys(farm):
 				var count: int = farm.stock.amount(farm,"shipment",key)
 				var item: Dictionary = farm.item_registry.by_key[key]
-				if item.has("egg_grade") and count==0: continue
+				if count==0: continue
 				var label: String = farm.EGG_NAMES[int(item.egg_grade)]+" eggs" if item.has("egg_grade") else farm.tr(item.name)
 				details.append("%s: %d | %d G" % [label,count,count*farm.crop_sale_price(key,true)])
 			rows=[{"text":"Remove products","id":146,"ok":farm.shipment_value()>0 and not farm.merchant_pending}]
@@ -406,43 +428,24 @@ static func draw_menu(farm: Node) -> void:
 					if bool(record.get("for_sale",false)):
 						rows.append({"text":"Cancel sale: %s | %d G" % [record.name,record.sale_price],"id":farm.CANCEL_ANIMAL_SALE_BASE+kind*64+index,"ok":not farm.merchant_pending})
 			rows.append({"text":"Back","id":148,"ok":true})
-		farm.SHIP_ADD_MENU:
-			details=["Packed value: %d gold" % farm.shipment_value(),farm.SeasonSystem.label(farm.day),"Prices are fixed when the shipment is dispatched. Choose products from your bag."]
-			for entry in farm.TradeSystem.SHIP_ADD_MENU:
-				var key: String = entry[0]
-				if key=="eggs":
-					rows.append({"text":"Eggs (%d) - all grades" % farm.eggs if farm.quantity_all else "Eggs (%d) - choose grade" % farm.eggs,"id":entry[1],"ok":farm.eggs>0 and not farm.merchant_pending})
-					continue
-				var count: int = farm.bag_count(key)
-				var item: Dictionary = farm.item_registry.by_key[key]
-				rows.append({"text":"%s (%d) - %d G each" % [farm.tr(item.name),count,farm.crop_sale_price(key)],"id":entry[1],"ok":count>0 and not farm.merchant_pending})
-			rows.append({"text":"Back","id":148,"ok":true})
-		farm.SHIP_REMOVE_MENU:
-			details=["Return packed products to your bag."]
-			for entry in farm.TradeSystem.SHIP_REMOVE_MENU:
-				var key: String = entry[0]
-				var count: int = farm.shipping_eggs if key=="eggs" else farm.stock.amount(farm,"shipment",key)
-				var name_text: String = "eggs" if key=="eggs" else farm.tr(farm.item_registry.by_key[key].name).to_lower()
-				rows.append({"text":"Return %s (%d)" % [name_text,count],"id":entry[1],"ok":count>0 and not farm.merchant_pending})
-			rows.append({"text":"Back","id":148,"ok":true})
 		farm.SHIP_REMOVE_EGGS_MENU:
 			details=["Choose egg grade to return."]
 			for k in range(4): rows.append({"text":"%s (%d)" % [farm.EGG_NAMES[k],farm.egg_shipping[k]],"id":183+k,"ok":farm.egg_shipping[k]>0})
 			rows.append({"text":"Back","id":146,"ok":true})
 		farm.PIG_PEN_MENU:
-			details=["Level %d | Places: %d/%d" % [farm.pig_pen_level,farm.pig_reserved_places(),farm.pig_capacity()],"Pigs: %d | Ordered: %d | Reserved births: %d" % [farm.pig_data.size(),farm.pending_pigs(),farm.pig_reserved_places()-farm.pig_data.size()-farm.pending_pigs()],"Fed: %d/%d | Water: %s" % [farm.pig_data.size()-farm.hungry_pigs(),farm.pig_data.size(),"Fresh" if farm.pig_watered else "Empty"]]
-			rows=[{"text":"Feed & feeder upgrades","id":132,"ok":true},{"text":"Water trough","id":162,"ok":true},{"text":"Breed pigs","id":130,"ok":true},{"text":"Sell pigs","id":101,"ok":not farm.pig_data.is_empty()},{"text":"Collect fertilizer / truffles","id":135,"ok":true},{"text":"Animals","id":155,"ok":true}]
+
+			rows=[{"text":"Feed trough","id":132,"ok":true},{"text":"Water trough","id":162,"ok":true},{"text":"Breed pigs","id":130,"ok":true},{"text":"Sell pigs","id":101,"ok":not farm.pig_data.is_empty()},{"text":"Collect fertilizer / truffles","id":135,"ok":true},{"text":"Animals","id":155,"ok":true}]
 			if not farm.pen_built: rows.append({"text":"Build pig enclosure - %d G / %d days" % [farm.build_quote(2).x,farm.build_quote(2).y],"id":131,"ok":farm.can_begin_build(2)})
 			elif farm.pig_pen_level<4: rows.append({"text":"Expand pen - %d gold" % farm.PIG_PEN_PRICES[farm.pig_pen_level-1],"id":131,"ok":farm.can_begin_build(6)})
 		farm.PIG_WATER_MENU:
-			details=["Water: %s" % ("Fresh" if farm.pig_watered else "Empty"),"Pigs: %d" % farm.pig_data.size()]
+			details=["Water: %s" % ("Fresh" if farm.pig_watered else "Empty")]
 			rows=[{"text":"Fill water trough","id":100,"ok":not farm.pig_watered},{"text":"Back","id":102,"ok":true}]
 		farm.ANIMAL_GROUP_MENU:
-			details=["Choose an animal group."]
+			details=[]
 			rows=[{"text":"Hens (%d)" % farm.hens,"id":156,"ok":farm.hens>0},{"text":"Chicks (%d)" % farm.chick_data.size(),"id":157,"ok":not farm.chick_data.is_empty()},{"text":"Roosters (%d)" % farm.rooster_count,"id":158,"ok":farm.rooster_count>0},{"text":"Back","id":159,"ok":true}]
 		farm.ANIMAL_LIST_MENU:
 			var records = farm.animal_records(farm.animal_group)
-			details=["Choose an animal to view or call.","Page %d/%d" % [farm.sale_page+1,maxi(1,ceili(float(records.size())/4.0))]]
+			details=["Page %d/%d" % [farm.sale_page+1,maxi(1,ceili(float(records.size())/4.0))]]
 			for k in range(farm.sale_page*4,mini(records.size(),farm.sale_page*4+4)):
 				rows.append({"text":"%s | Trust %d%s" % [records[k].name,records[k].trust,(" | For sale" if bool(records[k].get("for_sale",false)) else "")+(" | "+farm.health_status(records[k]) if farm.animal_is_sick(records[k]) else "")+(" | %d cared days left" % (farm.LivestockRules.POULTRY.growth-farm.chick_ages[k]) if farm.animal_group==1 else "")],"id":190+k%4,"ok":true})
 			if farm.sale_page>0: rows.append({"text":"Previous","id":86,"ok":true})
@@ -490,7 +493,7 @@ static func draw_menu(farm: Node) -> void:
 				rows.append({"text":"Axe","id":775,"ok":true})
 				rows.append({"text":"Pickaxe","id":776,"ok":true})
 		farm.TOOLS_MENU:
-			details=["Gold: %d" % farm.gold,"Upgrade each tool separately. Effects are immediate.","Hoe, watering can and sickle affect more nearby beds. Axe and pickaxe clear stronger debris."]
+			details=["%d G   |   Upgrades apply immediately" % farm.gold,"Hoe, watering can and sickle cover more beds. Axe and pickaxe clear tougher debris."]
 			for k in range(farm.TOOL_KEYS.size()):
 				var tier = int(farm.get(farm.TOOL_KEYS[k]))
 				var title_text = "%s | Lv %d/3" % [farm.TOOL_NAMES[k],tier]
@@ -502,25 +505,29 @@ static func draw_menu(farm: Node) -> void:
 			rows.append({"text":"Shears | Owned" if farm.shears else "Buy Shears | 100 G","id":1433,"ok":not farm.shears and farm.gold>=100})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		farm.CELLAR_MENU:
-			details=["Stored %d / %d items | Backpack: %d / %d slots" % [farm.cellar_total(),farm.CELLAR_CAP,farm.bag_used(),farm.bag_capacity()],"Stored produce is protected from sales and animal feeding. No spoilage.","Choose quantity to store or take."]
+			details=["Stored %d / %d items | Backpack: %d / %d slots" % [farm.cellar_total(),farm.CELLAR_CAP,farm.bag_used(),farm.bag_capacity()],"Stored produce is protected from sales and animal feeding. No spoilage."]
 			for k in range(farm.CELLAR_KEYS.size()):
 				var key: String=farm.CELLAR_KEYS[k]
-				rows.append({"text":"Store %s (%d in bag)" % [key,int(farm.get(key))],"id":farm.CELLAR_STORE_BASE+k,"ok":int(farm.get(key))>0 and farm.cellar_total()<farm.CELLAR_CAP})
-				rows.append({"text":"Take %s (%d stored) | %d G each" % [key,int(farm.get("cellar_"+key)),farm.crop_sale_price(key)],"id":farm.CELLAR_TAKE_BASE+k,"ok":int(farm.get("cellar_"+key))>0 and farm.bag_room(key)>0})
+				if int(farm.get(key))>0:
+					rows.append({"text":"Store %s (%d in bag)" % [key,int(farm.get(key))],"id":farm.CELLAR_STORE_BASE+k,"ok":int(farm.get(key))>0 and farm.cellar_total()<farm.CELLAR_CAP})
+				if int(farm.get("cellar_"+key))>0:
+					rows.append({"text":"Take %s (%d stored) | %d G each" % [key,int(farm.get("cellar_"+key)),farm.crop_sale_price(key)],"id":farm.CELLAR_TAKE_BASE+k,"ok":int(farm.get("cellar_"+key))>0 and farm.bag_room(key)>0})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		farm.BAG_UPGRADE_MENU:
 			details=["Backpack: %d / %d slots" % [farm.bag_used(),farm.bag_capacity()],"%d items per stack. Tools do not use slots." % farm.STACK_SIZE]
 			if farm.bag_level<4: rows.append({"text":"Upgrade to %d slots | %d G" % [farm.BAG_CAPS[farm.bag_level],farm.BAG_PRICES[farm.bag_level-1]],"id":796,"ok":farm.gold>=farm.BAG_PRICES[farm.bag_level-1]})
 			rows.append({"text":"Back to backpack","id":798,"ok":true})
 		farm.PANTRY_MENU:
-			details=["Stored %d / %d items" % [farm.pantry_total(),farm.PANTRY_CAPS[farm.house_level-1]],"Choose quantity, then deposit or withdraw."]
+			details=["Stored %d / %d items" % [farm.pantry_total(),farm.PANTRY_CAPS[farm.house_level-1]]]
 			for k in range(4):
 				var key: String=["carrots","wheat","feed","seeds"][k]
-				rows.append({"text":"Store %s (%d)" % [key,int(farm.get(key))],"id":780+k,"ok":int(farm.get(key))>0 and farm.pantry_total()<farm.PANTRY_CAPS[farm.house_level-1]})
-				rows.append({"text":"Take %s (%d)" % [key,int(farm.get("pantry_"+key))],"id":784+k,"ok":int(farm.get("pantry_"+key))>0 and farm.bag_room(key)>0})
+				if int(farm.get(key))>0:
+					rows.append({"text":"Store %s (%d)" % [key,int(farm.get(key))],"id":780+k,"ok":int(farm.get(key))>0 and farm.pantry_total()<farm.PANTRY_CAPS[farm.house_level-1]})
+				if int(farm.get("pantry_"+key))>0:
+					rows.append({"text":"Take %s (%d)" % [key,int(farm.get("pantry_"+key))],"id":784+k,"ok":int(farm.get("pantry_"+key))>0 and farm.bag_room(key)>0})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		farm.MILL_MENU:
-			details=["Wheat in bag: %d" % farm.stock.locations.bag.wheat,"1 wheat = 2 feed or 1 flour","Ready: %d feed | %d flour" % [farm.stock.locations.mill.feed,farm.stock.locations.mill.flour]]
+			details=["Wheat in bag: %d" % farm.stock.locations.bag.wheat,"1 wheat = 2 feed or 1 flour"]
 			if farm.mill_pending>0: details.append("Grinding %s: %d wheat | %d s" % [farm.Production.output_name(farm.mill_kind),farm.mill_pending,ceili(farm.mill_seconds)])
 			for job in farm.mill_queue: details.append("Queued: %s | %d wheat" % [farm.Production.output_name(int(job.kind)),int(job.count)])
 			rows=[{"text":"Grind %d wheat into %d feed" % [mini(farm.stock.locations.bag.wheat,farm.quantity),mini(farm.stock.locations.bag.wheat,farm.quantity)*farm.FEED_PER_WHEAT],"id":95,"ok":farm.stock.locations.bag.wheat>0 and farm.mill_built and farm.mill_queue.size()<farm.MILL_QUEUE_LIMIT},{"text":"Grind %d wheat into %d flour" % [mini(farm.stock.locations.bag.wheat,farm.quantity),mini(farm.stock.locations.bag.wheat,farm.quantity)],"id":815,"ok":farm.stock.locations.bag.wheat>0 and farm.mill_built and farm.mill_queue.size()<farm.MILL_QUEUE_LIMIT}]
@@ -535,7 +542,8 @@ static func draw_menu(farm: Node) -> void:
 				rows.append({"text":"%s: %d | %d gold each" % [farm.EGG_NAMES[i],farm.egg_stock[i],farm.crop_sale_price("egg_%d" % i)],"id":90+i,"ok":farm.egg_stock[i]>0})
 			rows.append({"text":"Back to shipping","id":94,"ok":true})
 		2:
-			details=[farm.SeasonSystem.label(farm.day)+" | "+farm.WeatherSystem.weather_name(farm.weather),"Home %d: %s | %d rooms" % [farm.house_level,farm.HOUSE_NAMES[farm.house_level-1],farm.HomeLayout.room_names(farm.house_level).size()],"Sleep to grow crops and advance construction. Crews: %d/2" % farm.construction_jobs.size(),"Crops and eggs update at dawn; trade settles when the merchant arrives."]
+			details=["%s   |   %d rooms" % [farm.HOUSE_NAMES[farm.house_level-1],farm.HomeLayout.room_names(farm.house_level).size()],farm.SeasonSystem.label(farm.day)+"   |   "+farm.WeatherSystem.weather_name(farm.weather)]
+			if farm.merchant_pending: details.append("Wait for the merchant before sleeping.")
 			rows=[{"text":"Leave home" if farm.inside_home else "Enter home","id":1700,"ok":true},{"text":"Sleep until tomorrow","id":30,"ok":not farm.merchant_pending},{"text":"Build & expand","id":769,"ok":true}]
 			if not farm.daily_care_unlocked: rows.append({"text":"Unlock Daily Check | %d G" % farm.DAILY_CARE_PRICE,"id":808,"ok":farm.gold>=farm.DAILY_CARE_PRICE})
 			rows.append({"text":"Tools & upgrades","id":772,"ok":true})
@@ -543,8 +551,8 @@ static func draw_menu(farm: Node) -> void:
 			if farm.house_level>=2: rows.append({"text":"Pantry","id":777,"ok":true})
 			if farm.cellar_built: rows.append({"text":"Root Cellar","id":794,"ok":true})
 		3:
-			details=["Level %d | Places: %d/%d" % [farm.coop_level,farm.reserved_places(),farm.coop_capacity()],"Fed: %d/%d | Water: %d/%d" % [farm.total_fed(),farm.flock_size(),farm.total_drunk(),farm.flock_size()],"Eggs: %d | For sale: %d animals" % [farm.nest_eggs,farm.animal_sale_count()]]
-			rows=[{"text":"Feed & feeder upgrades","id":150,"ok":true},{"text":"Water trough","id":151,"ok":true},{"text":"Eggs & incubation","id":152,"ok":true},{"text":"Animals","id":154,"ok":true},{"text":"Sell birds","id":42,"ok":farm.flock_size()>0}]
+
+			rows=[{"text":"Feed trough","id":150,"ok":true},{"text":"Water trough","id":151,"ok":true},{"text":"Eggs & incubation","id":152,"ok":true},{"text":"Animals","id":154,"ok":true},{"text":"Sell birds","id":42,"ok":farm.flock_size()>0}]
 			if farm.coop_level<4: rows.append({"text":"Expand coop - %d gold" % farm.COOP_PRICES[farm.coop_level-1],"id":52,"ok":farm.can_begin_build(5)})
 		farm.COOP_PRODUCTS_MENU:
 			details=["Eggs: %d/%d | Fertile: %d" % [farm.nest_eggs,farm.nest_storage_capacity(),farm.fertile_eggs],"Incubation slots: %d/%d" % [farm.incubating.size(),farm.incubation_capacity()]]
@@ -558,8 +566,6 @@ static func draw_menu(farm: Node) -> void:
 		5:
 			details=["Water: "+("Fresh" if farm.watered else "Empty"),"Drank today: %d/%d" % [farm.total_drunk(),farm.flock_size()],"Refill once every morning."]
 			rows=[{"text":"Fill water trough","id":60,"ok":not farm.watered},{"text":"Back","id":153,"ok":true}]
-		6:
-			details=["Gold: %d" % farm.gold,"Seeds: %d    Carrots: %d" % [farm.stock.locations.bag.seeds,farm.stock.locations.bag.carrots],"Feed: %d    Eggs: %d" % [farm.stock.locations.bag.feed,farm.eggs],"Visit the mailbox to order supplies.","Visit the shipping crate to sell.","Sleep at the house to advance the day."]
 		farm.ORDER_BIRDS:
 			details=["Gold: %d" % farm.gold]
 			match farm.order_animal_group:
@@ -588,13 +594,12 @@ static func draw_menu(farm: Node) -> void:
 			if farm.order_animal_group>=0: rows.append({"text":"Back to animal types","id":1534,"ok":true})
 			else: rows.append({"text":"Back to orders","id":87,"ok":true})
 		farm.SELL_MENU:
-			details=["Select a bird type to sell."]
+			details=[]
 			rows=[{"text":"Hens (%d)" % farm.hens,"id":47,"ok":farm.hens>0},{"text":"Chicks (%d)" % farm.chick_ages.size(),"id":48,"ok":not farm.chick_ages.is_empty()},{"text":"Roosters (%d)" % farm.rooster_count,"id":49,"ok":farm.rooster_count>0},{"text":"Back to coop","id":84,"ok":true}]
 		farm.SELL_HENS,farm.SELL_CHICKS,farm.SELL_ROOSTERS:
 			var count = farm.sale_count()
 			var price: int = farm.BIRD_SALE_PRICES[farm.menu-farm.SELL_HENS]
-			var kind = "Hen" if farm.menu==farm.SELL_HENS else ("Chick" if farm.menu==farm.SELL_CHICKS else "Rooster")
-			details=["Choose an individual bird.", "Price: %d gold | Page %d/%d" % [price,farm.sale_page+1,maxi(1,ceili(float(count)/4.0))]]
+			details=["Price: %d gold | Page %d/%d" % [price,farm.sale_page+1,maxi(1,ceili(float(count)/4.0))]]
 			for i in range(farm.sale_page*4,mini(count,farm.sale_page*4+4)):
 				var extra = ""
 				if farm.menu==farm.SELL_HENS:
@@ -614,7 +619,7 @@ static func draw_menu(farm: Node) -> void:
 			var record = farm.bird_record(kind,i)
 			if not record.is_empty() and kind==farm.SHEEP_KIND:
 				var adult = farm.LivestockRules.adult("sheep",record)
-				details=["%s | %s" % [farm.sheep_type(record),"Male" if bool(record.male) else "Female"],"Trust: %d/10" % int(record.trust),farm.care_line(kind,i),"Growth: %d/6 cared days" % int(record.growth),"Sale price: %d G" % farm.LivestockRules.sale_price("sheep",record)]
+				details=[farm.sheep_type(record)+("" if adult else (" | Male" if record.male else " | Female")),"Age: %d days" % record.age,"Trust: %d/10" % record.trust,care_summary(record.fed,farm.sheep_watered,record.petted),"Sale price: %d G" % farm.LivestockRules.sale_price("sheep",record)]
 				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)},{"text":"Rename","id":73,"ok":true},{"text":"Cancel sale" if bool(record.get("for_sale",false)) else "Sell","id":1438,"ok":not farm.merchant_pending and int(record.pregnancy)==0}]
 				if not adult: details.append("Adult in %d cared days" % maxi(0,int(farm.LivestockRules.SPECIES.sheep.growth)-int(record.growth)))
 				if adult:
@@ -622,25 +627,27 @@ static func draw_menu(farm: Node) -> void:
 					var amount = farm.LivestockRules.yield_for_trust(int(record.trust))
 					rows.append({"text":"Shear (%d wool)" % amount,"id":1434,"ok":farm.shears and not farm.animal_is_sick(record) and int(record.wool_days)==3 and farm.bag_room("wool")>=amount})
 					if not bool(record.male):
-						details.append("Pregnancy: %d days | Recovery: %d days" % [int(record.pregnancy),int(record.recovery)])
+						if record.pregnancy>0: details.append("Pregnancy: %d days left" % record.pregnancy)
+						elif record.recovery>0: details.append("Recovery: %d days left" % record.recovery)
 						details.append(farm.LivestockRules.breeding_blockers("sheep",farm.sheep_data,i,farm.sheep_watered,farm.sheep_capacity()-farm.sheep_reserved_places(),2))
 						rows.append({"text":"Breed","id":1437,"ok":farm.sheep_breed_ready(i)})
 			elif not record.is_empty() and kind==farm.COW_KIND:
 				var adult = farm.LivestockRules.adult("cow",record)
-				details=["%s | %s" % [("Bull" if bool(record.male) else "Cow") if adult else "Calf","Male" if bool(record.male) else "Female"],"Trust: %d/10" % int(record.trust),farm.care_line(kind,i),"Growth: %d/8 cared days" % int(record.growth),"Sale price: %d G" % farm.LivestockRules.sale_price("cow",record)]
+				details=[farm.cow_type(record)+("" if adult else (" | Male" if record.male else " | Female")),"Age: %d days" % record.age,"Trust: %d/10" % record.trust,care_summary(record.fed,farm.cow_watered,record.petted),"Sale price: %d G" % farm.LivestockRules.sale_price("cow",record)]
 				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)},{"text":"Rename","id":73,"ok":true},{"text":"Cancel sale" if bool(record.get("for_sale",false)) else "Sell","id":1338,"ok":not farm.merchant_pending and int(record.pregnancy)==0}]
 				if not adult: details.append("Adult in %d cared days" % maxi(0,int(farm.LivestockRules.SPECIES.cow.growth)-int(record.growth)))
 				if adult and not bool(record.male):
-					details.append("Pregnancy: %d days | Recovery: %d days" % [int(record.pregnancy),int(record.recovery)])
-					details.append("Milk ready: %d | %s" % [0 if farm.animal_is_sick(record) else int(record.milk_ready),"Pail owned" if farm.milk_pail else "Buy Milk Pail in Tools"])
+					if record.pregnancy>0: details.append("Pregnancy: %d days left" % record.pregnancy)
+					elif record.recovery>0: details.append("Recovery: %d days left" % record.recovery)
+					if not farm.milk_pail: details.append("Buy a Milk Pail in Tools.")
 					rows.append({"text":"Collect Milk (%d)" % int(record.milk_ready),"id":1334,"ok":farm.milk_pail and not farm.animal_is_sick(record) and int(record.milk_ready)>0 and farm.bag_room("milk")>0})
 					details.append(farm.LivestockRules.breeding_blockers("cow",farm.cow_data,i,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),1))
 					rows.append({"text":"Breed","id":1337,"ok":farm.cow_breed_ready(i)})
 			elif not record.is_empty() and kind==3:
-				details=["%s | %s" % [("Boar" if bool(record.male) else "Sow") if int(record.growth)>=farm.PIG_GROWTH else "Piglet","Male" if bool(record.male) else "Female"],"Age: %d days" % int(record.age),"Trust: %d/10" % int(record.trust),"Fed: %s | Water: %s" % ["Yes" if bool(record.fed) else "No","Yes" if farm.pig_watered else "No"],"Petted today: %s" % ("Yes" if bool(record.petted) else "No"),"Growth: %d/%d cared days" % [mini(farm.PIG_GROWTH,int(record.growth)),farm.PIG_GROWTH]]
+				details=[("Boar" if record.male else "Sow") if record.growth>=farm.PIG_GROWTH else ("Piglet | Male" if record.male else "Piglet | Female"),"Age: %d days" % record.age,"Trust: %d/10" % record.trust,care_summary(record.fed,farm.pig_watered,record.petted)]
 				if int(record.growth)<farm.PIG_GROWTH: details.append("Adult in %d cared days" % (farm.PIG_GROWTH-int(record.growth)))
 				if int(record.growth)>=farm.PIG_GROWTH:
-					details[5]="Sale: %d gold" % farm.pig_sale_price(i) if not bool(record.protected) else "Part of the family"
+					details.append("Sale price: %d G" % farm.pig_sale_price(i) if not bool(record.protected) else "Part of the family")
 					if not bool(record.male):
 						details.append("Pregnancy: %d days left | Born: %d" % [int(record.pregnancy),int(record.lifetime_piglets)] if int(record.pregnancy)>0 else "Recovery: %d | Born: %d" % [int(record.recovery),int(record.lifetime_piglets)])
 				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)}]
@@ -650,7 +657,7 @@ static func draw_menu(farm: Node) -> void:
 				var sex = "Female" if kind==0 or (kind==1 and not farm.chick_male[i]) else "Male"
 				var fed_today: bool=[i<farm.fed,i<farm.fed_chicks,i<farm.fed_roosters][kind]
 				var drank_today: bool=[i<farm.drunk_hens,i<farm.drunk_chicks,i<farm.drunk_roosters][kind]
-				details=["%s | %s" % [["Hen","Chick","Rooster"][kind],sex],"Age: %d days" % int(record.age),"Trust: %d/10" % int(record.trust),"Fed: %s | Water: %s" % ["Yes" if fed_today else "No","Yes" if drank_today else "No"],"Petted today: %s" % ("Yes" if bool(record.petted) else "No")]
+				details=[["Hen","Chick | "+sex,"Rooster"][kind],"Age: %d days" % record.age,"Trust: %d/10" % record.trust,care_summary(fed_today,drank_today,record.petted)]
 				if kind==0:
 					details.append("Egg quality: %s" % ("High 67% / Excellent 33%" if int(record.trust)==10 else farm.EGG_NAMES[farm.egg_quality(int(record.trust),1.0)]))
 					details.append("Lifetime eggs: %d" % int(record.lifetime_eggs))
@@ -666,7 +673,7 @@ static func draw_menu(farm: Node) -> void:
 		var record = farm.bird_record(farm.bird_kind(),farm.bird_index())
 		if not record.is_empty():
 			if bool(record.get("for_sale",false)): details[0]+=" | For sale"
-			details.append("Health: "+farm.health_status(record))
+			details.insert(4,"Health: "+farm.health_status(record))
 			if farm.animal_is_sick(record):
 				var medicine = farm.medicine_key(farm.bird_kind())
 				if int(record.get("treatment_days",0))==0: rows.append({"text":"Give medicine (%d available)" % int(farm.get(medicine)),"id":811,"ok":int(farm.get(medicine))>0})
@@ -679,7 +686,7 @@ static func draw_menu(farm: Node) -> void:
 		for row in rows:
 			var action: int=row.id
 			if action in [10,11,13,20,23,43,44,45,98,138,804,805,806,807,809,810,813,814,817,818,144,146,145] or action in [90,91,92,93] or (farm.menu==farm.ORDER_CANCEL_MENU and action>=170 and action<170+farm.ORDER_NAMES.size()) or (farm.menu in [farm.SHIP_REMOVE_MENU,farm.SHIP_REMOVE_EGGS_MENU] and action>=180 and action<=186): row.ok=false
-	if farm.menu in [3,farm.PIG_PEN_MENU,4,farm.PIG_FEED_MENU]:
+	if farm.menu in [4,farm.PIG_FEED_MENU]:
 		var site = 2 if farm.menu in [farm.PIG_PEN_MENU,farm.PIG_FEED_MENU] else 1
 		for job in farm.construction_jobs:
 			if farm.construction_site(int(job.kind))==site: details.append("%s | %s" % [farm.BUILD_NAMES[int(job.kind)],farm.build_status(job)])
@@ -689,12 +696,12 @@ static func draw_menu(farm: Node) -> void:
 		var total = remaining.size()+completed.size()
 		details=[]
 		rows=[]
-		rows.append({"text":"Call next","id":farm.PET_CALL_NEXT,"ok":not farm.petting_entries(farm.menu,false).is_empty()})
-		rows.append({"text":"Needs care (%d)" % remaining.size(),"id":-10,"ok":false,"section":true})
+		if not farm.petting_entries(farm.menu,false).is_empty(): rows.append({"text":"Call next","id":farm.PET_CALL_NEXT,"ok":true})
+		if not remaining.is_empty(): rows.append({"text":"Needs care (%d)" % remaining.size(),"id":-10,"ok":false,"section":true})
 		for entry in remaining:
 			var record = farm.bird_record(entry.x,entry.y)
 			rows.append({"text":"%s | %s" % [record.name,farm.care_line(entry.x,entry.y)],"id":1540+(entry.x-4)*20+entry.y if entry.x>=4 else farm.PET_CALL_BASE+entry.x*64+entry.y,"ok":not bool(record.petted)})
-		rows.append({"text":"Fully cared (%d)" % completed.size(),"id":-11,"ok":false,"section":true})
+		if not completed.is_empty() and not remaining.is_empty(): rows.append({"text":"Fully cared","id":-11,"ok":false,"section":true})
 		for entry in completed:
 			var record = farm.bird_record(entry.x,entry.y)
 			rows.append({"text":"%s | %s" % [record.name,farm.care_line(entry.x,entry.y)],"id":-12,"ok":false,"done":true})
@@ -726,8 +733,25 @@ static func draw_menu(farm: Node) -> void:
 				product_ids=[1432]
 		match farm.husbandry_tab:
 			0:
+				if farm.menu==3:
+					details=["Fed: %d/%d   |   Water: %d/%d" % [farm.total_fed(),farm.flock_size(),farm.total_drunk(),farm.flock_size()],"Feed in bag: %d" % farm.feed]
+				elif farm.menu==farm.PIG_PEN_MENU:
+					details=["Fed: %d/%d   |   Water: %s" % [farm.pig_data.size()-farm.hungry_pigs(),farm.pig_data.size(),"Fresh" if farm.pig_watered else "Empty"],"Feed in bag: %d   |   Carrots: %d" % [farm.feed,farm.carrots]]
+					if farm.pig_reserved_places()>farm.pig_data.size(): details.append("Ordered: %d   |   Birth slots: %d" % [farm.pending_pigs(),farm.pig_reserved_places()-farm.pig_data.size()-farm.pending_pigs()])
+				else:
+					var cow: bool=farm.menu==farm.COW_LEDGER
+					var stored: int=farm.cow_feed_reserve if cow else farm.sheep_feed_reserve
+					var capacity: int=farm.cow_feeder_capacity() if cow else farm.sheep_feeder_capacity()
+					var fresh: bool=farm.cow_watered if cow else farm.sheep_watered
+					details=["Feed: %d/%d   |   Water: %s" % [stored,capacity,"Fresh" if fresh else "Empty"],"Feed in bag: %d" % farm.feed]
 				for row in rows:
 					if int(row.id) in care_ids: filtered.append(row)
+				var sick := 0
+				if farm.menu==3: sick=farm.sick_count()
+				elif farm.menu==farm.PIG_PEN_MENU: sick=farm.sick_count(true)
+				elif farm.menu==farm.COW_LEDGER: sick=farm.cow_sick_count()
+				else: sick=farm.sheep_sick_count()
+				if sick>0: details.append("Sick animals: %d" % sick)
 			1:
 				details=[]
 				filtered=Livestock.animal_rows(farm,farm.menu,farm.livestock_filter)
@@ -735,19 +759,24 @@ static func draw_menu(farm: Node) -> void:
 				for row in rows:
 					if int(row.id) in animal_actions: filtered.append(row)
 			2:
+				details=[]
+				if farm.menu==3: details.append("Eggs: %d   |   Fertile: %d" % [farm.nest_eggs,farm.fertile_eggs])
+				if farm.menu==farm.PIG_PEN_MENU: details.append("Fertilizer: %d   |   Truffles: %d" % [farm.manure_ready,farm.truffles_ready])
 				for row in rows:
 					if int(row.id) in product_ids: filtered.append(row)
 				if farm.menu in [farm.COW_LEDGER,farm.SHEEP_LEDGER]:
 					var is_cow: bool=farm.menu==farm.COW_LEDGER
-					details=["Collect fertilizer here. Select an animal to collect %s." % ("milk" if is_cow else "wool")]
+					details=[]
 					var records: Array=farm.animal_records(farm.COW_KIND if is_cow else farm.SHEEP_KIND)
 					for i in range(records.size()):
 						var record: Dictionary=records[i]
 						var amount: int=int(record.milk_ready) if is_cow else (farm.LivestockRules.yield_for_trust(int(record.trust)) if int(record.wool_days)==3 else 0)
 						if amount>0: filtered.append({"text":"%s | %d %s" % [record.name,amount,"milk" if is_cow else "wool"],"id":(1350 if is_cow else 1450)+i,"ok":not farm.animal_is_sick(record)})
-					if filtered.size()<=1: details.append("No milk or wool ready.")
+					if filtered.size()<=1: details.append("No "+("milk" if is_cow else "wool")+" ready.")
 			Livestock.UPGRADE_TAB:
-				details=["Building and feeder upgrades use the existing construction rules."]
+				details=["%d G" % farm.gold]
+				for job in farm.construction_jobs:
+					if farm.construction_site(job.kind)=={3:1,farm.PIG_PEN_MENU:2,farm.COW_LEDGER:10,farm.SHEEP_LEDGER:12}[farm.menu]: details.append(farm.BUILD_NAMES[job.kind]+" | "+farm.build_status(job))
 				for row in rows:
 					if int(row.id) in upgrade_ids: filtered.append(row)
 				# Poultry and pig feeder upgrade actions remain in their existing supplies screens.
@@ -760,10 +789,15 @@ static func draw_menu(farm: Node) -> void:
 		var count: Vector4i=Livestock.counts(farm,farm.menu)
 		var bar_rect:=Rect2(origin+Vector2(12*m,48*m),Vector2(w-24*m,29*m))
 		farm.rounded_panel(bar_rect,Style.CARD,Style.EDGE,int(6*m))
-		var summary_text: String="Level %d | Animals %d/%d | Reserved +%d" % [count.w,count.x,count.z,maxi(0,count.y-count.x)]
+		var summary_text: String="Level %d   |   Animals %d/%d" % [count.w,count.x,count.z]
+		if count.y>count.x: summary_text+="   |   Reserved: %d" % (count.y-count.x)
 		farm.draw_string(farm.font,bar_rect.position+Vector2(6*m,14*m),summary_text,HORIZONTAL_ALIGNMENT_LEFT,bar_rect.size.x-12*m,int(13*m),Style.INK)
 		var meter:=Rect2(bar_rect.position+Vector2(6*m,19*m),Vector2(bar_rect.size.x-12*m,5*m))
 		farm.rounded_panel(meter,Style.MUTED,Color.TRANSPARENT,2,0)
+		if count.z>0 and count.y>count.x:
+			var reserved:=meter
+			reserved.size.x*=clampf(float(count.y)/float(count.z),0.0,1.0)
+			farm.rounded_panel(reserved,Color("#C99A52"),Color.TRANSPARENT,2,0)
 		if count.z>0 and count.x>0:
 			meter.size.x*=clampf(float(count.x)/float(count.z),0.0,1.0)
 			farm.rounded_panel(meter,Style.PRIMARY,Color.TRANSPARENT,2,0)
@@ -785,20 +819,22 @@ static func draw_menu(farm: Node) -> void:
 			livestock_top=160*m
 	# Keep Back in the header on every content page; remove the duplicate bottom row.
 	for k in range(rows.size()-1,-1,-1):
-		if str(rows[k].text).begins_with("Back"):
+		if str(rows[k].text)=="Back" or str(rows[k].text).begins_with("Back "):
 			farm.menu_button(Rect2(origin+Vector2(w-88*m,7*m),Vector2(37,34)*m),"",int(rows[k].id))
 			rows.remove_at(k)
 			break
 	# Build pages of readable blocks. Never compress buttons to fit a crowded menu.
 	var blocks: Array[Dictionary]=[]
-	var detail_size = maxi(15,int(18*m))
-	var line_h = 23*m
+	if farm.menu in [farm.RESOURCE_CHEST_MENU,farm.CELLAR_MENU,farm.PANTRY_MENU]:
+		if rows.is_empty():
+			details.append("No items available to transfer.")
+			qty_needed=false
+	var detail_size = maxi(15,int(17*m))
+	var line_h = 25*m
 	for k in range(details.size()):
 		var lines = farm.menu_wrap(details[k],w-52*m,detail_size)
 		var hearts = farm.bird_kind()>=0 and details[k].begins_with("Trust:")
 		blocks.append({"kind":"detail","lines":lines,"index":k,"hearts":hearts,"height":maxf(line_h,float(lines.size())*line_h)+(20*m if hearts else 0.0)})
-	if qty_needed:
-		pass
 	for row in rows:
 		var button_width = w-24*m
 		var inset = 44*m if not farm.menu_action_icon(int(row.id)).is_empty() else 14*m
@@ -819,7 +855,7 @@ static func draw_menu(farm: Node) -> void:
 			bar.size.x*=float(done)/float(total)
 			farm.rounded_panel(bar,Color("#7fa75c"),Color.TRANSPARENT,int(4*m),0)
 		top=168*m
-	var capacity = maxf(45*m,h-top-67*m-(46*m if qty_needed else 0.0))
+	var capacity = maxf(45*m,h-top-82*m-(46*m if qty_needed else 0.0))
 	var used = 0.0
 	for block in blocks:
 		var block_h: float=block.height
@@ -834,7 +870,7 @@ static func draw_menu(farm: Node) -> void:
 	if qty_needed:
 		farm.menu_button(Rect2(Vector2(origin.x+12*m,y+2*m),Vector2(48,39)*m),"-",-2)
 		farm.draw_string(farm.font,Vector2(origin.x+70*m,y+29*m),"Qty: All" if farm.quantity_all else "Qty: %d" % farm.quantity,HORIZONTAL_ALIGNMENT_LEFT,w-200*m if farm.menu in [farm.SHIP_ADD_MENU,farm.SHIP_EGGS_MENU,farm.RESOURCE_CHEST_MENU] else w-135*m,int(20*m),farm.COZY_INK)
-		if farm.menu in [farm.SHIP_ADD_MENU,farm.SHIP_EGGS_MENU,farm.RESOURCE_CHEST_MENU]:
+		if farm.menu in [farm.SHIP_EGGS_MENU,farm.RESOURCE_CHEST_MENU]:
 			farm.menu_button(Rect2(Vector2(origin.x+w-125*m,y+2*m),Vector2(58,39)*m),"All",-6)
 		farm.menu_button(Rect2(Vector2(origin.x+w-60*m,y+2*m),Vector2(48,39)*m),"+",-3)
 		y+=46*m
@@ -865,17 +901,14 @@ static func draw_menu(farm: Node) -> void:
 				if lines.size()<=1:
 					farm.menu_button(rect,str(row.text),int(row.id),bool(row.ok))
 				else:
-					farm.menu_button(rect,"",int(row.id),bool(row.ok))
+					menu_button(farm,rect,"",int(row.id),bool(row.ok),str(row.text))
 					var inset = 44*m if not farm.menu_action_icon(int(row.id)).is_empty() else 9*m
-					var color = farm.modern_button_color(bool(row.ok),int(row.id))
+					var color = Style.ink(bool(row.ok),false,Style.destructive(int(row.id),str(row.text)))
 					for k in range(lines.size()):
 						farm.draw_string(farm.font,rect.position+Vector2(inset,22*m+float(k)*24*m),str(lines[k]),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-inset-5*m,maxi(15,int(19*m)),color)
 		y+=bh
-	var footer_y = h-(48 if farm.menu_content_pages>1 else 12)*m
-	var notice_lines = farm.menu_wrap(farm.notice,w-32*m,int(13*m))
-	if not notice_lines.is_empty() and farm.notice!=farm.menu_open_notice:
-		farm.rounded_panel(Rect2(origin+Vector2(10*m,footer_y-17*m),Vector2(w-20*m,22*m)),Style.CARD,Style.EDGE,int(6*m),0)
-		farm.draw_string(farm.font,origin+Vector2(16*m,footer_y),notice_lines[0]+("..." if notice_lines.size()>1 else ""),HORIZONTAL_ALIGNMENT_LEFT,w-32*m,int(13*m),farm.COZY_INK)
+	if farm.notice not in details:
+		draw_footer(farm,origin,w,h,farm.visible_notice())
 	farm.draw_menu_pagination(origin,w,h)
 
 
@@ -897,9 +930,21 @@ static func draw_shop(farm: Node,origin: Vector2,w: float,h: float) -> void:
 	farm.menu_button(Rect2(Vector2(right-148*m,origin.y+53*m),Vector2(43,40)*m),"-",-2)
 	farm.menu_content_pages=1
 	farm.menu_content_page=0
-	var list_rect:=Rect2(origin+Vector2(12*m,102*m),Vector2(w-24*m,maxf(30*m,h-136*m)))
+	var list_rect:=Rect2(origin+Vector2(12*m,102*m),Vector2(w-24*m,maxf(30*m,h-146*m)))
 	farm.shop_panel.sync(list_rect,m)
-	var footer: String="Delivery tomorrow" if buying else ("Choose products to pack" if farm.menu==farm.SHIP_ADD_MENU else "Return products to your bag")
-	if farm.merchant_pending: footer="Merchant on the way"
-	elif farm.notice!=farm.menu_open_notice: footer=farm.notice
-	farm.draw_string(farm.font,origin+Vector2(12*m,h-12*m),footer,HORIZONTAL_ALIGNMENT_CENTER,w-24*m,int(13*m),Style.INK)
+	var footer: String=farm.visible_notice()
+	if farm.merchant_pending: footer="Merchant on the way. Trading resumes on arrival."
+	elif footer.is_empty() and buying: footer="Delivery tomorrow"
+	draw_footer(farm,origin,w,h,footer)
+
+static func draw_footer(farm: Node,origin: Vector2,w: float,h: float,text: String) -> void:
+	if text.is_empty(): return
+	var m: float=farm.menu_ui
+	var size := maxi(12,int(14*m))
+	var lines := menu_wrap(farm,text,w-32*m,size)
+	var bottom: float=h-(44 if farm.menu_content_pages>1 else 5)*m
+	var count := mini(2,lines.size())
+	for i in range(count):
+		var line: String=lines[i]
+		if i==1 and lines.size()>2: line+="…"
+		farm.draw_string(farm.font,origin+Vector2(16*m,bottom-(4+18*(count-1-i))*m),line,HORIZONTAL_ALIGNMENT_CENTER,w-32*m,size,Style.INK)

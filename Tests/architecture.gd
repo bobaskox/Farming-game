@@ -464,5 +464,7 @@ func run() -> void:
 		if FileAccess.file_exists(slot+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(slot+suffix))
 	daily.queue_free()
 	await process_frame
+	var menu_test=load(get_script().resource_path.get_base_dir().path_join("menu_layout.gd"))
+	await menu_test.run(self)
 	print("ARCHITECTURE ", "PASS" if failures == 0 else "FAIL")
 	quit(0 if failures == 0 else 1)

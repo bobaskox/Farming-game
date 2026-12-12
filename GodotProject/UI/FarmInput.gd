@@ -36,7 +36,7 @@ static func press(farm: Node, pt: Vector2,id: int) -> void:
 		return
 	# Bottom tools take priority over other controls on short viewports.
 	if pt.y>Layout.bottom_tool_y(farm.screen,farm.ui) and pt.x<Layout.toolbar_width(farm.screen) and farm.work_index<0:
-		var b = clampi(int(pt.x/(Layout.toolbar_width(farm.screen)/farm.TOOL_SLOTS)),0,farm.TOOL_SLOTS-1)
+		var b = clampi(int(pt.x/(Layout.toolbar_width(farm.screen)/farm.toolbar_slots())),0,farm.toolbar_slots()-1)
 		if b==farm.BAG_SLOT: farm.open_menu(6)
 		elif b==0: farm.open_menu(farm.SOW_MENU)
 		elif b==2: farm.open_menu(farm.FIELD_TOOLS_MENU)
