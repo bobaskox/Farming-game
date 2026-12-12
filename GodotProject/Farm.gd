@@ -332,6 +332,11 @@ var save_available := false
 var session_active := false
 var save_enabled := false
 var reset_save_history := false
+var hud_refresh_left := 0.0
+var care_refresh_left := 0.0
+var hud_pet_counts := {}
+var hud_care_count := -1
+
 var save_tick := 0.0
 var save_status := ""
 var save_blocked := ""
@@ -614,7 +619,25 @@ func read_save(path: String) -> Dictionary:
 func write_save(path: String) -> bool:
 	return SaveSystem.write_save(self, path)
 
+func invalidate_care_counts() -> void:
+	hud_pet_counts.clear()
+	hud_care_count=-1
+	care_refresh_left=0.5
+
+func hud_pets_left(parent: int) -> int:
+	if not hud_pet_counts.has(parent):
+		hud_pet_counts[parent]=petting_entries(parent,false).size()
+	return hud_pet_counts[parent]
+
+func hud_care_left() -> int:
+	if hud_care_count<0:
+		hud_care_count=0
+		for parent in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER]:
+			hud_care_count+=daily_check_entries(parent,false).size()
+	return hud_care_count
+
 func save_progress() -> void:
+	invalidate_care_counts()
 	SaveSystem.save_progress(self)
 
 func restore_state(data: Dictionary) -> bool:
@@ -775,6 +798,9 @@ func _process(delta: float) -> void:
 		if resized or (had_notice and notice_left==0.0): queue_redraw()
 	if menu==TITLE_MENU or menu==NEW_GAME_MENU or menu==SETTINGS_MENU or menu==HELP_MENU:
 		return
+	# Animals can finish eating or drinking between player actions.
+	care_refresh_left-=delta
+	if care_refresh_left<=0.0: invalidate_care_counts()
 	save_tick+=delta
 	if save_tick>=5.0 and work_index<0:
 		save_tick=0.0
@@ -856,7 +882,11 @@ func _process(delta: float) -> void:
 	else:
 		walking=false
 	update_camera(dt)
-	queue_redraw()
+	# Keep movement, targeting and effects smooth. Only throttle idle overlay draws.
+	hud_refresh_left-=delta
+	if walking or before!=player or finger!=-99 or clock<pet_until or FarmHud.precipitation_count(self)>0 or hud_refresh_left<=0.0 or (had_notice and notice_left==0.0):
+		hud_refresh_left=0.0 if walking else 0.05
+		queue_redraw()
 
 func crop_days(crop: String) -> int:
 	return CropSystem.crop_days(self, crop)
@@ -1471,7 +1501,7 @@ func call_animal(kind: int,index: int) -> void:
 	var record := bird_record(kind,index)
 	if record.is_empty(): return
 	if kind==0 and hen_brooding_slot(index)>=0:
-		close_menu()
+		close_menu(menu>=0)
 		notice="This hen is brooding. Approach her nest to pet her."
 		return
 	called_id=int(record.id)
@@ -1480,7 +1510,7 @@ func call_animal(kind: int,index: int) -> void:
 	pet_call_parent=SHEEP_LEDGER if kind==SHEEP_KIND else (COW_LEDGER if kind==COW_KIND else (PIG_PEN_MENU if kind==3 else 3))
 	call_until=clock+40.0
 	call_target=player
-	close_menu()
+	close_menu(menu>=0)
 	mode=PET_MODE
 	notice="Calling %s. Wait inside the pen or near its gate." % record.name
 
@@ -1498,7 +1528,7 @@ func pet_animal(kind: int,index: int) -> void:
 	pet_until=clock+2
 	called_id=-1
 	notice="%s feels loved!" % record.name
-	close_menu()
+	close_menu(false)
 	save_progress()
 
 func animal_is_sick(record: Dictionary) -> bool:

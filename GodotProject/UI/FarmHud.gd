@@ -194,15 +194,13 @@ static func draw_hud(farm: Node) -> void:
 			farm.draw_colored_polygon(PackedVector2Array([center+Vector2(-8,0)*farm.ui,center+Vector2(8,0)*farm.ui,center+Vector2(0,10)*farm.ui]),Color("#e8788c"))
 	if farm.menu<0 and farm.mode==farm.PET_MODE and farm.pet_call_parent>=0:
 		var rect = farm.call_next_rect()
-		var remaining = farm.petting_entries(farm.pet_call_parent,false).size()
+		var remaining = farm.hud_pets_left(farm.pet_call_parent)
 		farm.rounded_panel(rect,Style.PRIMARY if remaining>0 else Style.CARD,Style.EDGE,int(8*farm.ui))
 		farm.draw_string(farm.font,Vector2(rect.position.x,rect.get_center().y+5*farm.ui),"Call next (%d)" % remaining,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(13*farm.ui),farm.COZY_INK)
 	if farm.daily_care_unlocked:
 		var care_rect = farm.daily_care_rect()
 		farm.rounded_panel(care_rect,Style.CARD,Style.EDGE,int(8*farm.ui),1)
-		var remaining: int=0
-		for parent in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER]:
-			remaining+=farm.daily_check_entries(parent,false).size()
+		var remaining: int=farm.hud_care_left()
 		if Layout.landscape(farm.screen):
 			farm.icon_at("book",care_rect.position+Vector2(17,19)*farm.ui,22*farm.ui)
 			farm.draw_string(farm.font,care_rect.position+Vector2(30,18)*farm.ui,"Check",HORIZONTAL_ALIGNMENT_LEFT,50*farm.ui,int(13*farm.ui),Style.INK)
