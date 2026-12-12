@@ -138,7 +138,13 @@ func check_landscape(farm) -> void:
 	for i in range(0,indices.size(),3):
 		var mid:Vector3=(vertices[indices[i]]+vertices[indices[i+1]]+vertices[indices[i+2]])/3
 		check(absf(world.ground_height(Vector2(mid.x,mid.z))-mid.y)<.00001,"Feet match terrain triangle")
-	for peak in [Vector2(-6,-6),Vector2(1,-6.5),Vector2(8,-6)]:
+	var summits:={Vector2(-6.5,-6):1.22,Vector2(1,-6.5):1.80,Vector2(8.5,-6.5):1.49}
+	for x in range(-20,25):
+		check(world.ground_height(Vector2(x*.5,-3.5))==0,"Level field approach")
+	check(world.ground_height(Vector2(5,-5.5))>.50,"Rolling shoulder connects the eastern slopes")
+	for peak in summits:
+		check(is_equal_approx(world.ground_height(peak),summits[peak]),"Distinct summit heights")
+		check(absf(world.ground_height(peak+Vector2.RIGHT*2)-world.ground_height(peak-Vector2.RIGHT*2))>.1,"Asymmetric slopes")
 		farm.player=Vector2(peak.x,-3.5)
 		var prev:=0.0
 		for direction in [-1,1]:

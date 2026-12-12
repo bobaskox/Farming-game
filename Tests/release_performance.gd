@@ -113,6 +113,14 @@ func run() -> void:
 		push_error("Dawn ascent incomplete")
 		quit(1)
 		return
+	# Traverse all three slopes at the same coordinates on both versions.
+	measure("ridge_crossing",func(i):
+		f.player=Vector2(-7.5+i*.25,-6.0)
+		f._process(.016),65)
+	if f.scene_3d.farmer.position.y<1.0 or not is_equal_approx(f.scene_3d.farmer.position.y,f.scene_3d.ground_height(f.player)):
+		push_error("Eastern slope crossing incomplete")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

@@ -14,7 +14,7 @@ FUNCTIONAL = {"Tests/" + name + ".gd" for name in (
 BENCH = "Tests/release_performance.gd"
 # Microseconds. These are CPU timings, not render times.
 BUDGET = dict(normal_walk=3000, full_walk=6000, normal_menu=100000, full_menu=100000,
-              normal_save=10000, full_save=10000, rain=12000, snow=12000, pet=5000, human_tick=6000, hills_tick=6000, ridge_dawn=6000)
+              normal_save=10000, full_save=10000, rain=12000, snow=12000, pet=5000, human_tick=6000, hills_tick=6000, ridge_dawn=6000, ridge_crossing=6000)
 LIMIT = 1.10
 
 

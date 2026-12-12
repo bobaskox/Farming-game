@@ -8,6 +8,20 @@ const COLS:=45
 const ROWS:=13
 var heights:=PackedFloat32Array()
 
+# Different run lengths on either side of the crest, with a curved ridge line.
+static func rise(delta:Vector2,west:float,east:float,depth:float,bend:float) -> float:
+	var x:=delta.x/(west if delta.x<0 else east)
+	var z:=(delta.y+bend*x*(1.0-.45*x))/depth
+	return pow(maxf(0,1.0-x*x-z*z),2)
+
+static func landscape(p:Vector2) -> float:
+	# A broad western shoulder, the high central summit and a narrow eastern spur.
+	var h:=1.22*rise(p-Vector2(-6.5,-6),3.5,5.5,2.4,.85)
+	h+=1.80*rise(p-Vector2(1,-6.5),4.6,3.8,3.0,-.55)
+	h+=1.49*rise(p-Vector2(8.5,-6.5),4.8,3.4,2.65,1.05)
+	h+=.56*rise(p-Vector2(5,-5.5),2.6,2.8,1.8,-.4)
+	return h*smoothstep(-9.5,-9.0,p.y)*(1.0-smoothstep(-4.0,-3.5,p.y))
+
 func build() -> ArrayMesh:
 	var points:=PackedVector3Array()
 	var coords:=PackedVector2Array()
@@ -16,10 +30,7 @@ func build() -> ArrayMesh:
 	for z in ROWS:
 		for x in COLS:
 			var p:=ORIGIN+Vector2(x,z)*STEP
-			var h:=0.0
-			for peak in [Vector2(-6,-6),Vector2(1,-6.5),Vector2(8,-6)]:
-				var offset:Vector2=(p-peak)/Vector2(4,2.5)
-				h+=1.24*pow(maxf(0,1.0-offset.length_squared()),2)
+			var h:=landscape(p)
 			heights.append(h)
 			points.append(Vector3(p.x,h,p.y))
 			coords.append(p/38.0)
