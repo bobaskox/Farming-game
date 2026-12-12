@@ -5,25 +5,56 @@ extends RefCounted
 const LivestockRules = preload("res://LivestockRules.gd")
 const Production = preload("res://Systems/ProductionSystem.gd")
 
+const Calendar = preload("res://Systems/SeasonSystem.gd")
+const Crops = preload("res://Systems/CropCatalog.gd")
+const RELIEF_SEEDS := 3
+
+# The harvest morning must still be in season, including across season boundaries.
+static func can_mature(day: int, crop: String, age: int=0) -> bool:
+	if not Crops.has_crop(crop): return false
+	for offset in range(maxi(0,Crops.growth_days(crop)-age)+1):
+		if not Crops.in_season(crop,Calendar.season(day+offset)): return false
+	return true
+
+static func relief_gold(day: int) -> int:
+	return 0 if can_mature(day,"carrot") else RELIEF_SEEDS*int(Crops.rules("carrot").seed_price)
+
+static func relief_label(day: int) -> String:
+	var amount := relief_gold(day)
+	return "Request one-time aid (%d G)" % amount if amount>0 else "Request 3 emergency carrot seeds"
+
 static func recovery_available(farm: Node) -> bool:
-	# Only usable seeds, crops and sellable products count as income opportunities.
-	# Feed, medicine, wood, stone and fertilizer alone cannot fund a new crop.
-	if farm.pantry_carrots+farm.pantry_wheat+farm.pantry_seeds>0 or farm.cellar_total()>0 or farm.mill_flour_ready>0 or farm.flour>0 or farm.milk>0 or farm.wool>0: return false
+	if farm.relief_day==farm.day or farm.gold>=int(Crops.rules("carrot").seed_price): return false
+	# Late autumn and winter share one grant. Use the existing saved claim date.
+	if farm.relief_day>0 and Calendar.year(farm.relief_day)==Calendar.year(farm.day):
+		if relief_gold(farm.day)>0 and relief_gold(farm.relief_day)>0: return false
+	if farm.cash_due>0 or farm.shipment_value()>0 or farm.animal_sale_value()>0 or farm.pending_order_value()>0: return false
+	if farm.cellar_total()>0 or farm.mill_flour_ready>0 or farm.flour>0 or farm.milk>0 or farm.wool>0 or farm.eggs>0 or farm.truffles>0: return false
 	if farm.mill_pending>0 and farm.mill_kind==1: return false
 	for job in farm.mill_queue:
 		if int(job.kind)==1: return false
-	if farm.gold>=2 or farm.seeds>0 or farm.wheat_seeds>0 or farm.potato_seeds>0 or farm.cabbage_seeds>0 or farm.potatoes>0 or farm.cabbages>0 or farm.cucumber_seeds>0 or farm.cucumbers>0 or farm.delivered_cucumber_seeds>0 or farm.strawberry_seeds>0 or farm.strawberries>0 or farm.delivered_strawberry_seeds>0 or farm.tomato_seeds>0 or farm.tomatoes>0 or farm.pumpkin_seeds>0 or farm.pumpkins>0 or farm.delivered_pumpkin_seeds>0 or farm.delivered_tomato_seeds>0 or farm.delivered_potato_seeds>0 or farm.delivered_cabbage_seeds>0 or farm.carrots>0 or farm.wheat>0 or farm.eggs>0 or farm.truffles>0 or farm.cash_due>0 or farm.shipment_value()>0 or farm.animal_sale_value()>0 or farm.pending_order_value()>0 or farm.delivered_seeds+farm.delivered_wheat_seeds+farm.delivered_carrots+farm.delivered_wheat>0 or farm.relief_day==farm.day: return false
+	for crop in Crops.CROPS:
+		var rules := Crops.rules(crop)
+		var usable := can_mature(farm.day,crop)
+		for place in ["bag","pantry","deliveries"]:
+			if farm.stock.amount(farm,place,rules.product_key)>0: return false
+			if usable and farm.stock.amount(farm,place,rules.seed_key)>0: return false
 	for bed in farm.plots:
-		if int(bed.age)>=0: return false
+		if int(bed.age)>=0 and can_mature(farm.day,bed.crop,bed.age): return false
 	return true
 
 static func request_recovery(farm: Node) -> void:
 	if not farm.recovery_available(): return
-	var count = mini(3,farm.bag_room("seeds"))
-	farm.seeds+=count
-	farm.delivered_seeds+=3-count
+	var amount := relief_gold(farm.day)
+	if amount>0:
+		farm.gold+=amount
+		farm.notice="Merchant aid: +%d G. One grant until spring." % amount
+	else:
+		var count := mini(RELIEF_SEEDS,farm.bag_room("seeds"))
+		farm.seeds+=count
+		farm.delivered_seeds+=RELIEF_SEEDS-count
+		farm.notice="The merchant donated 3 carrot seeds. Extra seeds wait at the trading post." if count<RELIEF_SEEDS else "The merchant donated 3 carrot seeds. Plant and water them."
 	farm.relief_day=farm.day
-	farm.notice="The merchant donated 3 carrot seeds. Extra seeds wait at the trading post." if count<3 else "The merchant donated 3 carrot seeds. Plant and water them."
 	farm.save_progress()
 
 static func mill_feed(farm: Node, amount: int) -> void:

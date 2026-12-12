@@ -75,6 +75,7 @@ static func rounded_panel(farm: Node, rect: Rect2,fill: Color,border: Color,radi
 	farm.draw_style_box(farm.menu_styles[key],rect)
 
 static func menu_action_icon(farm: Node, action: int) -> String:
+	if action==237 and farm.InventorySystem.relief_gold(farm.day)>0: return "coin"
 	if Livestock.is_select(action): return Livestock.icon_for(action)
 	if action==Livestock.UPGRADES_ACTION: return "upgrade"
 	if action<=Livestock.FILTER_BASE and action>Livestock.FILTER_BASE-4: return ""
@@ -349,7 +350,7 @@ static func draw_menu(farm: Node) -> void:
 		0:
 			details=["Gold: %d | Orders arrive tomorrow" % farm.gold,"Pending order value: %d gold" % farm.pending_order_value(),"Deliveries ready: %d items" % farm.delivery_item_count()]
 			rows=[{"text":"Seeds","id":140,"ok":true},{"text":"Produce","id":812,"ok":true},{"text":"Animal supplies","id":141,"ok":true},{"text":"Animals","id":46,"ok":true},{"text":"Collect Delivery (%d)" % farm.delivery_item_count(),"id":142,"ok":farm.delivery_item_count()>0},{"text":"Order summary","id":143,"ok":true}]
-			if farm.recovery_available(): rows.append({"text":"Request 3 emergency seeds","id":237,"ok":true})
+			if farm.recovery_available(): rows.append({"text":farm.InventorySystem.relief_label(farm.day),"id":237,"ok":true})
 		farm.ORDER_PRODUCE_MENU:
 			details=["Gold: %d" % farm.gold,"Carrots ordered: %d | Wheat ordered: %d" % [farm.stock.locations.orders.carrots,farm.stock.locations.orders.wheat]]
 			rows=[{"text":"Carrot | %d G each" % farm.produce_buy_price(0),"id":813,"ok":farm.gold>=farm.produce_buy_price(0) and not farm.merchant_pending},{"text":"Wheat | %d G each" % farm.produce_buy_price(1),"id":814,"ok":farm.gold>=farm.produce_buy_price(1) and not farm.merchant_pending},{"text":"Back","id":87,"ok":true}]
