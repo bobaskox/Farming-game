@@ -298,6 +298,9 @@ func run() -> void:
 	check(farm.gold==old_gold-q.x*q.y and farm.stock.amount(farm,"orders","seeds")==old_ordered+q.x,"Card quote matches existing transaction")
 	farm.close_menu()
 	check(not farm.shop_panel.visible,"Shop hides on close")
+	# Undo the partial purchase so later catalog tests start with the original budget and orders.
+	farm.cancel_order(0, q.x)
+	check(farm.gold == old_gold and farm.stock.amount(farm, "orders", "seeds") == old_ordered, "Cancelling the card purchase restores gold and seed orders")
 	for suffix in ["",".tmp",".bak"]:
 		if FileAccess.file_exists(protected_path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(protected_path+suffix))
 	# Compare catalog prices with every legacy item order index.
