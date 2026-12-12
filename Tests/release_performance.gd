@@ -112,6 +112,24 @@ func run() -> void:
 			return
 		f.player=spawn
 		if profile_id==2:
+			var avatar=f.scene_3d.get_node("RaceShowcase").models.Halfling
+			var actor_faces:=0
+			for piece in avatar.find_children("*","MeshInstance3D",true,false):
+				if piece.is_visible_in_tree(): actor_faces+=piece.mesh.get_faces().size()/3
+			print("HALFLING triangles (single meshes) ",actor_faces)
+			if avatar.name=="HalflingFarmer" and (actor_faces<=0 or actor_faces>9000 or avatar.find_children("*","GeometryInstance3D",true,false).size()!=7):
+				push_error("Unexpected halfling complexity")
+				quit(1)
+				return
+			measure("halfling_stride",func(i):
+				f.joy=Vector2.RIGHT if i%20<10 else Vector2.LEFT
+				f._process(.016),60)
+			if not f.walking or f.scene_3d.legs[0].rotation.x*f.scene_3d.legs[1].rotation.x>=0:
+				push_error("Halfling walk cycle missing")
+				quit(1)
+				return
+			f.joy=Vector2.ZERO
+			f.player=spawn
 			# Compare the visible geometry nodes under the same home in both releases.
 			var house=f.scene_3d.find_child("HalflingBurrow",true,false)
 			var geometry:int=house.find_children("*","GeometryInstance3D",true,false).size()

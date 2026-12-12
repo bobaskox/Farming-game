@@ -20,17 +20,11 @@ func setup(source: Node3D) -> void:
 		var pedestal: Node3D=world.group(self,Vector3(at.x,.067,at.y))
 		pedestal.name=id
 		var model: Node3D
-		if id in ["Halfling","Human"]:
-			# Copy the base rig before the active farm applies its outfit.
-			model=world.farmer.duplicate(0)
-			pedestal.add_child(model)
-			model.position=Vector3.ZERO
-			model.rotation=Vector3.ZERO
-			if id=="Human":
-				world.dress_human_farmer(model)
-				# The pedestal never uses the player's tools or hidden halfling parts.
-				for child in model.find_children("*","Node3D",true,false):
-					if is_instance_valid(child) and not child.visible: child.free()
+		if id=="Halfling":
+			model=world.halfling.build(world,pedestal)
+		elif id=="Human":
+			model=world.human_base(pedestal)
+			world.dress_human_farmer(model)
 		elif id=="Dwarf":
 			# Actual construction crew model.
 			var dwarf: Dictionary=world.build_dwarf(pedestal,0)

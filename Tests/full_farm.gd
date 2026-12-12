@@ -74,6 +74,7 @@ func run() -> void:
 		check(farm.scene_3d.find_child("AniaRibbon",true,false)==null and farm.scene_3d.find_child("MangalitsaCoat",true,false)!=null,"Mangalitsas have curls without Ania")
 		check(not farm.can_begin_build(1) and not farm.coop_built and farm.flock_size()==0,"No traditional poultry on hills")
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
+		check_halfling(farm)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
 		check_landscape(farm)
 		var view=farm.scene_3d
@@ -227,10 +228,46 @@ func check_human(farm) -> void:
 	check(world.farmer.scale==models.Human.scale,"Playable human and display use matching proportions")
 	for leg in world.legs:
 		var boot:Node3D=leg.get_node("Boot")
-		check(absf(leg.position.y+boot.position.y-boot.scale.y*.5)<.001 and not leg.get_node("BareFoot").visible,"Human boot on ground")
+		check(absf(leg.position.y+boot.position.y-boot.scale.y*.5)<.001 and not leg.has_node("BareFoot"),"Human boot on ground")
 	farm.walking=true
 	farm.walk_phase=PI*.5
 	world.update_scene(.016)
 	check(world.legs[0].rotation.x*world.legs[1].rotation.x<0,"Human walk cycle")
 	farm.walking=false
 	world.update_scene(0)
+
+func check_halfling(farm) -> void:
+	var world=farm.scene_3d
+	var actor:Node3D=world.farmer
+	var display:Node3D=world.get_node("RaceShowcase").models.Halfling
+	check(actor.name=="HalflingFarmer" and not actor.find_child("Boot",true,false),"Barefoot player")
+	for path in ["FarmerTorso/Chest","FarmerTorso/FarmerHead/Face","FarmerTorso/FarmerHead/ChestnutCurls","Leg1/BareFoot","Leg-1/BareFoot","FarmerTorso/Sleeve1/RolledSleeve","FarmerTorso/Sleeve-1/RolledSleeve"]:
+		var part=actor.get_node_or_null(path)
+		check(part is MeshInstance3D and part.mesh==display.get_node(path).mesh,"Same model in preview and game "+path)
+	for leg in world.legs:
+		var foot=leg.get_node("BareFoot")
+		check(absf(leg.position.y+foot.get_aabb().position.y)<.003,"Bare feet rest on terrain")
+	for id in ["HalflingMerchant","HalflingCarpenter"]:
+		var npc=world.find_child(id,true,false)
+		if npc: check(npc.find_child("Face",true,false).mesh==actor.find_child("Face",true,false).mesh,"Shared halfling features "+id)
+	var phase:float=farm.walk_phase
+	farm.walking=true
+	farm.walk_phase=PI*.5
+	world.update_scene(.016)
+	check(world.legs[0].rotation.x*world.legs[1].rotation.x<0 and world.arms[0].rotation.x*world.legs[0].rotation.x<0,"Opposing walk swing")
+	farm.walking=false
+	farm.walk_phase=phase
+	var duration:float=farm.work_duration
+	farm.work_index=0
+	farm.work_duration=1.0
+	for tool in [0,1,2,farm.HOE_MODE,farm.AXE_MODE,farm.PICK_MODE,farm.HARVEST_MODE]:
+		farm.work_tool=tool
+		farm.work_elapsed=.75
+		world.update_scene(.016)
+		check(world.tools[tool].visible and world.tools[tool].get_parent()==world.arms[1],"Tool follows hand "+str(tool))
+	farm.work_index=-1
+	farm.work_tool=-1
+	farm.work_elapsed=0
+	farm.work_duration=duration
+	world.update_scene(.016)
+	for tool in world.tools: check(not tool.visible,"Tools hidden after work")
