@@ -94,7 +94,9 @@ static func draw_hud(farm: Node) -> void:
 		var gold_rect:=Rect2(Vector2(farm.screen.x*.5-66*s,5*s),Vector2(132,44)*s)
 		farm.rounded_panel(gold_rect,Style.CARD,Style.EDGE,int(8*s),1)
 		farm.icon_at("coin",gold_rect.position+Vector2(20,22)*s,27*s)
-		farm.draw_string(farm.font,gold_rect.position+Vector2(36,28)*s,"%d G" % farm.gold,HORIZONTAL_ALIGNMENT_LEFT,90*s,int(19*s),Style.INK)
+		farm.draw_string(farm.font,gold_rect.position+Vector2(36,22 if farm.sandbox_mode else 28)*s,"%d G" % farm.gold,HORIZONTAL_ALIGNMENT_LEFT,90*s,int(19*s),Style.INK)
+		if farm.sandbox_mode:
+			farm.draw_string(farm.font,gold_rect.position+Vector2(36,38)*s,"SANDBOX",HORIZONTAL_ALIGNMENT_LEFT,90*s,int(10*s),Style.INK)
 		var bag_rect:=Layout.bag_rect(farm.screen,s)
 		farm.rounded_panel(bag_rect,Style.CARD,Style.EDGE,int(8*s),1)
 		farm.icon_at("bag",bag_rect.get_center()-Vector2(0,6)*s,25*s)
