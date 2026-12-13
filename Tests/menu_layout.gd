@@ -81,6 +81,81 @@ static func run(test) -> void:
 				test.check(not f.menu_buttons.is_empty(),"Hills livestock controls")
 				for button in f.menu_buttons:
 					test.check(Rect2(Vector2.ZERO,screen).encloses(button.rect),"Hills controls in bounds")
+	await keyboard_tests(test,f)
 	print("MENU_LAYOUT panels=",menus.size()," pages=",pages)
 	f.queue_free()
 	await test.process_frame
+
+static func key(f,code:int,shift:=false,echo:=false):
+	var event:=InputEventKey.new()
+	event.physical_keycode=code
+	event.pressed=true
+	event.shift_pressed=shift
+	event.echo=echo
+	f._input(event)
+
+static func keyboard_tests(test,f):
+	f.screen=Vector2(640,320)
+	f.open_menu(3)
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_HOME)
+	key(f,KEY_RIGHT)
+	test.check(f.menu_keys.selected==242,"Right selects Animals")
+	key(f,KEY_ENTER)
+	test.check(f.husbandry_tab==1,"Activate livestock tab")
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_TAB)
+	key(f,KEY_TAB,true)
+	test.check(f.menu_keys.selected==242,"Reverse traversal")
+	key(f,KEY_S)
+	test.check(f.menu_keys.selected!=242,"WASD moves into filters")
+	f.open_menu(f.NEW_GAME_MENU)
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_HOME)
+	test.check(f.menu_keys.selected==234,"Cancel is the safe restart default")
+	key(f,KEY_ENTER)
+	test.check(f.menu==f.TITLE_MENU,"Enter cancels restart")
+	f.open_menu(f.ORDER_SEEDS_MENU)
+	f.merchant_pending=false
+	f.gold=500
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_END)
+	await test.process_frame
+	await test.process_frame
+	test.check(f.shop_panel.offset>0 and f.menu_keys.selected==f.shop_panel.rows.back().action,"Shop scrolls to last item")
+	key(f,KEY_HOME)
+	await test.process_frame
+	await test.process_frame
+	test.check(f.shop_panel.offset==0,"Home returns to first card")
+	var first=f.shop_panel.rows[0].action
+	var prior=f.pending_order_value()
+	key(f,KEY_ENTER,false,true)
+	test.check(f.pending_order_value()==prior,"Held key cannot purchase")
+	key(f,KEY_SPACE)
+	test.check(f.pending_order_value()>prior,"Space orders selected item")
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_ESCAPE)
+	test.check(f.menu==0,"Shop Escape goes back")
+	f.gold=0
+	f.open_menu(f.ORDER_SEEDS_MENU)
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_HOME)
+	prior=f.pending_order_value()
+	key(f,KEY_ENTER)
+	test.check(f.menu_keys.selected==first and f.pending_order_value()==prior,"Disabled order stays blocked")
+	f.open_menu(6)
+	await test.process_frame
+	await test.process_frame
+	test.check(f.menu_content_pages>1,"Bag has multiple pages")
+	key(f,KEY_PAGEDOWN)
+	test.check(f.menu_content_page==1,"Bag next page")
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_PAGEUP)
+	test.check(f.menu_content_page==0,"Bag previous page")

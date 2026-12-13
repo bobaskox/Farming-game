@@ -89,6 +89,8 @@ static func release(farm: Node, id: int) -> void:
 # Capture the modal gesture until release. A swipe turns pages, never buys
 # an item or sends a touch through to the world below.
 static func modal_begin(farm: Node, pt: Vector2,id: int) -> void:
+	farm.menu_keys.reset()
+	if is_instance_valid(farm.shop_panel): farm.shop_panel.content.queue_redraw()
 	if farm.menu_touch_id!=-99: return
 	farm.queue_redraw()
 	farm.menu_touch_id=id
@@ -147,6 +149,9 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 		if farm.home_edit:
 			var command: String={KEY_LEFT:"left",KEY_A:"left",KEY_RIGHT:"right",KEY_D:"right",KEY_UP:"up",KEY_W:"up",KEY_DOWN:"down",KEY_S:"down",KEY_R:"rotate",KEY_Q:"prev",KEY_TAB:"next",KEY_ENTER:"place",KEY_KP_ENTER:"place",KEY_ESCAPE:"cancel"}.get(event.physical_keycode,"")
 			if not command.is_empty(): farm.home_edit_command(command)
+			return
+		if farm.menu>=0 and farm.menu_keys.handle(farm,event):
+			farm.get_viewport().set_input_as_handled()
 			return
 		if farm.menu<0 and event.physical_keycode==KEY_F:
 			if not farm.inside_home or farm.animal_room>=0:

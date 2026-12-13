@@ -494,6 +494,29 @@ func run() -> void:
 		push_error("Missing livestock tab glyph")
 		quit(1)
 		return
+	# Navigate to Animals and update the same full farm via keyboard or touch.
+	var nav=f.get("menu_keys")
+	var right=InputEventKey.new()
+	right.physical_keycode=KEY_RIGHT
+	right.pressed=true
+	var enter=InputEventKey.new()
+	enter.physical_keycode=KEY_ENTER
+	enter.pressed=true
+	measure("menu_navigation",func(_i):
+		f.open_menu(3)
+		for j in 4:
+			f.menu_buttons.append({"action":241+j,"rect":Rect2(j*80,50,78,35)})
+		if nav:
+			nav.focus(f,f.menu_buttons[0])
+			f._input(right)
+			f._input(enter)
+		else:
+			f.FarmInput.press(f,Vector2(110,65),0)
+		f.scene_3d.update_scene(.016),40)
+	if f.husbandry_tab!=1:
+		push_error("Menu navigation did not reach Animals")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

@@ -159,6 +159,8 @@ func draw_cards() -> void:
 		var ink: Color=Style.LIGHT if enabled else Style.INK
 		content.draw_string(farm.font,btn.position+Vector2(0,19*m),str(row.button),HORIZONTAL_ALIGNMENT_CENTER,btn.size.x,int(14*m),ink)
 		content.draw_string(farm.font,btn.position+Vector2(0,39*m),str(row.cost),HORIZONTAL_ALIGNMENT_CENTER,btn.size.x,int(16*m),ink)
+		if farm.menu_keys.using_keys and farm.menu_keys.selected==row.action:
+			farm.menu_keys.outline(content,btn,m)
 
 func _draw() -> void:
 	if max_offset<=0.0: return

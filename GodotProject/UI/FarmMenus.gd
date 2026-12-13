@@ -225,6 +225,7 @@ static func menu_button(farm: Node, rect: Rect2,label: String,action: int,enable
 		farm.draw_string(farm.font,rect.position+Vector2(inset,rect.size.y*.5+text_size*.34),label,HORIZONTAL_ALIGNMENT_CENTER if action in [-4,-5,-6] else HORIZONTAL_ALIGNMENT_LEFT,available,text_size,color)
 	if enabled:
 		farm.menu_buttons.append({"rect":rect,"action":action})
+		if label.is_empty() and rect.size.x<=38*farm.menu_ui and action>=0: farm.menu_buttons.back().back=true
 
 static func draw_bag_items(farm: Node, origin: Vector2,w: float,h: float) -> void:
 	var keys: Array=[]
@@ -439,6 +440,7 @@ static func draw_menu(farm: Node) -> void:
 			rows=[{"text":"Graphics   |   "+("Standard" if farm.graphics_quality==1 else "Low (lighter models, no shadows)"),"id":235,"ok":true},{"text":"Sound   |   %d%%" % farm.sound_level,"id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
 		farm.HELP_MENU:
 			details=["Move: WASD / arrows or touch joystick","Interact or pet: E, Space or the action button","1: seeds | 2: water | 3: choose tool | 4: fertilizer | 5: pet | B/I: bag | V: camera","N: call next unpetted animal","Escape: close menu / pause","Autosave: local browser storage"]
+			details.append("Menus: arrows or WASD, Tab / Shift+Tab, Enter to select, Esc to go back, PgUp / PgDn for pages.")
 			rows=[{"text":"Back","id":234,"ok":true}]
 		0:
 			details=["%d G   |   Orders: %d G" % [farm.gold,farm.pending_order_value()]]

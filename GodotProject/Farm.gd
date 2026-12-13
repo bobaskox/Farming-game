@@ -213,6 +213,7 @@ var menu_animal_id := -1
 var ledger_back_tab := 0
 var quantity := 1
 var quantity_all := false
+var menu_keys=preload("res://UI/MenuKeys.gd").new()
 var menu_buttons: Array[Dictionary] = []
 var menu_content_page := 0
 var menu_content_pages := 1
@@ -920,7 +921,9 @@ func _notification(what: int) -> void:
 		joy=Vector2.ZERO
 
 func _input(event: InputEvent) -> void:
+	var previous:=menu
 	FarmInput.handle_input(self, event)
+	if event is InputEventKey and event.pressed and menu>=0 and previous!=menu: menu_keys.using_keys=true
 
 func toolbar_slots() -> int:
 	# The horizontal HUD already provides a separate backpack button.
@@ -1308,6 +1311,7 @@ func use_nearby() -> void:
 		notice="This crop cannot be planted in "+SeasonSystem.season_name(day)+"." if mode==0 and not CropCatalog.in_season(selected_crop,SeasonSystem.season(day)) else ("Backpack is full. Store or sell items first." if bag_used()>=bag_capacity() and mode in [2,HARVEST_MODE] else "No suitable plot or object nearby.")
 
 func open_menu(index: int) -> void:
+	menu_keys.reset()
 	if index==FARMS_MENU:
 		for id in range(3): occupied_slots[id]=slot_exists(id)
 	if LivestockPanel.is_ledger(self,menu) and index in [4,5,PIG_FEED_MENU,PIG_WATER_MENU,COOP_PRODUCTS_MENU,PIG_PRODUCTS_MENU,SELL_MENU,SELL_PIGS_MENU,PIG_BREED_MENU]:
@@ -1346,6 +1350,7 @@ func open_menu(index: int) -> void:
 	queue_redraw()
 
 func close_menu(persist: bool=true) -> void:
+	menu_keys.reset()
 	if is_instance_valid(shop_panel): shop_panel.reset()
 	menu_scroll_drag=false
 	menu_touch_id=-99
@@ -2738,6 +2743,7 @@ func draw_precipitation() -> void:
 func _draw() -> void:
 	if is_instance_valid(shop_panel) and not ShopCards.supports(self): shop_panel.hide()
 	FarmHud.draw_hud(self)
+	if menu>=0: menu_keys.paint(self)
 
 func cow_capacity() -> int:
 	return AnimalSystem.cow_capacity(self)
