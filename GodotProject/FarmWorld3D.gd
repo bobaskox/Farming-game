@@ -18,6 +18,9 @@ var wood_texture: ImageTexture
 var earth_texture: ImageTexture
 var roof_texture: ImageTexture
 var window_material: StandardMaterial3D
+const PondGuests=preload("res://Art/PondGuests.gd")
+var pond_guests:PondGuests
+var next_pond_frame:=-1.0
 var pond_ripples: Array[Node3D]=[]
 const COZY_PALETTE := {
 	"#789f59":"#7ba64c","#91b963":"#94bd52","#719648":"#729a43","#a3c16b":"#9dc95b",
@@ -106,6 +109,7 @@ var egg_visual_state: Array[int]=[]
 var poultry_trough_state: Array[int]=[]
 var pig_trough_state: Array[int]=[]
 var tree_crowns: Array[Node3D] = []
+var crown_origins:=PackedVector3Array()
 var tools: Array[Node3D] = []
 var droplets: Array[Node3D] = []
 var seeds_fx: Array[Node3D] = []
@@ -903,6 +907,9 @@ func build_pond() -> void:
 	obstacle_ellipse(Vector2(2.1,8.55),Vector2(1.36,1.06))
 	ball(pond,Vector3(0,.035,0),Vector3(2.65,.18,2.05),"#a9b191")
 	if farm.profile==farm.HILLS: HillsGarden.new().bank(pond)
+	if farm.profile==farm.HILLS:
+		pond_guests=PondGuests.new()
+		pond_guests.setup(self,pond)
 	pond_surface=MeshInstance3D.new()
 	pond_surface.name="TurquoisePond"
 	pond_surface.mesh=Storybook.pool()
@@ -921,12 +928,14 @@ func build_pond() -> void:
 	lilies.name="WaterLilies"
 	for i in range(4):
 		var x := -.65+i*.38
-		var z := sin(i*2.4)*.42
+		if pond_guests: x=(float(i)-1.5)*.24
+		var z := sin(i*2.4)*(.12 if pond_guests else .42)
 		ball(lilies,Vector3(x,.18,z),Vector3(.34,.035,.27),"#78a94e")
 		if i%2==0:
 			ball(lilies,Vector3(x,.24,z),Vector3(.15,.13,.15),"#edb0c9")
 	# Delicate pink and ivory water lilies with a small, animated surface ripple.
 	for point in [Vector3(-.48,.182,-.22),Vector3(.52,.182,.26)]:
+		if pond_guests: point*=Vector3(.43,1,.46)
 		for k in range(6):
 			var angle := float(k)*TAU/6.0
 			var petal := ball(lilies,point+Vector3(cos(angle)*.078,.045,sin(angle)*.078),Vector3(.13,.065,.09),"#fff0e3" if k%2==0 else "#efb0c9")
@@ -954,6 +963,7 @@ func build_tree(at: Vector3) -> void:
 		var imported:=nature.place(root,"tree",Vector3.ZERO,2.1,2.6,at.x*2.39996+at.z)
 		if imported!=null:
 			tree_crowns.append(imported)
+			crown_origins.append(imported.global_position)
 			return
 	cylinder(root,Vector3(0,.67,0),Vector3(.29,1.34,.29),"#805637")
 	rod(root,Vector3(0,.65,0),Vector3(.45,1.42,.12),.10,"#916943")
@@ -982,6 +992,7 @@ func build_tree(at: Vector3) -> void:
 	batch_static(fruit_group,fruit_group.get_children())
 	batch_static(crown,crown.get_children())
 	tree_crowns.append(crown)
+	crown_origins.append(crown.global_position)
 
 func poultry_obstacle(at: Vector2,half: Vector2,owned: Array[Dictionary]) -> void:
 	var record := {"center":at,"half":half,"ellipse":false,"delivery":false}
@@ -3057,6 +3068,14 @@ func update_scene(delta: float) -> void:
 		if not care_owns(1,i):
 			update_natural_bird(chicks[i],1,i,delta)
 	update_pigs(delta)
+	if pond_guests and farm.clock>=next_pond_frame:
+		# Use absolute time so returning to the pond never replays missed frames.
+		var near_pond:=uv.distance_squared_to(Vector2(2.1,9.3))<121.0
+		if near_pond or camera.is_position_in_frustum(Vector3(2.1,.4,9.3)):
+			pond_guests.animate(farm.clock)
+			next_pond_frame=farm.clock+.032
+		else:
+			next_pond_frame=farm.clock+.15
 	update_cow_models(delta)
 	update_sheep_models(delta)
 	# Gentle morning light, then normal daylight and cosmetic dusk.
@@ -3095,8 +3114,9 @@ func update_scene(delta: float) -> void:
 	if not farm.inside_home:
 		var low_detail: bool=farm.graphics_quality==0 and delta>0.0
 		var clock_phase: float=farm.clock*.9
+		var farmer_at:=farmer.position
 		for i in range(cosmetic_frame if low_detail else 0,tree_crowns.size(),4 if low_detail else 1):
-			if low_detail or delta<=0.0 or cosmetic_frame==i%4 or tree_crowns[i].global_position.distance_squared_to(farmer.position)<144.0:
+			if low_detail or delta<=0.0 or cosmetic_frame==i%4 or crown_origins[i].distance_squared_to(farmer_at)<144.0:
 				tree_crowns[i].rotation.z=sin(clock_phase+i)*.012
 	bed_refresh_elapsed+=delta
 	if delta<=0.0 or bed_refresh_elapsed>=.25: refresh_all_beds()

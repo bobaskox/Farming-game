@@ -63,6 +63,7 @@ func run() -> void:
 		check(farm.profile==farm.HUMAN and farm.session_active,"Open human farm")
 		check(farm.scene_3d.has_node("HumanCottage") and farm.scene_3d.farmer.name=="HumanFarmer","Human home and avatar")
 		check_human(farm)
+		check(farm.scene_3d.pond_guests==null,"No Hills wildlife at the human pond")
 		check(farm.scene_3d.find_child("MangalitsaCoat",true,false)==null,"No wool on human pigs")
 		check(farm.pig_data[0].special_ania and farm.pig_data[0].protected and farm.pig_data[0].name=="Ania" and farm.pig_data[0].coat==0,"Human farm has original pink Ania")
 		check(farm.scene_3d.find_children("AniaRibbon","",true,false).size()==1,"Ania alone wears ribbon")
@@ -77,6 +78,7 @@ func run() -> void:
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check_halfling(farm)
 		check_mangalitsa(farm)
+		check_guests(farm.scene_3d)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
 		check_landscape(farm)
 		var view=farm.scene_3d
@@ -294,3 +296,21 @@ func check_mangalitsa(farm):
 		rig.root.free()
 	farm.pig_data[0].coat=original
 	farm.clock=clock_before
+
+func check_guests(world):
+	var guests=world.pond_guests
+	check(guests.birds.size()==2 and guests.heads.size()==2,"Pond pair and Curlylings")
+	for head in guests.heads:
+		var p:Vector3=head.get_parent().global_position
+		var center:=Vector2(p.x,p.z)
+		check(not world.can_step(center+Vector2(.6,0),center),"Cannot walk through Curlyling")
+	check(world.can_step(Vector2(3.61,10.6),Vector2(3.61,9.7)),"Pass east of Curlylings")
+	var start:Vector3=guests.birds[0].position
+	for i in 65:
+		guests.animate(TAU*i/(64*.52))
+		for bird in guests.birds:
+			var p:Vector3=bird.position
+			check(Vector2(p.x/.68,p.z/.49).length()<1.001 and p.y>.2,"Duck stays on water")
+		check(guests.birds[0].position.distance_to(guests.birds[1].position)>.95,"Opposite lanes")
+		if i==32: check(guests.birds[0].position.distance_to(start)>1,"Half lap")
+	check(guests.birds[0].position.distance_to(start)<.001,"Complete loop")

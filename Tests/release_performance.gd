@@ -112,6 +112,17 @@ func run() -> void:
 			return
 		f.player=spawn
 		if profile_id==2:
+			# Walk along the pond on both revisions, including visible guest animation.
+			var duck=pond.get_parent().get_node_or_null("Duck0")
+			var initial:Vector3=duck.position if duck else Vector3.ZERO
+			measure("pond_walk",func(i):
+				f.player=Vector2(3.65,7.8+i*.05)
+				f._process(.016),60)
+			if f.player.y<10.7 or (duck and duck.position.distance_to(initial)<.1):
+				push_error("Pond route or duck animation stalled")
+				quit(1)
+				return
+			f.player=spawn
 			var avatar=f.scene_3d.get_node("RaceShowcase").models.Halfling
 			var actor_faces:=0
 			for piece in avatar.find_children("*","MeshInstance3D",true,false):
