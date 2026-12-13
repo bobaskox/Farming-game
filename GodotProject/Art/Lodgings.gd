@@ -204,7 +204,10 @@ func action(f) -> String:
 	if f.animal_room!=STABLE:
 		if p.distance_to(Vector2(-3,2.86))<1.32: return "Add feed"
 		if p.distance_to(Vector2(3,2.86))<1.32: return "Fill water"
-		if nearest(f).x>=0: return "Pet"
+		var target:=nearest(f)
+		if f.mode!=f.PET_MODE and f.Products.ready(f,target):
+			return "Milk" if target.x==4 else ("Brush" if f.profile==f.HILLS else "Shear")
+		if target.x>=0: return "Pet"
 	return ""
 
 func use(f) -> void:
@@ -213,6 +216,7 @@ func use(f) -> void:
 		"Leave": f.leave_home()
 		"Pick up egg": f.collect_eggs()
 		"Incubate": f.start_incubation()
+		"Milk","Brush","Shear": f.collect_nearby()
 		"Pet":
 			var pair:=nearest(f)
 			f.pet_animal(pair.x,pair.y)

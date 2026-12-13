@@ -397,6 +397,30 @@ func run() -> void:
 		push_error("Water was automatically replenished")
 		quit(1)
 		return
+	# Same full pen round as the old product commands, including the scene refresh.
+	var direct=f.has_method("collect_nearby")
+	var world=f.scene_3d
+	measure("stock_pickup",func(_i):
+		f.milk=0
+		f.wool=0
+		f.stock.locations.bag.manure=0
+		f.manure_ready=1
+		f.cow_data[0].milk_ready=1
+		f.sheep_data[0].wool_days=3
+		var nodes=[world.pig_product_display,world.animal_node(4,0),world.animal_node(5,0)]
+		for j in nodes.size():
+			var p=nodes[j].global_position
+			f.player=Vector2(p.x,p.z)
+			if direct: f.collect_nearby()
+			else:
+				f.open_menu([f.PIG_PRODUCTS_MENU,f.COW_MENU_BASE,f.SHEEP_MENU_BASE][j])
+				f.menu_action([136,1334,1434][j])
+				f.close_menu(false)
+			world.update_scene(.016),30)
+	if f.milk!=1 or f.wool<1 or f.bag_count("manure")!=1:
+		push_error("Incomplete product round")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

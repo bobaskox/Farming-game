@@ -148,7 +148,10 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 			var command: String={KEY_LEFT:"left",KEY_A:"left",KEY_RIGHT:"right",KEY_D:"right",KEY_UP:"up",KEY_W:"up",KEY_DOWN:"down",KEY_S:"down",KEY_R:"rotate",KEY_Q:"prev",KEY_TAB:"next",KEY_ENTER:"place",KEY_KP_ENTER:"place",KEY_ESCAPE:"cancel"}.get(event.physical_keycode,"")
 			if not command.is_empty(): farm.home_edit_command(command)
 			return
-		if farm.inside_home and farm.menu<0 and event.physical_keycode==KEY_F:
+		if farm.menu<0 and event.physical_keycode==KEY_F:
+			if not farm.inside_home or farm.animal_room>=0:
+				farm.collect_nearby()
+				return
 			farm.begin_home_edit()
 			return
 		match event.physical_keycode:

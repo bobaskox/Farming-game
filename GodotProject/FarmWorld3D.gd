@@ -198,6 +198,7 @@ var pig_eat_elapsed := 0.0
 var pig_pen_root: Node3D
 var pig_pen_obstacles: Array[Dictionary]=[]
 var pig_hopper_fill: Node3D
+var manure_piles:Dictionary={}
 var pig_product_display: Node3D
 var pig_truffle_display: Node3D
 var pig_pen_depth := 2.8
@@ -3210,7 +3211,10 @@ func update_scene(delta: float) -> void:
 				reserve_grain.position.y=height*.22+height*.28*fill
 	update_trade_displays()
 	update_construction_crews()
-	if farm.profile!=farm.LEGACY: care_scene.update(self)
+	if farm.profile!=farm.LEGACY:
+		care_scene.update(self)
+		if manure_piles.has(4): manure_piles[4].visible=farm.cow_manure_ready>0
+		if manure_piles.has(5): manure_piles[5].visible=farm.sheep_manure_ready>0
 	if is_instance_valid(mill_wheel) and float(farm.clock)<float(farm.mill_until):
 		mill_wheel.rotate_y(delta*5.0)
 	if not farm.inside_home:
@@ -3305,7 +3309,9 @@ func build_cowshed() -> void:
 	management_ledger(self,Vector3(farm.COW_LEDGER_AT.x,0,farm.COW_LEDGER_AT.y),true,"cow")
 	box(barn,Vector3(-width*.5+.65,.23,1.9),Vector3(.9,.42,1.0),"#9c7248")
 	box(barn,Vector3(width*.5-.65,.23,1.9),Vector3(.9,.42,1.0),"#8c8f89")
-	if farm.profile!=farm.LEGACY: care_scene.herd_troughs(self,barn,4,width)
+	if farm.profile!=farm.LEGACY:
+		care_scene.herd_troughs(self,barn,4,width)
+		farm.Products.pile(self,barn,4)
 	lantern(barn,Vector3(0,1.38,-1.05))
 	batch_static(barn,barn.get_children())
 
@@ -3512,7 +3518,9 @@ func build_sheep_barn() -> void:
 	management_ledger(self,Vector3(farm.SHEEP_LEDGER_AT.x,0,farm.SHEEP_LEDGER_AT.y),true,"sheep")
 	box(barn,Vector3(-width*.5+.65,.23,1.9),Vector3(.9,.42,1.0),"#9c7248")
 	box(barn,Vector3(width*.5-.65,.23,1.9),Vector3(.9,.42,1.0),"#8c8f89")
-	if farm.profile!=farm.LEGACY: care_scene.herd_troughs(self,barn,5,width)
+	if farm.profile!=farm.LEGACY:
+		care_scene.herd_troughs(self,barn,5,width)
+		farm.Products.pile(self,barn,5)
 	lantern(barn,Vector3(0,1.38,-1.05))
 	batch_static(barn,barn.get_children())
 

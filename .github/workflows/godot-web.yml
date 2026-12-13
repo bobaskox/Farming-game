@@ -294,7 +294,9 @@ jobs:
                       req.onsuccess = () => resolve(req.result);
                       req.onerror = () => reject(req.error);
                     });
-                    if (keys.some(key => String(key).endsWith('/greenhill-full-farm-human.save'))) return true;
+                    // Wait for the first backup rotation as well as the original write.
+                    const slot = '/greenhill-full-farm-human.save';
+                    if ([slot,slot+'.bak'].every(path => keys.some(key => String(key).endsWith(path)))) return true;
                   } finally { db.close(); }
                 }
                 return false;

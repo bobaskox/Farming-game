@@ -65,6 +65,7 @@ func run() -> void:
 		check_human(farm)
 		check_natural(farm,full)
 		check_water(farm,full)
+		check_products(farm,full)
 		check_litters(farm)
 		check(farm.scene_3d.pond_guests==null,"No Hills wildlife at the human pond")
 		check(farm.scene_3d.find_child("MangalitsaCoat",true,false)==null,"No wool on human pigs")
@@ -86,6 +87,7 @@ func run() -> void:
 		check_lodgings(farm,full)
 		check_natural(farm,full)
 		check_water(farm,full)
+		check_products(farm,full)
 		check_hills_stock(farm,full)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
 		check_landscape(farm)
@@ -514,8 +516,15 @@ func check_lodgings(f,full:bool):
 			if l.residents.size():
 				var r=l.residents[0]
 				f.home_position=r[2]
+				f.mode=f.PET_MODE
 				f.interact_or_pet()
 				check(f.animal_records(r[0])[r[1]].petted,"Pet indoors")
+				f.mode=0
+				if k in [4,5]:
+					var product="milk" if k==4 else "wool"
+					f.set(product,0)
+					f.interact_or_pet()
+					check(f.get(product)>0,"Sheltered product "+product)
 		f.home_position=l.SPAWN
 		f.interact_or_pet()
 		check(not f.inside_home and f.player==pair[1],"Return outside "+str(k))
@@ -754,4 +763,66 @@ func check_water(f,full:bool):
 	check(f.restore_state(old) and f.write_save(path) and f.read_single_save(path)==f.snapshot_state(),"Migrated save round trip")
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 	check(f.restore_state(before),"Restore well fixture")
+	f.save_enabled=enabled
+
+func check_products(f,full:bool):
+	var before=f.snapshot_state()
+	var enabled=f.save_enabled
+	f.save_enabled=false
+	f.close_menu()
+	f.mode=0
+	var w=f.scene_3d
+	f.weather=f.WeatherSystem.SUNNY
+	f.day_elapsed=30
+	f.update_camera()
+	f.manure_ready=2
+	f.truffles_ready=1
+	f.player=Vector2.ZERO
+	f.menu_action(136)
+	check(not f.collect_nearby() and f.manure_ready==2,"No remote fertilizer")
+	var key=InputEventKey.new()
+	key.physical_keycode=KEY_F
+	key.pressed=true
+	for i in (4 if full else 2):
+		var node=[w.pig_product_display,w.pig_truffle_display,w.manure_piles.get(4),w.manure_piles.get(5)][i]
+		var item="truffles" if i==1 else "manure"
+		var amount=f.Products.ITEMS[i]
+		f.set(amount,2)
+		f.stock.locations.bag[item]=0
+		f.stock.locations.bag[item]=f.bag_room(item)-1
+		var p=node.global_position
+		f.player=Vector2(p.x,p.z)
+		f.update_camera()
+		f._input(key)
+		check(f.get(amount)==1 and f.bag_room(item)==0,"Partial pickup "+amount)
+		f.collect_nearby()
+		check(f.get(amount)==1,"No overflow "+amount)
+		f.stock.locations.bag[item]=0
+		f.collect_nearby()
+		check(f.get(amount)==0 and not node.visible and f.bag_count(item)==1,"Empty pile "+amount)
+	if full:
+		for k in [4,5]:
+			var r=f.animal_records(k)[0]
+			var tool="milk_pail" if k==4 else "shears"
+			var item="milk" if k==4 else "wool"
+			var field="milk_ready" if k==4 else "wool_days"
+			r[field]=1 if k==4 else 3
+			f.set(item,0)
+			var p=w.animal_node(k,0).position
+			f.player=Vector2(p.x,p.z)
+			f.set(tool,false)
+			f.collect_nearby()
+			check(f.get(item)==0,"Tool required "+item)
+			f.set(tool,true)
+			r.sick=true
+			f.collect_nearby()
+			check(f.get(item)==0,"Sick animal "+item)
+			r.sick=false
+			f._input(key)
+			var n=f.get(item)
+			f.collect_nearby()
+			check(n>0 and r[field]==0 and f.get(item)==n,"Collect once "+item)
+	else:
+		check(w.manure_piles.is_empty(),"No piles before building")
+	check(f.restore_state(before),"Restore products fixture")
 	f.save_enabled=enabled

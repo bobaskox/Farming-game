@@ -821,6 +821,13 @@ static func draw_menu(farm: Node) -> void:
 		rows=filtered
 	if farm.profile!=farm.LEGACY and farm.menu==farm.HELP_MENU:
 		details.append("E at the well, then E at each trough. C: carrots at pig feeder.")
+		details.append("F beside an animal or pile to collect its products.")
+	if farm.profile!=farm.LEGACY:
+		for i in range(rows.size()-1,-1,-1):
+			if rows[i].id in [135,136,137,1332,1432,1334,1434]: rows.remove_at(i)
+		if farm.husbandry_tab==2 and farm.menu in [farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER]:
+			if farm.menu!=farm.PIG_PEN_MENU: details.append("Fertilizer: %d" % (farm.cow_manure_ready if farm.menu==farm.COW_LEDGER else farm.sheep_manure_ready))
+			details.append("Collect with F beside the animal or pile.")
 	if farm.profile!=farm.LEGACY and (Livestock.is_ledger(farm,farm.menu) or farm.menu in [4,5,farm.PIG_FEED_MENU,farm.PIG_WATER_MENU]):
 		for i in range(rows.size()-1,-1,-1):
 			if rows[i].id in [50,60,99,100,134,1330,1331,1430,1431,151,162] or (farm.husbandry_tab==0 and rows[i].id in [132,150]): rows.remove_at(i)

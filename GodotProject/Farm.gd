@@ -224,6 +224,7 @@ const SAVE_PATH := "user://greenhill.save"
 const SANDBOX_SAVE_PATH := "user://greenhill-full-farm.save"
 const FullFarm = preload("res://Systems/FullFarm.gd")
 const SAVE_SCHEMA := 24
+const Products=preload("res://Systems/StockProducts.gd")
 const Care=preload("res://Systems/WaterCare.gd")
 var bucket_water:=0
 var water_times:Array[float]=[-2.0,-2.0,-2.0,-2.0,-2.0,-2.0]
@@ -1569,6 +1570,9 @@ func nearest_pet_target(only_unpetted: bool=true) -> Vector2i:
 				result=Vector2i(kind,index)
 	return result
 
+func collect_nearby() -> bool:
+	return Products.use(self)
+
 func interact_or_pet() -> void:
 	if menu>=0 or work_index>=0 or home_edit: return
 	if animal_room>=0:
@@ -1595,6 +1599,7 @@ func interact_or_pet() -> void:
 		update_camera()
 		notice=""
 		return
+	if mode!=PET_MODE and collect_nearby(): return
 	if player.distance_to(CARPENTER_POSITION)<1.10:
 		open_menu(CARPENTER_MENU)
 		return
@@ -2092,7 +2097,7 @@ func buy_furniture(id: String) -> bool:
 	return true
 
 func menu_action(action: int) -> void:
-	if profile!=LEGACY and action in [50,60,99,100,134,1330,1331,1430,1431]: return
+	if profile!=LEGACY and action in [50,60,99,100,134,1330,1331,1430,1431,135,136,137,1332,1432,1334,1434]: return
 	queue_redraw()
 	if action==FARMS_MENU and menu==TITLE_MENU:
 		farm_error=""
