@@ -169,7 +169,9 @@ static func draw_hud(farm: Node) -> void:
 				if is_instance_valid(animal) and animal.visible:
 					var pos: Vector2=farm.scene_3d.grid_to_screen(Vector2(animal.position.x,animal.position.z))
 					if pos.x>0 and pos.x<farm.screen.x and pos.y>80*farm.ui and pos.y<farm.screen.y-100*farm.ui:
-						farm.draw_station_tag(farm.health_status(records[k]) if sick else "For sale",pos,"sick" if sick else "coin")
+						if sick and farm.profile!=farm.LEGACY:
+							farm.icon_at("sick",pos-Vector2(0,42)*farm.ui,26*farm.ui)
+						else: farm.draw_station_tag(farm.health_status(records[k]) if sick else "For sale",pos,"sick" if sick else "coin")
 		for k in range(2):
 			var at: Vector2=farm.scene_3d.grid_to_screen(farm.scene_3d.pig_trough_position(k))
 			if at.x>0 and at.x<farm.screen.x and at.y>75*farm.ui and at.y<farm.screen.y-150*farm.ui:
@@ -206,11 +208,11 @@ static func draw_hud(farm: Node) -> void:
 		var remaining: int=farm.hud_care_left()
 		if Layout.landscape(farm.screen):
 			farm.icon_at("book",care_rect.position+Vector2(17,19)*farm.ui,22*farm.ui)
-			farm.draw_string(farm.font,care_rect.position+Vector2(30,18)*farm.ui,"Check",HORIZONTAL_ALIGNMENT_LEFT,50*farm.ui,int(13*farm.ui),Style.INK)
+			farm.draw_string(farm.font,care_rect.position+Vector2(30,18)*farm.ui,("Check" if farm.profile==farm.LEGACY else "Journal"),HORIZONTAL_ALIGNMENT_LEFT,50*farm.ui,int(13*farm.ui),Style.INK)
 			farm.draw_string(farm.font,care_rect.position+Vector2(30,35)*farm.ui,str(remaining),HORIZONTAL_ALIGNMENT_LEFT,50*farm.ui,int(14*farm.ui),Style.INK)
 		else:
 			farm.icon_at("book",care_rect.position+Vector2(15,17)*farm.ui,22*farm.ui)
-			farm.draw_string(farm.font,care_rect.position+Vector2(29,22)*farm.ui,"Check (%d)" % remaining,HORIZONTAL_ALIGNMENT_LEFT,88*farm.ui,int(13*farm.ui),Style.INK)
+			farm.draw_string(farm.font,care_rect.position+Vector2(29,22)*farm.ui,("Check (%d)" if farm.profile==farm.LEGACY else "Journal %d") % remaining,HORIZONTAL_ALIGNMENT_LEFT,88*farm.ui,int(13*farm.ui),Style.INK)
 	var pause_rect = Layout.pause_rect(farm.screen,farm.ui)
 	farm.rounded_panel(pause_rect,Style.CARD,Style.EDGE,int(8*farm.ui),1)
 	if Layout.landscape(farm.screen):

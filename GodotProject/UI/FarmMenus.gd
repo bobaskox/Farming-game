@@ -276,7 +276,7 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
 	elif farm.bird_kind()==3:
 		title=str(farm.bird_record(3,farm.bird_index()).get("name","Pig"))
 	elif farm.menu>=farm.SELL_MENU:
-		title={farm.FARMS_MENU:"My Farms",farm.TITLE_MENU:("Full Farm Sandbox" if farm.sandbox_mode else "Greenhill Farm"),farm.SETTINGS_MENU:"Settings",farm.NEW_GAME_MENU:"New game",farm.HELP_MENU:"Controls",farm.BUILD_MENU:"Farm construction",farm.LAND_MENU:"Field expansion",farm.TOOLS_MENU:"Tools",farm.FIELD_TOOLS_MENU:"Choose tool",farm.PANTRY_MENU:"Pantry",farm.CELLAR_MENU:"Root Cellar",farm.BAG_UPGRADE_MENU:"Backpack upgrades",farm.DAILY_CARE_MENU:"Daily Check",farm.RESOURCE_CHEST_MENU:"Resource Chest",farm.PIG_PEN_MENU:"Pig Pen",farm.SELL_PIGS_MENU:"Sell pigs",farm.PIG_BREED_MENU:"Breed pigs",farm.PIG_FEED_MENU:"Pig feed",farm.PIG_PRODUCTS_MENU:"Pig products",farm.SELL_MENU:"Sell birds",farm.SELL_HENS:"Sell hens",farm.SELL_CHICKS:"Sell chicks",farm.SELL_ROOSTERS:"Sell roosters",farm.ORDER_BIRDS:"Order animals",farm.SHIP_EGGS_MENU:"Ship eggs",farm.MILL_MENU:"Hand Quern",farm.SOW_MENU:"Choose seeds",farm.ORDER_PRODUCE_MENU:"Order produce",farm.SHIP_SUMMARY_MENU:"Shipment summary",farm.ORDER_SEEDS_MENU:"Order seeds",farm.ORDER_SUPPLIES_MENU:"Animal supplies",farm.ORDER_DELIVERIES_MENU:"Deliveries",farm.ORDER_SUMMARY_MENU:"Order summary",farm.ORDER_CANCEL_MENU:"Cancel orders",farm.PIG_WATER_MENU:"Pig water",farm.ANIMAL_LIST_MENU:"Animals",farm.ANIMAL_GROUP_MENU:"Choose animals",farm.COOP_PRODUCTS_MENU:"Eggs & incubation",farm.SHIP_ADD_MENU:"Add products",farm.SHIP_REMOVE_MENU:"Remove products",farm.SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(farm.menu,"Birds")
+		title={farm.FARMS_MENU:"My Farms",farm.TITLE_MENU:("Full Farm Sandbox" if farm.sandbox_mode else "Greenhill Farm"),farm.SETTINGS_MENU:"Settings",farm.NEW_GAME_MENU:"New game",farm.HELP_MENU:"Controls",farm.BUILD_MENU:"Farm construction",farm.LAND_MENU:"Field expansion",farm.TOOLS_MENU:"Tools",farm.FIELD_TOOLS_MENU:"Choose tool",farm.PANTRY_MENU:"Pantry",farm.CELLAR_MENU:"Root Cellar",farm.BAG_UPGRADE_MENU:"Backpack upgrades",farm.DAILY_CARE_MENU:("Daily Check" if farm.profile==farm.LEGACY else "Animal Journal"),farm.RESOURCE_CHEST_MENU:"Resource Chest",farm.PIG_PEN_MENU:"Pig Pen",farm.SELL_PIGS_MENU:"Sell pigs",farm.PIG_BREED_MENU:"Breed pigs",farm.PIG_FEED_MENU:"Pig feed",farm.PIG_PRODUCTS_MENU:"Pig products",farm.SELL_MENU:"Sell birds",farm.SELL_HENS:"Sell hens",farm.SELL_CHICKS:"Sell chicks",farm.SELL_ROOSTERS:"Sell roosters",farm.ORDER_BIRDS:"Order animals",farm.SHIP_EGGS_MENU:"Ship eggs",farm.MILL_MENU:"Hand Quern",farm.SOW_MENU:"Choose seeds",farm.ORDER_PRODUCE_MENU:"Order produce",farm.SHIP_SUMMARY_MENU:"Shipment summary",farm.ORDER_SEEDS_MENU:"Order seeds",farm.ORDER_SUPPLIES_MENU:"Animal supplies",farm.ORDER_DELIVERIES_MENU:"Deliveries",farm.ORDER_SUMMARY_MENU:"Order summary",farm.ORDER_CANCEL_MENU:"Cancel orders",farm.PIG_WATER_MENU:"Pig water",farm.ANIMAL_LIST_MENU:"Animals",farm.ANIMAL_GROUP_MENU:"Choose animals",farm.COOP_PRODUCTS_MENU:"Eggs & incubation",farm.SHIP_ADD_MENU:"Add products",farm.SHIP_REMOVE_MENU:"Remove products",farm.SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(farm.menu,"Birds")
 	elif farm.bird_kind()>=0:
 		title=str(farm.bird_record(farm.bird_kind(),farm.bird_index()).get("name","Bird"))
 	var title_icon: String=farm.MENU_ICONS[farm.menu] if farm.menu<7 else ("chick" if farm.bird_kind()==1 else ("egg" if farm.menu==farm.SHIP_EGGS_MENU else ("quern" if farm.menu==farm.MILL_MENU else ("carrot_seed" if farm.menu==farm.SOW_MENU else "hen"))))
@@ -354,8 +354,8 @@ static func draw_menu(farm: Node) -> void:
 				for kind in range(6):
 					var records = farm.animal_records(kind)
 					for i in range(records.size()):
-						details.append("%s (%s)\n%s" % [records[i].name,["Hen","Chick","Rooster","Pig","Cattle","Sheep"][kind],farm.care_line(kind,i)])
-			else: details=["Purchase Daily Check at home first."]
+						details.append("%s (%s)\n%s" % [records[i].name+(" | Trust %d/10" % records[i].trust if farm.profile!=farm.LEGACY else ""),["Hen","Chick","Rooster","Pig","Cattle","Sheep"][kind],farm.care_line(kind,i)])
+			else: details=["Purchase Daily Check at home first." if farm.profile==farm.LEGACY else "Buy the Animal Journal at home."]
 		farm.COW_LEDGER:
 
 			for job in farm.construction_jobs:
@@ -477,7 +477,7 @@ static func draw_menu(farm: Node) -> void:
 			var records = farm.animal_records(farm.animal_group)
 			details=["Page %d/%d" % [farm.sale_page+1,maxi(1,ceili(float(records.size())/4.0))]]
 			for k in range(farm.sale_page*4,mini(records.size(),farm.sale_page*4+4)):
-				rows.append({"text":"%s | Trust %d%s" % [records[k].name,records[k].trust,(" | For sale" if bool(records[k].get("for_sale",false)) else "")+(" | "+farm.health_status(records[k]) if farm.animal_is_sick(records[k]) else "")+(" | %d cared days left" % (farm.LivestockRules.POULTRY.growth-farm.chick_ages[k]) if farm.animal_group==1 else "")],"id":190+k%4,"ok":true})
+				rows.append({"text":"%s%s%s" % [records[k].name,(" | Trust %d" % records[k].trust if farm.has_care_records() else ""),(" | For sale" if bool(records[k].get("for_sale",false)) else "")+(" | "+farm.health_status(records[k]) if farm.animal_is_sick(records[k]) else "")+(" | %d cared days left" % (farm.LivestockRules.POULTRY.growth-farm.chick_ages[k]) if farm.animal_group==1 else "")],"id":190+k%4,"ok":true})
 			if farm.sale_page>0: rows.append({"text":"Previous","id":86,"ok":true})
 			if (farm.sale_page+1)*4<records.size(): rows.append({"text":"Next","id":85,"ok":true})
 			rows.append({"text":"Back","id":159 if farm.animal_group==3 else 164,"ok":true})
@@ -575,7 +575,7 @@ static func draw_menu(farm: Node) -> void:
 			details=["%s   |   %d rooms" % [farm.HOUSE_NAMES[farm.house_level-1],farm.HomeLayout.room_names(farm.house_level).size()],farm.SeasonSystem.label(farm.day)+"   |   "+farm.WeatherSystem.weather_name(farm.weather)]
 			if farm.merchant_pending: details.append("Wait for the merchant before sleeping.")
 			rows=[{"text":"Leave home" if farm.inside_home else "Enter home","id":1700,"ok":true},{"text":"Sleep until tomorrow","id":30,"ok":not farm.merchant_pending},{"text":"Build & expand","id":769,"ok":true}]
-			if not farm.daily_care_unlocked: rows.append({"text":"Unlock Daily Check | %d G" % farm.DAILY_CARE_PRICE,"id":808,"ok":farm.gold>=farm.DAILY_CARE_PRICE})
+			if not farm.daily_care_unlocked: rows.append({"text":("Unlock Daily Check | %d G" if farm.profile==farm.LEGACY else "Animal Journal | %d G") % farm.DAILY_CARE_PRICE,"id":808,"ok":farm.gold>=farm.DAILY_CARE_PRICE})
 			rows.append({"text":"Tools & upgrades","id":772,"ok":true})
 			rows.append({"text":"Resource Chest","id":1500,"ok":true})
 			if farm.house_level>=2: rows.append({"text":"Pantry","id":777,"ok":true})
@@ -638,7 +638,7 @@ static func draw_menu(farm: Node) -> void:
 			for i in range(farm.sale_page*4,mini(count,farm.sale_page*4+4)):
 				var extra = ""
 				if farm.menu==farm.SELL_HENS:
-					extra=" | Trust %d" % int(farm.hen_data[i].trust)
+					if farm.has_care_records(): extra=" | Trust %d" % int(farm.hen_data[i].trust)
 				elif farm.menu==farm.SELL_CHICKS:
 					extra=" | %s" % ("M" if farm.chick_male[i] else "F")
 				var record = farm.bird_record(0 if farm.menu==farm.SELL_HENS else (1 if farm.menu==farm.SELL_CHICKS else 2),i)
@@ -715,6 +715,15 @@ static func draw_menu(farm: Node) -> void:
 			rows.append({"text":"Call to me","id":161,"ok":true})
 			if farm.bird_kind() in [farm.COW_KIND,farm.SHEEP_KIND]: rows.append({"text":"Back to barn","id":1580,"ok":true})
 			else: rows.append({"text":"Back to animals","id":1581,"ok":true})
+			if not farm.has_care_records():
+				var basic=[details[0]]
+				for line in details:
+					if line.begins_with("Sale price:") or line=="Part of the family": basic.append(line)
+				details.assign(basic)
+				if farm.animal_is_sick(record): details.append(farm.health_status(record))
+			if farm.profile!=farm.LEGACY:
+				for j in range(rows.size()-1,-1,-1):
+					if rows[j].id==70: rows.remove_at(j)
 	# Persistent husbandry tabs reduce long lists while retaining existing actions.
 	if farm.menu in [0,1,farm.ORDER_PRODUCE_MENU,farm.ORDER_SEEDS_MENU,farm.ORDER_SUPPLIES_MENU,farm.ORDER_BIRDS,farm.ORDER_DELIVERIES_MENU,farm.ORDER_SUMMARY_MENU,farm.ORDER_CANCEL_MENU,farm.SHIP_SUMMARY_MENU,farm.SHIP_ADD_MENU,farm.SHIP_REMOVE_MENU,farm.SHIP_EGGS_MENU,farm.SHIP_REMOVE_EGGS_MENU] and farm.merchant_pending:
 		details.push_front("Merchant on the way. New trade unlocks on arrival.")
@@ -725,7 +734,10 @@ static func draw_menu(farm: Node) -> void:
 		var site = 2 if farm.menu in [farm.PIG_PEN_MENU,farm.PIG_FEED_MENU] else 1
 		for job in farm.construction_jobs:
 			if farm.construction_site(int(job.kind))==site: details.append("%s | %s" % [farm.BUILD_NAMES[int(job.kind)],farm.build_status(job)])
-	if farm.menu in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER] and farm.husbandry_tab==farm.PET_LIST_TAB:
+	if Livestock.is_ledger(farm,farm.menu) and farm.husbandry_tab==farm.PET_LIST_TAB and not farm.has_care_records():
+		details=["Choose a specific animal under Animals, or call the next one here."]
+		rows=[{"text":"Call next","id":farm.PET_CALL_NEXT,"ok":true}]
+	elif Livestock.is_ledger(farm,farm.menu) and farm.husbandry_tab==farm.PET_LIST_TAB:
 		var remaining = farm.daily_check_entries(farm.menu,false)
 		var completed = farm.daily_check_entries(farm.menu,true)
 		var total = remaining.size()+completed.size()
@@ -821,6 +833,7 @@ static func draw_menu(farm: Node) -> void:
 		rows=filtered
 	if farm.profile!=farm.LEGACY and farm.menu==farm.HELP_MENU:
 		details.append("E at the well, then E at each trough. C: carrots at pig feeder.")
+		details.append("J opens the Animal Journal after purchase at home.")
 		details.append("F beside an animal or pile to collect its products.")
 	if farm.profile!=farm.LEGACY:
 		for i in range(rows.size()-1,-1,-1):
@@ -833,6 +846,8 @@ static func draw_menu(farm: Node) -> void:
 			if rows[i].id in [50,60,99,100,134,1330,1331,1430,1431,151,162] or (farm.husbandry_tab==0 and rows[i].id in [132,150]): rows.remove_at(i)
 		if Livestock.is_ledger(farm,farm.menu) and farm.husbandry_tab==0:
 			details.append("Use the feeder or trough. Draw water by the pond.")
+			if not farm.has_care_records():
+				details=["Feed in bag: %d" % farm.feed,"Use the feeder or trough. Draw water by the pond."]
 			if farm.menu==farm.PIG_PEN_MENU: details.append("C at the feeder adds carrots.")
 	if farm.profile==farm.HILLS:
 		for k in details.size(): details[k]=farm.stock_label(details[k])
@@ -857,7 +872,7 @@ static func draw_menu(farm: Node) -> void:
 		var tab_w: float=(w-24*m)/5.0
 		for k in range(5):
 			var rect:=Rect2(origin+Vector2(12*m+float(k)*tab_w,81*m),Vector2(tab_w-3*m,35*m))
-			farm.draw_modern_tab(rect,["Supplies","Animals","Products","Daily Check","Upgrades"][k],Livestock.UPGRADES_ACTION if k==4 else 241+k,k==farm.husbandry_tab)
+			farm.draw_modern_tab(rect,["Supplies","Animals","Products",("Daily Check" if farm.profile==farm.LEGACY else ("Journal" if farm.daily_care_unlocked else "Call")),"Upgrades"][k],Livestock.UPGRADES_ACTION if k==4 else 241+k,k==farm.husbandry_tab)
 		livestock_top=120*m
 		if farm.husbandry_tab==1:
 			var filter_names: Array[String]=Livestock.count_labels(farm,farm.menu)
@@ -909,7 +924,7 @@ static func draw_menu(farm: Node) -> void:
 		farm.menu_button(Rect2(origin+Vector2(w-88*m,7*m),Vector2(37,34)*m),"",back_action)
 	var pages: Array[Array]=[[]]
 	var top: float=livestock_top
-	if farm.menu in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER] and farm.husbandry_tab==farm.PET_LIST_TAB:
+	if farm.menu in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER] and farm.husbandry_tab==farm.PET_LIST_TAB and farm.has_care_records():
 		var total = farm.daily_check_entries(farm.menu,true).size()+farm.daily_check_entries(farm.menu,false).size()
 		var done = farm.daily_check_entries(farm.menu,true).size()
 		var summary = Rect2(origin+Vector2(12*m,120*m),Vector2(w-24*m,42*m))

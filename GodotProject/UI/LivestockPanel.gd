@@ -68,8 +68,9 @@ static func animal_rows(farm: Node, menu: int, filter: int) -> Array[Dictionary]
 		var record: Dictionary=farm.bird_record(entry.x,entry.y)
 		var stage: String=names[category(farm,entry.x,record)]
 		var sex: String="Male" if (entry.x==2 or (entry.x==1 and farm.chick_male[entry.y]) or (entry.x>=3 and bool(record.get("male",false)))) else "Female"
-		var summary: String="%s | %s | %s | Trust %d/10" % [record.name,stage,sex,int(record.trust)]
-		summary+=" | "+farm.health_status(record)
+		var summary: String="%s | %s | %s" % [record.name,stage,sex]
+		if farm.has_care_records():
+			summary+=" | Trust %d/10 | " % int(record.trust)+farm.health_status(record)
 		if bool(record.get("for_sale",false)): summary+=" | For sale"
 		out.append({"text":summary,"id":action_for(entry),"ok":true})
 	return out

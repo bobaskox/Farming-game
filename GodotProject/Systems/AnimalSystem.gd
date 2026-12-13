@@ -266,7 +266,7 @@ static func buy_daily_care(farm: Node) -> void:
 	if farm.daily_care_unlocked or farm.gold<farm.DAILY_CARE_PRICE: return
 	farm.gold-=farm.DAILY_CARE_PRICE
 	farm.daily_care_unlocked=true
-	farm.notice="Daily Care unlocked on your HUD."
+	farm.notice="Daily Care unlocked on your HUD." if farm.profile==farm.LEGACY else "Animal Journal unlocked. Press J to open."
 	farm.save_progress()
 
 static func daily_bird_update(farm: Node, record: Dictionary,cared: bool) -> void:

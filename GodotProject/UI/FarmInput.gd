@@ -175,6 +175,12 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 			KEY_C:
 				if farm.profile!=farm.LEGACY and not farm.inside_home: farm.Care.use(farm,true)
 				return
+			KEY_J:
+				if farm.profile!=farm.LEGACY and farm.menu==farm.DAILY_CARE_MENU: farm.close_menu()
+				elif farm.profile!=farm.LEGACY and farm.menu<0 and farm.work_index<0:
+					if farm.daily_care_unlocked: farm.open_menu(farm.DAILY_CARE_MENU)
+					else: farm.notice="Buy the Animal Journal at home for %d G." % farm.DAILY_CARE_PRICE
+				return
 			KEY_N:
 				if farm.menu<0 and not farm.inside_home and farm.mode==farm.PET_MODE and farm.pet_call_parent>=0 and farm.work_index<0: farm.call_next_animal(farm.pet_call_parent)
 				return

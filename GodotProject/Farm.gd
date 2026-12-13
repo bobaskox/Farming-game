@@ -1728,7 +1728,11 @@ func treat_animal(kind: int,index: int) -> bool:
 func order_medicine(kind: int) -> void:
 	TradeSystem.order_medicine(self, kind)
 
+func has_care_records() -> bool:
+	return profile==LEGACY or daily_care_unlocked
+
 func care_line(kind: int,index: int) -> String:
+	if not has_care_records(): return ""
 	return AnimalSystem.care_line(self, kind, index)
 
 func sick_count(pigs_only: bool=false) -> int:

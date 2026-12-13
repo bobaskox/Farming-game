@@ -66,6 +66,7 @@ func run() -> void:
 		check_natural(farm,full)
 		check_water(farm,full)
 		check_products(farm,full)
+		check_journal(farm,full)
 		check_litters(farm)
 		check(farm.scene_3d.pond_guests==null,"No Hills wildlife at the human pond")
 		check(farm.scene_3d.find_child("MangalitsaCoat",true,false)==null,"No wool on human pigs")
@@ -88,6 +89,7 @@ func run() -> void:
 		check_natural(farm,full)
 		check_water(farm,full)
 		check_products(farm,full)
+		check_journal(farm,full)
 		check_hills_stock(farm,full)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
 		check_landscape(farm)
@@ -825,4 +827,36 @@ func check_products(f,full:bool):
 	else:
 		check(w.manure_piles.is_empty(),"No piles before building")
 	check(f.restore_state(before),"Restore products fixture")
+	f.save_enabled=enabled
+func check_journal(f,full:bool):
+	var enabled=f.save_enabled
+	var old_gold=f.gold
+	var unlocked=f.daily_care_unlocked
+	f.save_enabled=false
+	f.close_menu()
+	f.daily_care_unlocked=false
+	var key=InputEventKey.new()
+	key.physical_keycode=KEY_J
+	key.pressed=true
+	f._input(key)
+	check(f.menu<0 and f.care_line(3,0).is_empty(),"No journal before purchase")
+	var pens=[f.PIG_PEN_MENU]
+	if full: pens.append_array([3,f.COW_LEDGER,f.SHEEP_LEDGER])
+	for pen in pens:
+		for row in f.LivestockPanel.animal_rows(f,pen,0):
+			check(not row.text.contains("Trust "),"No trust in locked list")
+	f.gold=f.DAILY_CARE_PRICE-1
+	f.buy_daily_care()
+	check(not f.daily_care_unlocked and f.gold==f.DAILY_CARE_PRICE-1,"Journal price boundary")
+	f.gold=f.DAILY_CARE_PRICE
+	f.buy_daily_care()
+	f._input(key)
+	check(f.gold==0 and f.menu==f.DAILY_CARE_MENU and f.care_line(3,0).contains("Fed:"),"Journal shortcut and purchase")
+	for pen in pens:
+		for row in f.LivestockPanel.animal_rows(f,pen,0):
+			check(row.text.contains("Trust "),"Journal trust visible")
+	f._input(key)
+	check(f.menu<0,"Close journal")
+	f.daily_care_unlocked=unlocked
+	f.gold=old_gold
 	f.save_enabled=enabled

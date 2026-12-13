@@ -421,6 +421,20 @@ func run() -> void:
 		push_error("Incomplete product round")
 		quit(1)
 		return
+	# Build the same four lists and care summaries on both releases.
+	f.daily_care_unlocked=true
+	var journal=[0]
+	measure("journal",func(_i):
+		journal[0]=0
+		for pen in [3,f.PIG_PEN_MENU,f.COW_LEDGER,f.SHEEP_LEDGER]:
+			var animals=f.LivestockPanel.animal_rows(f,pen,0)
+			for row in animals:
+				var entry=f.LivestockPanel.entry_for(row.id)
+				if row.text.contains("Trust ") and not f.care_line(entry.x,entry.y).is_empty(): journal[0]+=1,50)
+	if journal[0]!=f.flock_size()+f.pig_data.size()+f.cow_data.size()+f.sheep_data.size():
+		push_error("Missing journal records")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame
