@@ -19,6 +19,7 @@ var earth_texture: ImageTexture
 var roof_texture: ImageTexture
 var window_material: StandardMaterial3D
 const PondGuests=preload("res://Art/PondGuests.gd")
+var outing:=preload("res://Systems/DuckOuting.gd").new()
 var pond_guests:PondGuests
 var hills_stock:=preload("res://Art/HillsStock.gd").new()
 var next_pond_frame:=-1.0
@@ -925,6 +926,7 @@ func build_pond() -> void:
 	pond.add_child(pond_surface)
 	for i in range(12):
 		var a := i*TAU/12
+		if farm.profile==farm.HILLS and i==0: continue
 		if nature.place(pond,"rock",Vector3(cos(a)*1.25,.005,sin(a)*.95),.32,.23,a)==null:
 			ball(pond,Vector3(cos(a)*1.25,.12,sin(a)*.95),Vector3(.32,.23,.27),"#c8bea5")
 	var lilies:=group(pond)
@@ -1275,7 +1277,12 @@ func build_coop() -> void:
 	for side in [-1,1]:
 		var x := left if side<0 else right
 		for i in range(ceili(depth/.7)+1):
+			if farm.profile==farm.HILLS and side<0 and absf(float(i)*depth/float(ceili(depth/.7))-2.63)<.45: continue
 			box(coop,Vector3(x,.22,float(i)*depth/float(ceili(depth/.7))),Vector3(.09,.44,.09),"#997348")
+		if farm.profile==farm.HILLS and side<0:
+			for span in [Vector2(-.10,2.18),Vector2(3.08,depth)]:
+				box(coop,Vector3(x,.22,(span.x+span.y)*.5),Vector3(.08,.08,span.y-span.x),"#b58a54")
+			continue
 		box(coop,Vector3(x,.22,(depth-.10)*.5),Vector3(.08,.08,depth+.10),"#b58a54")
 	# Solid player fence segments. The gate is clear on every level.
 	poultry_obstacle(Vector2(8.1+(left+right)*.5,7.45),Vector2(width*.5,.065),coop_fence_obstacles)
@@ -2780,6 +2787,7 @@ func update_bird_care(delta: float) -> void:
 	if not is_instance_valid(bird):
 		clear_care_visit()
 		return
+	if outing.members.has(bird): return
 	if not bird.visible:
 		bird.position=Vector3(8.1,0,8.48)
 		bird.remove_meta("nav_end")
@@ -3109,16 +3117,21 @@ func update_scene(delta: float) -> void:
 	while chicks.size()>farm.chick_ages.size():
 		var old: Node3D=chicks.pop_back()
 		old.queue_free()
+	if pond_guests:
+		var was_empty:=outing.members.is_empty()
+		outing.update(self,delta)
+		if was_empty!=outing.members.is_empty():
+			for guest in pond_guests.birds+pond_guests.ducklings: guest.visible=outing.members.is_empty()
 	update_bird_care(delta)
 	for i in range(chickens.size()):
-		if not care_owns(0,i):
+		if not care_owns(0,i) and not outing.members.has(chickens[i]):
 			update_natural_bird(chickens[i],0,i,delta)
 	for i in range(rooster_models.size()):
-		if not care_owns(2,i):
+		if not care_owns(2,i) and not outing.members.has(rooster_models[i].root):
 			update_natural_bird(rooster_models[i].root,2,i,delta)
 	for i in range(chicks.size()):
 		chicks[i].scale=Vector3.ONE
-		if not care_owns(1,i):
+		if not care_owns(1,i) and not outing.members.has(chicks[i]):
 			update_natural_bird(chicks[i],1,i,delta)
 	update_pigs(delta)
 	if pond_guests and farm.clock>=next_pond_frame:
@@ -3141,13 +3154,17 @@ func update_scene(delta: float) -> void:
 	if farm.profile!=farm.HILLS or farm.coop_built:
 		var egg_state: Array[int]=[]
 		for i in range(eggs_display.size()):
-			egg_state.append(int(farm.visible_egg_quality(i)) if i<int(farm.nest_eggs)+farm.incubating.size() else -1)
+			var code: int=int(farm.visible_egg_quality(i)) if i<int(farm.nest_eggs)+farm.incubating.size() else -1
+			if code>=0 and pond_guests and (i>=farm.nest_records.size() or farm.nest_records[i].fertile): code+=4
+			egg_state.append(code)
 		if egg_state!=egg_visual_state:
 			egg_visual_state=egg_state
 			for i in range(eggs_display.size()):
 				var quality: int=egg_state[i]
 				eggs_display[i].visible=quality>=0
-				if quality>=0: eggs_display[i].scale=Vector3(.13,.19,.13)*float(farm.EGG_SCALES[quality])
+				if quality>=0:
+					eggs_display[i].scale=Vector3(.13,.19,.13)*float(farm.EGG_SCALES[quality%4])
+					if pond_guests: eggs_display[i].material_override=material("#78d8c8" if quality>=4 else "#fff0d6")
 		var trough_state: Array[int]=[int(farm.watered),int(farm.stored_feed),int(farm.feeder_capacity()),int(farm.feeder_level)]
 		if trough_state!=poultry_trough_state:
 			poultry_trough_state=trough_state

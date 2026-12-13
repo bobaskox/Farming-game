@@ -366,7 +366,9 @@ func check_hills_stock(f,full:bool):
 		f.settle_merchant_arrival()
 		check(f.hens==1 and f.cow_data.size()==1 and f.sheep_data.size()==1,"Delivery after sleep")
 		f.rebuild_world()
+		check_ducks(f,false)
 	else:
+		check_ducks(f,true)
 		check(f.hens==4 and f.chick_data.size()==2 and f.rooster_count==2,"Duck family in sandbox")
 		check(f.cow_data.size()==4 and f.sheep_data.size()==4,"Both herds in sandbox")
 		f.start_incubation()
@@ -427,6 +429,7 @@ func check_hills_stock(f,full:bool):
 		check(f.write_save(path) and f.read_single_save(path)==f.snapshot_state(),"Animal save round trip")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		if full and not f.incubating.is_empty():
+			var parent_id=f.incubating_hen_ids[0]
 			var kids=f.cow_data[0].birth_count
 			var count=f.sheep_data[0].birth_count
 			for d in 10:
@@ -437,7 +440,7 @@ func check_hills_stock(f,full:bool):
 				f.sheep_data[0].fed=true
 				f.sheep_watered=true
 				f.next_day()
-				if d==2: check(f.incubating.is_empty() and f.chick_data.back().name.begins_with("Duckling "),"Duckling hatches")
+				if d==2: check(f.incubating.is_empty() and f.chick_data.back().name.begins_with("Duckling ") and f.chick_data.back().get("mother_id")==parent_id,"Duckling hatches")
 				if d==7: check(f.sheep_data.size()==4+count and f.sheep_data.back().growth==0,"Curlyling litter")
 			check(f.cow_data.size()==4+kids and f.cow_reserved_places()==4+kids and f.cow_data.back().name.begins_with("Kid "),"Kid born after ten fed days")
 	check(f.restore_state(before),"Restore original Hills fixture")
@@ -519,3 +522,75 @@ func check_lodgings(f,full:bool):
 	f.restore_state(old)
 	f.save_enabled=enabled
 	f.update_camera()
+
+func check_ducks(f,full:bool):
+	var prior_clock=f.clock
+	var before=f.snapshot_state()
+	var w=f.scene_3d
+	var l=w.lodgings
+	f.close_menu()
+	f.mode=0
+	f.weather=f.WeatherSystem.SUNNY
+	f.day_elapsed=0
+	f.player=Vector2(8.1,9.5)
+	f.nest_records.assign([{"quality":1,"fertile":true,"hen_id":f.hen_data[0].id},{"quality":2,"fertile":false,"hen_id":f.hen_data[0].id},{"quality":0,"fertile":false,"hen_id":f.hen_data[0].id}])
+	f.fertile_eggs=1
+	f.nest_eggs=3
+	f.collect_eggs()
+	check(f.nest_eggs==3,"No remote collection")
+	f.interact_or_pet()
+	check(f.animal_room==0 and l.eggs[0].visible and l.eggs[6].visible,"Separate duck nests")
+	f.home_position=l.BASKET
+	var old=f.egg_stock[2]
+	var old_zero=f.egg_stock[0]
+	var room=f.bag_room("egg_2")
+	f.egg_stock[2]+=room
+	f.egg_stock[0]+=f.bag_room("egg_0")
+	check(f.bag_room("egg_2")==0 and f.bag_room("egg_0")==0,"Pack fixture full")
+	f.interact_or_pet()
+	check(f.nest_eggs==3,"Full pack leaves all eggs")
+	f.egg_stock[2]=old
+	f.egg_stock[0]=old_zero
+	f.interact_or_pet()
+	check(f.nest_eggs==2 and f.egg_stock[2]==old+1 and f.fertile_eggs==1,"Pick one and preserve quality")
+	f.interact_or_pet()
+	f.interact_or_pet()
+	check(f.nest_records.size()==1 and f.nest_records[0].fertile and f.fertile_eggs==1,"Repeated pickup protects hatching egg")
+	f.home_position=l.BROOD
+	f.interact_or_pet()
+	check(f.fertile_eggs==0 and f.incubating.size()==1,"Start brooding at nest")
+	f.leave_home()
+	check(f.restore_state(before),"Read legacy duck records")
+	f.rebuild_world()
+	w=f.scene_3d
+	f.day_elapsed=10
+	f.weather=f.WeatherSystem.SUNNY
+	f.dawn_production=false
+	f.feeding_requested=false
+	if full:
+		for young in f.chick_data: young.mother_id=f.hen_data[(f.day*3)%f.hens].id
+		var path="user://duck-family-%d.save"%Time.get_ticks_usec()
+		check(f.write_save(path) and f.read_single_save(path).chick_data==f.chick_data,"Duck family save")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for i in 270:
+		f.clock+=.05
+		f.day_elapsed+=.05
+		w.update_scene(.05)
+	check(w.outing.swimming and w.outing.members.size()>0,"Own duck reaches water")
+	if full: check(w.outing.members.has(w.chicks[0]) and w.outing.leader==f.chick_data[0].mother_id,"Duckling follows mother")
+	for bird in w.outing.members:
+		check(Vector2(bird.position.x-2.1,bird.position.z-8.55).length()<.95,"Family within pond")
+	f.weather=f.WeatherSystem.RAINY
+	for i in 150:
+		f.clock+=.05
+		f.day_elapsed+=.05
+		w.update_scene(.05)
+	check(w.outing.members.is_empty() and not w.chickens[0].visible,"Rain interrupts swim")
+	f.weather=f.WeatherSystem.SUNNY
+	f.day=91
+	f.day_elapsed=12
+	f.update_camera()
+	check(w.outing.members.is_empty(),"No winter swimming")
+	f.clock=prior_clock
+	check(f.restore_state(before),"Restore duck fixture")
+	f.rebuild_world()

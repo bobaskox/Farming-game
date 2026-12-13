@@ -1897,6 +1897,7 @@ func next_day() -> void:
 		if parent>=0 and parent>=fed: continue
 		incubating[i]-=1
 		if incubating[i]<=0:
+			var mother_id:=incubating_hen_ids[i]
 			chick_male.append(incubating_male[i])
 			incubating.remove_at(i)
 			incubating_hen_ids.remove_at(i)
@@ -1904,6 +1905,7 @@ func next_day() -> void:
 			incubation_quality.remove_at(i)
 			chick_ages.append(0)
 			chick_data.append(new_bird("Chick",0))
+			if profile==HILLS and mother_id>0: chick_data.back().mother_id=mother_id
 	fed=0
 	fed_chicks=0
 	fed_roosters=0
@@ -2501,7 +2503,8 @@ func menu_action(action: int) -> void:
 		30:
 			close_menu()
 			next_day()
-		40: collect_eggs()
+		40:
+			if profile!=HILLS: collect_eggs()
 		41: start_incubation()
 		42: open_menu(SELL_MENU)
 		43: order_bird(2)

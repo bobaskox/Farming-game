@@ -107,9 +107,14 @@ static func return_feed(farm: Node, amount: int) -> void:
 	farm.delivered_feed+=amount-count
 
 static func collect_eggs(farm: Node) -> void:
+	var ducks:bool=farm.profile==farm.HILLS
+	if ducks and (farm.animal_room!=0 or not farm.coop_built or not farm.scene_3d.lodgings.at_basket(farm)): return
 	var remaining: Array[Dictionary]=[]
 	var moved = 0
 	for record in farm.nest_records:
+		if ducks and (record.fertile or moved>0):
+			remaining.append(record)
+			continue
 		var quality = int(record.quality)
 		if farm.bag_room("egg_%d" % quality)>0:
 			farm.egg_stock[quality]+=1
@@ -121,6 +126,10 @@ static func collect_eggs(farm: Node) -> void:
 	farm.fertile_eggs=0
 	for record in farm.nest_records:
 		if bool(record.fertile): farm.fertile_eggs+=1
+	if ducks:
+		farm.notice="Egg picked up." if moved>0 else ("Backpack full." if farm.nest_eggs>farm.fertile_eggs else "No table eggs.")
+		if moved>0: farm.save_progress()
+		return
 	farm.notice="Collected %d eggs. Remaining eggs stay in nest." % moved if farm.nest_eggs>0 else "Eggs collected."
 	farm.save_progress()
 

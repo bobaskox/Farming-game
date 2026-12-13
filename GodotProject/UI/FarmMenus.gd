@@ -587,6 +587,9 @@ static func draw_menu(farm: Node) -> void:
 			details=["Eggs: %d/%d | Fertile: %d" % [farm.nest_eggs,farm.nest_storage_capacity(),farm.fertile_eggs],"Incubation slots: %d/%d" % [farm.incubating.size(),farm.incubation_capacity()]]
 			if farm.nest_eggs>=farm.nest_storage_capacity(): details.append("Nest storage full. Collect eggs to resume laying.")
 			rows=[{"text":"Incubate fertile egg (3 days)","id":41,"ok":farm.incubatable_egg_index()>=0},{"text":"Collect eggs (as many as fit)","id":40,"ok":farm.nest_eggs>0},{"text":"Back","id":153,"ok":true}]
+			if farm.profile==farm.HILLS:
+				rows.remove_at(1)
+				details.append("Pick up white eggs inside the duck house.")
 		4:
 			details=["Level %d | Bag: %d portions" % [farm.feeder_level,farm.stock.locations.bag.feed],"Fed today: %d/%d" % [farm.total_fed(),farm.flock_size()],"Stored: %d/%d portions" % [farm.stored_feed,farm.feeder_capacity()],"Daily refill only" if farm.feeder_level==1 else "Auto feeds each morning"]
 			rows=[{"text":"Add %d portions" % farm.refill_amount(),"id":50,"ok":farm.refill_amount()>0}]

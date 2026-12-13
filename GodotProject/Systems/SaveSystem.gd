@@ -131,6 +131,8 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 			if not record is Dictionary or not record.has_all(["id","name","age","trust","petted","custom_name","lifetime_eggs","cared_days"]): return false
 			if int(record.id)<1 or int(record.id)>=int(data.next_bird_id) or seen.has(record.id) or int(record.trust)<0 or int(record.trust)>10: return false
 			seen[record.id]=true
+			if key=="chick_data" and record.has("mother_id"):
+				if not record.mother_id is int or record.mother_id<1 or record.mother_id>=data.next_bird_id: return false
 			if not record.get("sick",false) is bool or not record.get("treatment_days",0) is int: return false
 			var remaining_treatment = int(record.get("treatment_days",0))
 			if remaining_treatment<0 or remaining_treatment>farm.TREATMENT_DAYS or (remaining_treatment>0 and not bool(record.get("sick",false))): return false

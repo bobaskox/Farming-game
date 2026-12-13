@@ -294,6 +294,42 @@ func run() -> void:
 		push_error("Eastern slope crossing incomplete")
 		quit(1)
 		return
+	# Identical clear day beside the pond. Older builds animate only visitors.
+	f.weather=f.WeatherSystem.SUNNY
+	f.player=Vector2(3.9,8.6)
+	f.day_elapsed=10
+	f.feeding_requested=false
+	var live=f.scene_3d.get("outing")
+	for i in 260: f._process(.05)
+	measure("duck_swim",func(_i): f._process(.016),45)
+	if live and (not live.swimming or live.members.is_empty()):
+		push_error("No swimming farm duck")
+		quit(1)
+		return
+	# Both builds transfer a real egg per iteration, with disk writes disabled.
+	f.player=Vector2(8.1,9.5)
+	f.mode=0
+	f.interact_or_pet()
+	if f.animal_room!=0:
+		push_error("Duck house unavailable")
+		quit(1)
+		return
+	f.home_position=Vector2(-1.6,1)
+	var old_count=f.egg_stock[0]
+	var old_total=f.eggs
+	var sample={"quality":0,"fertile":false,"hen_id":f.hen_data[0].id}
+	measure("duck_pickup",func(_i):
+		f.egg_stock[0]=old_count
+		f.eggs=old_total
+		f.nest_records.assign([sample])
+		f.fertile_eggs=0
+		f.nest_eggs=1
+		f.collect_eggs()
+		f.scene_3d.update_scene(.016),35)
+	if f.egg_stock[0]!=old_count+1 or f.nest_eggs!=0:
+		push_error("Duck pickup failed")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

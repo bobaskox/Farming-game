@@ -20,6 +20,9 @@ var last_period := -1
 var active := false
 var mud: Node3D
 var ice: Node3D
+var eggs: Array[Node3D]=[]
+const BASKET:=Vector2(-1.6,1)
+const BROOD:=Vector2(1.6,1)
 
 func stable(w) -> void:
 	var barn=w.group(w,Vector3(SITE.x,w.ground_height(SITE),SITE.y))
@@ -60,6 +63,7 @@ func build(w,k:int) -> void:
 	var f=w.farm
 	var capacity:int=[f.coop_capacity(),0,0,f.pig_capacity(),f.cow_capacity(),f.sheep_capacity(),1][k]
 	back=-maxf(3.6,ceilf(capacity/4.0)*1.78-.3)
+	if k==0: back-=1.8
 	room=w.group(w,w.HomeInterior.ORIGIN)
 	var depth:=3.7-back
 	var mid:=(3.7+back)*.5
@@ -86,6 +90,19 @@ func build(w,k:int) -> void:
 	if k!=STABLE:
 		for x in [-3,3]:
 			w.box(room,Vector3(x,.24,2.86),Vector3(1.9,.48,.85),WOOD)
+	if k==0:
+		for center in [BASKET,BROOD]:
+			var p:=Vector3(center.x,0,center.y)
+			w.ball(room,p+Vector3.UP*.13,Vector3(1.39,.26,1.02),HAY)
+			w.ball(room,p+Vector3.UP*.21,Vector3(1.16,.19,.85),"#93603d" if center==BASKET else "#387875")
+			for i in 6:
+				var pos:=p+Vector3((i%3-1)*.295,.45,(floorf(i/3.0)-.5)*.32)
+				var holder:Node3D=w.group(room,pos)
+				w.ball(holder,Vector3.ZERO,Vector3(.25,.36,.25),"#fff0d6" if center==BASKET else "#78d8c8")
+				if center==BROOD:
+					for side in [-1,1]:
+						w.ball(holder,Vector3(.062*side,.093,.076),Vector3.ONE*.064,"#386967")
+				eggs.append(holder)
 	w.batch_static(room,room.get_children())
 	if k!=STABLE:
 		feed=w.ball(room,Vector3(-3,.5,2.86),Vector3(1.74,.2,.7),HAY)
@@ -93,7 +110,7 @@ func build(w,k:int) -> void:
 
 func bed(i:int,k:int) -> Vector3:
 	if k==STABLE: return Vector3(0,0,-.8)
-	return Vector3([-3.45,-1.42,1.42,3.45][i%4],0,1.03-floorf(i/4.0)*1.78)
+	return Vector3([-3.45,-1.42,1.42,3.45][i%4],0,1.03-floorf(i/4.0)*1.78-(1.8 if k==0 else 0.0))
 
 func move_local(p:Vector2,step:Vector2) -> Vector2:
 	var next:=(p+step).clamp(Vector2(-4.45,back+1.32),Vector2(4.45,3.2))
@@ -136,9 +153,13 @@ func display(w) -> void:
 		room.hide()
 		room.queue_free()
 		room=null
+		eggs.clear()
 		feed=null
 		water=null
 	if k>=0 and not is_instance_valid(room): build(w,k)
+	if k==0:
+		for i in eggs.size():
+			eggs[i].visible=i%6<(f.nest_eggs-f.fertile_eggs if i<6 else f.fertile_eggs+f.incubating.size())
 	if k>=0 and k!=STABLE:
 		feed.visible=f.get(FEED[k])>0
 		water.visible=f.get(WATER[k])
@@ -170,8 +191,15 @@ func nearest(f) -> Vector2i:
 			result=Vector2i(r[0],r[1])
 	return result
 
+func at_basket(f) -> bool:
+	return f.animal_room==0 and f.home_position.distance_to(BASKET)<1.02
+
 func action(f) -> String:
 	var p:Vector2=f.home_position
+	if at_basket(f): return "Pick up egg" if f.nest_eggs>f.fertile_eggs else "Empty nest"
+	if f.animal_room==0 and p.distance_to(BROOD)<1.02:
+		if f.fertile_eggs>0: return "Incubate"
+		return "Brooding" if f.incubating.size()>0 else "Empty nest"
 	if p.distance_to(SPAWN)<1.02: return "Leave"
 	if f.animal_room!=STABLE:
 		if p.distance_to(Vector2(-3,2.86))<1.32: return "Add feed"
@@ -183,6 +211,8 @@ func use(f) -> void:
 	var k:int=f.animal_room
 	match action(f):
 		"Leave": f.leave_home()
+		"Pick up egg": f.collect_eggs()
+		"Incubate": f.start_incubation()
 		"Pet":
 			var pair:=nearest(f)
 			f.pet_animal(pair.x,pair.y)
