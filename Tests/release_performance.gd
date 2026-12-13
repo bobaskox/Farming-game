@@ -177,6 +177,16 @@ func run() -> void:
 				quit(1)
 				return
 			f.player=spawn
+			# Bound the new short coat as well as timing the herd walk above.
+			for goat in f.scene_3d.cow_models.values():
+				if not goat.body.has_node("GuardHair"): continue
+				var parts=goat.root.find_children("*","MeshInstance3D",true,false)
+				var faces:=0
+				for part in parts: faces+=part.mesh.get_faces().size()/3
+				if faces<1 or faces>4800 or parts.size()>10:
+					push_error("Goat mesh budget exceeded")
+					quit(1)
+					return
 			var avatar=f.scene_3d.get_node("RaceShowcase").models.Halfling
 			var actor_faces:=0
 			for piece in avatar.find_children("*","MeshInstance3D",true,false):

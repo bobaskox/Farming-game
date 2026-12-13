@@ -37,41 +37,26 @@ func herd(world,record:Dictionary,goat:bool) -> Dictionary:
 	var rig:={"root":root,"body":body,"legs":legs,"head":head,"tail":tail,"gait":0.0,"gait_blend":0.0,"grazing":0.0,"head_pitch":0.0}
 	var coat:=int(record.id)%2
 	var pattern:=int(record.id)%5
-	var cream:String=["#ffe7bc","#cb885b","#875236","#393339","#fff2d6"][pattern] if goat else "#ffdab1"
+	var painter:=preload("res://Art/HillsGoat.gd").new() if goat else null
 	for x in [-1,1]:
 		for z in [-1,1]:
 			var leg:Node3D=world.group(body,Vector3(.231*x,.68,.365*z) if goat else Vector3(.15*x,.45,.185*z))
-			var length:=.68 if goat else .45
-			world.rod(leg,Vector3.ZERO,Vector3(0,-length+.068,0),.074,cream if goat else "#ffdab1")
-			world.ball(leg,Vector3(0,-length+.055,.014),Vector3(.164,.11,.182),"#583832")
+			if goat:
+				painter.part(leg,"Hoof",pattern)
+			else:
+				world.rod(leg,Vector3.ZERO,Vector3(0,-.382,0),.074,"#ffdab1")
+				world.ball(leg,Vector3(0,-.395,.014),Vector3(.164,.11,.182),"#583832")
 			legs.append(leg)
 	if not goat:
 		rig.fleece=part(body,"Pasture",coat)
 		rig.face=part(head,"CurlyHead",coat)
 		if record.male: rig.horns=part(head,"Horns",0)
 		return rig
-	world.ball(body,Vector3(0,.765,0),Vector3(.71,.71,1.24),cream)
-	if pattern==4:
-		for side in [-1,1]:
-			world.ball(body,Vector3(side*.275,.80,side*.13),Vector3(.20,.44,.47),"#6d4332")
-			world.ball(body,Vector3(side*.28,.69,-side*.26),Vector3(.10,.19,.18),"#6d4332")
-	rig.horns=world.group(head,Vector3(0,.173,0))
-	world.rod(body,Vector3(0,.78,.32),head.position,.21,cream)
-	world.ball(tail,Vector3(0,.05,-.036),Vector3(.18,.26,.18),"#fff0cc")
-	world.ball(head,Vector3.ZERO,Vector3(.54,.55,.51),cream)
-	world.ball(head,Vector3(0,-.11,.21),Vector3(.34,.26,.32),"#fff0ce")
-	world.ball(head,Vector3(0,-.095,.36),Vector3(.127,.081,.055),"#563b36")
-	for side in [-1,1]:
-		world.ball(head,Vector3(.15*side,.042,.20),Vector3(.092,.10,.079),"#34231f")
-		world.ball(head,Vector3(.146*side,.058,.235),Vector3.ONE*.025,"#ffffff")
-		world.ball(head,Vector3(.287*side,.043,-.024),Vector3(.24,.124,.116),cream).rotation.z=side*.28
-		var base:=Vector3(.137*side,0,0)
-		var bend:=base+Vector3(.036*side,.18,-.045)
-		world.rod(rig.horns,base,bend,.055,"#815635")
-		var tip:Node3D=world.cone(rig.horns,bend+Vector3(0,.054,-.082),Vector3(.11,.23,.11),"#c59255")
-		tip.rotation.x=-.99
-	if record.male:
-		rig.beard=world.ball(head,Vector3(0,-.27,.204),Vector3(.13,.21,.128),"#80502d")
+	painter.part(body,"GuardHair",pattern)
+	painter.part(head,"GoatFace",pattern)
+	painter.part(tail,"Tail",pattern)
+	rig.horns=painter.part(head,"Horns",0)
+	rig.horns.position.y=.173
+	if record.male: rig.beard=painter.part(head,"Beard",pattern)
 	rig.udder=world.ball(body,Vector3(0,.465,-.24),Vector3(.28,.225,.33),"#f3bf98")
-	world.batch_static(head,head.get_children())
 	return rig

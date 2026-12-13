@@ -401,6 +401,12 @@ func check_hills_stock(f,full:bool):
 		f.scene_3d.update_scene(0.0)
 		check(f.scene_3d.chickens[0].get_meta("rig").body.has_node("DuckBody0"),"Duck rig")
 		check(f.scene_3d.animal_node(4,0).name.begins_with("Goat") and f.scene_3d.animal_node(5,0).name.begins_with("Curlyling"),"Regional herds")
+		for animal in f.cow_data:
+			var goat=f.scene_3d.cow_models[animal.id]
+			check(goat.body.has_node("GuardHair") and goat.head.has_node("GoatFace") and not goat.has("fleece"),"Short-haired goat rig")
+			check(goat.legs.size()==4 and goat.legs[0].get_node("Hoof").mesh==goat.legs[3].get_node("Hoof").mesh,"Shared hoof geometry")
+			check(goat.udder.visible==(animal.growth>=8 and not animal.male),"Dairy maturity")
+			if animal.male: check(goat.beard.visible==(animal.growth>=8),"Only mature bucks wear a beard")
 		var wool=f.wool
 		var milk=f.milk
 		f.milk_pail=true
