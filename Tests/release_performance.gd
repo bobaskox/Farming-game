@@ -115,10 +115,12 @@ func run() -> void:
 			# Walk along the pond on both revisions, including visible guest animation.
 			var duck=pond.get_parent().get_node_or_null("Duck0")
 			var initial:Vector3=duck.position if duck else Vector3.ZERO
+			var young=pond.get_parent().get_node_or_null("Duckling0")
+			var hatchling_start:Vector3=young.position if young else Vector3.ZERO
 			measure("pond_walk",func(i):
 				f.player=Vector2(3.65,7.8+i*.05)
 				f._process(.016),60)
-			if f.player.y<10.7 or (duck and duck.position.distance_to(initial)<.1):
+			if (young and young.position.distance_to(hatchling_start)<.1) or f.player.y<10.7 or (duck and duck.position.distance_to(initial)<.1):
 				push_error("Pond route or duck animation stalled")
 				quit(1)
 				return

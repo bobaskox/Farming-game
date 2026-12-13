@@ -1941,7 +1941,10 @@ func update_pigs(delta: float) -> void:
 		var head: Node3D=model.head
 		var record: Dictionary=farm.pig_data[i]
 		var growth: int=record.growth
-		root.scale=Vector3.ONE*lerpf(1.0,1.6,float(growth)/float(farm.PIG_GROWTH))
+		var maturity:=clampf(float(growth)/float(farm.PIG_GROWTH),0,1)
+		root.scale=Vector3.ONE*lerpf(1.0,1.6,maturity)
+		if farm.profile==farm.HILLS:
+			head.scale=Vector3.ONE*lerpf(1.16,1.0,maturity)
 		if int(record.pregnancy)>0:
 			body.scale=Vector3(1.12,1.04,1.0)
 		else:

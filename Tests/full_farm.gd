@@ -279,6 +279,15 @@ func check_halfling(farm) -> void:
 func check_mangalitsa(farm):
 	var world=farm.scene_3d
 	var original=farm.pig_data[0].coat
+	var age=farm.pig_data[0].growth
+	farm.pig_data[0].growth=0
+	world.update_pigs(0.0)
+	check(world.pigs[0].head.scale.x>1.1 and world.pigs[0].root.scale.x<1.1,"Newborn Mangalitsa")
+	farm.pig_data[0].growth=farm.PIG_GROWTH
+	world.update_pigs(0.0)
+	check(world.pigs[0].head.scale.is_equal_approx(Vector3.ONE) and world.pigs[0].root.scale.x>1.5,"Mature Mangalitsa")
+	farm.pig_data[0].growth=age
+	world.update_pigs(0.0)
 	var clock_before=farm.clock
 	var coats=[]
 	for id in range(4):
@@ -299,7 +308,12 @@ func check_mangalitsa(farm):
 
 func check_guests(world):
 	var guests=world.pond_guests
-	check(guests.birds.size()==2 and guests.heads.size()==2,"Pond pair and Curlylings")
+	check(guests.heads[0].get_parent().scale.is_equal_approx(guests.heads[1].get_parent().scale),"Coat does not change size")
+	check(guests.heads[1].has_node("Horns0") and not guests.heads[0].has_node("Horns0") and not guests.heads[2].has_node("Horns0"),"Only adult ram wears horns")
+	check(guests.heads[2].get_parent().scale.x<.7 and guests.heads[2].scale.x>1.1,"Young proportions")
+	for h in guests.heads:
+		check(h.mesh.get_aabb().position.z<-.31,"Full nape fleece")
+	check(guests.birds.size()==2 and guests.heads.size()==3 and guests.ducklings.size()==2,"Pond pair and Curlylings")
 	for head in guests.heads:
 		var p:Vector3=head.get_parent().global_position
 		var center:=Vector2(p.x,p.z)
@@ -312,5 +326,11 @@ func check_guests(world):
 			var p:Vector3=bird.position
 			check(Vector2(p.x/.68,p.z/.49).length()<1.001 and p.y>.2,"Duck stays on water")
 		check(guests.birds[0].position.distance_to(guests.birds[1].position)>.95,"Opposite lanes")
+		for chick in guests.ducklings:
+			var pos:Vector3=chick.position
+			check(Vector2(pos.x/.68,pos.z/.49).length()<1.001 and pos.y>.19,"Duckling stays afloat")
+			for adult in guests.birds:
+				check(pos.distance_to(adult.position)>.45,"Duckling clears adults")
+		check(guests.ducklings[0].position.distance_to(guests.ducklings[1].position)>.34,"Ducklings separated")
 		if i==32: check(guests.birds[0].position.distance_to(start)>1,"Half lap")
 	check(guests.birds[0].position.distance_to(start)<.001,"Complete loop")
