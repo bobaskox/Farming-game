@@ -19,7 +19,7 @@ static func press(farm: Node, pt: Vector2,id: int) -> void:
 					farm.home_edit_command(key)
 					return
 			return
-		if Layout.decorate_rect(farm.screen,farm.ui).has_point(pt):
+		if farm.animal_room<0 and Layout.decorate_rect(farm.screen,farm.ui).has_point(pt):
 			farm.begin_home_edit()
 			return
 		if Layout.pause_rect(farm.screen,farm.ui).has_point(pt):

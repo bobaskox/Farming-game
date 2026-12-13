@@ -464,6 +464,7 @@ static func restore_state(farm: Node, data: Dictionary) -> bool:
 	if not farm.validate_state(data): return false
 	# Indoor session is transient; saved player position remains safely outdoors.
 	farm.inside_home=false
+	farm.animal_room=-1
 	farm.home_position=farm.HalflingHome.SPAWN
 	farm.home_edit=false
 	farm.home_candidate.clear()

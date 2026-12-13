@@ -520,6 +520,7 @@ const ConstructionSystem = preload("res://Systems/ConstructionSystem.gd")
 const AnimalSystem = preload("res://Systems/AnimalSystem.gd")
 var scene_3d: Node3D
 const HalflingHome = preload("res://Art/HalflingHome.gd")
+var animal_room := -1
 var inside_home := false
 var home_position := HalflingHome.SPAWN
 const HomeLayout = preload("res://Systems/HomeLayout.gd")
@@ -998,7 +999,7 @@ func _process(delta: float) -> void:
 		var home_before := home_position
 		if move.length()>.12:
 			var home_direction: Vector2=scene_3d.screen_move_direction(move)
-			home_position=scene_3d.home.move_local(home_position,home_direction*3.4*move.length()*dt)
+			home_position=scene_3d.lodgings.move_local(home_position,home_direction*3.4*move.length()*dt) if animal_room>=0 else scene_3d.home.move_local(home_position,home_direction*3.4*move.length()*dt)
 		var home_travel := home_position-home_before
 		walking=home_travel.length()>.001
 		if walking:
@@ -1197,7 +1198,7 @@ func resolve_use_target() -> Vector2i:
 	return Vector2i(nearest_station,nearest_plot)
 
 func begin_home_edit() -> void:
-	if not inside_home or menu>=0 or home_edit: return
+	if animal_room>=0 or not inside_home or menu>=0 or home_edit: return
 	home_edit=true
 	reset_home_controls()
 	home_selected=HomeLayout.owned_ids(home_layout)[0]
@@ -1269,7 +1270,8 @@ func leave_home() -> void:
 	if not inside_home: return
 	if home_edit: end_home_edit()
 	inside_home=false
-	player=HOME_RETURN
+	if animal_room<0: player=HOME_RETURN
+	animal_room=-1
 	reset_home_controls()
 	close_menu()
 	scene_3d.camera_initialized=false
@@ -1564,12 +1566,28 @@ func nearest_pet_target(only_unpetted: bool=true) -> Vector2i:
 
 func interact_or_pet() -> void:
 	if menu>=0 or work_index>=0 or home_edit: return
+	if animal_room>=0:
+		scene_3d.lodgings.use(self)
+		return
 	if inside_home:
 		match HalflingHome.action_at(home_position,house_level):
 			"Leave home": leave_home()
 			"Sleep": open_menu(2)
 			"Pantry": open_menu(PANTRY_MENU)
 			_: notice="Explore your home. Approach the bed or front door."
+		return
+	var door:int=scene_3d.lodgings.entrance(self)
+	if door>=0 and (mode!=PET_MODE or nearest_pet_target().x<0):
+		called_id=-1
+		animal_room=door
+		inside_home=true
+		home_position=scene_3d.lodgings.SPAWN
+		pet_call_parent=-1
+		reset_home_controls()
+		close_menu()
+		scene_3d.camera_initialized=false
+		update_camera()
+		notice=""
 		return
 	if player.distance_to(CARPENTER_POSITION)<1.10:
 		open_menu(CARPENTER_MENU)
@@ -1646,6 +1664,10 @@ func call_next_animal(parent: int) -> void:
 func call_animal(kind: int,index: int) -> void:
 	var record := bird_record(kind,index)
 	if record.is_empty(): return
+	if scene_3d.lodgings.sheltered(self,kind,record.id,scene_3d.visual_season):
+		close_menu(menu>=0)
+		notice="Resting inside. Visit the shelter."
+		return
 	if kind==0 and hen_brooding_slot(index)>=0:
 		close_menu(menu>=0)
 		notice="This hen is brooding. Approach her nest to pet her."
@@ -1664,7 +1686,7 @@ func pet_animal(kind: int,index: int) -> void:
 	var record := bird_record(kind,index)
 	if record.is_empty() or bool(record.petted): return
 	var animal: Node3D=scene_3d.animal_node(kind,index)
-	if not is_instance_valid(animal) or not animal.visible or player.distance_to(Vector2(animal.position.x,animal.position.z))>PET_RANGE:
+	if not is_instance_valid(animal) or not animal.visible or (home_position+Vector2(HalflingHome.ORIGIN.x,HalflingHome.ORIGIN.z) if animal_room>=0 else player).distance_to(Vector2(animal.position.x,animal.position.z))>PET_RANGE:
 		call_animal(kind,index)
 		return
 	LivestockRules.pet(record)

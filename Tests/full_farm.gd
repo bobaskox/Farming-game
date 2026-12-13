@@ -81,6 +81,7 @@ func run() -> void:
 		check_mangalitsa(farm)
 		check_litters(farm)
 		check_guests(farm.scene_3d)
+		check_lodgings(farm,full)
 		check_hills_stock(farm,full)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
 		check_landscape(farm)
@@ -454,3 +455,67 @@ func check_litters(farm):
 	if farm.profile==farm.HILLS:
 		var spec=farm.LivestockRules.GOAT_BIRTH
 		check(farm.LivestockRules.birth_count_for(spec,.69999)==1 and farm.LivestockRules.birth_count_for(spec,.70)==2,"Goat twin boundary")
+
+func check_lodgings(f,full:bool):
+	var w=f.scene_3d
+	var l=w.lodgings
+	var old=f.snapshot_state()
+	var enabled=f.save_enabled
+	f.save_enabled=false
+	f.close_menu()
+	f.mode=0
+	f.weather=f.WeatherSystem.RAINY
+	f.update_camera()
+	check(l.napping(4,0,false) and not l.napping(5,0,false) and l.napping(5,0,true) and not l.napping(24,0,true),"Sick herds rest longer")
+	check(w.has_node("PonyStable"),"Stable exists on Hills")
+	for pair in [[0,Vector2(8.1,9.45)],[3,Vector2(-3.8,10.33)],[4,Vector2(18.4,11.65)],[5,Vector2(21.6,22.65)],[6,l.DOOR]]:
+		var k:int=pair[0]
+		f.player=pair[1]
+		if not full and k!=6:
+			check(l.entrance(f)==-1,"No access before construction "+str(k))
+			continue
+		for obstacle in w.obstacles:
+			check(w.obstacle_clearance(f.player,obstacle)>=0,"Blocked entrance "+str(k)+" "+str(obstacle))
+		f.interact_or_pet()
+		check(f.inside_home and f.animal_room==k,"Enter "+str(k))
+		if f.animal_room!=k: continue
+		f.begin_home_edit()
+		check(not f.home_edit and f.snapshot_state().player==pair[1],"Room never overwrites house or exterior position")
+		check(is_equal_approx(l.move_local(Vector2.ZERO,Vector2(0,20)).y,3.2),"Interior boundary")
+		if k!=6:
+			check(l.residents.size()==(f.flock_size() if k==0 else f.animal_records(k).size()),"Rain shelter "+str(k))
+			f.home_position=Vector2(-3,1.98)
+			f.feed=0
+			f.interact_or_pet()
+			check(f.feed==0,"No feed created indoors")
+			f.feed=20
+			f.set(l.FEED[k],0)
+			f.interact_or_pet()
+			check(f.feed<20 and f.feed>=0,"Shared feed supply "+str(k))
+			f.home_position=Vector2(3,1.98)
+			f.set(l.WATER[k],false)
+			f.interact_or_pet()
+			check(f.get(l.WATER[k]),"Shared trough")
+			if l.residents.size():
+				var r=l.residents[0]
+				f.home_position=r[2]
+				f.interact_or_pet()
+				check(f.animal_records(r[0])[r[1]].petted,"Pet indoors")
+		f.home_position=l.SPAWN
+		f.interact_or_pet()
+		check(not f.inside_home and f.player==pair[1],"Return outside "+str(k))
+	if full:
+		f.day=91
+		f.update_camera()
+		check(l.ice.visible and not l.mud.visible,"Winter wallow frozen")
+		f.day=1
+		f.weather=f.WeatherSystem.SUNNY
+		f.day_elapsed=f.EVENING_AT
+		f.update_camera()
+		check(not w.animal_node(3,0).visible,"Evening shelter")
+		f.day_elapsed=0
+		f.update_camera()
+		check(w.animal_node(3,0).visible and l.mud.visible,"Morning turnout and thaw")
+	f.restore_state(old)
+	f.save_enabled=enabled
+	f.update_camera()

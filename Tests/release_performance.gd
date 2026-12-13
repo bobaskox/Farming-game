@@ -261,6 +261,22 @@ func run() -> void:
 				return
 			f.joy=Vector2.ZERO
 		measure("human_tick" if profile_id==1 else "hills_tick",func(_i): f._process(.016),60)
+		if profile_id!=1:
+			# Same full rainy herd simulation on both revisions. Visit the goat
+			# barn on builds with interiors and verify actual occupancy.
+			var previous=f.weather
+			f.weather=f.WeatherSystem.RAINY
+			f.player=Vector2(18.4,11.65)
+			if f.scene_3d.get("lodgings")!=null: f.interact_or_pet()
+			measure("shelter_rain",func(_i): f._process(.016),60)
+			if f.scene_3d.get("lodgings")!=null:
+				if f.animal_room!=4 or f.scene_3d.lodgings.residents.size()!=4:
+					push_error("Missing sheltered goats")
+					quit(1)
+					return
+				f.leave_home()
+			f.weather=previous
+			f.update_camera()
 	# Identical north slope route and dawn lighting interval on both releases.
 	f.day_elapsed=0
 	measure("ridge_dawn",func(i):

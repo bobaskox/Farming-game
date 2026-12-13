@@ -235,21 +235,23 @@ static func draw_home(farm: Node) -> void:
 	if farm.home_edit:
 		draw_home_edit(farm)
 		return
-	var title: String=farm.HomeLayout.room_at(farm.home_position,farm.house_level)
-	var action: String=farm.HalflingHome.action_at(farm.home_position,farm.house_level)
+	var barn:bool=farm.animal_room>=0
+	var title: String=farm.scene_3d.lodgings.TITLES[farm.animal_room] if barn else farm.HomeLayout.room_at(farm.home_position,farm.house_level)
+	var action: String=farm.scene_3d.lodgings.action(farm) if barn else farm.HalflingHome.action_at(farm.home_position,farm.house_level)
 	farm.rounded_panel(Rect2(Vector2(4,4)*s,Vector2(screen.x-8*s,66*s)),Style.PRIMARY,Style.EDGE,int(10*s),1)
-	farm.label_at("HALFLING HOME",Vector2(12,21)*s,15)
+	farm.label_at("HALFLING HILLS" if barn else "HALFLING HOME",Vector2(12,21)*s,15)
 	farm.label_at(title,Vector2(12,42)*s,17)
 	farm.draw_string(farm.font,Vector2(12,58)*s,farm.SeasonSystem.short_label(farm.day)+"   |   "+str(farm.gold)+" G",HORIZONTAL_ALIGNMENT_LEFT,screen.x-24*s,int(12*s),farm.COZY_LIGHT)
 	var pause_rect: Rect2=Layout.pause_rect(screen,s)
 	farm.rounded_panel(pause_rect,Style.CARD,Style.EDGE,int(8*s),1)
 	farm.draw_string(farm.font,pause_rect.position+Vector2(0,21)*s,"MENU",HORIZONTAL_ALIGNMENT_CENTER,pause_rect.size.x,int(13*s),farm.COZY_INK)
 	if farm.menu<0:
-		var decorate: Rect2=Layout.decorate_rect(screen,s)
-		farm.rounded_panel(decorate,Style.CARD,Style.EDGE,int(8*s),1)
-		farm.draw_string(farm.font,decorate.position+Vector2(0,25*s),"DECORATE",HORIZONTAL_ALIGNMENT_CENTER,decorate.size.x,int(14*s),farm.COZY_INK)
+		if not barn:
+			var decorate: Rect2=Layout.decorate_rect(screen,s)
+			farm.rounded_panel(decorate,Style.CARD,Style.EDGE,int(8*s),1)
+			farm.draw_string(farm.font,decorate.position+Vector2(0,25*s),"DECORATE",HORIZONTAL_ALIGNMENT_CENTER,decorate.size.x,int(14*s),farm.COZY_INK)
 		# Room labels follow the same 3D camera; no exterior station tags indoors.
-		if is_instance_valid(farm.scene_3d.home):
+		if not barn and is_instance_valid(farm.scene_3d.home):
 			for point in [Vector2(-2,-.95),Vector2(2,-.95),Vector2(0,1.1)]:
 				var p: Vector2=farm.scene_3d.camera.unproject_position(farm.HalflingHome.ORIGIN+Vector3(point.x,.05,point.y))
 				if p.x>55*s and p.x<screen.x-55*s and p.y>142*s and p.y<screen.y-150*s:
@@ -265,7 +267,7 @@ static func draw_home(farm: Node) -> void:
 		farm.label_at("USE",use+Vector2(-13,23)*s,11,farm.COZY_INK)
 		var bar:=Rect2(Vector2(4*s,screen.y-53*s),Vector2(screen.x-8*s,49*s))
 		farm.rounded_panel(bar,Style.CARD,Style.EDGE,int(10*s),1)
-		var message: String="Walk to the bed or front door" if action.is_empty() else "USE: "+action
+		var message: String=("Exit by the green mat" if barn else "Walk to the bed or front door") if action.is_empty() else "USE: "+action
 		farm.draw_string(farm.font,bar.position+Vector2(6,30)*s,message,HORIZONTAL_ALIGNMENT_CENTER,bar.size.x-12*s,int(14*s),Style.INK)
 		draw_notice(farm)
 
