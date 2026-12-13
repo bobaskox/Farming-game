@@ -529,8 +529,32 @@ func check_lodgings(f,full:bool):
 					f.set(product,0)
 					f.interact_or_pet()
 					check(f.get(product)>0,"Sheltered product "+product)
+		if k==6:
+			var saved_day:int=f.day
+			f.day=1
+			f.update_camera()
+			check(l.pony!=null and l.room.has_node("HillsPony"),"One pony in stable")
+			var size:float=l.pony.root.scale.x
+			f.home_position=Vector2(3,0)
+			f.interact_or_pet()
+			check(l.pony.loved_until<0,"No distant petting")
+			f.home_position=Vector2(0,.35)
+			f.interact_or_pet()
+			check(l.pony.loved_until>f.clock and w.gestures.action=="pet","Pet pony nearby")
+			f.day=16
+			f.update_camera()
+			check(l.pony.root.scale.x>size and l.pony.root.scale.x<1,"Growing foal")
+			f.day=31
+			f.update_camera()
+			check(l.pony.root.scale.is_equal_approx(Vector3.ONE),"Adult after one season")
+			check(l.move_local(Vector2.ZERO,Vector2(0,-.25)).distance_to(l.STALL)>.8,"Pony blocks walking")
+			f.day=121
+			f.update_camera()
+			check(l.pony.root.scale.is_equal_approx(Vector3.ONE),"Adult remains small next year")
+			f.day=saved_day
 		f.home_position=l.SPAWN
 		f.interact_or_pet()
+		check(l.pony==null,"No pony outside stable")
 		check(not f.inside_home and f.player==pair[1],"Return outside "+str(k))
 	if full:
 		f.day=91

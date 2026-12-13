@@ -293,6 +293,18 @@ func run() -> void:
 					quit(1)
 					return
 				f.leave_home()
+			# Same rainy farm inside the stable, previously empty.
+			var lodging=f.scene_3d.lodgings
+			f.player=lodging.DOOR
+			f.interact_or_pet()
+			f.home_position=Vector2(0,.4)
+			f.interact_or_pet()
+			measure("stable_visit",func(_i): f._process(.016),60)
+			if f.animal_room!=6 or (lodging.get_script().get_script_constant_map().has("Pony") and not lodging.room.has_node("HillsPony")):
+				push_error("Missing stable or pony")
+				quit(1)
+				return
+			f.leave_home()
 			f.weather=previous
 			f.update_camera()
 	# Identical north slope route and dawn lighting interval on both releases.

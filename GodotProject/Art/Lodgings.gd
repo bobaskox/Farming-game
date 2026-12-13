@@ -9,6 +9,9 @@ const WATER := ["watered","","","pig_watered","cow_watered","sheep_watered"]
 const FEED := ["stored_feed","","","pig_feed_reserve","cow_feed_reserve","sheep_feed_reserve"]
 const WOOD := "#825039"
 const HAY := "#ebbd63"
+const Pony=preload("res://Art/HillsPony.gd")
+const STALL:=Vector2(0,-.8)
+var pony: Pony
 var room: Node3D
 var feed: Node3D
 var water: Node3D
@@ -104,17 +107,25 @@ func build(w,k:int) -> void:
 						w.ball(holder,Vector3(.062*side,.093,.076),Vector3.ONE*.064,"#386967")
 				eggs.append(holder)
 	w.batch_static(room,room.get_children())
+	if k==STABLE:
+		pony=Pony.new()
+		pony.build(w,room,bed(0,k))
 	if k!=STABLE:
 		feed=w.ball(room,Vector3(-3,.5,2.86),Vector3(1.74,.2,.7),HAY)
 		water=w.box(room,Vector3(3,.49,2.86),Vector3(1.72,.04,.68),"#76c9d4")
 
 func bed(i:int,k:int) -> Vector3:
-	if k==STABLE: return Vector3(0,0,-.8)
+	if k==STABLE: return Vector3(STALL.x,0,STALL.y)
 	return Vector3([-3.45,-1.42,1.42,3.45][i%4],0,1.03-floorf(i/4.0)*1.78-(1.8 if k==0 else 0.0))
 
 func move_local(p:Vector2,step:Vector2) -> Vector2:
 	var next:=(p+step).clamp(Vector2(-4.45,back+1.32),Vector2(4.45,3.2))
 	if is_instance_valid(feed) and absf(absf(next.x)-3)<1.17 and next.y>2.19: return p
+	if pony!=null:
+		var offset:=next-STALL
+		var radius:=.82*pony.root.scale.x
+		if offset.length_squared()<radius*radius:
+			return STALL+offset.normalized()*radius if offset!=Vector2.ZERO else p
 	return next
 
 # The same rigs are drawn in the room. Restore pasture coordinates before
@@ -153,10 +164,12 @@ func display(w) -> void:
 		room.hide()
 		room.queue_free()
 		room=null
+		pony=null
 		eggs.clear()
 		feed=null
 		water=null
 	if k>=0 and not is_instance_valid(room): build(w,k)
+	if k==STABLE: pony.update(f.day,f.clock)
 	if k==0:
 		for i in eggs.size():
 			eggs[i].visible=i%6<(f.nest_eggs-f.fertile_eggs if i<6 else f.fertile_eggs+f.incubating.size())
@@ -201,6 +214,7 @@ func action(f) -> String:
 		if f.fertile_eggs>0: return "Incubate"
 		return "Brooding" if f.incubating.size()>0 else "Empty nest"
 	if p.distance_to(SPAWN)<1.02: return "Leave"
+	if f.animal_room==STABLE and pony!=null and p.distance_to(STALL)<1.55: return "Pet"
 	if f.animal_room!=STABLE:
 		if p.distance_to(Vector2(-3,2.86))<1.32: return "Add feed"
 		if p.distance_to(Vector2(3,2.86))<1.32: return "Fill water"
@@ -218,6 +232,10 @@ func use(f) -> void:
 		"Incubate": f.start_incubation()
 		"Milk","Brush","Shear": f.collect_nearby()
 		"Pet":
+			if k==STABLE:
+				f.scene_3d.gestures.play(f,"pet",STALL)
+				pony.loved_until=f.clock+2.0
+				return
 			var pair:=nearest(f)
 			f.pet_animal(pair.x,pair.y)
 		"Add feed","Fill water": f.Care.use(f)
