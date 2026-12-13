@@ -32,6 +32,9 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	for key in farm.SAVE_FIELDS:
 		if not data.has(key): return false
 		if typeof(data[key])!=typeof(farm.initial_state[key]): return false
+	if data.bucket_water<0 or data.bucket_water>4 or data.water_times.size()!=6: return false
+	for stamp in data.water_times:
+		if not stamp is float or not is_finite(stamp) or (stamp<0 and stamp not in [-2.0,-1.0]): return false
 	for key in farm.SAVE_INT_FIELDS:
 		if int(data[key])<0: return false
 	if int(data.legacy_carrot_orders)>int(data.ordered_carrots): return false
@@ -400,6 +403,9 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		if schema in [22,23,24]: data = farm.stock.unpack_state(farm, data)
 		if schema>=1 and schema<24 and not data.is_empty() and not data.has("home_layout"):
 			data.home_layout=HomeLayout.defaults()
+		if not data.is_empty():
+			if not data.has("bucket_water"): data.bucket_water=0
+			if not data.has("water_times"): data.water_times=farm.initial_state.water_times.duplicate()
 		if schema==1: data=farm.migrate_legacy_state(data)
 		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)

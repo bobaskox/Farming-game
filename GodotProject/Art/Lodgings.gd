@@ -162,7 +162,7 @@ func display(w) -> void:
 			eggs[i].visible=i%6<(f.nest_eggs-f.fertile_eggs if i<6 else f.fertile_eggs+f.incubating.size())
 	if k>=0 and k!=STABLE:
 		feed.visible=f.get(FEED[k])>0
-		water.visible=f.get(WATER[k])
+		water.visible=f.Care.phase(f,k)>=0
 	if not active: return
 	for kind in 6:
 		var house:=0 if kind<3 else kind
@@ -216,18 +216,4 @@ func use(f) -> void:
 		"Pet":
 			var pair:=nearest(f)
 			f.pet_animal(pair.x,pair.y)
-		"Add feed":
-			match k:
-				0: f.refill_feeder()
-				3: f.refill_pigs()
-				4: f.cow_refill()
-				5: f.sheep_refill()
-			f.save_progress()
-		"Fill water":
-			f.set(WATER[k],true)
-			if k==0:
-				f.drunk_hens=f.hens
-				f.drunk_chicks=f.chick_ages.size()
-				f.drunk_roosters=f.rooster_count
-			f.notice="Fresh water."
-			f.save_progress()
+		"Add feed","Fill water": f.Care.use(f)

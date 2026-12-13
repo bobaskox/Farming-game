@@ -169,6 +169,9 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 			KEY_E,KEY_SPACE:
 				if farm.menu<0: farm.interact_or_pet()
 				return
+			KEY_C:
+				if farm.profile!=farm.LEGACY and not farm.inside_home: farm.Care.use(farm,true)
+				return
 			KEY_N:
 				if farm.menu<0 and not farm.inside_home and farm.mode==farm.PET_MODE and farm.pet_call_parent>=0 and farm.work_index<0: farm.call_next_animal(farm.pet_call_parent)
 				return

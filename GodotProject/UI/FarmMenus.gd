@@ -468,7 +468,7 @@ static func draw_menu(farm: Node) -> void:
 			if not farm.pen_built: rows.append({"text":"Build pig enclosure - %d G / %d days" % [farm.build_quote(2).x,farm.build_quote(2).y],"id":131,"ok":farm.can_begin_build(2)})
 			elif farm.pig_pen_level<4: rows.append({"text":"Expand pen - %d gold" % farm.PIG_PEN_PRICES[farm.pig_pen_level-1],"id":131,"ok":farm.can_begin_build(6)})
 		farm.PIG_WATER_MENU:
-			details=["Water: %s" % ("Fresh" if farm.pig_watered else "Empty")]
+			details=["Water: %s" % ("Fresh" if farm.pig_watered else ("Stale" if farm.water_times[3]==-1.0 else "Empty"))]
 			rows=[{"text":"Fill water trough","id":100,"ok":not farm.pig_watered},{"text":"Back","id":102,"ok":true}]
 		farm.ANIMAL_GROUP_MENU:
 			details=[]
@@ -771,14 +771,14 @@ static func draw_menu(farm: Node) -> void:
 				if farm.menu==3:
 					details=["Fed: %d/%d   |   Water: %d/%d" % [farm.total_fed(),farm.flock_size(),farm.total_drunk(),farm.flock_size()],"Feed in bag: %d" % farm.feed]
 				elif farm.menu==farm.PIG_PEN_MENU:
-					details=["Fed: %d/%d   |   Water: %s" % [farm.pig_data.size()-farm.hungry_pigs(),farm.pig_data.size(),"Fresh" if farm.pig_watered else "Empty"],"Feed in bag: %d   |   Carrots: %d" % [farm.feed,farm.carrots]]
+					details=["Fed: %d/%d   |   Water: %s" % [farm.pig_data.size()-farm.hungry_pigs(),farm.pig_data.size(),"Fresh" if farm.pig_watered else ("Stale" if farm.water_times[3]==-1.0 else "Empty")],"Feed in bag: %d   |   Carrots: %d" % [farm.feed,farm.carrots]]
 					if farm.pig_reserved_places()>farm.pig_data.size(): details.append("Ordered: %d   |   Birth slots: %d" % [farm.pending_pigs(),farm.pig_reserved_places()-farm.pig_data.size()-farm.pending_pigs()])
 				else:
 					var cow: bool=farm.menu==farm.COW_LEDGER
 					var stored: int=farm.cow_feed_reserve if cow else farm.sheep_feed_reserve
 					var capacity: int=farm.cow_feeder_capacity() if cow else farm.sheep_feeder_capacity()
 					var fresh: bool=farm.cow_watered if cow else farm.sheep_watered
-					details=["Feed: %d/%d   |   Water: %s" % [stored,capacity,"Fresh" if fresh else "Empty"],"Feed in bag: %d" % farm.feed]
+					details=["Feed: %d/%d   |   Water: %s" % [stored,capacity,"Fresh" if fresh else ("Stale" if farm.water_times[4 if cow else 5]==-1.0 else "Empty")],"Feed in bag: %d" % farm.feed]
 				for row in rows:
 					if int(row.id) in care_ids: filtered.append(row)
 				var sick := 0
@@ -819,6 +819,14 @@ static func draw_menu(farm: Node) -> void:
 				elif farm.menu==farm.PIG_PEN_MENU: filtered.append({"text":"Feeder upgrades","id":132,"ok":true})
 				if filtered.is_empty(): details.append("Maximum level reached.")
 		rows=filtered
+	if farm.profile!=farm.LEGACY and farm.menu==farm.HELP_MENU:
+		details.append("E at the well, then E at each trough. C: carrots at pig feeder.")
+	if farm.profile!=farm.LEGACY and (Livestock.is_ledger(farm,farm.menu) or farm.menu in [4,5,farm.PIG_FEED_MENU,farm.PIG_WATER_MENU]):
+		for i in range(rows.size()-1,-1,-1):
+			if rows[i].id in [50,60,99,100,134,1330,1331,1430,1431,151,162] or (farm.husbandry_tab==0 and rows[i].id in [132,150]): rows.remove_at(i)
+		if Livestock.is_ledger(farm,farm.menu) and farm.husbandry_tab==0:
+			details.append("Use the feeder or trough. Draw water by the pond.")
+			if farm.menu==farm.PIG_PEN_MENU: details.append("C at the feeder adds carrots.")
 	if farm.profile==farm.HILLS:
 		for k in details.size(): details[k]=farm.stock_label(details[k])
 		for row in rows: row.text=farm.stock_label(row.text)

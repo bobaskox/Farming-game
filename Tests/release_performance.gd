@@ -353,6 +353,50 @@ func run() -> void:
 		push_error("Missing daily pregnancies or new broods")
 		quit(1)
 		return
+	# Full herd: fill four shared troughs, stock one feeder, then simulate
+	# a thirsty herd. Previous build performs the same care via its menus.
+	# Give both builds a real desktop area for the deferred family HUD draw.
+	# Headless Godot otherwise starts at 64x64, smaller than both HUD bars.
+	root.size=Vector2i(1366,768)
+	var care=f.scene_3d.get("care_scene")
+	f.close_menu()
+	f.mode=0
+	f.weather=f.WeatherSystem.SUNNY
+	measure("well_round",func(_i):
+		f.watered=false
+		f.pig_watered=false
+		f.cow_watered=false
+		f.sheep_watered=false
+		f.cow_feed_reserve=0
+		f.feed=30
+		if care:
+			f.player=care.WELL+Vector2(0,-1.05)
+			f.interact_or_pet()
+			for k in care.KINDS:
+				f.player=care.point(f,k,true)+Vector2(0,.76 if k<4 else -.93)
+				f.interact_or_pet()
+			f.player=care.point(f,4,false)+Vector2(0,-.93)
+			f.interact_or_pet()
+		else:
+			for action in [60,100,1331,1431,1330]:
+				f.open_menu({60:5,100:f.PIG_WATER_MENU,1331:f.COW_LEDGER,1431:f.SHEEP_LEDGER,1330:f.COW_LEDGER}[action])
+				f.menu_action(action)
+				f.close_menu(false)
+		f.scene_3d.update_scene(.016),30)
+	if not f.watered or not f.pig_watered or not f.cow_watered or not f.sheep_watered or f.feed>=30 or (care and f.bucket_water!=0):
+		push_error("Incomplete well round")
+		quit(1)
+		return
+	f.cow_watered=false
+	f.sheep_watered=false
+	f.pig_watered=false
+	f.watered=false
+	f.day_elapsed=30
+	measure("thirsty_herd",func(_i): f._process(.016),50)
+	if f.day_elapsed<=30 or f.cow_watered or f.sheep_watered or f.pig_watered or f.watered:
+		push_error("Water was automatically replenished")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

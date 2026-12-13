@@ -94,6 +94,8 @@ func add_snow_cap(roof: MeshInstance3D, height: float=.64) -> void:
 const Storybook=preload("res://Art/Storybook.gd")
 const HillsGarden = preload("res://Art/HillsGarden.gd")
 const HomeInterior = preload("res://Art/HalflingHome.gd")
+const Care=preload("res://Systems/WaterCare.gd")
+var care_scene:=Care.new()
 var lodgings:=preload("res://Art/Lodgings.gd").new()
 var home: Node3D
 var farmer: Node3D
@@ -473,6 +475,7 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	for bed in farm.plots:
 		build_bed(Vector2(bed.uv))
 	build_farmer()
+	if farm.profile!=farm.LEGACY: care_scene.well(self)
 	var race_showcase:=preload("res://Art/RaceShowcase.gd").new()
 	add_child(race_showcase)
 	race_showcase.setup(self)
@@ -1019,6 +1022,7 @@ func replace_group(old: Node3D) -> void:
 func rebuild_coop() -> void:
 	egg_visual_state.clear()
 	poultry_trough_state.clear()
+	care_scene.last_phase=-1
 	replace_group(coop_root)
 	remove_poultry_obstacles(coop_obstacles)
 	remove_poultry_obstacles(coop_fence_obstacles)
@@ -1640,6 +1644,7 @@ func build_grain_mill() -> void:
 
 func rebuild_pig_pen() -> void:
 	pig_trough_state.clear()
+	care_scene.last_phase=-1
 	if is_instance_valid(pig_pen_root):
 		pig_pen_root.hide()
 		pig_pen_root.queue_free()
@@ -2011,6 +2016,13 @@ func update_pigs(delta: float) -> void:
 				for foot in model.feet: foot.rotation.x=.75
 			continue
 		var now: float=farm.clock
+		if farm.profile!=farm.LEGACY and not farm.animal_is_sick(record):
+			var need:=Care.need(now,record.id,record.fed,farm.pig_watered)
+			if need>=0:
+				if pig_walk(model,(pig_feed_at if need==0 else pig_water_at)+Vector3(0,0,.7),.76,delta):
+					root.rotation.y=PI
+					head.rotation.x=.25+.18*sin(now*4)
+				continue
 		if now>=float(model.until):
 			var choice := behavior_rng.randf()
 			if farm.animal_is_sick(record): choice=.62 if choice<.75 else .1
@@ -2688,6 +2700,15 @@ func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void
 				body.position.y=-.065
 				head.rotation.x=.18
 			return
+	if farm.profile!=farm.LEGACY and state!="rest":
+		var member:Dictionary=farm.hen_data[index] if kind==0 else (farm.chick_data[index] if kind==1 else farm.rooster_data[index])
+		var fed_today:bool=index<(farm.fed if kind==0 else (farm.fed_chicks if kind==1 else farm.fed_roosters))
+		var need:=Care.need(now,member.id,fed_today,farm.watered)
+		if need>=0 and not member.get("sick",false):
+			if walk_bird(bird,Vector3(7 if need==0 else 9.8,0,9.86),.92,delta):
+				bird.rotation.y=PI
+				head.rotation.x=.28+.18*sin(now*5)
+			return
 	if now>=end or state=="sleep" or state=="return":
 		if farm.animal_is_sick(farm.bird_record(kind,index)) and behavior_rng.randf()<.75:
 			set_bird_state(bird,"rest",behavior_rng.randf_range(3.0,7.0))
@@ -3179,6 +3200,7 @@ func update_scene(delta: float) -> void:
 				reserve_grain.position.y=height*.22+height*.28*fill
 	update_trade_displays()
 	update_construction_crews()
+	if farm.profile!=farm.LEGACY: care_scene.update(self)
 	if is_instance_valid(mill_wheel) and float(farm.clock)<float(farm.mill_until):
 		mill_wheel.rotate_y(delta*5.0)
 	if not farm.inside_home:
@@ -3273,6 +3295,7 @@ func build_cowshed() -> void:
 	management_ledger(self,Vector3(farm.COW_LEDGER_AT.x,0,farm.COW_LEDGER_AT.y),true,"cow")
 	box(barn,Vector3(-width*.5+.65,.23,1.9),Vector3(.9,.42,1.0),"#9c7248")
 	box(barn,Vector3(width*.5-.65,.23,1.9),Vector3(.9,.42,1.0),"#8c8f89")
+	if farm.profile!=farm.LEGACY: care_scene.herd_troughs(self,barn,4,width)
 	lantern(barn,Vector3(0,1.38,-1.05))
 	batch_static(barn,barn.get_children())
 
@@ -3411,6 +3434,11 @@ func update_cow_models(delta: float) -> void:
 		var phase := floorf((float(farm.clock)+float(id)*1.71)/8.5)*2.399+float(id)*2.399
 		var half_width := (5.8+float(farm.cow_level-1))*.5-.7
 		var target := herd_wander_target(center,i,farm.cow_data.size(),half_width,phase,4)
+		if farm.profile!=farm.LEGACY and not record.sick:
+			var need:=Care.need(farm.clock,id,record.fed,farm.cow_watered)
+			if need>=0:
+				var station:=Care.point(farm,4,need==1)
+				target=Vector3(station.x+(1.12 if need==0 else -1.12),0,station.y)
 		if is_called(4,i):
 			var call: Vector2=farm.call_target
 			target=Vector3(clampf(call.x,at.x-2.2,at.x+2.2),0,clampf(call.y,at.y-.8,at.y+3.0))
@@ -3460,6 +3488,7 @@ func build_sheep_barn() -> void:
 	management_ledger(self,Vector3(farm.SHEEP_LEDGER_AT.x,0,farm.SHEEP_LEDGER_AT.y),true,"sheep")
 	box(barn,Vector3(-width*.5+.65,.23,1.9),Vector3(.9,.42,1.0),"#9c7248")
 	box(barn,Vector3(width*.5-.65,.23,1.9),Vector3(.9,.42,1.0),"#8c8f89")
+	if farm.profile!=farm.LEGACY: care_scene.herd_troughs(self,barn,5,width)
 	lantern(barn,Vector3(0,1.38,-1.05))
 	batch_static(barn,barn.get_children())
 
@@ -3534,6 +3563,11 @@ func update_sheep_models(delta: float) -> void:
 		var phase := floorf((float(farm.clock)+float(id)*1.37)/7.0)*2.399+float(id)*2.399
 		var half_width := (6.4+float(farm.sheep_level-1))*.5-.6
 		var target := herd_wander_target(center,i,farm.sheep_data.size(),half_width,phase,6)
+		if farm.profile!=farm.LEGACY and not record.sick:
+			var need:=Care.need(farm.clock,id,record.fed,farm.sheep_watered)
+			if need>=0:
+				var station:=Care.point(farm,5,need==1)
+				target=Vector3(station.x+(1.12 if need==0 else -1.12),0,station.y)
 		if is_called(5,i):
 			var call: Vector2=farm.call_target
 			target=Vector3(clampf(call.x,at.x-2.4,at.x+2.4),0,clampf(call.y,at.y-.8,at.y+3.0))

@@ -64,6 +64,7 @@ func run() -> void:
 		check(farm.scene_3d.has_node("HumanCottage") and farm.scene_3d.farmer.name=="HumanFarmer","Human home and avatar")
 		check_human(farm)
 		check_natural(farm,full)
+		check_water(farm,full)
 		check_litters(farm)
 		check(farm.scene_3d.pond_guests==null,"No Hills wildlife at the human pond")
 		check(farm.scene_3d.find_child("MangalitsaCoat",true,false)==null,"No wool on human pigs")
@@ -84,6 +85,7 @@ func run() -> void:
 		check_guests(farm.scene_3d)
 		check_lodgings(farm,full)
 		check_natural(farm,full)
+		check_water(farm,full)
 		check_hills_stock(farm,full)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
 		check_landscape(farm)
@@ -477,6 +479,9 @@ func check_lodgings(f,full:bool):
 	f.weather=f.WeatherSystem.RAINY
 	f.update_camera()
 	check(l.napping(4,0,false) and not l.napping(5,0,false) and l.napping(5,0,true) and not l.napping(24,0,true),"Sick herds rest longer")
+	f.player=f.Care.WELL+Vector2(0,-1.05)
+	f.interact_or_pet()
+	check(f.bucket_water==4,"Draw water for indoor troughs")
 	check(w.has_node("PonyStable"),"Stable exists on Hills")
 	for pair in [[0,Vector2(8.1,9.45)],[3,Vector2(-3.8,10.33)],[4,Vector2(18.4,11.65)],[5,Vector2(21.6,22.65)],[6,l.DOOR]]:
 		var k:int=pair[0]
@@ -655,6 +660,12 @@ func check_natural(f,full:bool):
 	check(not natural.brood(f,start,0),"No duplicate brood")
 	var state=f.snapshot_state()
 	check(f.validate_state(state) and f.restore_state(state) and f.pair_signals.size()==5,"Restore same-day family signals")
+	var previous_screen=f.screen
+	f.screen=Vector2(64,64)
+	f.player=f.COW_SITE
+	preload("res://UI/FarmHud.gd").draw_pair_signals(f)
+	check(f.pair_signals[0].start<0,"Tiny window defers pair animation until visible")
+	f.screen=previous_screen
 	f.daily_care_unlocked=false
 	check(not f.care_line(4,0).contains("Pregnant"),"Hide pregnancy until journal")
 	f.daily_care_unlocked=true
@@ -662,4 +673,71 @@ func check_natural(f,full:bool):
 	f.day+=1
 	check(natural.signals(f).is_empty(),"No stale hearts tomorrow")
 	check(f.restore_state(before) and f.pair_signals.is_empty(),"Restore older records without pairs")
+	f.save_enabled=enabled
+
+func check_water(f,full:bool):
+	var before=f.snapshot_state()
+	var enabled=f.save_enabled
+	var w=f.scene_3d
+	var c=f.Care
+	f.save_enabled=false
+	f.close_menu()
+	f.mode=0
+	check(w.has_node("FarmWell"),"Working farm well")
+	f.player=c.WELL+Vector2(0,-1.05)
+	for obstacle in w.obstacles:
+		check(w.obstacle_clearance(f.player,obstacle)>=0,"Well access "+str(obstacle))
+	f.interact_or_pet()
+	f.update_camera()
+	check(f.bucket_water==4 and w.care_scene.bucket.visible,"Full bucket carried")
+	var left=4
+	for k in c.KINDS:
+		if not full and k!=3:
+			check(not c.available(f,k),"No unfinished trough")
+			continue
+		var field=c.WATER[k]
+		f.set(field,false)
+		f.player=c.point(f,k,true)+Vector2(0,.76 if k<4 else -.93)
+		for obstacle in w.obstacles:
+			check(w.obstacle_clearance(f.player,obstacle)>=0,"Water access "+str(k)+" "+str(obstacle))
+		var saved=f.bucket_water
+		f.bucket_water=0
+		f.interact_or_pet()
+		f.menu_action({0:60,3:100,4:1331,5:1431}[k])
+		check(not f.get(field),"No free water or menu bypass")
+		f.bucket_water=saved
+		f.day_elapsed=80.0
+		f.interact_or_pet()
+		f.interact_or_pet()
+		left-=1
+		check(f.get(field) and f.bucket_water==left,"One daily change per pen "+str(k))
+		check(c.phase(f,k)==0,"Clear water")
+		f.day_elapsed=f.EVENING_AT
+		check(c.phase(f,k)>0 and f.get(field),"Cloudy water remains valid today")
+		f.player=c.point(f,k,false)+Vector2(0,.76 if k<4 else -.93)
+		f.feed=30
+		f.set(c.FEED[k],0)
+		f.interact_or_pet()
+		check(f.feed<30,"Direct feeding "+str(k))
+	f.player=c.WELL+Vector2(0,-1.05)
+	f.interact_or_pet()
+	f.next_day()
+	check(f.bucket_water==0 and c.phase(f,3)==4 and not f.pig_watered,"No auto water or carryover")
+	f.update_camera()
+	check(f.scene_3d.pig_water_mesh.visible,"Stale water remains visible")
+	if full: check(f.cow_data[0].fed and not f.cow_watered,"Upgraded feeder supplies food only")
+	check(c.need(1,0,false,false)==0 and c.need(37,0,false,false)==1 and c.need(1,0,true,true)==-1,"Separate feed and water visits")
+	var path="user://well-test-%d.save"%Time.get_ticks_usec()
+	check(f.write_save(path),"Save stale troughs")
+	var payload=f.SaveSystem.read_payload(path)
+	payload.state.erase("bucket_water")
+	payload.state.erase("water_times")
+	var file=FileAccess.open(path,FileAccess.WRITE)
+	file.store_var(payload)
+	file.close()
+	var old=f.read_single_save(path)
+	check(not old.is_empty() and old.bucket_water==0 and old.water_times==f.initial_state.water_times,"Pre-well save migration")
+	check(f.restore_state(old) and f.write_save(path) and f.read_single_save(path)==f.snapshot_state(),"Migrated save round trip")
+	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+	check(f.restore_state(before),"Restore well fixture")
 	f.save_enabled=enabled

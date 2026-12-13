@@ -320,6 +320,7 @@ static func partner(f,kind:int,id:int) -> Node3D:
 	return null
 
 static func draw_pair_signals(f) -> void:
+	if f.screen.y<=135*f.ui: return
 	var w=f.scene_3d
 	if not is_instance_valid(w) or (f.inside_home and f.animal_room<0): return
 	for i in range(f.pair_signals.size()-1,-1,-1):
