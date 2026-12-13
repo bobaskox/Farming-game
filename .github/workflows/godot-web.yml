@@ -209,8 +209,11 @@ jobs:
           python3 -m http.server 8765 --directory site >/tmp/farm-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
+          node Tests/browser_save.cjs
+          cp Tests/browser_save.cjs /tmp/farm-browser/
           cat >/tmp/farm-browser/check.cjs <<'JS'
           const { chromium } = require('playwright');
+          const waitForSave = require('./browser_save.cjs');
           (async () => {
             const browser = await chromium.launch({
               channel: 'chrome', headless: true,
@@ -244,6 +247,7 @@ jobs:
               await page.keyboard.press('Escape');
               await page.waitForTimeout(600);
               await page.screenshot({path:'/tmp/farm-browser/cozy-menu-portrait.png'});
+              await waitForSave(page, 'greenhill-human.save', false);
               await page.keyboard.press('Escape');
               ready=false; session='';
               await page.reload({waitUntil:'domcontentloaded'});
@@ -275,44 +279,29 @@ jobs:
               // Stop periodic writes and allow Web's asynchronous IndexedDB flush
               // to finish. Verify persistence by actually reopening the game.
               await page.keyboard.press('Escape');
-              // A file in Godot's in-memory filesystem can precede the IndexedDB
-              // transaction by several rendered frames on software WebGL.
-              const started = Date.now();
-              await page.waitForFunction(async () => {
-                const databases = await indexedDB.databases();
-                for (const {name} of databases) {
-                  if (!name) continue;
-                  const db = await new Promise((resolve,reject) => {
-                    const open = indexedDB.open(name);
-                    open.onsuccess = () => resolve(open.result);
-                    open.onerror = () => reject(open.error);
-                  });
-                  try {
-                    if (!db.objectStoreNames.contains('FILE_DATA')) continue;
-                    const keys = await new Promise((resolve,reject) => {
-                      const req = db.transaction('FILE_DATA','readonly').objectStore('FILE_DATA').getAllKeys();
-                      req.onsuccess = () => resolve(req.result);
-                      req.onerror = () => reject(req.error);
-                    });
-                    // Wait for the first backup rotation as well as the original write.
-                    const slot = '/greenhill-full-farm-human.save';
-                    if ([slot,slot+'.bak'].every(path => keys.some(key => String(key).endsWith(path)))) return true;
-                  } finally { db.close(); }
+              await waitForSave(page, 'greenhill-full-farm-human.save');
+              for (let pass = 1; pass <= 2; pass++) {
+                ready=false; session=''; sandboxMode=false;
+                const [loaded] = await Promise.all([
+                  page.waitForEvent('console', {
+                    predicate: msg => msg.text().includes('SANDBOX LOAD'), timeout: 90000
+                  }),
+                  page.reload({waitUntil:'domcontentloaded'})
+                ]);
+                const state = loaded.text();
+                if (!state.includes('exists=true backup=true valid=true')) {
+                  throw new Error('Sandbox reload '+pass+' missing primary, backup or valid save: '+state);
                 }
-                return false;
-              }, undefined, {timeout:45000, polling:500});
-              console.log('Sandbox file committed to IndexedDB after',Date.now()-started,'ms');
-              await page.waitForTimeout(Math.max(0,12000-(Date.now()-started)));
-              ready=false; session='';
-              await page.reload({waitUntil:'domcontentloaded'});
-              for(let i=0;i<90&&!ready&&!errors.length;i++) await page.waitForTimeout(1000);
-              if(!ready) throw new Error('Sandbox reload failed');
-              await page.waitForTimeout(1500);
-              await page.locator('canvas').focus();
-              await page.keyboard.press('Enter');
-              for(let i=0;i<30&&!session&&!errors.length;i++) await page.waitForTimeout(500);
-              if(!session.includes('CONTINUE')) throw new Error('Sandbox save did not persist');
-              if(errors.length) throw new Error(errors.join('\n'));
+                for(let i=0;i<90&&!ready&&!errors.length;i++) await page.waitForTimeout(1000);
+                if(!ready||!sandboxMode) throw new Error('Sandbox reload failed');
+                await page.waitForTimeout(1500);
+                await page.locator('canvas').focus();
+                await page.keyboard.press('Enter');
+                for(let i=0;i<30&&!session&&!errors.length;i++) await page.waitForTimeout(500);
+                if(!session.includes('CONTINUE')) throw new Error('Sandbox save did not persist: '+session);
+                if(errors.length) throw new Error(errors.join('\n'));
+                console.log('Sandbox reload verified',pass);
+              }
               console.log('WEB SANDBOX READY');
               ready=false; session=''; sandboxMode=false;
               await page.goto('http://127.0.0.1:8765/godot/', {waitUntil:'domcontentloaded'});
@@ -362,3 +351,19 @@ jobs:
       - name: Deploy Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Confirm both published release IDs
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          for variant in godot sandbox; do
+            url="${SITE%/}/$variant/release.json?v=$GITHUB_SHA"
+            for attempt in {1..12}; do
+              if curl --max-time 12 -fsSL "$url" | jq -e --arg sha "$GITHUB_SHA" --arg variant "$variant" '.commit == $sha and ((.sandbox // false) == ($variant == "sandbox"))' >/dev/null; then
+                echo "Verified $variant $GITHUB_SHA"
+                break
+              fi
+              if [[ "$attempt" == 12 ]]; then exit 1; fi
+              sleep 5
+            done
+          done
