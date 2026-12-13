@@ -66,6 +66,7 @@ func run() -> void:
 		check_natural(farm,full)
 		check_water(farm,full)
 		check_products(farm,full)
+		check_reactions(farm,full)
 		check_journal(farm,full)
 		check_litters(farm)
 		check(farm.scene_3d.pond_guests==null,"No Hills wildlife at the human pond")
@@ -89,6 +90,7 @@ func run() -> void:
 		check_natural(farm,full)
 		check_water(farm,full)
 		check_products(farm,full)
+		check_reactions(farm,full)
 		check_journal(farm,full)
 		check_hills_stock(farm,full)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
@@ -901,4 +903,50 @@ func check_journal(f,full:bool):
 	check(f.menu<0,"Close journal")
 	f.daily_care_unlocked=unlocked
 	f.gold=old_gold
+	f.save_enabled=enabled
+
+func check_reactions(f,full:bool):
+	var before=f.snapshot_state()
+	var enabled=f.save_enabled
+	var start=f.clock
+	f.save_enabled=false
+	f.close_menu()
+	f.weather=f.WeatherSystem.SUNNY
+	f.day_elapsed=30
+	f.update_camera()
+	var w=f.scene_3d
+	var reactions=w.Reactions
+	check(reactions.request_pitch(0,.185)>.5 and reactions.request_pitch(1,1.15)<0,"Food nudges and raised thirsty muzzle")
+	for k in ([0,1,2,3,4,5] if full else [3]):
+		var record=f.animal_records(k)[0]
+		var root=w.animal_node(k,0)
+		var model=root.get_meta("rig") if k<3 else (w.pigs[0] if k==3 else (w.cow_models[record.id] if k==4 else w.sheep_models[record.id]))
+		var head=model.head
+		head.rotation=Vector3.ZERO
+		reactions.glance(root,head,root.position+Vector3(3,0,0))
+		check(head.rotation==Vector3.ZERO,"Ignore distant farmer")
+		reactions.glance(root,head,root.position+Vector3(.8,0,1).rotated(Vector3.UP,root.rotation.y))
+		check(head.rotation.y>.4,"Face nearby farmer "+str(k))
+		record.petted=false
+		record.sick=false
+		var trust=record.trust
+		f.player=Vector2(root.position.x,root.position.z)
+		f.pet_animal(k,0)
+		check(record.petted and f.pet_actor_id==record.id,"Pet target "+str(k))
+		f.clock+=.5
+		w.update_scene(.016)
+		check(head.rotation.x<-.30,"Affection pose "+str(k))
+		f.pet_animal(k,0)
+		check(record.trust==mini(10,trust+1),"One trust gain per day")
+		head.rotation=Vector3.ZERO
+		f.pet_actor_id=-1
+		reactions.affection(w)
+		check(head.rotation==Vector3.ZERO,"Never transfer affection to another animal")
+		f.pet_actor_id=record.id
+		f.clock+=2
+		reactions.affection(w)
+		check(head.rotation==Vector3.ZERO,"Affection expires")
+	f.clock=start
+	f.pet_until=0
+	check(f.restore_state(before),"Restore reactions fixture")
 	f.save_enabled=enabled

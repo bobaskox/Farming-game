@@ -448,6 +448,24 @@ func run() -> void:
 		push_error("Winter pond did not open")
 		quit(1)
 		return
+	# Same full herd and repeated close-range pet with the pose at half a second.
+	var pig=f.scene_3d.pigs[0].root
+	var pet_record=f.pig_data[0]
+	f.day=1
+	f.pond_open_day=0
+	f.weather=f.WeatherSystem.SUNNY
+	f.day_elapsed=30
+	f.update_camera()
+	measure("herd_response",func(_i):
+		f.player=Vector2(pig.position.x,pig.position.z)
+		pet_record.petted=false
+		f.pet_animal(3,0)
+		f.clock+=.5
+		f.scene_3d.update_scene(.016),40)
+	if not pet_record.petted or f.pet_kind!=3 or f.pet_until<=f.clock:
+		push_error("Missing pet response")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

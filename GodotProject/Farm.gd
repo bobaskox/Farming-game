@@ -200,6 +200,7 @@ var rename_dialog: AcceptDialog
 var rename_field: LineEdit
 var rename_bird: Dictionary = {}
 var pet_kind := 0
+var pet_actor_id := -1
 var pet_fx := -1
 var pet_until := 0.0
 var feeding_requested := false
@@ -1706,6 +1707,7 @@ func pet_animal(kind: int,index: int) -> void:
 	pet_kind=kind
 	pet_call_parent=SHEEP_LEDGER if kind==SHEEP_KIND else (COW_LEDGER if kind==COW_KIND else (PIG_PEN_MENU if kind==3 else 3))
 	pet_fx=index
+	pet_actor_id=record.id
 	pet_until=clock+2
 	called_id=-1
 	notice="%s feels loved!" % record.name

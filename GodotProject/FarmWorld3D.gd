@@ -18,6 +18,7 @@ var wood_texture: ImageTexture
 var earth_texture: ImageTexture
 var roof_texture: ImageTexture
 var window_material: StandardMaterial3D
+const Reactions=preload("res://Systems/HerdReactions.gd")
 const PondGuests=preload("res://Art/PondGuests.gd")
 var outing:=preload("res://Systems/DuckOuting.gd").new()
 var winter_pond=preload("res://Systems/WinterPond.gd").new()
@@ -2030,7 +2031,7 @@ func update_pigs(elapsed: float) -> void:
 			if need>=0:
 				if pig_walk(model,(pig_feed_at if need==0 else pig_water_at)+Vector3(0,0,.7),.76,delta):
 					root.rotation.y=PI
-					head.rotation.x=.25+.18*sin(now*4)
+					head.rotation.x=Reactions.request_pitch(need,now)
 				continue
 		if now>=float(model.until):
 			var choice := behavior_rng.randf()
@@ -2097,6 +2098,7 @@ func update_pigs(elapsed: float) -> void:
 					head.rotation.x=.18
 			_:
 				head.rotation.y=.10*sin(now*2)
+				if farm.profile!=farm.LEGACY and not record.sick: Reactions.glance(root,head,farmer.position)
 
 func build_chicken(i: int) -> void:
 	var ch := group(self,Vector3(7.25+float(i%4)*.68,0,9.65+floorf(float(i)/4.0)*.62))
@@ -2716,7 +2718,7 @@ func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void
 		if need>=0 and not member.get("sick",false):
 			if walk_bird(bird,Vector3(7 if need==0 else 9.8,0,9.86),.92,delta):
 				bird.rotation.y=PI
-				head.rotation.x=.28+.18*sin(now*5)
+				head.rotation.x=Reactions.request_pitch(need,now)
 			return
 	if now>=end or state=="sleep" or state=="return":
 		if farm.animal_is_sick(farm.bird_record(kind,index)) and behavior_rng.randf()<.75:
@@ -2770,6 +2772,7 @@ func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void
 			body.position.y=absf(sin(elapsed*19))*.05
 		_:
 			head.rotation.y=.12*sin(now*2.5+index)
+			if farm.profile!=farm.LEGACY and not farm.bird_record(kind,index).sick: Reactions.glance(bird,head,farmer.position)
 	# One quiet sound at a time for the whole flock.
 	if kind!=2 and state!="rest" and behavior_rng.randf()<delta*.24:
 		if farm.profile!=farm.HILLS: farm.play_flock_voice(bird.position,kind==1)
@@ -3176,6 +3179,7 @@ func update_scene(delta: float) -> void:
 	update_cow_models(delta)
 	update_sheep_models(delta)
 	if farm.profile==farm.HILLS: lodgings.display(self)
+	if farm.profile!=farm.LEGACY and farm.clock<farm.pet_until: Reactions.affection(self)
 	# Gentle morning light, then normal daylight and cosmetic dusk.
 	update_lighting()
 	for i in range(pond_ripples.size()):
@@ -3371,7 +3375,7 @@ static func herd_foot_pose(cycle: float,leg: int,amplitude: float,lift: float) -
 	var u: float=(phase-STANCE)/(1.0-STANCE)
 	return Vector2(lerpf(amplitude,-amplitude,smoothstep(0.0,1.0,u)),sin(u*PI)*lift)
 
-func herd_animate(model: Dictionary,target: Vector3,speed: float,delta: float,allowed: bool,called: bool,id: int,is_cow: bool,sick:=false) -> void:
+func herd_animate(model: Dictionary,target: Vector3,speed: float,delta: float,allowed: bool,called: bool,id: int,is_cow: bool,sick:=false,need:=-1) -> void:
 	var resting:=0.0
 	if farm.profile==farm.HILLS:
 		var nap:bool=not called and (farm.day_elapsed>=farm.EVENING_AT or lodgings.napping(farm.clock,id,sick))
@@ -3420,6 +3424,13 @@ func herd_animate(model: Dictionary,target: Vector3,speed: float,delta: float,al
 	var head: Node3D=model.head
 	head.rotation.x=float(model.head_pitch)+sin(float(farm.clock)*3.0+id)*.025*float(model.grazing)
 	head.rotation.y=sin(float(farm.clock)*.75+id)*.10*(1.0-blend)*(1.0-float(model.grazing))
+	if allowed and not called and not sick and resting<.1 and farm.profile!=farm.LEGACY:
+		if need>=0 and distance<=.10:
+			var facing:=PI*.5 if need==1 else -PI*.5
+			root.rotation.y=rotate_toward(root.rotation.y,facing,delta*4)
+			head.rotation.x=Reactions.request_pitch(need,farm.clock)
+		elif need<0 and blend<.2 and model.grazing<.1:
+			Reactions.glance(root,head,farmer.position)
 	var tail: Node3D=model.tail
 	tail.rotation.z=sin(float(farm.clock)*1.8+id)*(.10+.07*blend)
 
@@ -3467,8 +3478,9 @@ func update_cow_models(elapsed: float) -> void:
 		var phase := floorf((float(farm.clock)+float(id)*1.71)/8.5)*2.399+float(id)*2.399
 		var half_width := (5.8+float(farm.cow_level-1))*.5-.7
 		var target := herd_wander_target(center,i,farm.cow_data.size(),half_width,phase,4)
+		var need:=-1
 		if farm.profile!=farm.LEGACY and not record.sick:
-			var need:=Care.need(farm.clock,id,record.fed,farm.cow_watered)
+			need=Care.need(farm.clock,id,record.fed,farm.cow_watered)
 			if need>=0:
 				var station:=Care.point(farm,4,need==1)
 				target=Vector3(station.x+(1.12 if need==0 else -1.12),0,station.y)
@@ -3477,7 +3489,7 @@ func update_cow_models(elapsed: float) -> void:
 			target=Vector3(clampf(call.x,at.x-2.2,at.x+2.2),0,clampf(call.y,at.y-.8,at.y+3.0))
 		var called: bool=is_called(4,i)
 		var allowed: bool=float(farm.day_elapsed)<float(farm.EVENING_AT) or called
-		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .66,delta,allowed,called,id,true,bool(record.get("sick",false)))
+		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .66,delta,allowed,called,id,true,bool(record.get("sick",false)),need)
 		if farm.profile==farm.HILLS:
 			var hop:=0.0
 			if not grown and allowed and not record.get("sick",false) and model.gait_blend>.3:
@@ -3600,8 +3612,9 @@ func update_sheep_models(elapsed: float) -> void:
 		var phase := floorf((float(farm.clock)+float(id)*1.37)/7.0)*2.399+float(id)*2.399
 		var half_width := (6.4+float(farm.sheep_level-1))*.5-.6
 		var target := herd_wander_target(center,i,farm.sheep_data.size(),half_width,phase,6)
+		var need:=-1
 		if farm.profile!=farm.LEGACY and not record.sick:
-			var need:=Care.need(farm.clock,id,record.fed,farm.sheep_watered)
+			need=Care.need(farm.clock,id,record.fed,farm.sheep_watered)
 			if need>=0:
 				var station:=Care.point(farm,5,need==1)
 				target=Vector3(station.x+(1.12 if need==0 else -1.12),0,station.y)
@@ -3610,7 +3623,7 @@ func update_sheep_models(elapsed: float) -> void:
 			target=Vector3(clampf(call.x,at.x-2.4,at.x+2.4),0,clampf(call.y,at.y-.8,at.y+3.0))
 		var called: bool=is_called(5,i)
 		var allowed: bool=float(farm.day_elapsed)<float(farm.EVENING_AT) or called
-		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .72,delta,allowed,called,id,false,bool(record.get("sick",false)))
+		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .72,delta,allowed,called,id,false,bool(record.get("sick",false)),need)
 	for id in sheep_models.keys():
 		if not active.has(id):
 			var root: Node3D=sheep_models[id].root
