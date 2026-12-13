@@ -34,11 +34,11 @@ static func entries(f: Node) -> Array[Dictionary]:
 		f.SHIP_REMOVE_MENU: list=f.TradeSystem.SHIP_REMOVE_MENU
 	for entry in list:
 		var key: String=entry[0]
-		if f.profile==f.HILLS and key in ["poultry_medicine","cow_medicine","sheep_medicine","eggs","milk","wool"]: continue
 		var action: int=entry[1]
 		var is_egg: bool=key=="eggs"
 		var item: Dictionary={} if is_egg else f.item_registry.by_key[key]
 		var title: String="Eggs" if is_egg else f.tr(str(item.name))
+		title=f.stock_label(title)
 		var icon_key: String="egg" if is_egg else str(item.icon)
 		var owned: int=f.eggs if is_egg else f.bag_count(key)
 		var packed: int=f.shipping_eggs if is_egg else f.stock.amount(f,"shipment",key)

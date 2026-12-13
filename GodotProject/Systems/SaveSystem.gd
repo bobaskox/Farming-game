@@ -124,7 +124,6 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	if data.pig_data.size()+data.ordered_pigs+data.ordered_male_piglets+data.ordered_sows+data.ordered_boars>farm.PIG_CAPACITIES[data.pig_pen_level-1]: return false
 	var seen = {}
 	var hills: bool=farm.profile==farm.HILLS
-	if hills and (data.coop_built or data.cow_level!=0 or data.sheep_level!=0): return false
 	var protected_count = 0
 	var litter_count = 0
 	for key in ["hen_data","chick_data","rooster_data","pig_data","cow_data","sheep_data"]:

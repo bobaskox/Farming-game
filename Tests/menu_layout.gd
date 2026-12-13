@@ -66,6 +66,21 @@ static func run(test) -> void:
 					test.check(close_count==1,context+" single close control")
 					page+=1
 					pages+=1
+	f.set_profile(f.HILLS)
+	f.sandbox_mode=true
+	f.start_new_session()
+	for screen in [Vector2(640,320),Vector2(390,844),Vector2(1366,768)]:
+		f.screen=screen
+		for panel in [f.BUILD_MENU,f.ORDER_BIRDS,f.TOOLS_MENU,3,f.COW_LEDGER,f.SHEEP_LEDGER]:
+			f.open_menu(panel)
+			for tab in range(5 if f.LivestockPanel.is_ledger(f,panel) else 1):
+				f.husbandry_tab=tab
+				f.menu_content_page=0
+				f.queue_redraw()
+				await test.process_frame
+				test.check(not f.menu_buttons.is_empty(),"Hills livestock controls")
+				for button in f.menu_buttons:
+					test.check(Rect2(Vector2.ZERO,screen).encloses(button.rect),"Hills controls in bounds")
 	print("MENU_LAYOUT panels=",menus.size()," pages=",pages)
 	f.queue_free()
 	await test.process_frame

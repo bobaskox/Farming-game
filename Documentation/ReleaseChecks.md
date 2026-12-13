@@ -37,3 +37,9 @@ Są to początkowe limity projektu. Test bez obrazu mierzy logikę CPU. Nie mier
 W GitHub Actions otwórz Godot Web build and Pages. Podsumowanie zawiera tabelę wyników. Artefakt performance z numerem przebiegu i próby zawiera performance.json, oba identyfikatory commitów, pomiary każdej pary i wynik. Raporty porównań są przechowywane do 90 dni, również gdy przekroczono limit. Porównuj kolejne wydania pod kątem małych wzrostów. Limit procentowy dotyczy poprzedniej udanej wersji, a limity bezwzględne działają niezależnie.
 
 Po pomiarach CI sprawdza eksporty i ponowne wczytanie obu gier w Chromium. Tylko pomyślny build na main uruchamia deploy. Porównaj commit z godot/release.json i sandbox/release.json po wdrożeniu. Reguła dotyczy publikacji tym workflow. Nie blokuje wysyłania commitów na main.
+
+### Halfling husbandry
+
+The Hills slot uses the existing poultry, cattle and sheep fields for ducks, goats and Curlylings. No schema or item IDs change. Old Hills slots have no occupied buildings in these categories. Loading one leaves progression intact. Human and legacy saves keep their original species. Pond visitors do not occupy paid places.
+
+Run full_farm for locked purchases, construction, delivery, care, products, incubation, pregnancies, birth, and save isolation. menu_layout exercises Hills controls in portrait and landscape. The hills_herds measurement walks between the goat and Curlyling barns. Compare the same eight birds, four dairy animals and four wool animals in both builds. The pre-feature sandbox stripped these actors from Hills, so the benchmark uses its own full human fixture to supply the missing actors in memory after validating the original setup. This increases the reference workload to match the candidate. No fixture is saved. The existing per-frame limits and paired regression threshold still apply.

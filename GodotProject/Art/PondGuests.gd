@@ -15,13 +15,14 @@ func eyes(x:float,y:float,z:float,r:float) -> void:
 		oval(p,Vector3(.88,1,.77)*r,"#321e24")
 		oval(p+Vector3(-.2,.32,.61)*r,Vector3.ONE*r*.28,"#fff9dc",0,6)
 
-func curlyling() -> void:
+func curlyling(pasture:=false) -> void:
 	oval(Vector3(0,.39,0),Vector3(.285,.25,.355),palette[0],0,12)
-	for side in [-1,1]:
-		for z in [-.19,.18]:
-			var p:=Vector3(.15*side,0,z)
-			oval(p+Vector3.UP*.15,Vector3(.084,.145,.083),"#ffdab1")
-			oval(p+Vector3.UP*.051,Vector3(.071,.051,.079),"#573831")
+	if not pasture:
+		for side in [-1,1]:
+			for z in [-.19,.18]:
+				var p:=Vector3(.15*side,0,z)
+				oval(p+Vector3.UP*.15,Vector3(.084,.145,.083),"#ffdab1")
+				oval(p+Vector3.UP*.051,Vector3(.071,.051,.079),"#573831")
 	for row in 5:
 		for i in 8:
 			var a:=TAU*(i+.48*(row%2))/8
@@ -74,25 +75,29 @@ func horns() -> void:
 			oval(point,Vector3.ONE*width*1.08,"#edb665" if i%3==0 else "#bd7c42",0,7)
 			last=point
 
-func duckling() -> void:
-	oval(Vector3.ZERO,Vector3(.087,.077,.113),"#ffc23c")
-	for side in [-1,1]:
-		oval(Vector3(.068*side,.017,-.021),Vector3(.028,.044,.074),"#ffe075")
+func duckling(section:="all") -> void:
+	if section!="head":
+		oval(Vector3.ZERO,Vector3(.087,.077,.113),"#ffc23c")
+		for side in [-1,1]:
+			oval(Vector3(.068*side,.017,-.021),Vector3(.028,.044,.074),"#ffe075")
+	if section=="body": return
 	oval(Vector3(0,.098,.064),Vector3(.088,.09,.09),"#ffdf59",0,10)
 	oval(Vector3(.01,.179,.048),Vector3(.022,.032,.019),"#ffd047",-.48)
 	eyes(.055,.108,.13,.017)
 	oval(Vector3(0,.079,.161),Vector3(.046,.016,.047),"#f28724")
 
-func duck(drake:bool) -> void:
+func duck(drake:bool,section:="all") -> void:
 	var plumage:="#b0b0a7" if drake else "#fff4d9"
-	oval(Vector3.ZERO,Vector3(.155,.129,.251),plumage,0,12)
-	oval(Vector3(0,.026,.13),Vector3(.142,.134,.133),"#994729" if drake else "#fff9e7")
-	for i in 3:
-		oval(Vector3(0,.062+i*.036,-.207-i*.028),Vector3(.095-i*.022,.045,.099),"#293445" if drake else "#ffedc3")
-	for side in [-1,1]:
-		oval(Vector3(.124*side,.027,-.048),Vector3(.055,.087,.174),"#655447" if drake else "#f2cd96")
+	if section!="head":
+		oval(Vector3.ZERO,Vector3(.155,.129,.251),plumage,0,12)
+		oval(Vector3(0,.026,.13),Vector3(.142,.134,.133),"#994729" if drake else "#fff9e7")
 		for i in 3:
-			oval(Vector3(.158*side,.047-i*.027,-.105+i*.038),Vector3(.022,.027,.083),"#40628e" if drake else "#fff4d7")
+			oval(Vector3(0,.062+i*.036,-.207-i*.028),Vector3(.095-i*.022,.045,.099),"#293445" if drake else "#ffedc3")
+		for side in [-1,1]:
+			oval(Vector3(.124*side,.027,-.048),Vector3(.055,.087,.174),"#655447" if drake else "#f2cd96")
+			for i in 3:
+				oval(Vector3(.158*side,.047-i*.027,-.105+i*.038),Vector3(.022,.027,.083),"#40628e" if drake else "#fff4d7")
+	if section=="body": return
 	oval(Vector3(0,.138,.139),Vector3(.092,.059,.089),"#fff5dc")
 	oval(Vector3(0,.234,.158),Vector3(.135,.137,.134),"#176355" if drake else "#fffae9",0,12)
 	eyes(.081,.251,.258,.024)
@@ -109,6 +114,11 @@ func part(parent:Node3D,label:String,id:int) -> MeshInstance3D:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		match label:
 			"Fleece": curlyling()
+			"Pasture": curlyling(true)
+			"DuckBody": duck(id==1,"body")
+			"DuckHead": duck(id==1,"head")
+			"Down": duckling("body")
+			"DownHead": duckling("head")
 			"CurlyHead": lamb_face()
 			"Horns": horns()
 			"Duckling": duckling()

@@ -917,8 +917,13 @@ func toolbar_slots() -> int:
 	# The horizontal HUD already provides a separate backpack button.
 	return BAG_SLOT if FarmLayout.landscape(screen) else TOOL_SLOTS
 
+const HillsTerms=preload("res://UI/HillsTerms.gd")
+
+func stock_label(value:String) -> String:
+	return HillsTerms.label(value) if profile==HILLS else value
+
 func visible_notice() -> String:
-	return notice if notice_left>0.0 else ""
+	return stock_label(notice) if notice_left>0.0 else ""
 
 func _process(delta: float) -> void:
 	if first_backup_left>0.0 and session_active and work_index<0:
@@ -1346,7 +1351,7 @@ func close_menu(persist: bool=true) -> void:
 	queue_redraw()
 
 func new_bird(kind: String,age: int) -> Dictionary:
-	return AnimalSystem.new_bird(self, kind, age)
+	return AnimalSystem.new_bird(self, stock_label(kind), age)
 
 func bird_kind() -> int:
 	if menu>=SHEEP_MENU_BASE and menu<SHEEP_MENU_BASE+18: return SHEEP_KIND
@@ -1858,7 +1863,7 @@ func next_day() -> void:
 			chick_male.remove_at(i)
 			scene_3d.remove_chick(i)
 			if not bool(grown.custom_name):
-				grown.name="%s %d" % ["Rooster" if male else "Hen",int(grown.id)]
+				grown.name="%s %d" % [stock_label("Rooster" if male else "Hen"),int(grown.id)]
 			if male:
 				rooster_count+=1
 				rooster_data.append(grown)
@@ -1897,7 +1902,7 @@ func next_day() -> void:
 		notice="Rainy morning! Your crops are watered."
 	# New arrivals are counted before the daily automatic feeder queue starts.
 	feeding_requested=stored_feed>0 and flock_size()>0
-	if rooster_count>0:
+	if rooster_count>0 and profile!=HILLS:
 		crow_until=clock+2.2
 		if is_instance_valid(crow_audio):
 			crow_audio.play()
@@ -1946,7 +1951,6 @@ func withdraw_shipment(kind: int,amount: int) -> void:
 	TradeSystem.withdraw_shipment(self, kind, amount)
 
 func build_quote(kind: int) -> Vector2i:
-	if profile==HILLS and kind in [1,5,7,10,11,12,13]: return Vector2i.ZERO
 	return ConstructionSystem.build_quote(self, kind)
 
 func construction_site(kind: int) -> int:
@@ -2684,7 +2688,7 @@ func cow_sick_count() -> int:
 	return AnimalSystem.cow_sick_count(self)
 
 func cow_type(cow: Dictionary) -> String:
-	return AnimalSystem.cow_type(self, cow)
+	return stock_label(AnimalSystem.cow_type(self, cow))
 
 func new_cow(male: bool,adult: bool) -> Dictionary:
 	return AnimalSystem.new_cow(self, male, adult)
@@ -2765,7 +2769,7 @@ func sheep_sick_count() -> int:
 	return AnimalSystem.sheep_sick_count(self)
 
 func sheep_type(sheep: Dictionary) -> String:
-	return AnimalSystem.sheep_type(self, sheep)
+	return stock_label(AnimalSystem.sheep_type(self, sheep))
 
 func new_sheep(male: bool,adult: bool) -> Dictionary:
 	return AnimalSystem.new_sheep(self, male, adult)

@@ -10,17 +10,25 @@ static func load_menu_icons(farm: Node) -> void:
 		var image = Image.new()
 		if image.load_svg_from_string(farm.ICON_ART[key]) == OK:
 			farm.icon_textures[key]=ImageTexture.create_from_image(image)
-	var weather_shapes: Dictionary={
+	var extra_icons: Dictionary={
+		"brush":'<g transform="rotate(-35 16 16)" stroke="#623a23" stroke-width="1.6"><path d="M4 13h16v10H4z" fill="#f3d9a2"/><path d="M8 16v7m4-7v7m4-7v7"/><path d="M3 9h17l10 1v4H3Z" fill="#c67b3a"/></g>',
+		"goat":'<g stroke="#553322" stroke-width="1.4"><path d="M12 12 7 2q8 3 8 10m5 0 5-10q-8 3-8 10" fill="#c69557"/><path d="m9 11-7-1q0 7 7 7m14-6 7-1q0 7-7 7M14 24l2 6 3-6" fill="#c38650"/><path d="M8 13Q16 3 24 13L20 24Q16 28 12 24Z" fill="#ffe2ae"/><path d="M10 15h3m6 0h3m-8 6h4" stroke-width="2.6"/></g>',
+		"curlyling":'<path d="M7 23Q0 22 4 15Q0 7 10 8Q16 0 22 8Q32 6 28 15Q33 22 25 23Q24 31 16 27Q9 31 7 23Z" fill="#fff0bd" stroke="#996331" stroke-width="1.6"/><ellipse cx="16" cy="18" rx="8" ry="7" fill="#ecb482"/><path d="M12 16v3m8-3v3m-6 2h4M10 10q5-7 9-2t-4 2" fill="none" stroke="#653928" stroke-width="2"/>',
 		"cloudy":'<path d="M6 22 C0 22 1 11 8 11 C9 2 23 3 24 12 C32 12 33 23 25 23Z" fill="#c6d0d5" stroke="#657883" stroke-width="1.5"/>',
 		"rainy":'<path d="M6 19 C0 19 1 9 8 9 C9 1 23 2 24 10 C32 10 33 20 25 20Z" fill="#a5bac6" stroke="#657883" stroke-width="1.5"/><path d="M9 23l-2 5m10-5l-2 5m10-5l-2 5" stroke="#4b8aa9" stroke-width="2.5" stroke-linecap="round"/>',
 		"snowy":'<path d="M16 2v28M4 9l24 14M4 23L28 9M12 5l4 4 4-4M12 27l4-4 4 4" fill="none" stroke="#729aad" stroke-width="2" stroke-linecap="round"/>'
 	}
-	for key in weather_shapes:
+	for key in ["duck","duckling","drake"]:
+		var color:String={"duck":"#fffbdd","duckling":"#ffe050","drake":"#287562"}[key]
+		extra_icons[key]='<path d="M3 13Q10 18 17 14Q13 3 23 5Q29 7 25 16Q30 27 16 27Q3 27 3 13Z" fill="'+color+'" stroke="#644124" stroke-width="1.6"/><path fill="#f59826" d="M24 11h7l-4 4h-4Z"/><circle cx="22" cy="10" r="1.6"/><path d="M8 18q3 8 11 2" fill="none" stroke="#cf9348" stroke-width="2"/>'
+	for key in extra_icons:
 		var image:=Image.new()
-		var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">'+str(weather_shapes[key])+'</svg>'
+		var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">'+str(extra_icons[key])+'</svg>'
 		if image.load_svg_from_string(svg)==OK: farm.icon_textures[key]=ImageTexture.create_from_image(image)
 
 static func icon_at(farm: Node, key: String,center: Vector2,size: float,muted: bool=false) -> void:
+	if farm.profile==farm.HILLS:
+		key={"hen":"duck","chick":"duckling","rooster":"drake","cow":"goat","sheep":"curlyling","shears":"brush"}.get(key,key)
 	if not farm.icon_textures.has(key):
 		return
 	var tint = Color(.78,.78,.73,.62) if muted else Color.WHITE
@@ -217,6 +225,7 @@ static func draw_bag_items(farm: Node, origin: Vector2,w: float,h: float) -> voi
 		farm.rounded_panel(rect,Style.CARD,Style.EDGE,int(9*m))
 		var icon_size = 33*m
 		farm.icon_at(item.icon,pos+Vector2(icon_size*.5+6*m,cell_h*.5),icon_size*(float(farm.EGG_SCALES[item.egg_grade])/1.45 if item.has("egg_grade") else 1.0))
+		display_name=farm.stock_label(display_name)
 		var label_size = maxi(13,int(16*m))
 		while label_size>12 and farm.font.get_string_size(display_name,HORIZONTAL_ALIGNMENT_LEFT,-1,label_size).x>cell_w-icon_size-14*m: label_size-=1
 		farm.draw_string(farm.font,pos+Vector2(icon_size+11*m,cell_h*.38),display_name,HORIZONTAL_ALIGNMENT_LEFT,cell_w-icon_size-14*m,label_size,Color("#805c3a"))
@@ -288,12 +297,13 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
 	title_icon=str(special_icons.get(farm.menu,title_icon))
 	if farm.menu==farm.ORDER_BIRDS and farm.order_animal_group in [0,1,2,3]:
 		title=["Order poultry","Order pigs","Order cattle","Order sheep"][farm.order_animal_group]
-		if farm.profile==farm.HILLS: title="Order Mangalitsas"
+		if farm.profile==farm.HILLS and farm.order_animal_group==1: title="Order Mangalitsas"
 		title_icon=["hen","pig","cow","sheep"][farm.order_animal_group]
 	if farm.menu==farm.CARPENTER_MENU:
 		title="Carpenter"
 		title_icon="hammer"
 	farm.icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
+	if farm.bird_kind()<0 and farm.menu!=farm.FARMS_MENU: title=farm.stock_label(title)
 	var heading_width = w-145*m
 	var heading_size = mini(int(24*m),maxi(15,int(heading_width/maxf(1.0,farm.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
 	farm.draw_string(farm.font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,heading_width,heading_size,Style.INK)
@@ -611,7 +621,7 @@ static func draw_menu(farm: Node) -> void:
 				_:
 					rows=[{"text":"Poultry" if farm.coop_built else "Poultry (locked)","id":1530,"ok":true},{"text":"Pigs" if farm.pen_built else "Pigs (locked)","id":1531,"ok":true},{"text":"Cattle" if farm.cow_level>0 else "Cattle (locked)","id":1532,"ok":true},{"text":"Sheep" if farm.sheep_level>0 else "Sheep (locked)","id":1533,"ok":true}]
 			if farm.profile==farm.HILLS and farm.order_animal_group<0:
-				rows=[{"text":"Mangalitsa pigs","id":1531,"ok":true}]
+				rows[1].text="Mangalitsas" if farm.pen_built else "Mangalitsas (locked)"
 			if farm.order_animal_group>=0: rows.append({"text":"Back to animal types","id":1534,"ok":true})
 			else: rows.append({"text":"Back to orders","id":87,"ok":true})
 		farm.SELL_MENU:
@@ -805,6 +815,9 @@ static func draw_menu(farm: Node) -> void:
 				elif farm.menu==farm.PIG_PEN_MENU: filtered.append({"text":"Feeder upgrades","id":132,"ok":true})
 				if filtered.is_empty(): details.append("Maximum level reached.")
 		rows=filtered
+	if farm.profile==farm.HILLS:
+		for k in details.size(): details[k]=farm.stock_label(details[k])
+		for row in rows: row.text=farm.stock_label(row.text)
 	var livestock_top: float=50*m
 	if Livestock.is_ledger(farm,farm.menu):
 		var count: Vector4i=Livestock.counts(farm,farm.menu)
@@ -829,6 +842,7 @@ static func draw_menu(farm: Node) -> void:
 		livestock_top=120*m
 		if farm.husbandry_tab==1:
 			var filter_names: Array[String]=Livestock.count_labels(farm,farm.menu)
+			for k in filter_names.size(): filter_names[k]=farm.stock_label(filter_names[k])
 			var filter_w: float=(w-24*m)/4.0
 			for k in range(4):
 				var rect:=Rect2(origin+Vector2(12*m+float(k)*filter_w,120*m),Vector2(filter_w-3*m,35*m))

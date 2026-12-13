@@ -83,6 +83,7 @@ func run() -> void:
 		return
 	# Time both map starts separately from scene updates. The previous release
 	# uses its original farm when multiple profiles are not yet available.
+	var herd_fixture:Dictionary={}
 	for profile_id in [1,2]:
 		if f.has_method("set_profile"): f.set_profile(profile_id)
 		f.save_path="user://profile-bench-%d.save" % Time.get_ticks_usec()
@@ -94,6 +95,20 @@ func run() -> void:
 			quit(1)
 			return
 		print("PROFILE START ",profile_id," us=",duration)
+		if profile_id==1:
+			herd_fixture=f.snapshot_state()
+		elif not f.has_method("stock_label"):
+			# The previous sandbox removed these 16 animals. Supply matching
+			# live actors from its own full human fixture after save validation.
+			# This benchmark never writes this synthetic scene to disk.
+			for key in ["hen_data","rooster_data","chick_data","chick_ages","chick_male","nest_records","cow_data","sheep_data","hens","rooster_count","fed","drunk_hens","fed_roosters","drunk_roosters","fed_chicks","drunk_chicks","stored_feed","cow_level","sheep_level","cow_feed_reserve","sheep_feed_reserve","cow_manure_ready","sheep_manure_ready","nest_eggs","fertile_eggs","coop_built","watered","cow_watered","sheep_watered","coop_level","feeder_level","cow_feeder_level","sheep_feeder_level"]:
+				if herd_fixture[key] is Array: f.get(key).assign(herd_fixture[key].duplicate(true))
+				else: f.set(key,herd_fixture[key])
+			f.rebuild_world()
+		if f.flock_size()!=8 or f.cow_data.size()!=4 or f.sheep_data.size()!=4:
+			push_error("Full livestock fixture incomplete")
+			quit(1)
+			return
 		# Compare the same water and market area, including the animated ripples.
 		var pond=f.scene_3d.pond_surface
 		var triangles:int=pond.mesh.get_faces().size()/3
@@ -122,6 +137,14 @@ func run() -> void:
 				f._process(.016),60)
 			if (young and young.position.distance_to(hatchling_start)<.1) or f.player.y<10.7 or (duck and duck.position.distance_to(initial)<.1):
 				push_error("Pond route or duck animation stalled")
+				quit(1)
+				return
+			f.player=spawn
+			measure("hills_herds",func(i):
+				f.player=Vector2(20,11+i*.22)
+				f._process(.016),60)
+			if f.scene_3d.cow_models.size()!=4 or f.scene_3d.sheep_models.size()!=4 or f.scene_3d.chickens.size()!=4:
+				push_error("Missing livestock rigs")
 				quit(1)
 				return
 			f.player=spawn

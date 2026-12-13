@@ -20,6 +20,7 @@ var roof_texture: ImageTexture
 var window_material: StandardMaterial3D
 const PondGuests=preload("res://Art/PondGuests.gd")
 var pond_guests:PondGuests
+var hills_stock:=preload("res://Art/HillsStock.gd").new()
 var next_pond_frame:=-1.0
 var pond_ripples: Array[Node3D]=[]
 const COZY_PALETTE := {
@@ -2043,6 +2044,10 @@ func update_pigs(delta: float) -> void:
 
 func build_chicken(i: int) -> void:
 	var ch := group(self,Vector3(7.25+float(i%4)*.68,0,9.65+floorf(float(i)/4.0)*.62))
+	if farm.profile==farm.HILLS:
+		hills_stock.waterfowl(self,ch,0)
+		chickens.append(ch)
+		return
 	var body := group(ch)
 	var head := group(body,Vector3(0,.43,.16))
 	var wings: Array[Node3D]=[]
@@ -2072,6 +2077,9 @@ func build_chicken(i: int) -> void:
 
 func build_rooster() -> void:
 	var rooster := group(self,Vector3(9.8,0,8.6))
+	if farm.profile==farm.HILLS:
+		rooster_models.append(hills_stock.waterfowl(self,rooster,2))
+		return
 	var rooster_wings: Array[Node3D] = []
 	var rooster_legs: Array[Node3D] = []
 	rooster.scale=Vector3.ONE*1.25
@@ -2129,6 +2137,9 @@ func remove_chick(index: int) -> void:
 
 func build_chick() -> Node3D:
 	var chick := group(self)
+	if farm.profile==farm.HILLS:
+		hills_stock.waterfowl(self,chick,1)
+		return chick
 	var body := group(chick)
 	var head := group(body,Vector3(0,.26,.08))
 	var wings: Array[Node3D]=[]
@@ -2593,7 +2604,7 @@ func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void
 		set_bird_state(bird,"idle",.4)
 		walk_bird(bird,call_destination(kind),1.85,delta)
 		return
-	if kind==2 and now<float(farm.crow_until):
+	if kind==2 and farm.profile!=farm.HILLS and now<float(farm.crow_until):
 		bird.show()
 		body.position.y=.045
 		head.rotation.x=-.5
@@ -2689,7 +2700,7 @@ func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void
 			head.rotation.y=.12*sin(now*2.5+index)
 	# One quiet sound at a time for the whole flock.
 	if kind!=2 and state!="rest" and behavior_rng.randf()<delta*.24:
-		farm.play_flock_voice(bird.position,kind==1)
+		if farm.profile!=farm.HILLS: farm.play_flock_voice(bird.position,kind==1)
 
 func care_owns(kind: int,index: int) -> bool:
 	return care_kind==kind and care_index==index
@@ -3086,8 +3097,7 @@ func update_scene(delta: float) -> void:
 	for i in range(pond_ripples.size()):
 		var wave := .70+.13*sin(float(farm.clock)*1.25+float(i)*PI)
 		pond_ripples[i].scale=Vector3(wave,.035,wave)
-	# The hills have no poultry buildings. Their hidden grain, water and
-	# egg models need no updates until a coop is actually available.
+	# Skip duck-house displays until construction finishes.
 	if farm.profile!=farm.HILLS or farm.coop_built:
 		var egg_state: Array[int]=[]
 		for i in range(eggs_display.size()):
@@ -3210,6 +3220,7 @@ func build_cowshed() -> void:
 	batch_static(barn,barn.get_children())
 
 func build_cow_model(record: Dictionary) -> Dictionary:
+	if farm.profile==farm.HILLS: return hills_stock.herd(self,record,true)
 	var root := group(self)
 	root.name="Cattle%d" % int(record.id)
 	var body := group(root)
@@ -3374,6 +3385,7 @@ func build_sheep_barn() -> void:
 	batch_static(barn,barn.get_children())
 
 func build_sheep_model(record: Dictionary) -> Dictionary:
+	if farm.profile==farm.HILLS: return hills_stock.herd(self,record,false)
 	var root := group(self)
 	root.name="Sheep%d" % int(record.id)
 	var body := group(root)
@@ -3428,8 +3440,14 @@ func update_sheep_models(delta: float) -> void:
 		var grown: bool=int(record.growth)>=6
 		root.scale=Vector3.ONE*lerpf(.52,1.0,float(record.growth)/6.0)*(1.08 if grown and bool(record.male) else 1.0)
 		var stage: int=int(record.wool_days)
-		model.fleece.visible=stage>0
-		model.fleece.scale=Vector3.ONE*[.40,.63,.82,1.0][stage]
+		if farm.profile==farm.HILLS:
+			root.scale=Vector3.ONE*lerpf(.57,1.0,float(record.growth)/6.0)
+			model.head.scale=Vector3.ONE*lerpf(1.15,1.0,float(record.growth)/6.0)
+			if model.has("horns"): model.horns.visible=grown
+			model.fleece.scale=Vector3.ONE*lerpf(.91,1.0,stage/3.0)
+		else:
+			model.fleece.visible=stage>0
+			model.fleece.scale=Vector3.ONE*[.40,.63,.82,1.0][stage]
 		var phase := floorf((float(farm.clock)+float(id)*1.37)/7.0)*2.399+float(id)*2.399
 		var half_width := (6.4+float(farm.sheep_level-1))*.5-.6
 		var target := herd_wander_target(center,i,farm.sheep_data.size(),half_width,phase,6)

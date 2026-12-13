@@ -74,11 +74,12 @@ func run() -> void:
 		farm.menu_action(farm.SELECT_FARM+farm.HILLS)
 		check(farm.profile==farm.HILLS and farm.session_active and farm.gold!=357,"Open separate hills farm")
 		check(farm.scene_3d.find_child("AniaRibbon",true,false)==null and farm.scene_3d.find_child("MangalitsaCoat",true,false)!=null,"Mangalitsas have curls without Ania")
-		check(not farm.can_begin_build(1) and not farm.coop_built and farm.flock_size()==0,"No traditional poultry on hills")
+		check(farm.coop_built==full and (farm.flock_size()>0)==full,"Hills duck house progression")
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check_halfling(farm)
 		check_mangalitsa(farm)
 		check_guests(farm.scene_3d)
+		check_hills_stock(farm,full)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
 		check_landscape(farm)
 		var view=farm.scene_3d
@@ -334,3 +335,77 @@ func check_guests(world):
 		check(guests.ducklings[0].position.distance_to(guests.ducklings[1].position)>.34,"Ducklings separated")
 		if i==32: check(guests.birds[0].position.distance_to(start)>1,"Half lap")
 	check(guests.birds[0].position.distance_to(start)<.001,"Complete loop")
+
+func check_hills_stock(f,full:bool):
+	var before=f.snapshot_state()
+	f.save_enabled=false
+	f.gold=100000
+	if not full:
+		var cash=f.gold
+		f.order_bird(0)
+		f.order_cow(2)
+		f.order_sheep(2)
+		check(f.gold==cash and f.reserved_places()==0 and f.cow_pending()==0 and f.sheep_pending()==0,"No purchases without housing")
+		for kind in [1,10,12]:
+			check(f.can_begin_build(kind),"Hills construction "+str(kind))
+			f.begin_build(kind)
+			for d in 7:
+				f.day+=1
+				f.advance_construction()
+			check(f.construction_jobs.is_empty(),"Construction completed")
+		f.order_bird(0)
+		f.order_cow(2)
+		f.order_sheep(2)
+		check(f.ordered_hens==1 and f.cow_pending()==1 and f.sheep_pending()==1,"Hills orders")
+		f.next_day()
+		check(f.merchant_pending and f.hens==0,"Wait for cart")
+		f.day_elapsed=f.MERCHANT_ARRIVAL
+		f.settle_merchant_arrival()
+		check(f.hens==1 and f.cow_data.size()==1 and f.sheep_data.size()==1,"Delivery after sleep")
+		f.rebuild_world()
+	else:
+		check(f.hens==4 and f.chick_data.size()==2 and f.rooster_count==2,"Duck family in sandbox")
+		check(f.cow_data.size()==4 and f.sheep_data.size()==4,"Both herds in sandbox")
+		f.start_incubation()
+		check(f.incubating.size()==1,"Duck broods a fertile egg")
+		f.breed_cow(0)
+		f.breed_sheep(0)
+		check(f.cow_data[0].pregnancy>0 and f.sheep_data[0].pregnancy>0,"Hills pairs breed")
+		check(not f.cow_breed_ready(0) and not f.sheep_breed_ready(0),"No overlapping pregnancies")
+	if f.hens and f.cow_data.size() and f.sheep_data.size():
+		f.scene_3d.update_scene(0.0)
+		check(f.scene_3d.chickens[0].get_meta("rig").body.has_node("DuckBody0"),"Duck rig")
+		check(f.scene_3d.animal_node(4,0).name.begins_with("Goat") and f.scene_3d.animal_node(5,0).name.begins_with("Curlyling"),"Regional herds")
+		var wool=f.wool
+		var milk=f.milk
+		f.milk_pail=true
+		f.shears=true
+		f.cow_data[0].milk_ready=1
+		f.sheep_data[0].wool_days=3
+		f.sheep_data[0].sick=true
+		f.shear_sheep(0)
+		check(f.wool==wool,"Sick Curlyling cannot be brushed")
+		f.sheep_data[0].sick=false
+		f.shear_sheep(0)
+		f.collect_cow_milk(0)
+		check(f.wool>wool and f.sheep_data[0].wool_days==0 and f.milk==milk+1,"Brushing and milking")
+		check(f.hen_data[0].name.begins_with("Duck ") and f.cow_data[0].name.begins_with("Goat "),"Regional animal names")
+		check(f.stock_label("Chicken Coop")=="Duck House" and f.stock_label("Shears")=="Brush","Regional building and tool")
+		var path="user://herd-test-%d.save"%Time.get_ticks_usec()
+		check(f.write_save(path) and f.read_single_save(path)==f.snapshot_state(),"Animal save round trip")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		if full and not f.incubating.is_empty():
+			var count=f.sheep_data[0].birth_count
+			for d in 10:
+				f.fed=f.hens
+				f.drunk_hens=f.hens
+				f.cow_data[0].fed=true
+				f.cow_watered=true
+				f.sheep_data[0].fed=true
+				f.sheep_watered=true
+				f.next_day()
+				if d==2: check(f.incubating.is_empty() and f.chick_data.back().name.begins_with("Duckling "),"Duckling hatches")
+				if d==7: check(f.sheep_data.size()==4+count and f.sheep_data.back().growth==0,"Curlyling litter")
+			check(f.cow_data.size()==5 and f.cow_data.back().name.begins_with("Kid "),"Kid born after ten fed days")
+	check(f.restore_state(before),"Restore original Hills fixture")
+	f.save_enabled=true
