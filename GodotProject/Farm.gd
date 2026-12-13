@@ -213,7 +213,7 @@ var menu_animal_id := -1
 var ledger_back_tab := 0
 var quantity := 1
 var quantity_all := false
-var menu_keys=preload("res://UI/MenuKeys.gd").new()
+var menu_keys:=preload("res://UI/MenuKeys.gd").new()
 var menu_buttons: Array[Dictionary] = []
 var menu_content_page := 0
 var menu_content_pages := 1
@@ -1314,7 +1314,7 @@ func open_menu(index: int) -> void:
 	menu_keys.reset()
 	if index==FARMS_MENU:
 		for id in range(3): occupied_slots[id]=slot_exists(id)
-	if LivestockPanel.is_ledger(self,menu) and index in [4,5,PIG_FEED_MENU,PIG_WATER_MENU,COOP_PRODUCTS_MENU,PIG_PRODUCTS_MENU,SELL_MENU,SELL_PIGS_MENU,PIG_BREED_MENU]:
+	if menu>=0 and LivestockPanel.is_ledger(self,menu) and index in [4,5,PIG_FEED_MENU,PIG_WATER_MENU,COOP_PRODUCTS_MENU,PIG_PRODUCTS_MENU,SELL_MENU,SELL_PIGS_MENU,PIG_BREED_MENU]:
 		ledger_back_tab=husbandry_tab
 	if index==CARPENTER_MENU:
 		if inside_home or player.distance_to(CARPENTER_POSITION)>=1.10: return

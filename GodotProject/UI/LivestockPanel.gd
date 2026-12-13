@@ -6,7 +6,7 @@ const UPGRADES_ACTION := -44
 const UPGRADE_TAB := 4
 
 static func is_ledger(farm: Node, menu: int) -> bool:
-	return menu in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER]
+	return menu==3 or menu==farm.PIG_PEN_MENU or menu==farm.COW_LEDGER or menu==farm.SHEEP_LEDGER
 
 static func kinds(farm: Node, menu: int) -> Array:
 	if menu==farm.PIG_PEN_MENU: return [3]
