@@ -684,6 +684,20 @@ func check_water(f,full:bool):
 	f.close_menu()
 	f.mode=0
 	check(w.has_node("FarmWell"),"Working farm well")
+	if full:
+		f.update_camera()
+		check(w.eggs_display[0].visible and not w.eggs_display.back().visible,"Empty nest slots hidden")
+		var n=f.nest_eggs
+		f.nest_eggs=0
+		f.update_camera()
+		check(not w.eggs_display[0].visible,"Last collected egg clears cached mesh")
+		f.nest_eggs=n
+		f.update_camera()
+		check(w.eggs_display[0].visible,"Restock nest meshes")
+		var actor={"root":w.animal_node(5,0),"pending_step":.032}
+		check(is_equal_approx(w.pasture_step(actor,-1,.016),.048),"Called animal receives accumulated time")
+		actor.pending_step=.032
+		check(w.pasture_step(actor,-1,0)==0 and actor.pending_step==0,"Refresh drops old animation time")
 	f.player=c.WELL+Vector2(0,-1.05)
 	for obstacle in w.obstacles:
 		check(w.obstacle_clearance(f.player,obstacle)>=0,"Well access "+str(obstacle))

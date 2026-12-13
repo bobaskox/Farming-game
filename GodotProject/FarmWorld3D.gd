@@ -110,6 +110,7 @@ var bed_state: Array[int] = []
 var trade_display_state: Array[int]=[]
 var cosmetic_frame := 0
 var bed_refresh_elapsed := 0.0
+var previous_egg_count:=0
 var egg_visual_state: Array[int]=[]
 var poultry_trough_state: Array[int]=[]
 var pig_trough_state: Array[int]=[]
@@ -1324,6 +1325,8 @@ func rebuild_nests() -> void:
 			var a := j*TAU/6
 			eggs_display.append(ball(nest,Vector3(cos(a)*.15,.22,sin(a)*.13),Vector3(.13,.19,.13),"#fff0d6"))
 
+	previous_egg_count=eggs_display.size()
+
 func rebuild_feeder() -> void:
 	poultry_trough_state.clear()
 	chicken_nav_dirty=true
@@ -1934,7 +1937,7 @@ func pig_sleep_position(index: int) -> Vector3:
 	var slot := (index-4)%6
 	return Vector3(pig_pen_center.x-2.0+(-.52 if slot%2==0 else .52),0,14.1+float(maxi(0,shelter_index))*3.2+(-.50+float(slot/2)*.85))
 
-func update_pigs(delta: float) -> void:
+func update_pigs(elapsed: float) -> void:
 	var frozen:=visual_season==3
 	if farm.pen_built and is_instance_valid(lodgings.mud):
 		lodgings.ice.visible=frozen
@@ -1964,6 +1967,9 @@ func update_pigs(delta: float) -> void:
 		var body: Node3D=model.body
 		var head: Node3D=model.head
 		var record: Dictionary=farm.pig_data[i]
+		var delta:=elapsed if i==pig_visitor else pasture_step(model,record.id,elapsed)
+		if delta<0: continue
+		if i==pig_visitor: model.pending_step=0.0
 		var growth: int=record.growth
 		var maturity:=clampf(float(growth)/float(farm.PIG_GROWTH),0,1)
 		root.scale=Vector3.ONE*lerpf(1.0,1.6,maturity)
@@ -3173,19 +3179,23 @@ func update_scene(delta: float) -> void:
 		pond_ripples[i].scale=Vector3(wave,.035,wave)
 	# Skip duck-house displays until construction finishes.
 	if farm.profile!=farm.HILLS or farm.coop_built:
-		var egg_state: Array[int]=[]
-		for i in range(eggs_display.size()):
-			var code: int=int(farm.visible_egg_quality(i)) if i<int(farm.nest_eggs)+farm.incubating.size() else -1
-			if code>=0 and pond_guests and (i>=farm.nest_records.size() or farm.nest_records[i].fertile): code+=4
-			egg_state.append(code)
-		if egg_state!=egg_visual_state:
-			egg_visual_state=egg_state
-			for i in range(eggs_display.size()):
-				var quality: int=egg_state[i]
-				eggs_display[i].visible=quality>=0
-				if quality>=0:
-					eggs_display[i].scale=Vector3(.13,.19,.13)*float(farm.EGG_SCALES[quality%4])
-					if pond_guests: eggs_display[i].material_override=material("#78d8c8" if quality>=4 else "#fff0d6")
+		# Only occupied slots need inspection. An upgraded house can have
+		# sixty display meshes even when there are no eggs.
+		var count:=mini(eggs_display.size(),int(farm.nest_eggs)+farm.incubating.size())
+		if egg_visual_state.size()!=eggs_display.size():
+			egg_visual_state.resize(eggs_display.size())
+			egg_visual_state.fill(-2)
+		for i in maxi(count,previous_egg_count):
+			var quality: int=int(farm.visible_egg_quality(i)) if i<count else -1
+			var fertile:bool=quality>=0 and pond_guests!=null and (i>=farm.nest_records.size() or farm.nest_records[i].fertile)
+			var code:=quality+4 if fertile else quality
+			if egg_visual_state[i]==code: continue
+			egg_visual_state[i]=code
+			eggs_display[i].visible=quality>=0
+			if quality>=0:
+				eggs_display[i].scale=Vector3(.13,.19,.13)*float(farm.EGG_SCALES[quality])
+				if pond_guests: eggs_display[i].material_override=material("#78d8c8" if fertile else "#fff0d6")
+		previous_egg_count=count
 		var trough_state: Array[int]=[int(farm.watered),int(farm.stored_feed),int(farm.feeder_capacity()),int(farm.feeder_level)]
 		if trough_state!=poultry_trough_state:
 			poultry_trough_state=trough_state
@@ -3404,7 +3414,19 @@ func herd_animate(model: Dictionary,target: Vector3,speed: float,delta: float,al
 	var tail: Node3D=model.tail
 	tail.rotation.z=sin(float(farm.clock)*1.8+id)*(.10+.07*blend)
 
-func update_cow_models(delta: float) -> void:
+# Offscreen pasture motion uses accumulated simulation time. Never defer a
+# call, a shelter transition, a first pose or a synchronous world refresh.
+func pasture_step(model:Dictionary,id:int,elapsed:float) -> float:
+	var pending:float=model.get("pending_step",0.0)
+	if elapsed>0 and elapsed<.05 and cosmetic_frame!=id%4 and farm.called_id!=id and not lodgings.active and model.has("pending_step"):
+		var at:Vector3=model.root.position
+		if at.distance_squared_to(farmer.position)>144 and not camera.is_position_in_frustum(at):
+			model.pending_step=pending+elapsed
+			return -1
+	model.pending_step=0.0
+	return pending+elapsed if elapsed>0 else 0.0
+
+func update_cow_models(elapsed: float) -> void:
 	var active := {}
 	for i in range(farm.cow_data.size()):
 		var record: Dictionary=farm.cow_data[i]
@@ -3418,6 +3440,8 @@ func update_cow_models(delta: float) -> void:
 			new_root.position=center+Vector3(-1.5+float(i%4),0,-.3+float(i/4)*1.0)
 		var model: Dictionary=cow_models[id]
 		var root: Node3D=model.root
+		var delta:=pasture_step(model,id,elapsed)
+		if delta<0: continue
 		var grown: bool=int(record.growth)>=8
 		root.scale=Vector3.ONE*lerpf(.53,1.0,float(record.growth)/8.0)*(1.12 if grown and bool(record.male) else 1.0)
 		if farm.profile==farm.HILLS:
@@ -3531,7 +3555,7 @@ func build_sheep_model(record: Dictionary) -> Dictionary:
 	batch_static(head,head.get_children())
 	return {"root":root,"body":body,"legs":legs,"head":head,"fleece":fleece,"tail":tail,"gait":0.0,"gait_blend":0.0,"grazing":0.0,"head_pitch":0.0}
 
-func update_sheep_models(delta: float) -> void:
+func update_sheep_models(elapsed: float) -> void:
 	var active := {}
 	for i in range(farm.sheep_data.size()):
 		var record: Dictionary=farm.sheep_data[i]
@@ -3545,6 +3569,8 @@ func update_sheep_models(delta: float) -> void:
 			new_root.position=center+Vector3(-1.9+float(i%5)*.8,0,-.2+float(i/5)*.65)
 		var model: Dictionary=sheep_models[id]
 		var root: Node3D=model.root
+		var delta:=pasture_step(model,id,elapsed)
+		if delta<0: continue
 		var grown: bool=int(record.growth)>=6
 		root.scale=Vector3.ONE*lerpf(.52,1.0,float(record.growth)/6.0)*(1.08 if grown and bool(record.male) else 1.0)
 		var stage: int=int(record.wool_days)
