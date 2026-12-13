@@ -53,6 +53,7 @@ static func draw_hud(farm: Node) -> void:
 	if farm.menu>=0:
 		farm.draw_menu()
 		return
+	if not farm.pair_signals.is_empty(): draw_pair_signals(farm)
 	if farm.inside_home:
 		draw_home(farm)
 		return
@@ -311,3 +312,37 @@ static func draw_home_edit(farm: Node) -> void:
 		if key=="place" and not valid: fill=Color("#b9a89a")
 		farm.rounded_panel(rect,fill,Style.EDGE,int(8*s),1)
 		farm.draw_string(farm.font,rect.position+Vector2(0,rect.size.y*.5+5*s)," "+labels[key],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(14*s),farm.COZY_INK)
+
+static func partner(f,kind:int,id:int) -> Node3D:
+	var stock:Array=f.animal_records(kind)
+	for i in stock.size():
+		if stock[i].id==id: return f.scene_3d.animal_node(kind,i)
+	return null
+
+static func draw_pair_signals(f) -> void:
+	var w=f.scene_3d
+	if not is_instance_valid(w) or (f.inside_home and f.animal_room<0): return
+	for i in range(f.pair_signals.size()-1,-1,-1):
+		var event:Dictionary=f.pair_signals[i]
+		var kind:int=event.kind
+		if event.start>=0 and f.clock-event.start>=3.2:
+			f.pair_signals.remove_at(i)
+			continue
+		if f.animal_room>=0 and f.animal_room!=kind: continue
+		var a:=partner(f,kind,event.mother)
+		var b:=partner(f,2 if kind==0 else kind,event.father)
+		if not is_instance_valid(a) or not is_instance_valid(b) or not a.visible or not b.visible: continue
+		if minf(a.position.distance_to(w.farmer.position),b.position.distance_to(w.farmer.position))>4.5: continue
+		var left:Vector2=w.camera.unproject_position(a.position)
+		var right:Vector2=w.camera.unproject_position(b.position)
+		var view:=Rect2(Vector2(0,80*f.ui),Vector2(f.screen.x,f.screen.y-135*f.ui))
+		if not view.has_point(left) or not view.has_point(right): continue
+		if event.start<0: event.start=f.clock
+		var t:float=f.clock-event.start
+		var center:Vector2=(left+right)*.5
+		var rise:=Vector2.UP*(43+12*t)*float(f.ui)
+		if t<1.8:
+			for point in [left,right]:
+				f.icon_at("heart",point.lerp(center,smoothstep(.35,1.8,t))+rise,24*f.ui)
+		else:
+			f.icon_at("heart",center+rise,(33+5*sin(t*9))*f.ui*(1-smoothstep(2.8,3.2,t)))

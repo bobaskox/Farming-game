@@ -131,6 +131,9 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 			if not record is Dictionary or not record.has_all(["id","name","age","trust","petted","custom_name","lifetime_eggs","cared_days"]): return false
 			if int(record.id)<1 or int(record.id)>=int(data.next_bird_id) or seen.has(record.id) or int(record.trust)<0 or int(record.trust)>10: return false
 			seen[record.id]=true
+			if record.has("pair_day") or record.has("partner_id"):
+				if not record.get("pair_day") is int or not record.get("partner_id") is int: return false
+				if record.pair_day<1 or record.pair_day>data.day or record.partner_id<1 or record.partner_id>=data.next_bird_id: return false
 			if key=="chick_data" and record.has("mother_id"):
 				if not record.mother_id is int or record.mother_id<1 or record.mother_id>=data.next_bird_id: return false
 			if not record.get("sick",false) is bool or not record.get("treatment_days",0) is int: return false
@@ -480,6 +483,7 @@ static func restore_state(farm: Node, data: Dictionary) -> bool:
 		for key in farm.stock.locations[place]:
 			if farm.stock.is_extra(farm,place,key):
 				farm.stock.put(farm,place,key,int(data.get("extra_stock",{}).get(place,{}).get(key,0)))
+	farm.pair_signals=farm.Natural.signals(farm)
 	farm.first_backup_left=0.0
 	farm.rename_bird={}
 	farm.invalidate_care_counts()

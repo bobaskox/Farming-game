@@ -518,6 +518,8 @@ const TradeSystem = preload("res://Systems/TradeSystem.gd")
 const InventorySystem = preload("res://Systems/InventorySystem.gd")
 const ConstructionSystem = preload("res://Systems/ConstructionSystem.gd")
 const AnimalSystem = preload("res://Systems/AnimalSystem.gd")
+const Natural=preload("res://Systems/NaturalBreeding.gd")
+var pair_signals:=[]
 var scene_3d: Node3D
 const HalflingHome = preload("res://Art/HalflingHome.gd")
 var animal_room := -1
@@ -1839,6 +1841,8 @@ func next_day() -> void:
 		return_feed(stored_feed)
 		stored_feed=0
 	# Produce from yesterday's care before ageing, births and new-day feeding.
+	var pairs:=Natural.plan(self)
+	var first_egg:=nest_records.size()
 	dawn_production=true
 	for i in range(hens):
 		lay_hen_egg(i)
@@ -1848,6 +1852,7 @@ func next_day() -> void:
 	update_sheep_at_dawn()
 	dawn_production=false
 	day+=1
+	Natural.finish(self,pairs)
 	merchant_day=day if trade_today else 0
 	merchant_pending=trade_today
 	feed_cows_from_reserve()
@@ -1906,6 +1911,8 @@ func next_day() -> void:
 			chick_ages.append(0)
 			chick_data.append(new_bird("Chick",0))
 			if profile==HILLS and mother_id>0: chick_data.back().mother_id=mother_id
+	if profile!=LEGACY and nest_records.size()>first_egg: Natural.brood(self,first_egg,randf())
+	pair_signals=Natural.signals(self)
 	fed=0
 	fed_chicks=0
 	fed_roosters=0
@@ -2339,7 +2346,7 @@ func menu_action(action: int) -> void:
 		queue_redraw()
 		return
 	if action>=120 and action<=123 and menu==PIG_BREED_MENU:
-		breed_pig(sale_page*4+action-120)
+		if profile==LEGACY: breed_pig(sale_page*4+action-120)
 		queue_redraw()
 		return
 	match action:
@@ -2462,7 +2469,8 @@ func menu_action(action: int) -> void:
 		102:
 			open_menu(PIG_PEN_MENU)
 			husbandry_tab=ledger_back_tab
-		130: open_menu(PIG_BREED_MENU)
+		130:
+			if profile==LEGACY: open_menu(PIG_BREED_MENU)
 		131: upgrade_pig_pen()
 		132: open_menu(PIG_FEED_MENU)
 		133: upgrade_pig_feeder()
@@ -2777,7 +2785,7 @@ func cow_menu_action(action: int) -> void:
 	elif action==1335 and menu==SHIP_ADD_MENU and not merchant_pending:
 		TradeSystem.pack_product(self,"milk",sale_amount(bag_count("milk")))
 	elif action==1336 and menu==SHIP_REMOVE_MENU: withdraw_shipment(8,quantity)
-	elif action==1337 and bird_kind()==COW_KIND: breed_cow(bird_index())
+	elif profile==LEGACY and action==1337 and bird_kind()==COW_KIND: breed_cow(bird_index())
 	elif action==1338 and bird_kind()==COW_KIND: toggle_animal_sale(COW_KIND,bird_index())
 	elif action==1339 and menu==COW_LEDGER: call_next_animal(COW_LEDGER)
 	elif action>=1350 and action<1362 and menu==COW_LEDGER and action-1350<cow_data.size(): open_menu(COW_MENU_BASE+action-1350)
@@ -2858,7 +2866,7 @@ func sheep_menu_action(action: int) -> void:
 	elif action==1435 and menu==SHIP_ADD_MENU and not merchant_pending:
 		TradeSystem.pack_product(self,"wool",sale_amount(bag_count("wool")))
 	elif action==1436 and menu==SHIP_REMOVE_MENU: withdraw_shipment(9,quantity)
-	elif action==1437 and bird_kind()==SHEEP_KIND: breed_sheep(bird_index())
+	elif profile==LEGACY and action==1437 and bird_kind()==SHEEP_KIND: breed_sheep(bird_index())
 	elif action==1438 and bird_kind()==SHEEP_KIND: toggle_animal_sale(SHEEP_KIND,bird_index())
 	elif action==1439 and menu==SHEEP_LEDGER: call_next_animal(SHEEP_LEDGER)
 	elif action>=1450 and action<1468 and menu==SHEEP_LEDGER and action-1450<sheep_data.size(): open_menu(SHEEP_MENU_BASE+action-1450)

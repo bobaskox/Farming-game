@@ -105,6 +105,7 @@ func run() -> void:
 	# Time both map starts separately from scene updates. The previous release
 	# uses its original farm when multiple profiles are not yet available.
 	var herd_fixture:Dictionary={}
+	var dawn_fixture:Dictionary={}
 	for profile_id in [1,2]:
 		if f.has_method("set_profile"): f.set_profile(profile_id)
 		f.save_path="user://profile-bench-%d.save" % Time.get_ticks_usec()
@@ -138,6 +139,7 @@ func run() -> void:
 			push_error("Invalid pond geometry")
 			quit(1)
 			return
+		if profile_id==2: dawn_fixture=f.snapshot_state()
 		var spawn:Vector2=f.player
 		measure("market_human" if profile_id==1 else "market_hills",func(i):
 			f.player=Vector2(4.5,6.6+i*.05)
@@ -328,6 +330,27 @@ func run() -> void:
 		f.scene_3d.update_scene(.016),35)
 	if f.egg_stock[0]!=old_count+1 or f.nest_eggs!=0:
 		push_error("Duck pickup failed")
+		quit(1)
+		return
+	# Same full Hills evening, calendar advance and first morning frames.
+	# Restore records in place so each repetition starts with eligible pairs
+	# without allocating a new world. Exercise the real random dawn rolls.
+	f.leave_home()
+	f.illness_rolls_enabled=false
+	var events:=[0,0]
+	measure("family_dawn",func(_i):
+		for key in f.SAVE_FIELDS:
+			var v=dawn_fixture[key]
+			if v is Array or v is Dictionary: v=v.duplicate(true)
+			if key in f.SAVE_ARRAY_FIELDS: f.get(key).assign(v)
+			else: f.set(key,v)
+		f.next_day()
+		for j in 4: f._process(.016)
+		if f.get("pair_signals")!=null:
+			events[0]+=f.pair_signals.size()
+			events[1]+=f.incubating.size(),25)
+	if f.day!=dawn_fixture.day+1 or (f.get("pair_signals")!=null and (events[0]<=events[1] or events[1]==0)):
+		push_error("Missing daily pregnancies or new broods")
 		quit(1)
 		return
 	print("RELEASE BENCH PASS")

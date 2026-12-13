@@ -2,6 +2,7 @@ extends RefCounted
 # Animal records, daily care, production, growth, breeding and health.
 # Stateless service: Farm owns all persisted and runtime fields. No retained Farm reference.
 # Call the stable Farm methods when another subsystem is needed.
+const Natural=preload("res://Systems/NaturalBreeding.gd")
 const LivestockRules = preload("res://LivestockRules.gd")
 
 static func new_bird(farm: Node, kind: String,age: int) -> Dictionary:
@@ -51,9 +52,7 @@ static func breed_pig(farm: Node, index: int) -> void:
 		farm.notice="Need healthy, fed and watered adult sow and boar, recovery and two free places."
 		return
 	var pig: Dictionary=farm.pig_data[index]
-	pig.litter=LivestockRules.SPECIES.pig.birth_reserve
-	pig.birth_count=LivestockRules.birth_count("pig",randf())
-	pig.pregnancy=farm.PIG_PREGNANCY
+	Natural.conceive(farm,3,pig)
 	if bool(pig.fed):
 		pig.feed_credit=farm.PIG_RATION
 		pig.fed=false
@@ -250,7 +249,10 @@ static func care_line(farm: Node, kind: int,index: int) -> String:
 	var record = farm.bird_record(kind,index)
 	var has_food: bool=bool(record.get("fed",false)) if kind>=3 else [index<farm.fed,index<farm.fed_chicks,index<farm.fed_roosters][kind]
 	var has_water: bool=farm.sheep_watered if kind==farm.SHEEP_KIND else (farm.cow_watered if kind==farm.COW_KIND else (farm.pig_watered if kind==3 else [index<farm.drunk_hens,index<farm.drunk_chicks,index<farm.drunk_roosters][kind]))
-	return "Fed: %s | Water: %s | Pet: %s | %s" % ["Yes" if has_food else "No","Yes" if has_water else "No","Yes" if bool(record.petted) else "No",farm.health_status(record)]+(" | Milk: %d" % int(record.milk_ready) if kind==farm.COW_KIND and LivestockRules.adult("cow",record) and not bool(record.male) else "")+(" | Wool: %d/3" % int(record.wool_days) if kind==farm.SHEEP_KIND and LivestockRules.adult("sheep",record) else "")
+	var family:=""
+	if farm.daily_care_unlocked and int(record.get("pregnancy",0))>0:
+		family="Pregnant (%d days) | " % record.pregnancy
+	return family+"Fed: %s | Water: %s | Pet: %s | %s" % ["Yes" if has_food else "No","Yes" if has_water else "No","Yes" if bool(record.petted) else "No",farm.health_status(record)]+(" | Milk: %d" % int(record.milk_ready) if kind==farm.COW_KIND and LivestockRules.adult("cow",record) and not bool(record.male) else "")+(" | Wool: %d/3" % int(record.wool_days) if kind==farm.SHEEP_KIND and LivestockRules.adult("sheep",record) else "")
 
 static func sick_count(farm: Node, pigs_only: bool=false) -> int:
 	var total = 0
@@ -412,6 +414,11 @@ static func start_incubation(farm: Node) -> void:
 		farm.notice="No eligible fertile egg, mother, nest or coop space."
 		return
 	var parent = farm.egg_parent_index(farm.nest_records[selected])
+	begin_brood(farm,selected,parent)
+	farm.notice="%s is brooding for 3 fed days." % farm.hen_data[parent].name
+	farm.save_progress()
+
+static func begin_brood(farm: Node,selected:int,parent:int) -> void:
 	farm.incubating_hen_ids.append(int(farm.hen_data[parent].id))
 	farm.incubation_quality.append(int(farm.nest_records[selected].quality))
 	farm.nest_records.remove_at(selected)
@@ -419,8 +426,6 @@ static func start_incubation(farm: Node) -> void:
 	farm.nest_eggs-=1
 	farm.incubating.append(LivestockRules.POULTRY.incubation)
 	farm.incubating_male.append(randf()<.5)
-	farm.notice="%s is brooding for 3 fed days." % farm.hen_data[parent].name
-	farm.save_progress()
 
 static func nest_storage_capacity(farm: Node) -> int:
 	return farm.coop_capacity()*LivestockRules.POULTRY.nest_per_place
@@ -525,10 +530,7 @@ static func breed_cow(farm: Node, index: int) -> void:
 		farm.notice="Need healthy, fed and watered adult goat and buck, recovery and two free places." if farm.profile==farm.HILLS else "Need healthy, fed and watered adult cow and bull, recovery and a free place."
 		return
 	var cow: Dictionary=farm.cow_data[index]
-	cow.pregnancy=LivestockRules.SPECIES.cow.gestation
-	cow.litter=farm.dairy_birth_places()
-	if farm.profile==farm.HILLS:
-		cow.birth_count=LivestockRules.birth_count_for(LivestockRules.GOAT_BIRTH,randf())
+	Natural.conceive(farm,4,cow)
 	cow.fed=false
 	cow.feed_credit=LivestockRules.SPECIES.cow.adult_ration
 	farm.feed_cows_from_reserve()
@@ -660,9 +662,7 @@ static func breed_sheep(farm: Node, index: int) -> void:
 		farm.notice="Need healthy, fed and watered adult sheep and ram, recovery and two free places."
 		return
 	var sheep: Dictionary=farm.sheep_data[index]
-	sheep.pregnancy=LivestockRules.SPECIES.sheep.gestation
-	sheep.litter=LivestockRules.SPECIES.sheep.birth_reserve
-	sheep.birth_count=LivestockRules.birth_count("sheep",randf())
+	Natural.conceive(farm,5,sheep)
 	sheep.fed=false
 	sheep.feed_credit=LivestockRules.SPECIES.sheep.adult_ration
 	farm.feed_sheep_from_reserve()

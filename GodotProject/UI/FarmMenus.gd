@@ -464,6 +464,7 @@ static func draw_menu(farm: Node) -> void:
 		farm.PIG_PEN_MENU:
 
 			rows=[{"text":"Feed trough","id":132,"ok":true},{"text":"Water trough","id":162,"ok":true},{"text":"Breed pigs","id":130,"ok":true},{"text":"Sell pigs","id":101,"ok":not farm.pig_data.is_empty()},{"text":"Collect fertilizer / truffles","id":135,"ok":true},{"text":"Animals","id":155,"ok":true}]
+			if farm.profile!=farm.LEGACY: rows.remove_at(2)
 			if not farm.pen_built: rows.append({"text":"Build pig enclosure - %d G / %d days" % [farm.build_quote(2).x,farm.build_quote(2).y],"id":131,"ok":farm.can_begin_build(2)})
 			elif farm.pig_pen_level<4: rows.append({"text":"Expand pen - %d gold" % farm.PIG_PEN_PRICES[farm.pig_pen_level-1],"id":131,"ok":farm.can_begin_build(6)})
 		farm.PIG_WATER_MENU:
@@ -661,29 +662,29 @@ static func draw_menu(farm: Node) -> void:
 					var amount = farm.LivestockRules.yield_for_trust(int(record.trust))
 					rows.append({"text":"Shear (%d wool)" % amount,"id":1434,"ok":farm.shears and not farm.animal_is_sick(record) and int(record.wool_days)==3 and farm.bag_room("wool")>=amount})
 					if not bool(record.male):
-						if record.pregnancy>0: details.append("Pregnancy: %d days left" % record.pregnancy)
+						if (farm.profile==farm.LEGACY or farm.daily_care_unlocked) and record.pregnancy>0: details.append("Pregnancy: %d days left" % record.pregnancy)
 						elif record.recovery>0: details.append("Recovery: %d days left" % record.recovery)
-						details.append(farm.LivestockRules.breeding_blockers("sheep",farm.sheep_data,i,farm.sheep_watered,farm.sheep_capacity()-farm.sheep_reserved_places(),2))
-						rows.append({"text":"Breed","id":1437,"ok":farm.sheep_breed_ready(i)})
+						if farm.profile==farm.LEGACY: details.append(farm.LivestockRules.breeding_blockers("sheep",farm.sheep_data,i,farm.sheep_watered,farm.sheep_capacity()-farm.sheep_reserved_places(),2))
+						if farm.profile==farm.LEGACY: rows.append({"text":"Breed","id":1437,"ok":farm.sheep_breed_ready(i)})
 			elif not record.is_empty() and kind==farm.COW_KIND:
 				var adult = farm.LivestockRules.adult("cow",record)
 				details=[farm.cow_type(record)+("" if adult else (" | Male" if record.male else " | Female")),"Age: %d days" % record.age,"Trust: %d/10" % record.trust,care_summary(record.fed,farm.cow_watered,record.petted),"Sale price: %d G" % farm.LivestockRules.sale_price("cow",record)]
 				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)},{"text":"Rename","id":73,"ok":true},{"text":"Cancel sale" if bool(record.get("for_sale",false)) else "Sell","id":1338,"ok":not farm.merchant_pending and int(record.pregnancy)==0}]
 				if not adult: details.append("Adult in %d cared days" % maxi(0,int(farm.LivestockRules.SPECIES.cow.growth)-int(record.growth)))
 				if adult and not bool(record.male):
-					if record.pregnancy>0: details.append("Pregnancy: %d days left" % record.pregnancy)
+					if (farm.profile==farm.LEGACY or farm.daily_care_unlocked) and record.pregnancy>0: details.append("Pregnancy: %d days left" % record.pregnancy)
 					elif record.recovery>0: details.append("Recovery: %d days left" % record.recovery)
 					if not farm.milk_pail: details.append("Buy a Milk Pail in Tools.")
 					rows.append({"text":"Collect Milk (%d)" % int(record.milk_ready),"id":1334,"ok":farm.milk_pail and not farm.animal_is_sick(record) and int(record.milk_ready)>0 and farm.bag_room("milk")>0})
-					details.append(farm.LivestockRules.breeding_blockers("cow",farm.cow_data,i,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),farm.dairy_birth_places()))
-					rows.append({"text":"Breed","id":1337,"ok":farm.cow_breed_ready(i)})
+					if farm.profile==farm.LEGACY: details.append(farm.LivestockRules.breeding_blockers("cow",farm.cow_data,i,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),farm.dairy_birth_places()))
+					if farm.profile==farm.LEGACY: rows.append({"text":"Breed","id":1337,"ok":farm.cow_breed_ready(i)})
 			elif not record.is_empty() and kind==3:
 				details=[("Boar" if record.male else "Sow") if record.growth>=farm.PIG_GROWTH else ("Piglet | Male" if record.male else "Piglet | Female"),"Age: %d days" % record.age,"Trust: %d/10" % record.trust,care_summary(record.fed,farm.pig_watered,record.petted)]
 				if int(record.growth)<farm.PIG_GROWTH: details.append("Adult in %d cared days" % (farm.PIG_GROWTH-int(record.growth)))
 				if int(record.growth)>=farm.PIG_GROWTH:
 					details.append("Sale price: %d G" % farm.pig_sale_price(i) if not bool(record.protected) else "Part of the family")
 					if not bool(record.male):
-						details.append("Pregnancy: %d days left | Born: %d" % [int(record.pregnancy),int(record.lifetime_piglets)] if int(record.pregnancy)>0 else "Recovery: %d | Born: %d" % [int(record.recovery),int(record.lifetime_piglets)])
+						if farm.profile==farm.LEGACY or farm.daily_care_unlocked: details.append("Pregnancy: %d days left | Born: %d" % [int(record.pregnancy),int(record.lifetime_piglets)] if int(record.pregnancy)>0 else "Recovery: %d | Born: %d" % [int(record.recovery),int(record.lifetime_piglets)])
 				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)}]
 				if not bool(record.get("protected",false)):
 					rows.append({"text":"Rename","id":73,"ok":true})

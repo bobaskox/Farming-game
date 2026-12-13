@@ -63,6 +63,7 @@ func run() -> void:
 		check(farm.profile==farm.HUMAN and farm.session_active,"Open human farm")
 		check(farm.scene_3d.has_node("HumanCottage") and farm.scene_3d.farmer.name=="HumanFarmer","Human home and avatar")
 		check_human(farm)
+		check_natural(farm,full)
 		check_litters(farm)
 		check(farm.scene_3d.pond_guests==null,"No Hills wildlife at the human pond")
 		check(farm.scene_3d.find_child("MangalitsaCoat",true,false)==null,"No wool on human pigs")
@@ -82,6 +83,7 @@ func run() -> void:
 		check_litters(farm)
 		check_guests(farm.scene_3d)
 		check_lodgings(farm,full)
+		check_natural(farm,full)
 		check_hills_stock(farm,full)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
 		check_landscape(farm)
@@ -432,6 +434,11 @@ func check_hills_stock(f,full:bool):
 			var parent_id=f.incubating_hen_ids[0]
 			var kids=f.cow_data[0].birth_count
 			var count=f.sheep_data[0].birth_count
+			# Isolate the original mothers. No automated rations for newly
+			# mature second pairs, and no new fertile eggs in this fixture.
+			f.cow_feed_reserve=0
+			f.sheep_feed_reserve=0
+			f.drunk_roosters=0
 			for d in 10:
 				f.fed=f.hens
 				f.drunk_hens=f.hens
@@ -594,3 +601,65 @@ func check_ducks(f,full:bool):
 	f.clock=prior_clock
 	check(f.restore_state(before),"Restore duck fixture")
 	f.rebuild_world()
+
+func check_natural(f,full:bool):
+	var natural=f.Natural
+	var before=f.snapshot_state()
+	var enabled=f.save_enabled
+	f.save_enabled=false
+	if not full:
+		for kind in [3,4,5]: check(natural.select_pair(f,kind,0).is_empty(),"No pair in starter pen")
+		check(not natural.brood(f,0,0),"No brooding in starter farm")
+		f.save_enabled=enabled
+		return
+	var pairs={}
+	for kind in [3,4,5]:
+		var pair=natural.select_pair(f,kind,.249)
+		check(pair.size()==2 and not pair[0].male and pair[1].male,"Eligible parents "+str(kind))
+		if pair.size()!=2: continue
+		check(natural.select_pair(f,kind,.25).is_empty(),"Daily probability boundary")
+		for field in ["sick","for_sale","fed"]:
+			pair[1][field]=field!="fed"
+			check(natural.select_pair(f,kind,0).is_empty(),"Exclude male "+field)
+			pair[1][field]=field=="fed"
+		pairs[kind]=pair
+	for kind in [4,5]:
+		var mother=pairs[kind][0]
+		mother.recovery=1
+		check(natural.select_pair(f,kind,0).is_empty(),"Respect recovery")
+		mother.recovery=0
+	f.cow_watered=false
+	check(natural.select_pair(f,4,0).is_empty(),"No water")
+	f.cow_watered=true
+	f.ordered_cows=f.cow_capacity()-f.cow_data.size()-1
+	check(natural.select_pair(f,4,0).is_empty()==(f.profile==f.HILLS),"Pending orders and regional reserve")
+	f.ordered_cows=0
+	f.day+=1
+	natural.finish(f,pairs)
+	check(pairs[3][0].pregnancy==5 and pairs[4][0].pregnancy==10 and pairs[5][0].pregnancy==8,"Full gestation on conception day")
+	check(f.cow_reserved_places()==4+f.dairy_birth_places() and f.sheep_reserved_places()==6 and f.pig_reserved_places()==7,"Reserve all potential offspring")
+	f.cow_data[2].growth=8
+	var later=natural.select_pair(f,4,0)
+	check(later.size()==2 and later[0].id==f.cow_data[2].id,"Only a different mother may breed")
+	natural.finish(f,{4:later})
+	check(f.cow_reserved_places()==4+2*f.dairy_birth_places(),"Concurrent pregnancies reserve independently")
+	check(not natural.brood(f,0,.30),"Incubation probability boundary")
+	f.ordered_hens=f.coop_capacity()-f.reserved_places()
+	check(not natural.brood(f,0,0),"Full coop includes orders")
+	f.ordered_hens=0
+	f.dawn_production=true
+	var start=f.nest_records.size()
+	f.lay_hen_egg(0)
+	f.dawn_production=false
+	check(natural.brood(f,start,.29) and f.incubating[0]==3 and f.nest_records[0].fertile,"Fresh egg only and full brooding time")
+	check(not natural.brood(f,start,0),"No duplicate brood")
+	var state=f.snapshot_state()
+	check(f.validate_state(state) and f.restore_state(state) and f.pair_signals.size()==5,"Restore same-day family signals")
+	f.daily_care_unlocked=false
+	check(not f.care_line(4,0).contains("Pregnant"),"Hide pregnancy until journal")
+	f.daily_care_unlocked=true
+	check(f.care_line(4,0).contains("Pregnant"),"Pregnancy in Daily Check")
+	f.day+=1
+	check(natural.signals(f).is_empty(),"No stale hearts tomorrow")
+	check(f.restore_state(before) and f.pair_signals.is_empty(),"Restore older records without pairs")
+	f.save_enabled=enabled
