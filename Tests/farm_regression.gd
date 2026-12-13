@@ -262,9 +262,14 @@ func run_test() -> void:
     crop_farm.apply_tool(0,2)
     check(crop_farm.wheat==8,"No repeated harvest")
     crop_farm.close_menu()
-    crop_farm.player=crop_farm.MILL_POSITION+Vector2(0,.7)
+    crop_farm.player=Vector2(.58,4.92)
     crop_farm.use_nearby()
-    check(crop_farm.menu==crop_farm.MILL_MENU, "Mill reachable")
+    check(crop_farm.menu!=crop_farm.MILL_MENU,"No invisible mill interaction")
+    crop_farm.player=crop_farm.STATIONS[0]+Vector2(0,.7)
+    crop_farm.use_nearby()
+    check(crop_farm.menu==0,"Order counter reachable")
+    crop_farm.menu_action(crop_farm.MILL_SERVICE)
+    check(crop_farm.menu==crop_farm.MILL_MENU,"Milling at order counter")
     var old_feed: int=crop_farm.feed
     crop_farm.quantity=7
     crop_farm.menu_action(95)
@@ -285,15 +290,13 @@ func run_test() -> void:
     crop_farm.open_menu(crop_farm.MILL_MENU)
     await process_frame
     check(crop_farm.STATION_NAMES[3]=="Chicken Coop", "Chicken Coop label")
-    check(crop_farm.icon_textures.has("carrot_seed") and crop_farm.icon_textures.has("wheat_seed") and crop_farm.icon_textures.has("feed_sack") and crop_farm.icon_textures.has("quern") and crop_farm.icon_textures.has("sunset"), "New SVG icons loaded")
+    check(crop_farm.icon_textures.has("carrot_seed") and crop_farm.icon_textures.has("wheat_seed") and crop_farm.icon_textures.has("feed_sack") and crop_farm.icon_textures.has("wheat") and crop_farm.icon_textures.has("sunset"), "New SVG icons loaded")
     check(crop_farm.icon_textures["wheat_seed"] != crop_farm.icon_textures["wheat"], "Seed bag and crop have separate textures")
-    check(is_instance_valid(crop_farm.scene_3d.mill_wheel) and is_instance_valid(crop_farm.scene_3d.mill_handle), "Starter quern visible")
-    var quern: Node3D=crop_farm.scene_3d.get_node("HandQuern")
-    check(Vector2(quern.position.x,quern.position.z)==crop_farm.MILL_POSITION,"Quern model and interaction use same position")
+    check(not crop_farm.scene_3d.has_node("HandQuern"),"No hand quern model")
     var clear_path: Vector2=crop_farm.scene_3d.move_on_ground(Vector2(4.45,8.1),Vector2(0,2.8))
     check(clear_path.distance_to(Vector2(4.45,10.9))<.05,"Path past quern is unobstructed")
-    var blocked_quern: Vector2=crop_farm.scene_3d.move_on_ground(crop_farm.MILL_POSITION+Vector2(0,1.3),Vector2(0,-1.3))
-    check(blocked_quern.y>crop_farm.MILL_POSITION.y+.48,"Quern collision follows new location")
+    var crossing: Vector2=crop_farm.scene_3d.move_on_ground(Vector2(.58,6.22),Vector2(0,-1.3))
+    check(crossing.distance_to(Vector2(.58,4.92))<.05,"No invisible quern collision")
     crop_farm.close_menu()
     crop_farm.day_elapsed=0
     crop_farm.scene_3d.update_scene(.05)
@@ -1034,6 +1037,10 @@ func run_test() -> void:
     audit.begin_build(3)
     advance_day(audit)
     check(not audit.mill_built,"One-day quern has a full working day")
+    audit.open_menu(0)
+    audit.menu_action(audit.MILL_SERVICE)
+    check(audit.menu==0,"Unfinished service stays locked")
+    audit.close_menu(false)
     advance_day(audit)
     audit.wheat=3
     var feed_before: int=audit.feed

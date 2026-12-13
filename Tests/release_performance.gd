@@ -58,6 +58,22 @@ func run() -> void:
 		measure(tag+"_menu",func(_i):
 			f.open_menu(f.PIG_PEN_MENU)
 			f.close_menu(false),100)
+		# Compare the complete trip through the counter with direct legacy access.
+		var service=f.get_script().get_script_constant_map().get("MILL_SERVICE",-1)
+		var unlocked: bool=f.mill_built
+		f.mill_built=true
+		measure(tag+"_milling",func(_i):
+			if service>=0:
+				f.open_menu(0)
+				f.menu_action(service)
+			else: f.open_menu(f.MILL_MENU)
+			f.scene_3d.update_scene(.016),40)
+		if f.menu!=f.MILL_MENU or f.scene_3d.has_node("HandQuern") and service>=0:
+			push_error("Milling service unavailable or obsolete model present")
+			quit(1)
+			return
+		f.close_menu(false)
+		f.mill_built=unlocked
 		var saves: Array[int]=[]
 		for i in range(21):
 			f.day_elapsed+=.1

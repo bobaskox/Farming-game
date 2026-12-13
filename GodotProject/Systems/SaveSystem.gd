@@ -506,7 +506,6 @@ static func restore_state(farm: Node, data: Dictionary) -> bool:
 	farm.pet_call_parent=-1
 	farm.pet_fx=-1
 	farm.crow_until=0.0
-	farm.mill_until=0.0
 	farm.joy=Vector2.ZERO
 	farm.finger=-99
 	farm.use_finger=farm.NO_USE_FINGER

@@ -57,7 +57,7 @@ const WHEAT_GROWTH := CropCatalog.WHEAT_GROWTH
 const WHEAT_YIELD := CropCatalog.WHEAT_YIELD
 const WHEAT_PRICE := CropCatalog.WHEAT_PRICE
 const FEED_PER_WHEAT := Recipes.FEED_PER_WHEAT
-const MILL_POSITION := Vector2(.58,4.92)
+const MILL_SERVICE := 839
 const MILL_MENU := 206
 const SOW_MENU := 207
 var selected_crop := "carrot"
@@ -65,7 +65,6 @@ var work_crop := "carrot"
 var harvest_feedback := ""
 var harvest_feedback_plot := -1
 var harvest_feedback_until := 0.0
-var mill_until := 0.0
 const PIG_PEN_MENU := 208
 const SELL_PIGS_MENU := 209
 const PIG_MENU_BASE := 300
@@ -492,7 +491,6 @@ const ICON_ART := {
 	"carrot_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3L22 3L20 9Q26 12 28 24Q28 29 23 30H9Q4 29 4 24Q6 13 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2.3\" stroke-linecap=\"round\"/><path d=\"M8 23Q8 27 11 28\" fill=\"none\" stroke=\"#f0d7a5\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"12\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\" stroke=\"#a27a4c\" stroke-width=\".8\"/><path d=\"M16 16Q21 15 21 19L12 24Q10 25 11 22L14 17Z\" fill=\"#e88a39\" stroke=\"#a85424\" stroke-width=\".7\"/><path d=\"M17 16L17 13M18 16L21 13M16 16L14 13\" stroke=\"#4f8547\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>",
 	"wheat_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3L22 3L20 9Q26 12 28 24Q28 29 23 30H9Q4 29 4 24Q6 13 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2.3\" stroke-linecap=\"round\"/><path d=\"M8 23Q8 27 11 28\" fill=\"none\" stroke=\"#f0d7a5\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"12\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\" stroke=\"#a27a4c\" stroke-width=\".8\"/><path d=\"M16 24V14\" stroke=\"#997039\" stroke-width=\"1.1\"/><g fill=\"#e1ae47\" stroke=\"#a27a35\" stroke-width=\".5\"><ellipse cx=\"16\" cy=\"15\" rx=\"1.4\" ry=\"2.4\"/><ellipse cx=\"13.8\" cy=\"18\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(-38 13.8 18)\"/><ellipse cx=\"18.2\" cy=\"18\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(38 18.2 18)\"/><ellipse cx=\"13.8\" cy=\"21\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(-38 13.8 21)\"/><ellipse cx=\"18.2\" cy=\"21\" rx=\"1.4\" ry=\"2.5\" transform=\"rotate(38 18.2 21)\"/></g></svg>",
 	"feed_sack": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3L22 3L20 9Q26 12 28 24Q28 29 23 30H9Q4 29 4 24Q6 13 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2.3\" stroke-linecap=\"round\"/><path d=\"M8 23Q8 27 11 28\" fill=\"none\" stroke=\"#f0d7a5\" stroke-width=\"1.5\"/><rect x=\"9\" y=\"12\" width=\"14\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\" stroke=\"#a27a4c\" stroke-width=\".8\"/><g fill=\"#c99a50\" stroke=\"#926b38\" stroke-width=\".5\"><ellipse cx=\"13\" cy=\"17\" rx=\"2.4\" ry=\"1.5\" transform=\"rotate(-35 13 17)\"/><ellipse cx=\"19\" cy=\"18\" rx=\"2.4\" ry=\"1.5\" transform=\"rotate(35 19 18)\"/><ellipse cx=\"15\" cy=\"22\" rx=\"2.4\" ry=\"1.5\"/><ellipse cx=\"20\" cy=\"23\" rx=\"1.5\" ry=\"1\"/></g></svg>",
-	"quern": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><ellipse cx=\"16\" cy=\"25\" rx=\"12\" ry=\"3\" fill=\"#5c5b51\"/><path d=\"M4 17V24Q16 30 28 24V17\" fill=\"#858379\" stroke=\"#51564f\" stroke-width=\"1.2\"/><ellipse cx=\"16\" cy=\"17\" rx=\"12\" ry=\"6\" fill=\"#b9b5a7\" stroke=\"#51564f\" stroke-width=\"1.2\"/><ellipse cx=\"16\" cy=\"17\" rx=\"2.5\" ry=\"1.6\" fill=\"#55584f\"/><path d=\"M23 16V6\" stroke=\"#725039\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>",
 	"sunset": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M5 22H27M9 26H23\" stroke=\"#e9b86c\" stroke-width=\"2\" stroke-linecap=\"round\"/><path d=\"M9 20A7 7 0 0 1 23 20\" fill=\"#ecad57\" stroke=\"#e9b86c\" stroke-width=\"1.3\"/><path d=\"M16 5V8M5 12L8 14M27 12L24 14\" stroke=\"#e9b86c\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>",
 	"wheat": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 29V4\" stroke=\"#9c793f\" stroke-width=\"2\" stroke-linecap=\"round\"/><g fill=\"#e7b958\" stroke=\"#a67b36\" stroke-width=\".8\"><ellipse cx=\"16\" cy=\"5\" rx=\"2.5\" ry=\"4\"/><ellipse cx=\"12\" cy=\"11\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(-36 12 11)\"/><ellipse cx=\"20\" cy=\"11\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(36 20 11)\"/><ellipse cx=\"12\" cy=\"18\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(-36 12 18)\"/><ellipse cx=\"20\" cy=\"18\" rx=\"2.6\" ry=\"4.7\" transform=\"rotate(36 20 18)\"/></g></svg>",
 	"coin": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#e9b65b\" stroke=\"#60452f\" stroke-width=\"1.5\"/><circle cx=\"16\" cy=\"16\" r=\"8\" fill=\"#f8d67c\" stroke=\"#bd8641\" stroke-width=\"1.5\"/><path d=\"M16 9v14M12 14l4-4 4 4M12 19h8\" fill=\"none\" stroke=\"#a46c34\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
@@ -517,7 +515,7 @@ const ICON_ART := {
 	"clock": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"12\" fill=\"#f8e6bf\" stroke=\"#60452f\" stroke-width=\"1.5\"/><path d=\"M16 7V16L22 20\" fill=\"none\" stroke=\"#60452f\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
 }
 const MENU_ICONS := ["mail","crate","home","coop","feeder","trough","bag"]
-const ACTION_ICONS := {140:"carrot_seed",141:"feed_sack",142:"parcel",143:"mail",144:"coin",145:"crate",146:"bag",147:"egg",180:"carrot",181:"wheat",182:"truffle",183:"egg",184:"egg",185:"egg",186:"egg",130:"pig",131:"coin",132:"feed_sack",133:"coin",134:"carrot",135:"bag",136:"manure",137:"truffle",138:"truffle",120:"pig",121:"pig",122:"pig",123:"pig",98:"pig",99:"feed_sack",100:"water",101:"coin",110:"pig",111:"pig",112:"pig",113:"pig",10:"carrot_seed",11:"feed_sack",12:"parcel",13:"wheat_seed",20:"carrot",23:"wheat",95:"quern",96:"carrot_seed",97:"wheat_seed",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
+const ACTION_ICONS := {140:"carrot_seed",141:"feed_sack",142:"parcel",143:"mail",144:"coin",145:"crate",146:"bag",147:"egg",180:"carrot",181:"wheat",182:"truffle",183:"egg",184:"egg",185:"egg",186:"egg",130:"pig",131:"coin",132:"feed_sack",133:"coin",134:"carrot",135:"bag",136:"manure",137:"truffle",138:"truffle",120:"pig",121:"pig",122:"pig",123:"pig",98:"pig",99:"feed_sack",100:"water",101:"coin",110:"pig",111:"pig",112:"pig",113:"pig",10:"carrot_seed",11:"feed_sack",12:"parcel",13:"wheat_seed",20:"carrot",23:"wheat",95:"wheat",MILL_SERVICE:"wheat",96:"carrot_seed",97:"wheat_seed",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
 const SaveSystem = preload("res://Systems/SaveSystem.gd")
 const CropSystem = preload("res://Systems/CropSystem.gd")
@@ -1118,11 +1116,6 @@ func resolve_use_target() -> Vector2i:
 	if cellar_built and cellar_distance<distance and cellar_distance<1.10:
 		distance=cellar_distance
 		nearest_station=CELLAR_MENU
-		nearest_plot=-1
-	var mill_distance := player.distance_to(MILL_POSITION)
-	if mill_built and mill_distance<distance and mill_distance<1.10:
-		distance=mill_distance
-		nearest_station=MILL_MENU
 		nearest_plot=-1
 	var birds: Array=scene_3d.chickens
 	for i in range(mini(hens,birds.size())):
@@ -2122,6 +2115,10 @@ func buy_furniture(id: String) -> bool:
 	return true
 
 func menu_action(action: int) -> void:
+	if action==MILL_SERVICE:
+		if menu==0 and mill_built: open_menu(MILL_MENU)
+		return
+	if action in [95,797] and menu!=MILL_MENU: return
 	if profile!=LEGACY and action in [50,60,99,100,134,1330,1331,1430,1431,135,136,137,1332,1432,1334,1434]: return
 	queue_redraw()
 	if action==FARMS_MENU and menu==TITLE_MENU:

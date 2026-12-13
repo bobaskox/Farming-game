@@ -27,7 +27,6 @@ static func start_mill_job(farm: Node, kind: int,count: int) -> void:
 	farm.mill_kind=kind
 	farm.mill_pending=count
 	farm.mill_seconds=Rules.duration(Recipes.MILL[kind],count)
-	farm.mill_until=farm.clock+farm.mill_seconds
 	farm.notice="Grinding %d wheat into %s..." % [count,output_name(kind)]
 
 static func finish_mill(farm: Node, persist: bool=true) -> void:
@@ -39,17 +38,15 @@ static func finish_mill(farm: Node, persist: bool=true) -> void:
 		return
 	farm.mill_pending=0
 	farm.mill_seconds=0.0
-	farm.mill_until=0.0
 	if not farm.mill_queue.is_empty():
 		var job: Dictionary=farm.mill_queue.pop_front()
 		farm.start_mill_job(int(job.kind),int(job.count))
-	else: farm.notice="Grinding finished. Collect products at the quern."
+	else: farm.notice="Grinding finished. Collect products at the order counter."
 	if persist: farm.save_progress()
 
 static func tick(farm: Node, dt: float) -> void:
 	if farm.mill_pending<=0: return
 	farm.mill_seconds=maxf(0.0,farm.mill_seconds-dt)
-	farm.mill_until=farm.clock+farm.mill_seconds
 	if farm.mill_seconds<=0.0: farm.finish_mill()
 
 static func finish_for_sleep(farm: Node) -> void:
@@ -61,7 +58,7 @@ static func finish_for_sleep(farm: Node) -> void:
 
 static func collect(farm: Node, key: String) -> void:
 	var count: int=farm.stock.transfer(farm,"mill","bag",key,farm.stock.amount(farm,"mill",key))
-	farm.notice="Collected %d %s. %d remain at the quern." % [count,key,farm.stock.amount(farm,"mill",key)]
+	farm.notice="Collected %d %s. %d remain at the order counter." % [count,key,farm.stock.amount(farm,"mill",key)]
 	farm.save_progress()
 
 static func valid_saved_queue(data: Dictionary) -> bool:

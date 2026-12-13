@@ -38,6 +38,7 @@ static func run(test) -> void:
 	for kind in range(6):
 		if not f.animal_records(kind).is_empty(): menus.append(f.animal_menu_id(kind,0))
 	f.player=f.CARPENTER_POSITION
+	if f.MILL_MENU not in menus: menus.append(f.MILL_MENU)
 	var pages := 0
 	for screen in [Vector2(640,320),Vector2(844,390),Vector2(390,844),Vector2(1366,768)]:
 		f.screen=screen
@@ -48,6 +49,7 @@ static func run(test) -> void:
 			for tab in range(5 if f.LivestockPanel.is_ledger(f,panel) else 1):
 				f.husbandry_tab=tab
 				var page := 0
+				var service_found:=false
 				while page==0 or page<f.menu_content_pages:
 					f.menu_content_page=page
 					f.queue_redraw()
@@ -57,6 +59,8 @@ static func run(test) -> void:
 					var seen: Array[Rect2]=[]
 					var close_count := 0
 					for button in f.menu_buttons:
+						if panel==0 and button.action==f.MILL_SERVICE: service_found=true
+						if panel==f.MILL_MENU and button.get("back",false) and button.action==87: service_found=true
 						var area: Rect2=button.rect
 						if button.action==-1: close_count+=1
 						test.check(Rect2(Vector2.ZERO,screen).encloses(area),context+" button outside screen "+str(area))
@@ -66,6 +70,7 @@ static func run(test) -> void:
 					test.check(close_count==1,context+" single close control")
 					page+=1
 					pages+=1
+				if panel in [0,f.MILL_MENU]: test.check(service_found,"Milling service navigation "+str(screen)+" panel "+str(panel))
 	f.set_profile(f.HILLS)
 	f.sandbox_mode=true
 	f.start_new_session()

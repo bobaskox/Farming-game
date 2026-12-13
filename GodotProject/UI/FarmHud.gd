@@ -174,7 +174,6 @@ static func draw_hud(farm: Node) -> void:
 			nearby_marker(farm,farm.station_position(i),farm.MENU_ICONS[i])
 		nearby_marker(farm,farm.CARPENTER_POSITION,"hammer")
 		if farm.cellar_built: nearby_marker(farm,farm.CELLAR_POSITION,"cellar")
-		if farm.mill_built: nearby_marker(farm,farm.MILL_POSITION,"quern")
 		nearby_marker(farm,farm.pig_pen_position(),"pen" if farm.pen_built else "starter_pen")
 		if farm.cow_level>0: nearby_marker(farm,farm.COW_LEDGER_AT,"cow")
 		if farm.sheep_level>0: nearby_marker(farm,farm.SHEEP_LEDGER_AT,"sheep")

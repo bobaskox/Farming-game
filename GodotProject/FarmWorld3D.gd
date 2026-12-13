@@ -191,8 +191,6 @@ var care_elapsed := 0.0
 var eggs_display: Array[Node3D] = []
 var water_surface: Node3D
 var grain_display: Node3D
-var mill_wheel: Node3D
-var mill_handle: Node3D
 var pigs: Array[Dictionary] = []
 var pig_feed_mesh: Node3D
 var pig_water_mesh: Node3D
@@ -463,7 +461,6 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	build_economy_stations()
 	build_carpenter()
 	if farm.profile==farm.HILLS: lodgings.stable(self)
-	if farm.mill_built: build_grain_mill()
 	build_pig_pen()
 	if int(farm.cow_level)>0: build_cowshed()
 	if int(farm.sheep_level)>0: build_sheep_barn()
@@ -602,7 +599,7 @@ func build_ground() -> void:
 	for x in [-10,-7,-4,-1,2,5,8,11,14,17,20,23,26,29,32]:
 		road.append(Vector2(x,MARKET_ROAD_Z))
 	build_dirt_path(paths,road,1.56,.012,210,soil,verge)
-	# A worn apron joins the cellar steps, both counters and the quern.
+	# A worn apron joins the cellar steps and both counters.
 	build_dirt_path(paths,PackedVector2Array([Vector2(-5.65,5.42),Vector2(-3.32,5.5),Vector2(-1.32,5.46),Vector2(.58,5.45),Vector2(2.45,5.16)]),1.52,.014,216,soil,verge)
 	build_dirt_path(paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.30,.016,211,soil,verge)
 	if farm.profile==farm.HILLS:
@@ -1618,38 +1615,6 @@ func update_trade_displays() -> void:
 			for j in range(shipment_groups[i].get_child_count()):
 				shipment_groups[i].get_child(j).visible=j<count
 	update_merchant()
-
-func build_grain_mill() -> void:
-	# Starter hand quern: two exposed stone discs and one wooden handle.
-	# Stone working pad at the home end of the market.
-	var at: Vector2=farm.MILL_POSITION
-	var mill := group(self,Vector3(at.x,0,at.y))
-	mill.name="HandQuern"
-	obstacle_box(at,Vector2(.56,.48))
-	for i in range(3):
-		for j in range(3):
-			box(mill,Vector3((i-1)*.54,.034,(j-1)*.46),Vector3(.526,.064,.446),"#b5a488" if (i+j)%2==0 else "#c8b698")
-	batch_static(mill,mill.get_children())
-	var sack := Vector3(-.6,.24,-.19)
-	ball(mill,sack,Vector3(.43,.48,.42),"#cb9e65")
-	cylinder(mill,sack+Vector3(0,.20,0),Vector3(.33,.10,.33),"#94673e")
-	ball(mill,sack+Vector3(0,.25,0),Vector3(.31,.09,.31),"#ecbf59")
-	box(mill,Vector3(0,.13,0),Vector3(.88,.26,.76),"#865f3e")
-	box(mill,Vector3(0,.28,0),Vector3(1.10,.10,.95),"#bb9561")
-	cylinder(mill,Vector3(0,.43,0),Vector3(.96,.22,.96),"#787c75")
-	mill_wheel=group(mill,Vector3(0,.65,0))
-	cylinder(mill_wheel,Vector3.ZERO,Vector3(.89,.22,.89),"#b9b8ab")
-	cylinder(mill_wheel,Vector3(0,.116,0),Vector3(.20,.012,.20),"#55574f")
-	for i in range(8):
-		var angle := float(i)*TAU/8
-		var groove := box(mill_wheel,Vector3(sin(angle)*.29,.115,cos(angle)*.29),Vector3(.023,.013,.19),"#99998d")
-		groove.rotation.y=angle
-	mill_handle=group(mill_wheel,Vector3(.33,.12,0))
-	cylinder(mill_handle,Vector3(0,.13,0),Vector3(.10,.31,.10),"#805637")
-	ball(mill_handle,Vector3(0,.30,0),Vector3(.14,.08,.14),"#b68a53")
-	# Small wooden collecting bowl, not a mill building or hopper.
-	cylinder(mill,Vector3(.63,.08,.16),Vector3(.37,.15,.37),"#a87745")
-	cylinder(mill,Vector3(.63,.16,.16),Vector3(.29,.018,.29),"#6b4f34")
 
 func rebuild_pig_pen() -> void:
 	pig_trough_state.clear()
@@ -2869,7 +2834,7 @@ func construction_position(kind: int) -> Vector3:
 	match kind:
 		1: return Vector3(8.1,0,8.04)
 		2: return PIG_PEN_ORIGIN+Vector3(-1.0,0,-1.2)
-		3: return Vector3(farm.MILL_POSITION.x,0,farm.MILL_POSITION.y)
+		3: return Vector3(farm.STATIONS[0].x,0,farm.STATIONS[0].y-.5)
 		4: return Vector3(.35,0,2.4)
 		5: return Vector3(9.2+float(farm.coop_level-1)*1.12,0,7.35)
 		6: return PIG_PEN_ORIGIN+Vector3(-2.2,0,-float(pig_pen_depth)+.7)
@@ -3225,8 +3190,6 @@ func update_scene(delta: float) -> void:
 		if not gestures.action.is_empty(): gestures.update(self)
 		if manure_piles.has(4): manure_piles[4].visible=farm.cow_manure_ready>0
 		if manure_piles.has(5): manure_piles[5].visible=farm.sheep_manure_ready>0
-	if is_instance_valid(mill_wheel) and float(farm.clock)<float(farm.mill_until):
-		mill_wheel.rotate_y(delta*5.0)
 	if not farm.inside_home:
 		var low_detail: bool=farm.graphics_quality==0 and delta>0.0
 		var clock_phase: float=farm.clock*.9
