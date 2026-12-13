@@ -18,6 +18,22 @@ func run() -> void:
 	root.add_child(f)
 	f.set_process(false)
 	f.save_enabled=false
+	# Identical quantiles for the old and new pig distributions on both maps.
+	var litter:=[0,0]
+	measure("pig_litters",func(_i):
+		var singles:=0
+		var twins:=0
+		for j in 100:
+			match f.LivestockRules.birth_count("pig",(j+.5)/100.0):
+				1: singles+=1
+				2: twins+=1
+		litter[0]=singles
+		litter[1]=twins,50)
+	var expected:=roundi(100.0*f.LivestockRules.SPECIES.pig.birth_weights[0])
+	if litter!=[expected,100-expected]:
+		push_error("Pig litter distribution does not match configured weights")
+		quit(1)
+		return
 	for full in [false,true]:
 		var tag: String="full" if full else "normal"
 		f.sandbox_mode=full

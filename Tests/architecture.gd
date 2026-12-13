@@ -65,7 +65,7 @@ func run() -> void:
 	check(plant.age==2 and plant.harvest_count==0 and not plant.fertilized,"Annual reset retains mature plant")
 	for key in Animals.SPECIES:
 		check(Animals.valid_mammal(Animals.SPECIES[key]),"Valid mammal: "+key)
-	check(Animals.birth_count("pig",.29)==1 and Animals.birth_count("pig",.30)==2 and Animals.birth_count("sheep",.69)==1 and Animals.birth_count("sheep",.70)==2,"Accepted birth distributions")
+	check(Animals.birth_count("pig",.69)==1 and Animals.birth_count("pig",.70)==2 and Animals.birth_count("sheep",.69)==1 and Animals.birth_count("sheep",.70)==2,"Accepted birth distributions")
 	var mammal: Dictionary = Animals.SPECIES.sheep.duplicate(true)
 	mammal.growth=4
 	mammal.birth_reserve=3

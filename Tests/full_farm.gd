@@ -63,6 +63,7 @@ func run() -> void:
 		check(farm.profile==farm.HUMAN and farm.session_active,"Open human farm")
 		check(farm.scene_3d.has_node("HumanCottage") and farm.scene_3d.farmer.name=="HumanFarmer","Human home and avatar")
 		check_human(farm)
+		check_litters(farm)
 		check(farm.scene_3d.pond_guests==null,"No Hills wildlife at the human pond")
 		check(farm.scene_3d.find_child("MangalitsaCoat",true,false)==null,"No wool on human pigs")
 		check(farm.pig_data[0].special_ania and farm.pig_data[0].protected and farm.pig_data[0].name=="Ania" and farm.pig_data[0].coat==0,"Human farm has original pink Ania")
@@ -78,6 +79,7 @@ func run() -> void:
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check_halfling(farm)
 		check_mangalitsa(farm)
+		check_litters(farm)
 		check_guests(farm.scene_3d)
 		check_hills_stock(farm,full)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
@@ -409,3 +411,11 @@ func check_hills_stock(f,full:bool):
 			check(f.cow_data.size()==5 and f.cow_data.back().name.begins_with("Kid "),"Kid born after ten fed days")
 	check(f.restore_state(before),"Restore original Hills fixture")
 	f.save_enabled=true
+
+func check_litters(farm):
+	var counts:=[0,0]
+	for i in 100:
+		var size:int=farm.LivestockRules.birth_count("pig",i/100.0)
+		check(size in [1,2],"No invalid litter sizes")
+		if size in [1,2]: counts[size-1]+=1
+	check(counts==[70,30] and farm.LivestockRules.SPECIES.pig.birth_reserve==2,"Pig and Mangalitsa litter odds and capacity")

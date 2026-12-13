@@ -2182,7 +2182,7 @@ func run_test() -> void:
     check(trade_system.pending_order_counts(mixed)==mixed.pending_order_counts(),"Trade service orders")
     check(save_system.snapshot_state(mixed)==mixed.snapshot_state(),"Save service shares state")
     var litter_rules=load("res://LivestockRules.gd")
-    check(litter_rules.birth_count("pig",.299)==1 and litter_rules.birth_count("pig",.30)==2 and litter_rules.birth_count("sheep",.699)==1 and litter_rules.birth_count("sheep",.70)==2 and litter_rules.birth_count("cow",.99)==1,"Exact litter probability boundaries")
+    check(litter_rules.birth_count("pig",.699)==1 and litter_rules.birth_count("pig",.70)==2 and litter_rules.birth_count("sheep",.699)==1 and litter_rules.birth_count("sheep",.70)==2 and litter_rules.birth_count("cow",.99)==1,"Exact litter probability boundaries")
     var legacy_prices: Dictionary=mixed.snapshot_state()
     legacy_prices.erase("legacy_orders")
     legacy_prices.ordered_wheat=2
