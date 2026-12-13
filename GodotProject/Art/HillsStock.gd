@@ -36,7 +36,8 @@ func herd(world,record:Dictionary,goat:bool) -> Dictionary:
 	var tail:Node3D=world.group(body,Vector3(0,.95,-.57) if goat else Vector3(0,.54,-.38))
 	var rig:={"root":root,"body":body,"legs":legs,"head":head,"tail":tail,"gait":0.0,"gait_blend":0.0,"grazing":0.0,"head_pitch":0.0}
 	var coat:=int(record.id)%2
-	var cream:="#ffe7bc" if coat==0 else "#cb885b"
+	var pattern:=int(record.id)%5
+	var cream:String=["#ffe7bc","#cb885b","#875236","#393339","#fff2d6"][pattern] if goat else "#ffdab1"
 	for x in [-1,1]:
 		for z in [-1,1]:
 			var leg:Node3D=world.group(body,Vector3(.231*x,.68,.365*z) if goat else Vector3(.15*x,.45,.185*z))
@@ -50,6 +51,11 @@ func herd(world,record:Dictionary,goat:bool) -> Dictionary:
 		if record.male: rig.horns=part(head,"Horns",0)
 		return rig
 	world.ball(body,Vector3(0,.765,0),Vector3(.71,.71,1.24),cream)
+	if pattern==4:
+		for side in [-1,1]:
+			world.ball(body,Vector3(side*.275,.80,side*.13),Vector3(.20,.44,.47),"#6d4332")
+			world.ball(body,Vector3(side*.28,.69,-side*.26),Vector3(.10,.19,.18),"#6d4332")
+	rig.horns=world.group(head,Vector3(0,.173,0))
 	world.rod(body,Vector3(0,.78,.32),head.position,.21,cream)
 	world.ball(tail,Vector3(0,.05,-.036),Vector3(.18,.26,.18),"#fff0cc")
 	world.ball(head,Vector3.ZERO,Vector3(.54,.55,.51),cream)
@@ -59,10 +65,13 @@ func herd(world,record:Dictionary,goat:bool) -> Dictionary:
 		world.ball(head,Vector3(.15*side,.042,.20),Vector3(.092,.10,.079),"#34231f")
 		world.ball(head,Vector3(.146*side,.058,.235),Vector3.ONE*.025,"#ffffff")
 		world.ball(head,Vector3(.287*side,.043,-.024),Vector3(.24,.124,.116),cream).rotation.z=side*.28
-		var horn:Node3D=world.cone(head,Vector3(.149*side,.288,-.084),Vector3(.118,.36 if record.male else .22,.12),"#89613a")
-		horn.rotation.x=-.5
+		var base:=Vector3(.137*side,0,0)
+		var bend:=base+Vector3(.036*side,.18,-.045)
+		world.rod(rig.horns,base,bend,.055,"#815635")
+		var tip:Node3D=world.cone(rig.horns,bend+Vector3(0,.054,-.082),Vector3(.11,.23,.11),"#c59255")
+		tip.rotation.x=-.99
 	if record.male:
-		world.ball(head,Vector3(0,-.27,.204),Vector3(.13,.21,.128),"#80502d")
+		rig.beard=world.ball(head,Vector3(0,-.27,.204),Vector3(.13,.21,.128),"#80502d")
 	rig.udder=world.ball(body,Vector3(0,.465,-.24),Vector3(.28,.225,.33),"#f3bf98")
 	world.batch_static(head,head.get_children())
 	return rig

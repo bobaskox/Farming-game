@@ -156,6 +156,14 @@ func run() -> void:
 				quit(1)
 				return
 			f.player=spawn
+			# Check the same breeding eligibility across both generations.
+			measure("goat_pair",func(_i):
+				for index in f.cow_data.size():
+					f.cow_breed_ready(index),100)
+			if not f.cow_breed_ready(0) or f.cow_breed_ready(1):
+				push_error("Goat pairing failed")
+				quit(1)
+				return
 			measure("hills_herds",func(i):
 				f.player=Vector2(20,11+i*.22)
 				f._process(.016),60)

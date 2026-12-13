@@ -3,6 +3,7 @@ extends RefCounted
 # Cow and sheep share these rules with the pig system.
 const Base = preload("res://Content/Halfling/Animals.gd")
 const SPECIES := Base.SPECIES
+const GOAT_BIRTH := {"birth_reserve":2,"birth_weights":[.70,.30]}
 const POULTRY := Base.POULTRY
 const ILLNESS_CHANCE := Base.ILLNESS_CHANCE
 const TREATMENT_DAYS := Base.TREATMENT_DAYS

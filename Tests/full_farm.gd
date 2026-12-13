@@ -370,7 +370,30 @@ func check_hills_stock(f,full:bool):
 		check(f.cow_data.size()==4 and f.sheep_data.size()==4,"Both herds in sandbox")
 		f.start_incubation()
 		check(f.incubating.size()==1,"Duck broods a fertile egg")
+		var vacancies=f.cow_capacity()-f.cow_reserved_places()
+		f.ordered_cows=vacancies-1
+		check(not f.cow_breed_ready(0),"One goat place is insufficient")
+		f.ordered_cows=vacancies-2
+		check(f.cow_breed_ready(0),"Two places allow a goat pregnancy")
+		f.ordered_cows=0
 		f.breed_cow(0)
+		check(f.cow_data[0].litter==2 and f.cow_data[0].birth_count in [1,2],"Reserve both kid places")
+		var old=f.snapshot_state()
+		old.cow_data[0].birth_count=3
+		check(not f.validate_state(old),"No triplets")
+		old.cow_data[0].erase("birth_count")
+		old.cow_data[0].litter=1
+		check(f.validate_state(old),"Existing single pregnancy still valid")
+		for n in [1,2]:
+			var trial=f.snapshot_state()
+			trial.cow_data[0].birth_count=n
+			trial.cow_data[0].pregnancy=1
+			trial.cow_data[0].fed=true
+			var prev=f.snapshot_state()
+			check(f.restore_state(trial),"Restore pending goat birth")
+			f.update_cows_at_dawn()
+			check(f.cow_data.size()==4+n and f.cow_reserved_places()==4+n,"Release unused kidding places")
+			check(f.restore_state(prev),"Restore original pregnancy")
 		f.breed_sheep(0)
 		check(f.cow_data[0].pregnancy>0 and f.sheep_data[0].pregnancy>0,"Hills pairs breed")
 		check(not f.cow_breed_ready(0) and not f.sheep_breed_ready(0),"No overlapping pregnancies")
@@ -397,6 +420,7 @@ func check_hills_stock(f,full:bool):
 		check(f.write_save(path) and f.read_single_save(path)==f.snapshot_state(),"Animal save round trip")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		if full and not f.incubating.is_empty():
+			var kids=f.cow_data[0].birth_count
 			var count=f.sheep_data[0].birth_count
 			for d in 10:
 				f.fed=f.hens
@@ -408,7 +432,7 @@ func check_hills_stock(f,full:bool):
 				f.next_day()
 				if d==2: check(f.incubating.is_empty() and f.chick_data.back().name.begins_with("Duckling "),"Duckling hatches")
 				if d==7: check(f.sheep_data.size()==4+count and f.sheep_data.back().growth==0,"Curlyling litter")
-			check(f.cow_data.size()==5 and f.cow_data.back().name.begins_with("Kid "),"Kid born after ten fed days")
+			check(f.cow_data.size()==4+kids and f.cow_reserved_places()==4+kids and f.cow_data.back().name.begins_with("Kid "),"Kid born after ten fed days")
 	check(f.restore_state(before),"Restore original Hills fixture")
 	f.save_enabled=true
 
@@ -419,3 +443,8 @@ func check_litters(farm):
 		check(size in [1,2],"No invalid litter sizes")
 		if size in [1,2]: counts[size-1]+=1
 	check(counts==[70,30] and farm.LivestockRules.SPECIES.pig.birth_reserve==2,"Pig and Mangalitsa litter odds and capacity")
+
+	check(farm.dairy_birth_places()==(2 if farm.profile==farm.HILLS else 1),"Separate goat and cow capacities")
+	if farm.profile==farm.HILLS:
+		var spec=farm.LivestockRules.GOAT_BIRTH
+		check(farm.LivestockRules.birth_count_for(spec,.69999)==1 and farm.LivestockRules.birth_count_for(spec,.70)==2,"Goat twin boundary")

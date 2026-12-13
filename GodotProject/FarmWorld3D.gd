@@ -3334,6 +3334,12 @@ func update_cow_models(delta: float) -> void:
 		var root: Node3D=model.root
 		var grown: bool=int(record.growth)>=8
 		root.scale=Vector3.ONE*lerpf(.53,1.0,float(record.growth)/8.0)*(1.12 if grown and bool(record.male) else 1.0)
+		if farm.profile==farm.HILLS:
+			root.position.y=0.0
+			var maturity:=clampf(float(record.growth)/8.0,0,1)
+			model.head.scale=Vector3.ONE*lerpf(1.23,1.0,maturity)
+			model.horns.scale=Vector3(1,.26,.26).lerp(Vector3.ONE*(1.12 if record.male else .75),maturity)
+			if model.has("beard"): model.beard.visible=grown
 		model.udder.visible=grown and not bool(record.male)
 		var phase := floorf((float(farm.clock)+float(id)*1.71)/8.5)*2.399+float(id)*2.399
 		var half_width := (5.8+float(farm.cow_level-1))*.5-.7
@@ -3344,6 +3350,12 @@ func update_cow_models(delta: float) -> void:
 		var called: bool=is_called(4,i)
 		var allowed: bool=float(farm.day_elapsed)<float(farm.EVENING_AT) or called
 		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .66,delta,allowed,called,id,true)
+		if farm.profile==farm.HILLS:
+			var hop:=0.0
+			if not grown and allowed and not record.get("sick",false) and model.gait_blend>.3:
+				var t:=fposmod(float(farm.clock)+id*1.71,4.2)/.42
+				if t<1: hop=.64*t*(1.0-t)
+			root.position.y=hop
 	for id in cow_models.keys():
 		if not active.has(id):
 			var root: Node3D=cow_models[id].root

@@ -172,7 +172,10 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		for field in ["growth","pregnancy","litter","recovery","milk_ready"]:
 			if not cow[field] is int or int(cow[field])<0: return false
 		if int(cow.growth)>LivestockRules.SPECIES.cow.growth or int(cow.pregnancy)>LivestockRules.SPECIES.cow.gestation or int(cow.recovery)>LivestockRules.SPECIES.cow.recovery or int(cow.milk_ready)>3: return false
-		if int(cow.litter)!=(1 if int(cow.pregnancy)>0 else 0): return false
+		if cow.has("birth_count"):
+			if not hills or cow.pregnancy<=0 or cow.litter!=2: return false
+			if not cow.birth_count is int or cow.birth_count not in [1,2]: return false
+		elif int(cow.litter)!=(1 if int(cow.pregnancy)>0 else 0): return false
 		if bool(cow.male) and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
 		if int(cow.growth)<LivestockRules.SPECIES.cow.growth and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
 		if int(cow.pregnancy)>0 and bool(cow.get("for_sale",false)): return false

@@ -2717,6 +2717,9 @@ func feed_cows_from_reserve() -> void:
 func cow_refill() -> void:
 	AnimalSystem.cow_refill(self)
 
+func dairy_birth_places() -> int:
+	return LivestockRules.GOAT_BIRTH.birth_reserve if profile==HILLS else LivestockRules.SPECIES.cow.birth_reserve
+
 func cow_breed_ready(index: int) -> bool:
 	return AnimalSystem.cow_breed_ready(self, index)
 

@@ -514,19 +514,25 @@ static func cow_refill(farm: Node) -> void:
 	farm.notice="Added %d feed portions." % count
 
 static func cow_breed_ready(farm: Node, index: int) -> bool:
-	return not farm.merchant_pending and LivestockRules.breeding_pair_ready("cow",farm.cow_data,index,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),LivestockRules.SPECIES.cow.birth_reserve)
+	# Avoid counting occupied places for ineligible animals in the ledger.
+	if index<0 or index>=farm.cow_data.size(): return false
+	var animal:Dictionary=farm.cow_data[index]
+	if animal.male or not LivestockRules.adult("cow",animal): return false
+	return not farm.merchant_pending and LivestockRules.breeding_pair_ready("cow",farm.cow_data,index,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),farm.dairy_birth_places())
 
 static func breed_cow(farm: Node, index: int) -> void:
 	if not farm.cow_breed_ready(index):
-		farm.notice="Need healthy, fed and watered adult cow and bull, recovery and a free place."
+		farm.notice="Need healthy, fed and watered adult goat and buck, recovery and two free places." if farm.profile==farm.HILLS else "Need healthy, fed and watered adult cow and bull, recovery and a free place."
 		return
 	var cow: Dictionary=farm.cow_data[index]
 	cow.pregnancy=LivestockRules.SPECIES.cow.gestation
-	cow.litter=LivestockRules.SPECIES.cow.birth_reserve
+	cow.litter=farm.dairy_birth_places()
+	if farm.profile==farm.HILLS:
+		cow.birth_count=LivestockRules.birth_count_for(LivestockRules.GOAT_BIRTH,randf())
 	cow.fed=false
 	cow.feed_credit=LivestockRules.SPECIES.cow.adult_ration
 	farm.feed_cows_from_reserve()
-	farm.notice="%s is expecting a calf." % cow.name
+	farm.notice=("%s is expecting kids." if farm.profile==farm.HILLS else "%s is expecting a calf.") % cow.name
 	farm.save_progress()
 
 static func update_cows_at_dawn(farm: Node) -> void:
@@ -556,10 +562,14 @@ static func update_cows_at_dawn(farm: Node) -> void:
 		if int(cow.pregnancy)>0 and bool(cow.fed):
 			cow.pregnancy=int(cow.pregnancy)-1
 			if int(cow.pregnancy)==0:
-				babies.append(farm.new_cow(randf()<.5,false))
+				# Before twins, every saved pregnancy reserved one place.
+				var count:=int(cow.get("birth_count",1)) if farm.profile==farm.HILLS else 1
+				for i in count:
+					babies.append(farm.new_cow(randf()<.5,false))
+				cow.erase("birth_count")
 				cow.litter=0
 				cow.recovery=LivestockRules.SPECIES.cow.recovery
-				farm.cow_news="A calf was born!"
+				farm.cow_news="Twin kids were born!" if count==2 else ("A kid was born!" if farm.profile==farm.HILLS else "A calf was born!")
 		cow.fed=false
 		cow.feed_credit=0
 	farm.cow_data.append_array(babies)

@@ -672,7 +672,7 @@ static func draw_menu(farm: Node) -> void:
 					elif record.recovery>0: details.append("Recovery: %d days left" % record.recovery)
 					if not farm.milk_pail: details.append("Buy a Milk Pail in Tools.")
 					rows.append({"text":"Collect Milk (%d)" % int(record.milk_ready),"id":1334,"ok":farm.milk_pail and not farm.animal_is_sick(record) and int(record.milk_ready)>0 and farm.bag_room("milk")>0})
-					details.append(farm.LivestockRules.breeding_blockers("cow",farm.cow_data,i,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),1))
+					details.append(farm.LivestockRules.breeding_blockers("cow",farm.cow_data,i,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),farm.dairy_birth_places()))
 					rows.append({"text":"Breed","id":1337,"ok":farm.cow_breed_ready(i)})
 			elif not record.is_empty() and kind==3:
 				details=[("Boar" if record.male else "Sow") if record.growth>=farm.PIG_GROWTH else ("Piglet | Male" if record.male else "Piglet | Female"),"Age: %d days" % record.age,"Trust: %d/10" % record.trust,care_summary(record.fed,farm.pig_watered,record.petted)]
