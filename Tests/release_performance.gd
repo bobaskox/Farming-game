@@ -19,6 +19,11 @@ func run() -> void:
 	f.set_process(false)
 	f.save_enabled=false
 	# Identical quantiles for the old and new pig distributions on both maps.
+	# Confirm that increasing twin frequency does not change housing requirements.
+	if f.LivestockRules.SPECIES.pig.birth_reserve!=2:
+		push_error("Expected two reserved pig places")
+		quit(1)
+		return
 	var litter:=[0,0]
 	measure("pig_litters",func(_i):
 		var singles:=0

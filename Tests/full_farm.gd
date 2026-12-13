@@ -442,7 +442,7 @@ func check_litters(farm):
 		var size:int=farm.LivestockRules.birth_count("pig",i/100.0)
 		check(size in [1,2],"No invalid litter sizes")
 		if size in [1,2]: counts[size-1]+=1
-	check(counts==[70,30] and farm.LivestockRules.SPECIES.pig.birth_reserve==2,"Pig and Mangalitsa litter odds and capacity")
+	check(counts==[30,70] and farm.LivestockRules.SPECIES.pig.birth_reserve==2,"Pig and Mangalitsa litter odds and capacity")
 
 	check(farm.dairy_birth_places()==(2 if farm.profile==farm.HILLS else 1),"Separate goat and cow capacities")
 	if farm.profile==farm.HILLS:
