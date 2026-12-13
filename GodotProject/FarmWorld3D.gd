@@ -20,6 +20,7 @@ var roof_texture: ImageTexture
 var window_material: StandardMaterial3D
 const PondGuests=preload("res://Art/PondGuests.gd")
 var outing:=preload("res://Systems/DuckOuting.gd").new()
+var winter_pond=preload("res://Systems/WinterPond.gd").new()
 var pond_guests:PondGuests
 var hills_stock:=preload("res://Art/HillsStock.gd").new()
 var next_pond_frame:=-1.0
@@ -952,6 +953,7 @@ func build_pond() -> void:
 			petal.rotation.y=-angle
 		ball(lilies,point+Vector3(0,.083,0),Vector3(.10,.055,.10),"#f3d37e")
 	batch_static(lilies,lilies.get_children())
+	if pond_guests: winter_pond.build(self,pond,lilies)
 	var ripple_mesh := TorusMesh.new()
 	ripple_mesh.inner_radius=.43
 	ripple_mesh.outer_radius=.48
@@ -3146,10 +3148,11 @@ func update_scene(delta: float) -> void:
 		var old: Node3D=chicks.pop_back()
 		old.queue_free()
 	if pond_guests:
+		winter_pond.update(self)
 		var was_empty:=outing.members.is_empty()
 		outing.update(self,delta)
 		if was_empty!=outing.members.is_empty():
-			for guest in pond_guests.birds+pond_guests.ducklings: guest.visible=outing.members.is_empty()
+			for guest in pond_guests.birds+pond_guests.ducklings: guest.visible=visual_season!=3 and outing.members.is_empty()
 	update_bird_care(delta)
 	for i in range(chickens.size()):
 		if not care_owns(0,i) and not outing.members.has(chickens[i]):

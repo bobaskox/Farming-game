@@ -17,6 +17,7 @@ var next_rank:=0
 func eligible(w,k:int,i:int) -> bool:
 	var f=w.farm
 	var record:Dictionary=f.bird_record(k,i)
+	if w.visual_season==3 and w.lodgings.sheltered(f,k,record.id,3): return false
 	if f.animal_is_sick(record) or record.get("for_sale",false) or w.is_called(k,i) or w.care_owns(k,i): return false
 	if k==0 and (f.hen_brooding_slot(i)>=0 or f.hen_can_lay(i) or w.animal_node(k,i)==w.nest_visitor): return false
 	return true
@@ -52,7 +53,7 @@ func update(w,dt:float) -> void:
 	var f=w.farm
 	var t:float=f.day_elapsed
 	var slot:int=f.day*3+int(t/46)
-	var closed:bool=w.visual_season==3 or f.weather==f.WeatherSystem.RAINY or t>=f.EVENING_AT or not f.coop_built
+	var closed:bool=(w.visual_season==3 and f.pond_open_day!=f.day) or f.weather==f.WeatherSystem.RAINY or t>=f.EVENING_AT or not f.coop_built
 	if members.is_empty():
 		if closed or slot==last_slot or t<9 or fmod(t,46)>22 or f.clock<retry: return
 		retry=f.clock+.65

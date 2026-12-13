@@ -435,6 +435,19 @@ func run() -> void:
 		push_error("Missing journal records")
 		quit(1)
 		return
+	# Compare the same snowy shoreline, with one shovel action on the new build.
+	f.day=91
+	f.day_elapsed=5
+	f.weather=f.WeatherSystem.SNOWY
+	f.player=Vector2(2.1,6.81)
+	f.update_camera()
+	var ice=f.scene_3d.get("winter_pond")
+	if ice: f.interact_or_pet()
+	measure("winter_pond",func(_i): f._process(.016),45)
+	if f.day_elapsed<=5 or (ice and (f.pond_open_day!=91 or ice.sheet.visible or not ice.rim.visible)):
+		push_error("Winter pond did not open")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

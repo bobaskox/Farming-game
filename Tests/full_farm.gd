@@ -614,6 +614,47 @@ func check_ducks(f,full:bool):
 	f.day_elapsed=12
 	f.update_camera()
 	check(w.outing.members.is_empty(),"No winter swimming")
+	var ice=w.winter_pond
+	check(ice.sheet.visible and not w.pond_surface.visible and not w.pond_guests.birds[0].visible,"Winter ice hides water and wild ducks")
+	var enabled=f.save_enabled
+	f.save_enabled=false
+	f.player=ice.BANK+Vector2(0,-1.1)
+	check(not ice.use(f),"Cannot break ice remotely")
+	f.player=ice.BANK+Vector2(0,-.55)
+	for obstacle in w.obstacles:
+		check(w.obstacle_clearance(f.player,obstacle)>=0,"Shovel reachable")
+	f.open_menu(f.HELP_MENU)
+	check(not ice.use(f),"No shovelling from menus")
+	f.close_menu()
+	var water=f.bucket_water
+	f.interact_or_pet()
+	f.update_camera()
+	check(f.pond_open_day==91 and not ice.sheet.visible and ice.rim.visible and w.pond_surface.visible and not ice.use(f),"Clear once per day")
+	check(f.bucket_water==water,"Pond does not refill the well bucket")
+	var saved_ice="user://winter-pond-%d.save"%Time.get_ticks_usec()
+	check(f.write_save(saved_ice) and f.read_single_save(saved_ice).get("pond_open_day")==91,"Winter pond save round trip")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(saved_ice))
+	if full:
+		for i in 224:
+			f.clock+=.05
+			f.day_elapsed+=.05
+			w.update_scene(.05)
+		check(w.outing.swimming and not ice.shovel.visible,"Farm ducks swim after clearing ice")
+		for bird in w.outing.members:
+			check(bird.visible and Vector2(bird.position.x-2.1,bird.position.z-8.55).length()<.95,"Visible winter swimmers")
+		f.weather=f.WeatherSystem.RAINY
+		for i in 180:
+			f.clock+=.05
+			f.day_elapsed+=.05
+			w.update_scene(.05)
+		check(w.outing.members.is_empty(),"Winter rain ends outing")
+	f.day=92
+	f.update_camera()
+	check(ice.sheet.visible and not w.pond_ripples[0].visible,"Refreeze next morning")
+	f.day=121
+	f.update_camera()
+	check(not ice.sheet.visible and not ice.rim.visible and ice.flowers.visible and not ice.use(f),"Spring thaw")
+	f.save_enabled=enabled
 	f.clock=prior_clock
 	check(f.restore_state(before),"Restore duck fixture")
 	f.rebuild_world()
@@ -756,12 +797,13 @@ func check_water(f,full:bool):
 	check(f.write_save(path),"Save stale troughs")
 	var payload=f.SaveSystem.read_payload(path)
 	payload.state.erase("bucket_water")
+	payload.state.erase("pond_open_day")
 	payload.state.erase("water_times")
 	var file=FileAccess.open(path,FileAccess.WRITE)
 	file.store_var(payload)
 	file.close()
 	var old=f.read_single_save(path)
-	check(not old.is_empty() and old.bucket_water==0 and old.water_times==f.initial_state.water_times,"Pre-well save migration")
+	check(not old.is_empty() and old.pond_open_day==0 and old.bucket_water==0 and old.water_times==f.initial_state.water_times,"Pre-well save migration")
 	check(f.restore_state(old) and f.write_save(path) and f.read_single_save(path)==f.snapshot_state(),"Migrated save round trip")
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 	check(f.restore_state(before),"Restore well fixture")

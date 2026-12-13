@@ -833,6 +833,7 @@ static func draw_menu(farm: Node) -> void:
 		rows=filtered
 	if farm.profile!=farm.LEGACY and farm.menu==farm.HELP_MENU:
 		details.append("E at the well, then E at each trough. C: carrots at pig feeder.")
+		if farm.profile==farm.HILLS: details.append("Winter pond: press E at the north bank shovel to clear the ice for today.")
 		details.append("J opens the Animal Journal after purchase at home.")
 		details.append("F beside an animal or pile to collect its products.")
 	if farm.profile!=farm.LEGACY:
