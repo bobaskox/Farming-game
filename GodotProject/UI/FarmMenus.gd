@@ -11,6 +11,7 @@ static func load_menu_icons(farm: Node) -> void:
 		if image.load_svg_from_string(farm.ICON_ART[key]) == OK:
 			farm.icon_textures[key]=ImageTexture.create_from_image(image)
 	var extra_icons: Dictionary={
+		"mangalitsa":'<g stroke="#633c2b" stroke-width="1.5" stroke-linejoin="round"><path fill="#dca06d" d="M5 15 2 6 13 9h6L30 6l-3 10Z"/><path fill="#efcb91" d="M6 22Q1 20 5 15Q2 9 10 9Q14 2 19 7Q28 5 27 14Q32 20 26 23Q23 30 16 27Q7 30 6 22Z"/><path fill="none" d="M10 12q-1-4 4-3t1 4m4-1q-2-4 3-3"/><ellipse cx="16" cy="22" rx="7" ry="4.7" fill="#ed9f87"/><path d="M13 21v2m6-2v2M10 15v2m12-2v2" stroke-width="2.3" stroke-linecap="round"/></g>',
 		"brush":'<g transform="rotate(-35 16 16)" stroke="#623a23" stroke-width="1.6"><path d="M4 13h16v10H4z" fill="#f3d9a2"/><path d="M8 16v7m4-7v7m4-7v7"/><path d="M3 9h17l10 1v4H3Z" fill="#c67b3a"/></g>',
 		"goat":'<g stroke="#553322" stroke-width="1.4"><path d="M12 12 7 2q8 3 8 10m5 0 5-10q-8 3-8 10" fill="#c69557"/><path d="m9 11-7-1q0 7 7 7m14-6 7-1q0 7-7 7M14 24l2 6 3-6" fill="#c38650"/><path d="M8 13Q16 3 24 13L20 24Q16 28 12 24Z" fill="#ffe2ae"/><path d="M10 15h3m6 0h3m-8 6h4" stroke-width="2.6"/></g>',
 		"curlyling":'<path d="M7 23Q0 22 4 15Q0 7 10 8Q16 0 22 8Q32 6 28 15Q33 22 25 23Q24 31 16 27Q9 31 7 23Z" fill="#fff0bd" stroke="#996331" stroke-width="1.6"/><ellipse cx="16" cy="18" rx="8" ry="7" fill="#ecb482"/><path d="M12 16v3m8-3v3m-6 2h4M10 10q5-7 9-2t-4 2" fill="none" stroke="#653928" stroke-width="2"/>',
@@ -26,13 +27,34 @@ static func load_menu_icons(farm: Node) -> void:
 		var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">'+str(extra_icons[key])+'</svg>'
 		if image.load_svg_from_string(svg)==OK: farm.icon_textures[key]=ImageTexture.create_from_image(image)
 
+const HILLS_ICONS={"hen":"duck","chick":"duckling","rooster":"drake","cow":"goat","sheep":"curlyling","shears":"brush","pig":"mangalitsa"}
+
+static func icon_key(farm:Node,key:String) -> String:
+	return HILLS_ICONS.get(key,key) if farm.profile==farm.HILLS else key
+
 static func icon_at(farm: Node, key: String,center: Vector2,size: float,muted: bool=false) -> void:
-	if farm.profile==farm.HILLS:
-		key={"hen":"duck","chick":"duckling","rooster":"drake","cow":"goat","sheep":"curlyling","shears":"brush"}.get(key,key)
+	key=icon_key(farm,key)
 	if not farm.icon_textures.has(key):
 		return
 	var tint = Color(.78,.78,.73,.62) if muted else Color.WHITE
 	farm.draw_texture_rect(farm.icon_textures[key],Rect2(center-Vector2.ONE*size*.5,Vector2.ONE*size),false,tint)
+
+static func detail_symbol(farm:Node,index:int,line:String) -> String:
+	# Dynamic rows move when a building, journal or animal is unlocked.
+	if farm.bird_kind()>=0 and index==0: return menu_detail_icon(farm,index)
+	if line.begins_with("Trust:"): return "heart"
+	if line.begins_with("Feed in bag:"): return "feed_sack"
+	if line.begins_with("Sale price:"): return "coin"
+	if line.begins_with("Sick animals:") or line.begins_with("Health:"): return "medicine"
+	if line.begins_with("Fertilizer:"): return "manure"
+	if line.begins_with("Pregnancy:") or line.begins_with("Recovery:"): return "clock"
+	if line.begins_with("Eggs:"): return "egg"
+	if line.begins_with("No milk"): return "milk"
+	if line.begins_with("No wool") or line.begins_with("No curly wool"): return "wool"
+	if line.begins_with("Choose a specific animal"): return "call"
+	if line.begins_with("Collect with F"): return "hand"
+	if line.begins_with("C at the feeder"): return "carrot"
+	return menu_detail_icon(farm,index)
 
 static func menu_detail_icon(farm: Node, index: int) -> String:
 	if farm.menu==farm.TITLE_MENU: return "save" if index==0 else "sun"
@@ -95,6 +117,12 @@ static func rounded_panel(farm: Node, rect: Rect2,fill: Color,border: Color,radi
 	farm.draw_style_box(farm.menu_styles[key],rect)
 
 static func menu_action_icon(farm: Node, action: int) -> String:
+	if action==244 and farm.profile!=farm.LEGACY: return "book" if farm.daily_care_unlocked else "call"
+	if action==243 and Livestock.is_ledger(farm,farm.menu):
+		if farm.menu==3: return "egg"
+		if farm.menu==farm.COW_LEDGER: return "milk"
+		if farm.menu==farm.SHEEP_LEDGER: return "wool"
+		return "manure"
 	if action==237 and farm.InventorySystem.relief_gold(farm.day)>0: return "coin"
 	if Livestock.is_select(action): return Livestock.icon_for(action)
 	if action==Livestock.UPGRADES_ACTION: return "upgrade"
@@ -171,11 +199,11 @@ static func menu_button(farm: Node, rect: Rect2,label: String,action: int,enable
 	farm.rounded_panel(Rect2(rect.position+Vector2(0,2*farm.menu_ui),rect.size),Color(0.35,.20,.10,.18),Color.TRANSPARENT,int(9*farm.menu_ui),0)
 	farm.rounded_panel(rect,fill,edge,int(9*farm.menu_ui),1)
 	var color: Color=Style.ink(enabled,primary,danger)
-	var icon_key = "" if label.is_empty() and rect.size.x<=38*farm.menu_ui else farm.menu_action_icon(action)
+	var button_icon = "" if label.is_empty() and rect.size.x<=38*farm.menu_ui else farm.menu_action_icon(action)
 	var inset = 9*farm.menu_ui
-	if not icon_key.is_empty():
+	if not button_icon.is_empty():
 		var icon_size = minf(29*farm.menu_ui,rect.size.y-6*farm.menu_ui)
-		farm.icon_at(icon_key,rect.position+Vector2(7*farm.menu_ui+icon_size*.5,rect.size.y*.5),icon_size,not enabled)
+		farm.icon_at(button_icon,rect.position+Vector2(7*farm.menu_ui+icon_size*.5,rect.size.y*.5),icon_size,not enabled)
 		inset=12*farm.menu_ui+icon_size
 	var text_size = maxi(15,int(19*farm.menu_ui))
 	if label.is_empty() and rect.size.x<=38*farm.menu_ui and action>=0:
@@ -410,7 +438,7 @@ static func draw_menu(farm: Node) -> void:
 			details=[]
 			rows=[{"text":"Graphics   |   "+("Standard" if farm.graphics_quality==1 else "Low (lighter models, no shadows)"),"id":235,"ok":true},{"text":"Sound   |   %d%%" % farm.sound_level,"id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
 		farm.HELP_MENU:
-			details=["Move: WASD / arrows or touch joystick","Interact / pet: E or Space / USE","1: seeds | 2: water | 3: choose tool | 4: fertilizer | 5: pet | B/I: bag | V: camera","N: call next unpetted animal","Escape: close menu / pause","Autosave: local browser storage"]
+			details=["Move: WASD / arrows or touch joystick","Interact or pet: E, Space or the action button","1: seeds | 2: water | 3: choose tool | 4: fertilizer | 5: pet | B/I: bag | V: camera","N: call next unpetted animal","Escape: close menu / pause","Autosave: local browser storage"]
 			rows=[{"text":"Back","id":234,"ok":true}]
 		0:
 			details=["%d G   |   Orders: %d G" % [farm.gold,farm.pending_order_value()]]
@@ -841,14 +869,12 @@ static func draw_menu(farm: Node) -> void:
 			if rows[i].id in [135,136,137,1332,1432,1334,1434]: rows.remove_at(i)
 		if farm.husbandry_tab==2 and farm.menu in [farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER]:
 			if farm.menu!=farm.PIG_PEN_MENU: details.append("Fertilizer: %d" % (farm.cow_manure_ready if farm.menu==farm.COW_LEDGER else farm.sheep_manure_ready))
-			details.append("Collect with F beside the animal or pile.")
+			if not farm.has_care_records(): details.append("Collect with F beside the animal or pile.")
 	if farm.profile!=farm.LEGACY and (Livestock.is_ledger(farm,farm.menu) or farm.menu in [4,5,farm.PIG_FEED_MENU,farm.PIG_WATER_MENU]):
 		for i in range(rows.size()-1,-1,-1):
 			if rows[i].id in [50,60,99,100,134,1330,1331,1430,1431,151,162] or (farm.husbandry_tab==0 and rows[i].id in [132,150]): rows.remove_at(i)
 		if Livestock.is_ledger(farm,farm.menu) and farm.husbandry_tab==0:
-			details.append("Use the feeder or trough. Draw water by the pond.")
-			if not farm.has_care_records():
-				details=["Feed in bag: %d" % farm.feed,"Use the feeder or trough. Draw water by the pond."]
+			if not farm.has_care_records(): details=["Feed in bag: %d" % farm.feed]
 			if farm.menu==farm.PIG_PEN_MENU: details.append("C at the feeder adds carrots.")
 	if farm.profile==farm.HILLS:
 		for k in details.size(): details[k]=farm.stock_label(details[k])
@@ -961,7 +987,7 @@ static func draw_menu(farm: Node) -> void:
 		match str(block.kind):
 			"detail":
 				farm.rounded_panel(Rect2(Vector2(origin.x+12*m,y),Vector2(w-24*m,bh-2*m)),Style.CARD,Color.TRANSPARENT,int(6*m),0)
-				farm.icon_at(farm.menu_detail_icon(int(block.index)),Vector2(origin.x+22*m,y+11*m),21*m)
+				farm.icon_at(detail_symbol(farm,int(block.index),details[block.index]),Vector2(origin.x+22*m,y+11*m),21*m)
 				var lines: Array=block.lines
 				for k in range(lines.size()):
 					farm.draw_string(farm.font,Vector2(origin.x+37*m,y+18*m+float(k)*line_h),str(lines[k]),HORIZONTAL_ALIGNMENT_LEFT,w-49*m,detail_size,farm.COZY_INK)
@@ -989,8 +1015,9 @@ static func draw_menu(farm: Node) -> void:
 					for k in range(lines.size()):
 						farm.draw_string(farm.font,rect.position+Vector2(inset,22*m+float(k)*24*m),str(lines[k]),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-inset-5*m,maxi(15,int(19*m)),color)
 		y+=bh
-	if farm.notice not in details:
-		draw_footer(farm,origin,w,h,farm.visible_notice())
+	var feedback:String=farm.visible_notice()
+	if not feedback.is_empty() and feedback not in details:
+		draw_footer(farm,origin,w,h,feedback)
 	farm.draw_menu_pagination(origin,w,h)
 
 

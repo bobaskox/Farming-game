@@ -145,8 +145,9 @@ func draw_cards() -> void:
 		var y: float=float(i)*row_height
 		panel(content,Rect2(Vector2(0,y),Vector2(row_width,row_height-6*m)),Style.CARD,Style.EDGE,int(9*m))
 		panel(content,Rect2(Vector2(8*m,y+10*m),Vector2(50,50)*m),Style.BACKGROUND,Style.EDGE,int(7*m))
-		if farm.icon_textures.has(row.icon):
-			content.draw_texture_rect(farm.icon_textures[row.icon],Rect2(Vector2(13*m,y+15*m),Vector2(40,40)*m),false)
+		var symbol:String=farm.FarmMenus.icon_key(farm,row.icon)
+		if farm.icon_textures.has(symbol):
+			content.draw_texture_rect(farm.icon_textures[symbol],Rect2(Vector2(13*m,y+15*m),Vector2(40,40)*m),false)
 		var left: float=68*m
 		var available: float=maxf(10.0,row_width-left-116*m)
 		content.draw_string(farm.font,Vector2(left,y+23*m),str(row.title),HORIZONTAL_ALIGNMENT_LEFT,available,int(18*m),Style.INK)

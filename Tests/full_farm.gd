@@ -891,12 +891,21 @@ func check_products(f,full:bool):
 	check(f.restore_state(before),"Restore products fixture")
 	f.save_enabled=enabled
 func check_journal(f,full:bool):
+	var ui=f.FarmMenus
+	var hud=f.FarmHud
+	check(hud.marker_in_range(Vector2.ZERO,Vector2(4.5,0)) and not hud.marker_in_range(Vector2.ZERO,Vector2(4.51,0)),"Station marker boundary")
+	for icon in hud.ACTION_SYMBOLS.values(): check(f.icon_textures.has(icon),"Loaded action icon "+icon)
+	for key in ui.HILLS_ICONS:
+		var symbol=ui.icon_key(f,key)
+		check(symbol==(ui.HILLS_ICONS[key] if f.profile==f.HILLS else key) and f.icon_textures.has(symbol),"Farm icon "+key)
+	check(ui.detail_symbol(f,2,"Sale price: 10 G")=="coin","Variable detail row icon")
 	var enabled=f.save_enabled
 	var old_gold=f.gold
 	var unlocked=f.daily_care_unlocked
 	f.save_enabled=false
 	f.close_menu()
 	f.daily_care_unlocked=false
+	check(f.menu_action_icon(244)=="call" and hud.call_caption(f,3)=="Call next","No journal counts before purchase")
 	var key=InputEventKey.new()
 	key.physical_keycode=KEY_J
 	key.pressed=true
@@ -914,6 +923,7 @@ func check_journal(f,full:bool):
 	f.buy_daily_care()
 	f._input(key)
 	check(f.gold==0 and f.menu==f.DAILY_CARE_MENU and f.care_line(3,0).contains("Fed:"),"Journal shortcut and purchase")
+	check(f.menu_action_icon(244)=="book" and hud.call_caption(f,3)=="Call next (3)","Journal enables care totals")
 	for pen in pens:
 		for row in f.LivestockPanel.animal_rows(f,pen,0):
 			check(row.text.contains("Trust "),"Journal trust visible")

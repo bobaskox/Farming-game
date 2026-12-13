@@ -47,6 +47,39 @@ static func draw_precipitation(farm: Node) -> void:
 		else:
 			farm.draw_circle(at,(1.2+fposmod(seed*.37,1.4))*farm.ui,Color(.98,.99,1.0,.88),true,-1.0,true)
 
+const ACTION_SYMBOLS={
+	"Leave home":"back","Leave":"back","Sleep":"bed","Pantry":"pantry",
+	"Add feed":"feed_sack","Fill water":"water","Pet":"heart","Milk":"milk_pail",
+	"Brush":"brush","Shear":"shears","Pick up egg":"egg","Incubate":"hatch",
+	"Empty nest":"egg","Brooding":"hatch"
+}
+
+static func draw_use(farm:Node,symbol:String,disabled:bool) -> void:
+	var center:Vector2=farm.use_center()
+	var s:float=farm.ui
+	farm.draw_circle(center+Vector2(0,3*s),38*s,Color(.31,.18,.09,.38))
+	farm.draw_circle(center,38*s,Style.EDGE)
+	farm.draw_circle(center,35*s,Style.CARD)
+	farm.icon_at(symbol,center-Vector2(0,7*s),32*s,disabled)
+	farm.draw_string(farm.font,center+Vector2(-30,24)*s,"E",HORIZONTAL_ALIGNMENT_CENTER,60*s,int(14*s),Style.INK)
+
+static func draw_pause(farm:Node) -> void:
+	var rect:Rect2=Layout.pause_rect(farm.screen,farm.ui)
+	farm.rounded_panel(rect,Style.CARD,Style.EDGE,int(8*farm.ui),1)
+	farm.icon_at("settings",rect.get_center(),minf(rect.size.y-4*farm.ui,29*farm.ui))
+
+static func call_caption(farm:Node,count:int) -> String:
+	return "Call next (%d)" % count if farm.has_care_records() else "Call next"
+
+static func marker_in_range(player:Vector2,point:Vector2) -> bool:
+	return player.distance_squared_to(point)<=4.5*4.5
+
+static func nearby_marker(farm:Node,point:Vector2,key:String) -> void:
+	if not marker_in_range(farm.player,point): return
+	var at:Vector2=farm.scene_3d.grid_to_screen(point)
+	if at.x>0 and at.x<farm.screen.x and at.y>75*farm.ui and at.y<farm.screen.y-100*farm.ui:
+		farm.draw_station_tag("",at,key)
+
 static func draw_hud(farm: Node) -> void:
 	if farm.font==null:
 		return
@@ -118,12 +151,11 @@ static func draw_hud(farm: Node) -> void:
 		farm.draw_circle(farm.stick_center(),55*farm.ui,Color(.39,.27,.15,.48))
 		farm.draw_arc(farm.stick_center(),55*farm.ui,0,TAU,48,farm.COZY_LIGHT,2,true)
 		farm.draw_circle(farm.stick_center()+farm.joy*37*farm.ui,24*farm.ui,Color("#efd6a4"))
-	farm.draw_circle(farm.use_center()+Vector2(0,3*farm.ui),38*farm.ui,Color(.31,.18,.09,.38))
-	farm.draw_circle(farm.use_center(),38*farm.ui,farm.COZY_WOOD)
-	farm.draw_circle(farm.use_center(),35*farm.ui,Style.CARD)
-	farm.draw_arc(farm.use_center(),34*farm.ui,0,TAU,48,Color("#fff4d8"),2*farm.ui,true)
-	farm.icon_at("hand",farm.use_center()+Vector2(0,-8*farm.ui),29*farm.ui,farm.work_index>=0)
-	farm.label_at("..." if farm.work_index>=0 else ("PET" if farm.mode==farm.PET_MODE or farm.called_pet_index()>=0 else "USE"),farm.use_center()+Vector2(-13,23)*farm.ui,11,Color("#382a1a"))
+	var symbol:="heart" if farm.mode==farm.PET_MODE or farm.called_pet_index()>=0 else "hand"
+	if farm.profile!=farm.LEGACY and symbol=="hand":
+		var station:Vector2i=farm.Care.nearby(farm)
+		if station.x>=0: symbol="water" if station.y==1 else "feed_sack"
+	draw_use(farm,symbol,farm.work_index>=0)
 	for i in range(farm.toolbar_slots()):
 		var width = Layout.toolbar_width(farm.screen)/farm.toolbar_slots()
 		var rect = Rect2(i*width+2,farm.screen.y-53*farm.ui,width-4,50*farm.ui)
@@ -139,27 +171,18 @@ static func draw_hud(farm: Node) -> void:
 	if is_instance_valid(farm.scene_3d):
 		for i in range(farm.STATIONS.size()):
 			if i>=3 and not farm.coop_built: continue
-			var at: Vector2=farm.scene_3d.grid_to_screen(farm.station_position(i))
-			if at.x>0 and at.x<farm.screen.x and at.y>75*farm.ui and at.y<farm.screen.y-150*farm.ui:
-				farm.draw_station_tag("",at,"hen" if i==3 else farm.MENU_ICONS[i])
-		var carpenter_at: Vector2=farm.scene_3d.grid_to_screen(farm.CARPENTER_POSITION)
-		if carpenter_at.x>0 and carpenter_at.x<farm.screen.x and carpenter_at.y>75*farm.ui and carpenter_at.y<farm.screen.y-150*farm.ui:
-			farm.draw_station_tag("Carpenter",carpenter_at,"hammer")
-		var cellar_at: Vector2=farm.scene_3d.grid_to_screen(farm.CELLAR_POSITION)
-		if farm.cellar_built and cellar_at.x>0 and cellar_at.x<farm.screen.x and cellar_at.y>75*farm.ui and cellar_at.y<farm.screen.y-150*farm.ui:
-			farm.draw_station_tag("",cellar_at,"cellar")
-		var mill_at: Vector2=farm.scene_3d.grid_to_screen(farm.MILL_POSITION)
-		if farm.mill_built and mill_at.x>0 and mill_at.x<farm.screen.x and mill_at.y>75*farm.ui and mill_at.y<farm.screen.y-150*farm.ui:
-			farm.draw_station_tag("",mill_at,"quern")
-		var pig_at: Vector2=farm.scene_3d.grid_to_screen(farm.pig_pen_position())
-		if pig_at.x>0 and pig_at.x<farm.screen.x and pig_at.y>75*farm.ui and pig_at.y<farm.screen.y-150*farm.ui:
-			farm.draw_station_tag("",pig_at,"pen" if farm.pen_built else "starter_pen")
-		if farm.cow_level>0:
-			var at: Vector2=farm.scene_3d.grid_to_screen(farm.COW_LEDGER_AT)
-			if at.x>0 and at.x<farm.screen.x and at.y>75*farm.ui and at.y<farm.screen.y-150*farm.ui: farm.draw_station_tag("",at,"cow")
-		if farm.sheep_level>0:
-			var at: Vector2=farm.scene_3d.grid_to_screen(farm.SHEEP_LEDGER_AT)
-			if at.x>0 and at.x<farm.screen.x and at.y>75*farm.ui and at.y<farm.screen.y-150*farm.ui: farm.draw_station_tag("",at,"sheep")
+			nearby_marker(farm,farm.station_position(i),farm.MENU_ICONS[i])
+		nearby_marker(farm,farm.CARPENTER_POSITION,"hammer")
+		if farm.cellar_built: nearby_marker(farm,farm.CELLAR_POSITION,"cellar")
+		if farm.mill_built: nearby_marker(farm,farm.MILL_POSITION,"quern")
+		nearby_marker(farm,farm.pig_pen_position(),"pen" if farm.pen_built else "starter_pen")
+		if farm.cow_level>0: nearby_marker(farm,farm.COW_LEDGER_AT,"cow")
+		if farm.sheep_level>0: nearby_marker(farm,farm.SHEEP_LEDGER_AT,"sheep")
+		for kind in [3,4,5]:
+			if not farm.Care.available(farm,kind): continue
+			for side in 2:
+				nearby_marker(farm,farm.Care.point(farm,kind,side==1),"feeder" if side==0 else "trough")
+		if farm.profile!=farm.LEGACY: nearby_marker(farm,farm.Care.WELL,"water")
 		for kind in range(6):
 			var records = farm.animal_records(kind)
 			for k in range(records.size()):
@@ -169,13 +192,9 @@ static func draw_hud(farm: Node) -> void:
 				if is_instance_valid(animal) and animal.visible:
 					var pos: Vector2=farm.scene_3d.grid_to_screen(Vector2(animal.position.x,animal.position.z))
 					if pos.x>0 and pos.x<farm.screen.x and pos.y>80*farm.ui and pos.y<farm.screen.y-100*farm.ui:
-						if sick and farm.profile!=farm.LEGACY:
-							farm.icon_at("sick",pos-Vector2(0,42)*farm.ui,26*farm.ui)
+						if farm.profile!=farm.LEGACY:
+							farm.icon_at("sick" if sick else "coin",pos-Vector2(0,42)*farm.ui,26*farm.ui)
 						else: farm.draw_station_tag(farm.health_status(records[k]) if sick else "For sale",pos,"sick" if sick else "coin")
-		for k in range(2):
-			var at: Vector2=farm.scene_3d.grid_to_screen(farm.scene_3d.pig_trough_position(k))
-			if at.x>0 and at.x<farm.screen.x and at.y>75*farm.ui and at.y<farm.screen.y-150*farm.ui:
-				farm.draw_station_tag("",at,"feeder" if k==0 else "trough")
 		if farm.menu<0 and farm.mode==farm.PET_MODE:
 			var nearest = farm.nearest_pet_target()
 			if nearest.x>=0:
@@ -200,8 +219,8 @@ static func draw_hud(farm: Node) -> void:
 	if farm.menu<0 and farm.mode==farm.PET_MODE and farm.pet_call_parent>=0:
 		var rect = farm.call_next_rect()
 		var remaining = farm.hud_pets_left(farm.pet_call_parent)
-		farm.rounded_panel(rect,Style.PRIMARY if remaining>0 else Style.CARD,Style.EDGE,int(8*farm.ui))
-		farm.draw_string(farm.font,Vector2(rect.position.x,rect.get_center().y+5*farm.ui),"Call next (%d)" % remaining,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(13*farm.ui),farm.COZY_INK)
+		farm.rounded_panel(rect,Style.PRIMARY if remaining>0 or not farm.has_care_records() else Style.CARD,Style.EDGE,int(8*farm.ui))
+		farm.draw_string(farm.font,Vector2(rect.position.x,rect.get_center().y+5*farm.ui),call_caption(farm,remaining),HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,int(13*farm.ui),Style.LIGHT if remaining>0 or not farm.has_care_records() else Style.INK)
 	if farm.daily_care_unlocked:
 		var care_rect = farm.daily_care_rect()
 		farm.rounded_panel(care_rect,Style.CARD,Style.EDGE,int(8*farm.ui),1)
@@ -213,13 +232,7 @@ static func draw_hud(farm: Node) -> void:
 		else:
 			farm.icon_at("book",care_rect.position+Vector2(15,17)*farm.ui,22*farm.ui)
 			farm.draw_string(farm.font,care_rect.position+Vector2(29,22)*farm.ui,("Check (%d)" if farm.profile==farm.LEGACY else "Journal %d") % remaining,HORIZONTAL_ALIGNMENT_LEFT,88*farm.ui,int(13*farm.ui),Style.INK)
-	var pause_rect = Layout.pause_rect(farm.screen,farm.ui)
-	farm.rounded_panel(pause_rect,Style.CARD,Style.EDGE,int(8*farm.ui),1)
-	if Layout.landscape(farm.screen):
-		farm.icon_at("settings",pause_rect.get_center()-Vector2(0,6)*farm.ui,25*farm.ui)
-		farm.draw_string(farm.font,pause_rect.position+Vector2(0,38)*farm.ui,"Menu",HORIZONTAL_ALIGNMENT_CENTER,pause_rect.size.x,int(11*farm.ui),Style.INK)
-	else:
-		farm.draw_string(farm.font,pause_rect.position+Vector2(0,21)*farm.ui,"MENU",HORIZONTAL_ALIGNMENT_CENTER,pause_rect.size.x,int(13*farm.ui),Style.INK)
+	draw_pause(farm)
 	var view_rect = farm.camera_button_rect()
 	farm.rounded_panel(view_rect,Style.CARD,Style.EDGE,int(8*farm.ui),1)
 	var camera_center = view_rect.position+Vector2(17,17)*farm.ui
@@ -239,39 +252,24 @@ static func draw_home(farm: Node) -> void:
 		draw_home_edit(farm)
 		return
 	var barn:bool=farm.animal_room>=0
-	var title: String=farm.scene_3d.lodgings.TITLES[farm.animal_room] if barn else farm.HomeLayout.room_at(farm.home_position,farm.house_level)
-	var action: String=farm.scene_3d.lodgings.action(farm) if barn else farm.HalflingHome.action_at(farm.home_position,farm.house_level)
-	farm.rounded_panel(Rect2(Vector2(4,4)*s,Vector2(screen.x-8*s,66*s)),Style.PRIMARY,Style.EDGE,int(10*s),1)
-	farm.label_at("HALFLING HILLS" if barn else "HALFLING HOME",Vector2(12,21)*s,15)
-	farm.label_at(title,Vector2(12,42)*s,17)
-	farm.draw_string(farm.font,Vector2(12,58)*s,farm.SeasonSystem.short_label(farm.day)+"   |   "+str(farm.gold)+" G",HORIZONTAL_ALIGNMENT_LEFT,screen.x-24*s,int(12*s),farm.COZY_LIGHT)
-	var pause_rect: Rect2=Layout.pause_rect(screen,s)
-	farm.rounded_panel(pause_rect,Style.CARD,Style.EDGE,int(8*s),1)
-	farm.draw_string(farm.font,pause_rect.position+Vector2(0,21)*s,"MENU",HORIZONTAL_ALIGNMENT_CENTER,pause_rect.size.x,int(13*s),farm.COZY_INK)
+	var action:String=farm.scene_3d.lodgings.action(farm) if barn else farm.HalflingHome.action_at(farm.home_position,farm.house_level)
+	var header:=Rect2(Vector2(5,5)*s,Vector2(minf(224*s,screen.x-90*s),48*s))
+	farm.rounded_panel(header,Style.CARD,Style.EDGE,int(8*s),1)
+	farm.icon_at("home" if not barn else "animals",header.position+Vector2(20,24)*s,27*s)
+	var title:String=farm.scene_3d.lodgings.TITLES[farm.animal_room] if barn else "Halfling Home"
+	farm.draw_string(farm.font,header.position+Vector2(39,20)*s,title,HORIZONTAL_ALIGNMENT_LEFT,header.size.x-42*s,int(15*s),Style.INK)
+	farm.draw_string(farm.font,header.position+Vector2(39,38)*s,farm.SeasonSystem.short_label(farm.day)+"   |   "+str(farm.gold)+" G",HORIZONTAL_ALIGNMENT_LEFT,header.size.x-42*s,int(12*s),Style.INK)
+	draw_pause(farm)
 	if farm.menu<0:
 		if not barn:
 			var decorate: Rect2=Layout.decorate_rect(screen,s)
 			farm.rounded_panel(decorate,Style.CARD,Style.EDGE,int(8*s),1)
-			farm.draw_string(farm.font,decorate.position+Vector2(0,25*s),"DECORATE",HORIZONTAL_ALIGNMENT_CENTER,decorate.size.x,int(14*s),farm.COZY_INK)
-		# Room labels follow the same 3D camera; no exterior station tags indoors.
-		if not barn and is_instance_valid(farm.scene_3d.home):
-			for point in [Vector2(-2,-.95),Vector2(2,-.95),Vector2(0,1.1)]:
-				var p: Vector2=farm.scene_3d.camera.unproject_position(farm.HalflingHome.ORIGIN+Vector3(point.x,.05,point.y))
-				if p.x>55*s and p.x<screen.x-55*s and p.y>142*s and p.y<screen.y-150*s:
-					farm.draw_station_tag(farm.HomeLayout.room_at(point,farm.house_level),p)
+			farm.draw_string(farm.font,decorate.position+Vector2(0,25*s),"Decorate",HORIZONTAL_ALIGNMENT_CENTER,decorate.size.x,int(14*s),farm.COZY_INK)
 		if farm.finger!=-99:
 			farm.draw_circle(farm.stick_center(),55*s,Color(.39,.27,.15,.48))
 			farm.draw_arc(farm.stick_center(),55*s,0,TAU,48,farm.COZY_LIGHT,2,true)
 			farm.draw_circle(farm.stick_center()+farm.joy*37*s,24*s,Color("#efd6a4"))
-		var use: Vector2=farm.use_center()
-		farm.draw_circle(use,38*s,farm.COZY_WOOD)
-		farm.draw_circle(use,34*s,Style.PRIMARY if not action.is_empty() else Style.CARD)
-		farm.icon_at("hand",use+Vector2(0,-8*s),29*s,action.is_empty())
-		farm.label_at("USE",use+Vector2(-13,23)*s,11,farm.COZY_INK)
-		var bar:=Rect2(Vector2(4*s,screen.y-53*s),Vector2(screen.x-8*s,49*s))
-		farm.rounded_panel(bar,Style.CARD,Style.EDGE,int(10*s),1)
-		var message: String=("Exit by the green mat" if barn else "Walk to the bed or front door") if action.is_empty() else "USE: "+action
-		farm.draw_string(farm.font,bar.position+Vector2(6,30)*s,message,HORIZONTAL_ALIGNMENT_CENTER,bar.size.x-12*s,int(14*s),Style.INK)
+		draw_use(farm,ACTION_SYMBOLS.get(action,"hand"),action in ["","Empty nest","Brooding"])
 		draw_notice(farm)
 
 static func draw_notice(farm: Node) -> void:

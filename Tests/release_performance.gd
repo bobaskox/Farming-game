@@ -480,6 +480,20 @@ func run() -> void:
 		push_error("Missing refill or gesture")
 		quit(1)
 		return
+	# Resolve four pen tab sets and fit the same product text in a narrow panel.
+	var resolved=[0]
+	measure("pen_icons",func(_i):
+		resolved[0]=0
+		for panel in [3,f.PIG_PEN_MENU,f.COW_LEDGER,f.SHEEP_LEDGER]:
+			f.menu=panel
+			for action in [241,242,243,244,-44]:
+				if f.icon_textures.has(f.menu_action_icon(action)): resolved[0]+=1
+			f.menu_wrap("Feed in bag: 12   |   Fertilizer: 3",235,16)
+		f.menu=-1,60)
+	if resolved[0]!=20:
+		push_error("Missing livestock tab glyph")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame
