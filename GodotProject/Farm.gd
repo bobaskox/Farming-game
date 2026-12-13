@@ -1696,6 +1696,14 @@ func call_animal(kind: int,index: int) -> void:
 	mode=PET_MODE
 	notice="Calling %s. Wait inside the pen or near its gate." % record.name
 
+func gesture_at_animal(key:String,kind:int,index:int) -> void:
+	if profile==LEGACY: return
+	var node:Node3D=scene_3d.animal_node(kind,index)
+	if not is_instance_valid(node): return
+	var at:=node.position
+	if animal_room>=0: at-=HalflingHome.ORIGIN
+	scene_3d.gestures.play(self,key,Vector2(at.x,at.z))
+
 func pet_animal(kind: int,index: int) -> void:
 	var record := bird_record(kind,index)
 	if record.is_empty() or bool(record.petted): return
@@ -1704,6 +1712,7 @@ func pet_animal(kind: int,index: int) -> void:
 		call_animal(kind,index)
 		return
 	LivestockRules.pet(record)
+	gesture_at_animal("pet",kind,index)
 	pet_kind=kind
 	pet_call_parent=SHEEP_LEDGER if kind==SHEEP_KIND else (COW_LEDGER if kind==COW_KIND else (PIG_PEN_MENU if kind==3 else 3))
 	pet_fx=index
@@ -2060,7 +2069,9 @@ func return_feed(amount: int) -> void:
 	InventorySystem.return_feed(self, amount)
 
 func collect_eggs() -> void:
+	var prior:=eggs
 	InventorySystem.collect_eggs(self)
+	if profile==HILLS and eggs>prior: scene_3d.gestures.play(self,"egg",scene_3d.lodgings.BASKET)
 
 func cellar_total() -> int:
 	return InventorySystem.cellar_total(self)

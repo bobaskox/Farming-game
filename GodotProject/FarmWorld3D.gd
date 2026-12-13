@@ -98,6 +98,7 @@ const HillsGarden = preload("res://Art/HillsGarden.gd")
 const HomeInterior = preload("res://Art/HalflingHome.gd")
 const Care=preload("res://Systems/WaterCare.gd")
 var care_scene:=Care.new()
+var gestures:=preload("res://Art/FarmGestures.gd").new()
 var lodgings:=preload("res://Art/Lodgings.gd").new()
 var home: Node3D
 var farmer: Node3D
@@ -480,6 +481,7 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 		build_bed(Vector2(bed.uv))
 	build_farmer()
 	if farm.profile!=farm.LEGACY: care_scene.well(self)
+	if farm.profile!=farm.LEGACY: gestures.build(self)
 	var race_showcase:=preload("res://Art/RaceShowcase.gd").new()
 	add_child(race_showcase)
 	race_showcase.setup(self)
@@ -3220,6 +3222,7 @@ func update_scene(delta: float) -> void:
 	update_construction_crews()
 	if farm.profile!=farm.LEGACY:
 		care_scene.update(self)
+		if not gestures.action.is_empty(): gestures.update(self)
 		if manure_piles.has(4): manure_piles[4].visible=farm.cow_manure_ready>0
 		if manure_piles.has(5): manure_piles[5].visible=farm.sheep_manure_ready>0
 	if is_instance_valid(mill_wheel) and float(farm.clock)<float(farm.mill_until):

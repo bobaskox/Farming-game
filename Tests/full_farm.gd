@@ -573,11 +573,11 @@ func check_ducks(f,full:bool):
 	f.egg_stock[0]+=f.bag_room("egg_0")
 	check(f.bag_room("egg_2")==0 and f.bag_room("egg_0")==0,"Pack fixture full")
 	f.interact_or_pet()
-	check(f.nest_eggs==3,"Full pack leaves all eggs")
+	check(f.nest_eggs==3 and w.gestures.action!="egg","Full pack leaves all eggs")
 	f.egg_stock[2]=old
 	f.egg_stock[0]=old_zero
 	f.interact_or_pet()
-	check(f.nest_eggs==2 and f.egg_stock[2]==old+1 and f.fertile_eggs==1,"Pick one and preserve quality")
+	check(w.gestures.action=="egg" and f.nest_eggs==2 and f.egg_stock[2]==old+1 and f.fertile_eggs==1,"Pick one and preserve quality")
 	f.interact_or_pet()
 	f.interact_or_pet()
 	check(f.nest_records.size()==1 and f.nest_records[0].fertile and f.fertile_eggs==1,"Repeated pickup protects hatching egg")
@@ -757,7 +757,7 @@ func check_water(f,full:bool):
 		check(w.obstacle_clearance(f.player,obstacle)>=0,"Well access "+str(obstacle))
 	f.interact_or_pet()
 	f.update_camera()
-	check(f.bucket_water==4 and w.care_scene.bucket.visible,"Full bucket carried")
+	check(w.gestures.action=="draw" and f.bucket_water==4 and w.care_scene.bucket.visible,"Full bucket carried")
 	var left=4
 	for k in c.KINDS:
 		if not full and k!=3:
@@ -778,7 +778,15 @@ func check_water(f,full:bool):
 		f.interact_or_pet()
 		f.interact_or_pet()
 		left-=1
-		check(f.get(field) and f.bucket_water==left,"One daily change per pen "+str(k))
+		check(w.gestures.action=="water" and f.get(field) and f.bucket_water==left,"One daily change per pen "+str(k))
+		var old_clock=f.clock
+		f.clock+=.42
+		f.update_camera()
+		check(w.care_scene.bucket.rotation.x>1,"Pour the bucket")
+		f.clock+=.62
+		f.update_camera()
+		check(is_zero_approx(w.care_scene.bucket.rotation.x) and w.care_scene.bucket.visible==(left>0),"Stow or remove empty bucket")
+		f.clock=old_clock
 		check(c.phase(f,k)==0,"Clear water")
 		f.day_elapsed=f.EVENING_AT
 		check(c.phase(f,k)>0 and f.get(field),"Cloudy water remains valid today")
@@ -786,7 +794,7 @@ func check_water(f,full:bool):
 		f.feed=30
 		f.set(c.FEED[k],0)
 		f.interact_or_pet()
-		check(f.feed<30,"Direct feeding "+str(k))
+		check(w.gestures.action=="feed" and f.feed<30,"Direct feeding "+str(k))
 	f.player=c.WELL+Vector2(0,-1.05)
 	f.interact_or_pet()
 	f.next_day()
@@ -812,6 +820,7 @@ func check_water(f,full:bool):
 	f.save_enabled=enabled
 
 func check_products(f,full:bool):
+	var old_time=f.clock
 	var before=f.snapshot_state()
 	var enabled=f.save_enabled
 	f.save_enabled=false
@@ -840,7 +849,7 @@ func check_products(f,full:bool):
 		f.player=Vector2(p.x,p.z)
 		f.update_camera()
 		f._input(key)
-		check(f.get(amount)==1 and f.bag_room(item)==0,"Partial pickup "+amount)
+		check(w.gestures.action=="pickup" and f.get(amount)==1 and f.bag_room(item)==0,"Partial pickup "+amount)
 		f.collect_nearby()
 		check(f.get(amount)==1,"No overflow "+amount)
 		f.stock.locations.bag[item]=0
@@ -858,18 +867,27 @@ func check_products(f,full:bool):
 			f.player=Vector2(p.x,p.z)
 			f.set(tool,false)
 			f.collect_nearby()
-			check(f.get(item)==0,"Tool required "+item)
+			check(w.gestures.action not in ["milk","fleece"] and f.get(item)==0,"Tool required "+item)
 			f.set(tool,true)
 			r.sick=true
 			f.collect_nearby()
-			check(f.get(item)==0,"Sick animal "+item)
+			check(w.gestures.action not in ["milk","fleece"] and f.get(item)==0,"Sick animal "+item)
 			r.sick=false
 			f._input(key)
 			var n=f.get(item)
+			var pose="milk" if k==4 else "fleece"
+			var prop=w.gestures.props[pose]
+			f.clock+=.46
+			f.update_camera()
+			check(w.gestures.action==pose and prop.visible and w.torso.rotation.x>.25,"Active pose "+item)
 			f.collect_nearby()
+			f.player.x+=.25
+			f.update_camera()
+			check(not prop.visible and w.gestures.action=="" and is_zero_approx(w.torso.rotation.x),"Walking cancels gesture")
 			check(n>0 and r[field]==0 and f.get(item)==n,"Collect once "+item)
 	else:
 		check(w.manure_piles.is_empty(),"No piles before building")
+	f.clock=old_time
 	check(f.restore_state(before),"Restore products fixture")
 	f.save_enabled=enabled
 func check_journal(f,full:bool):
@@ -932,7 +950,7 @@ func check_reactions(f,full:bool):
 		var trust=record.trust
 		f.player=Vector2(root.position.x,root.position.z)
 		f.pet_animal(k,0)
-		check(record.petted and f.pet_actor_id==record.id,"Pet target "+str(k))
+		check(w.gestures.action=="pet" and record.petted and f.pet_actor_id==record.id,"Pet target "+str(k))
 		f.clock+=.5
 		w.update_scene(.016)
 		check(head.rotation.x<-.30,"Affection pose "+str(k))

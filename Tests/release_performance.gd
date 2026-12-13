@@ -466,6 +466,20 @@ func run() -> void:
 		push_error("Missing pet response")
 		quit(1)
 		return
+	# Both versions perform a real refill and render a frame mid-pour.
+	f.mode=0
+	f.player=f.Care.point(f,3,false)+Vector2(0,.76)
+	measure("feed_gesture",func(_i):
+		f.feed=30
+		f.pig_feed_reserve=0
+		f.interact_or_pet()
+		f.clock+=.4
+		f.scene_3d.update_scene(.016),40)
+	var motion=f.scene_3d.get("gestures")
+	if f.feed>=30 or f.pig_feed_reserve==0 or (motion and (motion.action!="feed" or not motion.props.feed.visible)):
+		push_error("Missing refill or gesture")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

@@ -30,6 +30,8 @@ static func ground(f) -> bool:
 	f.stock.locations.bag[item]+=n
 	f.set(ITEMS[slot],f.get(ITEMS[slot])-n)
 	nodes[slot].visible=f.get(ITEMS[slot])>0
+	var place:Vector3=nodes[slot].global_position
+	w.gestures.play(f,"pickup",Vector2(place.x,place.z))
 	f.notice="Collected %d %s." % [n,"truffles" if slot==1 else "fertilizer"]
 	f.save_progress()
 	return true
@@ -60,6 +62,9 @@ static func use(f) -> bool:
 	if not f.inside_home and ground(f): return true
 	var target:Vector2i=f.scene_3d.lodgings.nearest(f) if f.inside_home else nearest(f)
 	if not ready(f,target): return false
+	var before:int=f.milk if target.x==4 else f.wool
 	if target.x==4: f.collect_cow_milk(target.y)
 	else: f.shear_sheep(target.y)
+	if before<(f.milk if target.x==4 else f.wool):
+		f.gesture_at_animal("milk" if target.x==4 else "fleece",target.x,target.y)
 	return true

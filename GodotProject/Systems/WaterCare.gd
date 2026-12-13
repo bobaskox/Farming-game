@@ -49,6 +49,7 @@ static func nearby(f) -> Vector2i:
 static func use(f,carrots:=false) -> bool:
 	if f.menu>=0 or f.work_index>=0: return false
 	var at:=nearby(f)
+	var before:int=f.carrots if carrots else f.feed
 	if at.x<0: return false
 	if carrots:
 		if at!=Vector2i(3,0): return false
@@ -77,6 +78,10 @@ static func use(f,carrots:=false) -> bool:
 			3: f.refill_pigs()
 			4: f.cow_refill()
 			5: f.sheep_refill()
+	if at.y==1 or before>(f.carrots if carrots else f.feed):
+		var target:=WELL if at.x==6 else point(f,at.x,at.y==1)
+		if f.animal_room>=0: target=Vector2(3 if at.y==1 else -3,2.86)
+		f.scene_3d.gestures.play(f,"draw" if at.x==6 else ("water" if at.y==1 else "feed"),target)
 	f.save_progress()
 	return true
 
@@ -130,7 +135,7 @@ func herd_troughs(w,barn,k:int,width:float) -> void:
 
 func update(w) -> void:
 	var f=w.farm
-	if bucket.visible!=(f.bucket_water>0): bucket.visible=f.bucket_water>0
+	if not w.gestures.pouring and bucket.visible!=(f.bucket_water>0): bucket.visible=f.bucket_water>0
 	var stocked:=int(f.cow_feed_reserve>0)+2*int(f.sheep_feed_reserve>0)
 	if stocked!=last_grain:
 		last_grain=stocked
