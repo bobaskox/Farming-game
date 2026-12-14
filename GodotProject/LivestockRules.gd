@@ -35,11 +35,15 @@ static func growth_for(spec: Dictionary,record: Dictionary,cared: bool) -> int:
 	return mini(int(spec.growth),growth+1) if cared else growth
 
 static func birth_count_for(spec: Dictionary,roll: float) -> int:
+	var weights:Array=spec.birth_weights
+	# All current herds have either a fixed litter or one probability cutoff.
+	if weights.size()==1: return 1
+	if weights.size()==2: return 1 if roll<float(weights[0]) else 2
 	var cumulative: float=0.0
-	for i in range(spec.birth_weights.size()):
-		cumulative+=float(spec.birth_weights[i])
+	for i in weights.size():
+		cumulative+=float(weights[i])
 		if roll<cumulative: return i+1
-	return spec.birth_weights.size()
+	return weights.size()
 
 
 static func adult(species: String,record: Dictionary) -> bool:
