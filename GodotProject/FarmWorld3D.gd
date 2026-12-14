@@ -3063,6 +3063,42 @@ func update_lighting() -> void:
 
 var previous_work_active := true
 
+var field_pony
+var seated:=false
+
+func update_mount() -> void:
+	if not farm.riding and seated:
+		for i in 2:
+			legs[i].rotation.z=0.0
+			legs[i].position.x=(-1 if i==0 else 1)*.115
+		seated=false
+	if farm.inside_home or (not farm.riding and not farm.pony_at.is_finite()):
+		if field_pony!=null: field_pony.root.hide()
+		return
+	if field_pony==null:
+		field_pony=preload("res://Art/HillsPony.gd").new()
+		field_pony.build(self,self,Vector3.ZERO,true)
+	if farm.saddle: field_pony.saddle_up(self)
+	var mount:Node3D=field_pony.root
+	mount.show()
+	var pos:Vector2=farm.player if farm.riding else farm.pony_at
+	var moving:bool=farm.riding and farm.walking
+	var phase:float=farm.walk_phase*.52
+	var bounce:=.045*absf(sin(phase)) if moving else 0.0
+	mount.position=Vector3(pos.x,ground_height(pos)+bounce,pos.y)
+	mount.rotation.y=heading if farm.riding else atan2(farm.player.x-pos.x,farm.player.y-pos.y)
+	field_pony.update(farm.PonyCare.GROWTH,farm.clock)
+	field_pony.gait(phase,moving)
+	if not farm.riding: return
+	seated=true
+	farmer.position=mount.position+mount.basis*Vector3(0,.74,-.105)
+	torso.rotation.x=.13
+	for i in 2:
+		var side:=float(i*2-1)
+		legs[i].position.x=.215*side
+		legs[i].rotation=Vector3(-.58,0,.52*side)
+		arms[i].rotation=Vector3(-1.03,0,.1*side)
+
 func update_scene(delta: float) -> void:
 	if not is_instance_valid(farmer):
 		return
@@ -3116,6 +3152,7 @@ func update_scene(delta: float) -> void:
 		elif work==farm.HARVEST_MODE:
 			arms[1].rotation.x=-bend*1.65
 			arms[0].rotation.x=-bend*.9
+	if farm.riding or field_pony!=null or farm.pony_at.is_finite(): update_mount()
 	if active or previous_work_active:
 		for i in range(tools.size()):
 			tools[i].visible=active and work==i and (i!=farm.HARVEST_MODE or progress>.62)

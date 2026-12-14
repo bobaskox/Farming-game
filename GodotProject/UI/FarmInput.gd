@@ -31,6 +31,12 @@ static func press(farm: Node, pt: Vector2,id: int) -> void:
 			farm.joy_origin=pt
 			farm.joy=Vector2.ZERO
 		return
+	if farm.Riding.adult(farm) and farm.Riding.rect(farm).has_point(pt):
+		farm.Riding.toggle(farm)
+		return
+	if farm.riding and pt.distance_to(farm.use_center())<43*farm.ui:
+		farm.Riding.toggle(farm)
+		return
 	if Layout.landscape(farm.screen) and Layout.bag_rect(farm.screen,farm.ui).has_point(pt) and farm.work_index<0:
 		farm.open_menu(6)
 		return
@@ -153,6 +159,10 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 		if farm.menu>=0 and farm.menu_keys.handle(farm,event):
 			farm.get_viewport().set_input_as_handled()
 			return
+		if farm.menu<0 and not farm.inside_home and event.physical_keycode==KEY_R:
+			farm.Riding.toggle(farm)
+			return
+		if farm.riding and event.physical_keycode in [KEY_F,KEY_C,KEY_N]: return
 		if farm.menu<0 and event.physical_keycode==KEY_F:
 			if not farm.inside_home or farm.animal_room>=0:
 				farm.collect_nearby()

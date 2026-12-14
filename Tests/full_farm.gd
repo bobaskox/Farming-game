@@ -185,10 +185,60 @@ func check_pony_visit(f) -> void:
 		f.PonyCare.act(f,3)
 		check(f.feed==0 and f.pony_state.trust==10,"Adult ration and trust cap")
 		f.leave_home()
+		check_riding(f,path)
 	for suffix in ["",".bak",".bak2",".bak3"]:
 		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 	check(f.restore_state(old),"Return from pony visit")
 	f.save_enabled=enabled
+
+func check_riding(f,path:String) -> void:
+	var saved_clock:float=f.clock
+	var r=f.Riding
+	f.player=Vector2(2.3,5.25)
+	f.pony_state.growth=11
+	r.toggle(f)
+	check(not f.riding and not f.pony_at.is_finite(),"Foal stays in stable")
+	f.pony_state.growth=12
+	f.press(r.rect(f).get_center(),0)
+	r.toggle(f)
+	check(not f.riding and f.pony_at.is_finite(),"Call adult but require saddle")
+	f.gold=r.PRICE-1
+	f.open_menu(f.TOOLS_MENU)
+	f.menu_action(r.BUY)
+	check(not f.saddle and f.gold==r.PRICE-1,"Cannot overspend on tack")
+	f.gold=r.PRICE+7
+	f.menu_action(r.BUY)
+	f.menu_action(r.BUY)
+	check(f.saddle and f.gold==7,"Saddle charged only once")
+	f.close_menu(false)
+	f.press(r.rect(f).get_center(),0)
+	check(f.riding and f.scene_3d.seated and f.scene_3d.field_pony.tack!=null,"Mount saddled pony")
+	var start:Vector2=f.player
+	f.joy=Vector2.RIGHT
+	f._process(.02)
+	check(is_equal_approx(start.distance_to(f.player),r.SPEED*.02),"Mounted speed")
+	f.clock=saved_clock
+	f.joy=Vector2.ZERO
+	var invalid:Dictionary=f.snapshot_state()
+	invalid.saddle=false
+	check(not f.validate_state(invalid),"Reject unsaddled rider")
+	var position:Vector2=f.player
+	check(f.write_save(path) and f.restore_state(f.read_single_save(path)) and f.riding and f.saddle and f.player==position and f.scene_3d.seated,"Mounted save roundtrip")
+	f.enter_home()
+	check(not f.inside_home,"Cannot enter on horseback")
+	var w=f.scene_3d
+	var barrier:int=w.obstacles.size()
+	w.obstacle_box(f.player,Vector2(2,2))
+	r.toggle(f)
+	check(f.riding,"Cannot dismount in a blocked area")
+	w.obstacles.resize(barrier)
+	w.nearby_origin=Vector2.INF
+	f.interact_or_pet()
+	check(not f.riding and f.pony_at==position and r.clear_at(f,f.player,w.PLAYER_RADIUS) and not w.seated,"Safe dismount")
+	f.player=f.station_position(2)
+	f.enter_home()
+	check(f.inside_home and not f.pony_at.is_finite(),"Pony returns to stable")
+	f.leave_home()
 
 func check_hills_start(f) -> void:
 	var empty_start:Dictionary=f.snapshot_state()

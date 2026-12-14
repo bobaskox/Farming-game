@@ -565,6 +565,8 @@ static func draw_menu(farm: Node) -> void:
 				else: rows.append({"text":title_text+" | MAX","id":farm.TOOL_UPGRADE_BASE+k,"ok":false})
 			rows.append({"text":"Milk Pail | Owned" if farm.milk_pail else "Buy Milk Pail | 150 G","id":1333,"ok":not farm.milk_pail and farm.gold>=150})
 			rows.append({"text":"Shears | Owned" if farm.shears else "Buy Shears | 100 G","id":1433,"ok":not farm.shears and farm.gold>=100})
+			if farm.profile==farm.HILLS:
+				rows.append({"text":"Saddle | Owned" if farm.saddle else "Buy Saddle | %d G"%farm.Riding.PRICE,"id":farm.Riding.BUY,"ok":not farm.saddle and farm.gold>=farm.Riding.PRICE})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		farm.CELLAR_MENU:
 			details=["Stored %d / %d items | Backpack: %d / %d slots" % [farm.cellar_total(),farm.CELLAR_CAP,farm.bag_used(),farm.bag_capacity()],"Stored produce is protected from sales and animal feeding. No spoilage."]

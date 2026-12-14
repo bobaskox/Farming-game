@@ -571,6 +571,10 @@ func run() -> void:
 		push_error("Pony must not be present on day one")
 		quit(1)
 		return
+	if f.get("riding")==true or f.get("saddle")==true:
+		push_error("Unexpected day-one rider or equipment")
+		quit(1)
+		return
 	print("HILLS STARTER birds=",f.flock_size()," pigs=",f.pig_data.size())
 	print("RELEASE BENCH PASS")
 	f.queue_free()

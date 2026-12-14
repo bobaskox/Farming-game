@@ -34,6 +34,8 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if typeof(data[key])!=typeof(farm.initial_state[key]): return false
 	if data.welcome_step<0 or data.welcome_step>farm.Welcome.SUPPLIES: return false
 	if not farm.PonyCare.valid(data.pony_state): return false
+	if data.saddle and farm.profile!=farm.HILLS: return false
+	if data.riding and (not data.saddle or data.pony_state.get("growth",-1)!=farm.PonyCare.GROWTH): return false
 	if not data.pony_state.is_empty() and (farm.profile!=farm.HILLS or (not farm.sandbox_mode and data.day<farm.PonyCare.ARRIVAL)): return false
 	if data.welcome_step!=0:
 		if data.day not in [1,farm.PonyCare.ARRIVAL] or data.merchant_day!=data.day or farm.profile!=farm.HILLS or farm.sandbox_mode or not data.pony_state.is_empty(): return false
@@ -414,6 +416,8 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		if schema>=1 and schema<24 and not data.is_empty() and not data.has("home_layout"):
 			data.home_layout=HomeLayout.defaults()
 		if not data.is_empty():
+			if not data.has("saddle"): data.saddle=false
+			if not data.has("riding"): data.riding=false
 			if not data.has("pony_cart"): data.pony_cart=false
 			if not data.has("pony_state"):
 				data.pony_state={}
@@ -497,6 +501,7 @@ static func save_progress(farm: Node) -> void:
 static func restore_state(farm: Node, data: Dictionary) -> bool:
 	if not farm.validate_state(data): return false
 	# Indoor session is transient; saved player position remains safely outdoors.
+	farm.pony_at=Vector2.INF
 	farm.inside_home=false
 	farm.animal_room=-1
 	farm.home_position=farm.HalflingHome.SPAWN

@@ -292,6 +292,7 @@ static func draw_hud(farm: Node) -> void:
 	farm.draw_string(farm.font,view_rect.position+Vector2(32,27)*farm.ui,farm.CAMERA_NAMES[farm.camera_mode],HORIZONTAL_ALIGNMENT_LEFT,70*farm.ui,int(13*farm.ui),farm.COZY_INK)
 
 
+	if farm.Riding.adult(farm): farm.Riding.draw(farm)
 	draw_notice(farm)
 
 static func draw_home(farm: Node) -> void:
@@ -336,6 +337,7 @@ static func draw_notice(farm: Node) -> void:
 	width=minf(max_width,width+28*s)
 	var line_h := maxf(20*s,size*1.35)
 	var top := 132*s if farm.inside_home or not Layout.landscape(farm.screen) else 58*s
+	if not farm.inside_home and farm.Riding.adult(farm): top=145*s
 	var rect := Rect2(Vector2((farm.screen.x-width)*0.5,top),Vector2(width,lines.size()*line_h+12*s))
 	var alpha := clampf(farm.notice_left/0.4,0.0,1.0)
 	farm.rounded_panel(rect,Color(Style.CARD,alpha),Color(Style.EDGE,alpha),int(10*s),1)

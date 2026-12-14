@@ -110,6 +110,7 @@ func build(w,k:int) -> void:
 	if k==STABLE and not f.pony_state.is_empty():
 		pony=Pony.new()
 		pony.build(w,room,bed(0,k))
+		if f.saddle and f.PonyCare.GROWTH==f.pony_state.growth: pony.saddle_up(w)
 	if k!=STABLE:
 		feed=w.ball(room,Vector3(-3,.5,2.86),Vector3(1.74,.2,.7),HAY)
 		water=w.box(room,Vector3(3,.49,2.86),Vector3(1.72,.04,.68),"#76c9d4")
