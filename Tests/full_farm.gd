@@ -144,7 +144,7 @@ func check_hills_start(f) -> void:
 	check(f.hen_data[0].name.begins_with("Duck ") and f.rooster_data[0].name.begins_with("Drake "),"Regional starter names")
 	check(f.pig_data.is_empty() and f.cow_data.is_empty() and f.sheep_data.is_empty() and not f.pen_built and f.pig_capacity()==0,"No other starter livestock")
 	check(f.coop_level==1 and f.feeder_level==1 and f.reserved_places()==2 and f.validate_state(before),"Valid starter house and save")
-	check(f.scene_3d.chickens.size()==1 and f.scene_3d.roosters.size()==1,"Both owned birds render")
+	check(f.scene_3d.chickens.size()==1 and f.scene_3d.rooster_models.size()==1,"Both owned birds render")
 	check(f.read_single_save(f.save_path)==before,"New Hills save has the starter pair")
 	f.gold=1000
 	f.order_pig(false,false)
