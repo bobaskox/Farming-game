@@ -80,6 +80,11 @@ static func nearby_marker(farm:Node,point:Vector2,key:String) -> void:
 	if at.x>0 and at.x<farm.screen.x and at.y>75*farm.ui and at.y<farm.screen.y-100*farm.ui:
 		farm.draw_station_tag("",at,key)
 
+const PONY_LINES := [
+	"", "The merchant has a surprise for you.",
+	"This little pony needs a home. I thought of you when I saw your empty stable.",
+	"Feed and water your pony for 12 days to help it grow. You can give it a name now or later in the stable."
+]
 const WELCOME_LINES := [
 	"", "A visitor is coming up the lane.",
 	"Welcome to Halfling Hills! Your ducks are settling in. Give them fresh water from the well each day.",
@@ -109,11 +114,12 @@ static func draw_welcome(f) -> void:
 	var s:float=f.ui
 	var stage:int=f.welcome_step
 	f.rounded_panel(r,Style.CARD,Style.EDGE,int(12*s),1)
-	var title:String=WELCOME_LINES[stage] if stage==1 else "Merchant"
+	var lineset:Array=PONY_LINES if f.day==f.PonyCare.ARRIVAL else WELCOME_LINES
+	var title:String=lineset[stage] if stage==1 else "Merchant"
 	f.draw_string(f.font,r.position+Vector2(16,26)*s,title,HORIZONTAL_ALIGNMENT_LEFT,r.size.x-28*s,int(16*s),Style.PRIMARY)
 	if stage!=1:
 		var size:=int(15*s)
-		var lines:Array=f.menu_wrap(WELCOME_LINES[stage],r.size.x-32*s,size)
+		var lines:Array=f.menu_wrap(lineset[stage],r.size.x-32*s,size)
 		for i in lines.size():
 			f.draw_string(f.font,r.position+Vector2(16,51+19*i)*s,lines[i],HORIZONTAL_ALIGNMENT_LEFT,r.size.x-32*s,size,Style.INK)
 	var buttons:=welcome_buttons(f)
@@ -121,6 +127,7 @@ static func draw_welcome(f) -> void:
 		var b:Rect2=buttons[i]
 		f.rounded_panel(b,Style.PRIMARY if i else Style.MUTED,Style.EDGE,int(8*s),1)
 		var label:String=["","Meet","Next","Take supplies"][stage] if i else "Skip & collect"
+		if stage==3 and i==1 and f.day==f.PonyCare.ARRIVAL: label="Adopt pony"
 		f.draw_string(f.font,b.position+Vector2(0,27)*s,label,HORIZONTAL_ALIGNMENT_CENTER,b.size.x,int(14*s),Style.LIGHT if i else Style.INK)
 
 static func draw_hud(farm: Node) -> void:
@@ -302,6 +309,7 @@ static func draw_home(farm: Node) -> void:
 	farm.draw_string(farm.font,header.position+Vector2(39,20)*s,title,HORIZONTAL_ALIGNMENT_LEFT,header.size.x-42*s,int(15*s),Style.INK)
 	farm.draw_string(farm.font,header.position+Vector2(39,38)*s,farm.SeasonSystem.short_label(farm.day)+"  "+farm.SeasonSystem.clock_label(farm.day_elapsed)+"  "+str(farm.gold)+" G",HORIZONTAL_ALIGNMENT_LEFT,header.size.x-42*s,int(12*s),Style.INK)
 	draw_pause(farm)
+	if farm.animal_room==6 and not farm.pony_state.is_empty(): farm.PonyCare.draw(farm)
 	if farm.menu<0:
 		if not barn:
 			var decorate: Rect2=Layout.decorate_rect(screen,s)

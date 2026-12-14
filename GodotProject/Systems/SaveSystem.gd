@@ -33,7 +33,11 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if not data.has(key): return false
 		if typeof(data[key])!=typeof(farm.initial_state[key]): return false
 	if data.welcome_step<0 or data.welcome_step>farm.Welcome.SUPPLIES: return false
-	if data.welcome_step!=0 and (data.day!=1 or data.merchant_day!=1 or data.merchant_pending or farm.profile!=farm.HILLS or farm.sandbox_mode): return false
+	if not farm.PonyCare.valid(data.pony_state): return false
+	if not data.pony_state.is_empty() and (farm.profile!=farm.HILLS or (not farm.sandbox_mode and data.day<farm.PonyCare.ARRIVAL)): return false
+	if data.welcome_step!=0:
+		if data.day not in [1,farm.PonyCare.ARRIVAL] or data.merchant_day!=data.day or farm.profile!=farm.HILLS or farm.sandbox_mode or not data.pony_state.is_empty(): return false
+		if data.merchant_pending and (data.day==1 or not data.pony_cart): return false
 	if data.pond_open_day!=0 and (data.pond_open_day!=data.day or farm.SeasonSystem.season(data.day)!=3): return false
 	if data.bucket_water<0 or data.bucket_water>4 or data.water_times.size()!=6: return false
 	for stamp in data.water_times:
@@ -410,6 +414,11 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		if schema>=1 and schema<24 and not data.is_empty() and not data.has("home_layout"):
 			data.home_layout=HomeLayout.defaults()
 		if not data.is_empty():
+			if not data.has("pony_cart"): data.pony_cart=false
+			if not data.has("pony_state"):
+				data.pony_state={}
+				if farm.profile==farm.HILLS and data.get("day") is int and (farm.sandbox_mode or data.day>=farm.PonyCare.ARRIVAL):
+					data.pony_state=farm.PonyCare.new_pony()
 			if not data.has("welcome_step"): data.welcome_step=0
 			if not data.has("pond_open_day"): data.pond_open_day=0
 			if not data.has("bucket_water"): data.bucket_water=0
@@ -505,6 +514,7 @@ static func restore_state(farm: Node, data: Dictionary) -> bool:
 				farm.stock.put(farm,place,key,int(data.get("extra_stock",{}).get(place,{}).get(key,0)))
 	farm.pair_signals=farm.Natural.signals(farm)
 	farm.first_backup_left=0.0
+	farm.naming_pony=false
 	farm.rename_bird={}
 	farm.invalidate_care_counts()
 	farm.target=farm.player

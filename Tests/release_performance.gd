@@ -567,6 +567,10 @@ func run() -> void:
 		push_error("Unexpected Hills starter stock")
 		quit(1)
 		return
+	if f.get("pony_state") is Dictionary and not f.pony_state.is_empty():
+		push_error("Pony must not be present on day one")
+		quit(1)
+		return
 	print("HILLS STARTER birds=",f.flock_size()," pigs=",f.pig_data.size())
 	print("RELEASE BENCH PASS")
 	f.queue_free()

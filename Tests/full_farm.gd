@@ -82,7 +82,9 @@ func run() -> void:
 		check(farm.scene_3d.find_child("AniaRibbon",true,false)==null,"No duplicate Ania on Hills")
 		check(farm.coop_built and farm.flock_size()==(8 if full else 2),"Hills starts with a working duck house")
 		check((farm.scene_3d.find_child("MangalitsaCoat",true,false)!=null)==full,"Mangalitsa models only for owned pigs")
-		if not full: check_hills_start(farm)
+		if not full:
+			check_hills_start(farm)
+			check_pony_visit(farm)
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check_halfling(farm)
 		if full: check_mangalitsa(farm)
@@ -133,6 +135,60 @@ func run() -> void:
 	await process_frame
 	print("FULL_FARM ", "PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
+
+func check_pony_visit(f) -> void:
+	var old:Dictionary=f.snapshot_state()
+	var enabled:bool=f.save_enabled
+	f.save_enabled=false
+	var path="user://pony-%d.save"%Time.get_ticks_usec()
+	for trade in [false,true]:
+		check(f.restore_state(old),"Reset before visit")
+		f.day=9
+		if trade: f.ordered_feed=3
+		f.next_day()
+		check(f.day==10 and f.in_welcome() and f.merchant_pending==trade,"Day ten visit")
+		f.advance_welcome()
+		var w=f.scene_3d
+		check(w.gift_party.visible and w.merchant_cart.visible==trade and w.gift_lead.visible,"Visit transport")
+		check(f.delivered_feed==(3 if trade else 0) and not f.merchant_pending,"Trade settled once")
+		check(f.write_save(path) and f.restore_state(f.read_single_save(path)),"Save mid-handover")
+		f.advance_welcome(true)
+		f.rename_field.text="Maple"
+		f.save_bird_name()
+		f.rename_dialog.hide()
+		check(f.pony_state.name=="Maple" and f.feed==14 and f.pony_state.growth==0,"Named foal without a second starter gift")
+		f.advance_welcome(true)
+		check(f.pony_state.name=="Maple" and f.delivered_feed==(3 if trade else 0),"No duplicate visit")
+		f.player=f.scene_3d.lodgings.DOOR
+		f.interact_or_pet()
+		f.home_position=Vector2(0,.35)
+		f.bucket_water=1
+		for i in [0,0,1,1,2,2,3,3]: f.PonyCare.act(f,i)
+		check(f.feed==13 and f.bucket_water==0 and f.pony_state.trust==2,"Once daily care")
+		f.leave_home()
+		check(f.write_save(path) and f.restore_state(f.read_single_save(path)) and f.pony_state.brushed and f.pony_state.watered,"Daily care persists")
+		f.next_day()
+		check(f.pony_state.growth==1 and not f.pony_state.fed,"First dawn")
+		f.next_day()
+		check(f.pony_state.growth==1 and f.pony_state.trust==0,"Missed care delays growth")
+		for i in 11:
+			f.pony_state.fed=true
+			f.pony_state.watered=true
+			f.next_day()
+		check(f.day==23 and f.pony_state.growth==12,"Twelve days of care")
+		f.player=f.scene_3d.lodgings.DOOR
+		f.interact_or_pet()
+		f.home_position=Vector2(0,.35)
+		f.feed=2
+		f.pony_state.trust=10
+		f.PonyCare.act(f,0)
+		f.PonyCare.act(f,3)
+		check(f.feed==0 and f.pony_state.trust==10,"Adult ration and trust cap")
+		f.leave_home()
+	for suffix in ["",".bak",".bak2",".bak3"]:
+		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+	check(f.restore_state(old),"Return from pony visit")
+	f.save_enabled=enabled
 
 func check_hills_start(f) -> void:
 	var empty_start:Dictionary=f.snapshot_state()
@@ -609,9 +665,11 @@ func check_lodgings(f,full:bool):
 			f.home_position=Vector2(0,.35)
 			f.interact_or_pet()
 			check(l.pony.loved_until>f.clock and w.gestures.action=="pet","Pet pony nearby")
+			f.pony_state.growth=6
 			f.day=16
 			f.update_camera()
 			check(l.pony.root.scale.x>size and l.pony.root.scale.x<1,"Growing foal")
+			f.pony_state.growth=12
 			f.day=22
 			f.update_camera()
 			check(l.pony.root.scale.is_equal_approx(Vector3.ONE),"Adult model at 12 days")

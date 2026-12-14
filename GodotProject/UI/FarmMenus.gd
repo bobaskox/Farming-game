@@ -380,6 +380,7 @@ static func draw_menu(farm: Node) -> void:
 		farm.DAILY_CARE_MENU:
 			if farm.daily_care_unlocked:
 				details=["Sick animals: %d" % (farm.sick_count()+farm.sick_count(true)+farm.cow_sick_count()+farm.sheep_sick_count())]
+				if not farm.pony_state.is_empty(): details.append(farm.PonyCare.summary(farm.pony_state)+"\n"+farm.PonyCare.status(farm.pony_state))
 				for kind in range(6):
 					var records = farm.animal_records(kind)
 					for i in range(records.size()):

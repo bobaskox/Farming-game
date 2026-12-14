@@ -238,6 +238,11 @@ var construction_sites: Dictionary={}
 var cow_models: Dictionary={}
 var sheep_models: Dictionary={}
 const MARKET_ROAD_Z := 6.68
+var gift_party:Node3D
+var gift_foal
+var gift_lead:Node3D
+var gift_walker:Node3D
+var walking_feet:Array[Node3D]=[]
 var merchant_cart: Node3D
 var merchant_wave_arm: Node3D
 var merchant_wheels: Array[Node3D]=[]
@@ -1560,9 +1565,38 @@ func build_merchant() -> void:
 	box(pony,Vector3(0,.63,.26),Vector3(.62,.10,.09),"#71513a")
 	merchant_cart.hide()
 
+func show_gift_party(walk:float,moving:bool) -> void:
+	var cart:bool=farm.pony_cart
+	if not is_instance_valid(gift_party):
+		gift_party=group(self)
+		gift_party.name="PonyHandover"
+		gift_foal=preload("res://Art/HillsPony.gd").new()
+		gift_foal.build(self,gift_party,Vector3(0,0,-2.61 if cart else -1.32))
+		gift_foal.root.rotation.y=0
+		gift_lead=rod(gift_party,Vector3(0,.62,-2.11 if cart else -.82),Vector3(0,.46,-1.47) if cart else Vector3(.26,.55,-.12),.022,"#966138")
+		if not cart:
+			gift_walker=group(gift_party)
+			halfling.head(gift_walker,Vector3(0,.96,0))
+			ball(gift_walker,Vector3(0,.52,0),Vector3(.48,.54,.35),"#9b6946")
+			for side in [-1,1]:
+				var foot:=group(gift_walker,Vector3(.12*side,.35,0))
+				walking_feet.append(foot)
+				rod(foot,Vector3.ZERO,Vector3(0,-.23,0),.09,"#76563f")
+				halfling.bare_foot(foot,Vector3(0,-.27,.06),float(side))
+				rod(gift_walker,Vector3(.18*side,.63,0),Vector3(.26*side,.48,-.12),.066,"#e1c49c")
+	gift_party.transform=merchant_cart.transform
+	gift_party.visible=true
+	merchant_cart.visible=cart
+	gift_foal.root.visible=farm.pony_state.is_empty()
+	gift_lead.visible=gift_foal.root.visible
+	gift_foal.update(0,farm.day_elapsed)
+	gift_foal.root.position.y=.075+(.03*absf(sin(walk)) if moving else 0.0)
+	for i in walking_feet.size():
+		walking_feet[i].rotation.x=sin(walk+i*PI)*.5 if moving else 0.0
+
 func update_merchant() -> void:
 	if not is_instance_valid(merchant_cart): return
-	# Only actual trade triggers a visit; farm settles when cart stops.
+	if gift_party!=null: gift_party.visible=false
 	var elapsed: float=farm.day_elapsed
 	merchant_cart.visible=int(farm.merchant_day)==int(farm.day) and elapsed<16.0
 	if not merchant_cart.visible: return
@@ -1576,6 +1610,8 @@ func update_merchant() -> void:
 	var stop: float=(farm.station_position(0).x+farm.station_position(1).x)*.5
 	# The welcome visit stops on the lane in front of the burrow, in portrait view.
 	if farm.profile==farm.HILLS and not farm.sandbox_mode and farm.day==1: stop=2.3
+	var handover:bool=farm.profile==farm.HILLS and not farm.sandbox_mode and farm.day==farm.PonyCare.ARRIVAL
+	if handover: stop=1.2 if farm.pony_cart else 1.65
 	var entry: float=farm.MAP_MAX+2.0
 	var exit_x: float=farm.MAP_MIN-2.0
 	var x := stop
@@ -1589,6 +1625,7 @@ func update_merchant() -> void:
 	merchant_cart.position=Vector3(x,0,MARKET_ROAD_Z)
 	var distance := (entry-x)/merchant_cart.scale.z
 	var walk := distance*7.0
+	if handover: show_gift_party(walk,moving)
 	for i in range(pony_legs.size()):
 		pony_legs[i].rotation.x=sin(walk+float(i%2)*PI+float(i/2)*PI)*.38 if moving else 0.0
 	pony_head.rotation.x=sin(walk*.5)*.045 if moving else .025
@@ -3210,6 +3247,8 @@ func update_scene(delta: float) -> void:
 	var desired_offset: Vector3=CAMERA_OFFSETS[view]
 	var desired_size := base_size*float(CAMERA_ZOOMS[view])
 	var focus := Vector3(uv.x,.4+farmer.position.y,uv.y)
+	if farm.welcome_step!=0 and farm.day==farm.PonyCare.ARRIVAL:
+		focus=Vector3(2.3,.45,MARKET_ROAD_Z)
 	if farm.inside_home:
 		desired_offset=Vector3(0,12,10)
 		desired_size=8.3 if aspect<1.0 else 8.7
