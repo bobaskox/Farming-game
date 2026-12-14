@@ -140,6 +140,7 @@ func check_hills_start(f) -> void:
 	f.day_elapsed=f.MERCHANT_ARRIVAL-.01
 	f._process(.02)
 	check(f.welcome_step==2 and f.scene_3d.merchant_cart.visible,"Merchant arrived")
+	check(absf(f.scene_3d.merchant_cart.position.x-f.player.x)<.1,"Welcome cart stops in front of the player")
 	var paused:float=f.day_elapsed
 	f._process(.04)
 	check(f.day_elapsed==paused,"Conversation pauses the day")

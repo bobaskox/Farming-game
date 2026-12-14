@@ -1574,6 +1574,8 @@ func update_merchant() -> void:
 		merchant_wave_arm.rotation.x=-1.85 if waving else 0.0
 		merchant_wave_arm.rotation.z=.45+sin(elapsed*8.0)*.35 if waving else 0.0
 	var stop: float=(farm.station_position(0).x+farm.station_position(1).x)*.5
+	# The welcome visit stops on the lane in front of the burrow, in portrait view.
+	if farm.profile==farm.HILLS and not farm.sandbox_mode and farm.day==1: stop=2.3
 	var entry: float=farm.MAP_MAX+2.0
 	var exit_x: float=farm.MAP_MIN-2.0
 	var x := stop
