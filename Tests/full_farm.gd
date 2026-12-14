@@ -79,11 +79,13 @@ func run() -> void:
 		farm.open_menu(farm.FARMS_MENU)
 		farm.menu_action(farm.SELECT_FARM+farm.HILLS)
 		check(farm.profile==farm.HILLS and farm.session_active and farm.gold!=357,"Open separate hills farm")
-		check(farm.scene_3d.find_child("AniaRibbon",true,false)==null and farm.scene_3d.find_child("MangalitsaCoat",true,false)!=null,"Mangalitsas have curls without Ania")
-		check(farm.coop_built==full and (farm.flock_size()>0)==full,"Hills duck house progression")
+		check(farm.scene_3d.find_child("AniaRibbon",true,false)==null,"No duplicate Ania on Hills")
+		check(farm.coop_built and farm.flock_size()==(8 if full else 2),"Hills starts with a working duck house")
+		check((farm.scene_3d.find_child("MangalitsaCoat",true,false)!=null)==full,"Mangalitsa models only for owned pigs")
+		if not full: check_hills_start(farm)
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check_halfling(farm)
-		check_mangalitsa(farm)
+		if full: check_mangalitsa(farm)
 		check_litters(farm)
 		check_guests(farm.scene_3d)
 		check_lodgings(farm,full)
@@ -131,6 +133,48 @@ func run() -> void:
 	await process_frame
 	print("FULL_FARM ", "PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
+
+func check_hills_start(f) -> void:
+	var before:Dictionary=f.snapshot_state()
+	var enabled:bool=f.save_enabled
+	f.save_enabled=false
+	check(f.day==1 and f.gold==20 and f.feed==20,"Starter budget and feed unchanged")
+	check(f.hens==1 and f.rooster_count==1 and f.chick_data.is_empty(),"One duck and one drake, no ducklings")
+	check(f.hen_data[0].age==f.LivestockRules.POULTRY.growth and f.rooster_data[0].age==f.LivestockRules.POULTRY.growth,"Adult starter pair")
+	check(f.hen_data[0].name.begins_with("Duck ") and f.rooster_data[0].name.begins_with("Drake "),"Regional starter names")
+	check(f.pig_data.is_empty() and f.cow_data.is_empty() and f.sheep_data.is_empty() and not f.pen_built and f.pig_capacity()==0,"No other starter livestock")
+	check(f.coop_level==1 and f.feeder_level==1 and f.reserved_places()==2 and f.validate_state(before),"Valid starter house and save")
+	check(f.scene_3d.chickens.size()==1 and f.scene_3d.roosters.size()==1,"Both owned birds render")
+	check(f.read_single_save(f.save_path)==before,"New Hills save has the starter pair")
+	f.gold=1000
+	f.order_pig(false,false)
+	check(f.pending_pigs()==0 and f.gold==1000,"Build pig enclosure before purchase")
+	check(f.restore_state(before),"Restore starter")
+	# Preserve the earlier Hills starter in saves without converting it into birds.
+	var old:Dictionary=before.duplicate(true)
+	var previous_id:int=f.next_bird_id
+	var pig:Dictionary=f.new_pig()
+	old.next_bird_id=f.next_bird_id
+	f.next_bird_id=previous_id
+	pig.male=false
+	pig.growth=3
+	pig.age=3
+	pig.name="Mangalitsa %d" % int(pig.id)
+	old.pig_data.append(pig)
+	old.hen_data.clear()
+	old.rooster_data.clear()
+	old.hens=0
+	old.rooster_count=0
+	old.coop_built=false
+	check(f.validate_state(old) and f.restore_state(old),"Previous pig-only Hills save remains valid")
+	var path:String="user://old-hills-starter-%d.save" % Time.get_ticks_usec()
+	check(f.write_save(path) and f.read_single_save(path)==old,"Old starter save round trip unchanged")
+	check(f.pig_data.size()==1 and f.flock_size()==0 and f.pig_capacity()==1,"No automatic conversion of existing Hills save")
+	check_mangalitsa(f)
+	for suffix in ["",".tmp",".bak",".bak2",".bak3"]:
+		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+	check(f.restore_state(before),"Return to duck starter")
+	f.save_enabled=enabled
 
 func check_landscape(farm) -> void:
 	var world=farm.scene_3d
@@ -355,11 +399,11 @@ func check_hills_stock(f,full:bool):
 	f.gold=100000
 	if not full:
 		var cash=f.gold
-		f.order_bird(0)
+		f.order_pig(false,false)
 		f.order_cow(2)
 		f.order_sheep(2)
-		check(f.gold==cash and f.reserved_places()==0 and f.cow_pending()==0 and f.sheep_pending()==0,"No purchases without housing")
-		for kind in [1,10,12]:
+		check(f.gold==cash and f.reserved_places()==2 and f.pending_pigs()==0 and f.cow_pending()==0 and f.sheep_pending()==0,"No purchases without housing")
+		for kind in [2,10,12]:
 			check(f.can_begin_build(kind),"Hills construction "+str(kind))
 			f.begin_build(kind)
 			for d in 7:
@@ -371,10 +415,10 @@ func check_hills_stock(f,full:bool):
 		f.order_sheep(2)
 		check(f.ordered_hens==1 and f.cow_pending()==1 and f.sheep_pending()==1,"Hills orders")
 		f.next_day()
-		check(f.merchant_pending and f.hens==0,"Wait for cart")
+		check(f.merchant_pending and f.hens==1,"Wait for cart with starter duck")
 		f.day_elapsed=f.MERCHANT_ARRIVAL
 		f.settle_merchant_arrival()
-		check(f.hens==1 and f.cow_data.size()==1 and f.sheep_data.size()==1,"Delivery after sleep")
+		check(f.hens==2 and f.rooster_count==1 and f.cow_data.size()==1 and f.sheep_data.size()==1,"Delivery after sleep")
 		f.rebuild_world()
 		check_ducks(f,false)
 	else:
@@ -492,7 +536,7 @@ func check_lodgings(f,full:bool):
 	for pair in [[0,Vector2(8.1,9.45)],[3,Vector2(-3.8,10.33)],[4,Vector2(18.4,11.65)],[5,Vector2(21.6,22.65)],[6,l.DOOR]]:
 		var k:int=pair[0]
 		f.player=pair[1]
-		if not full and k!=6:
+		if not full and k not in [0,6]:
 			check(l.entrance(f)==-1,"No access before construction "+str(k))
 			continue
 		for obstacle in w.obstacles:
@@ -784,7 +828,8 @@ func check_water(f,full:bool):
 	check(w.gestures.action=="draw" and f.bucket_water==4 and w.care_scene.bucket.visible,"Full bucket carried")
 	var left=4
 	for k in c.KINDS:
-		if not full and k!=3:
+		var starter_kind:int=0 if f.profile==f.HILLS else 3
+		if not full and k!=starter_kind:
 			check(not c.available(f,k),"No unfinished trough")
 			continue
 		var field=c.WATER[k]
@@ -822,9 +867,10 @@ func check_water(f,full:bool):
 	f.player=c.WELL+Vector2(0,-1.05)
 	f.interact_or_pet()
 	f.next_day()
-	check(f.bucket_water==0 and c.phase(f,3)==4 and not f.pig_watered,"No auto water or carryover")
+	var watered_kind:int=0 if f.profile==f.HILLS else 3
+	check(f.bucket_water==0 and c.phase(f,watered_kind)==4 and not f.get(c.WATER[watered_kind]),"No auto water or carryover")
 	f.update_camera()
-	check(f.scene_3d.pig_water_mesh.visible,"Stale water remains visible")
+	check((f.scene_3d.water_surface if watered_kind==0 else f.scene_3d.pig_water_mesh).visible,"Stale water remains visible")
 	if full: check(f.cow_data[0].fed and not f.cow_watered,"Upgraded feeder supplies food only")
 	check(c.need(1,0,false,false)==0 and c.need(37,0,false,false)==1 and c.need(1,0,true,true)==-1,"Separate feed and water visits")
 	var path="user://well-test-%d.save"%Time.get_ticks_usec()
@@ -854,15 +900,17 @@ func check_products(f,full:bool):
 	f.weather=f.WeatherSystem.SUNNY
 	f.day_elapsed=30
 	f.update_camera()
-	f.manure_ready=2
-	f.truffles_ready=1
+	var has_pigs:bool=not f.pig_data.is_empty()
+	if has_pigs:
+		f.manure_ready=2
+		f.truffles_ready=1
 	f.player=Vector2.ZERO
 	f.menu_action(136)
-	check(not f.collect_nearby() and f.manure_ready==2,"No remote fertilizer")
+	check(not f.collect_nearby() and f.manure_ready==(2 if has_pigs else 0),"No remote fertilizer")
 	var key=InputEventKey.new()
 	key.physical_keycode=KEY_F
 	key.pressed=true
-	for i in (4 if full else 2):
+	for i in (4 if full else (2 if has_pigs else 0)):
 		var node=[w.pig_product_display,w.pig_truffle_display,w.manure_piles.get(4),w.manure_piles.get(5)][i]
 		var item="truffles" if i==1 else "manure"
 		var amount=f.Products.ITEMS[i]
@@ -934,8 +982,9 @@ func check_journal(f,full:bool):
 	key.physical_keycode=KEY_J
 	key.pressed=true
 	f._input(key)
-	check(f.menu<0 and f.care_line(3,0).is_empty(),"No journal before purchase")
-	var pens=[f.PIG_PEN_MENU]
+	var starter_kind:int=0 if f.profile==f.HILLS else 3
+	check(f.menu<0 and f.care_line(starter_kind,0).is_empty(),"No journal before purchase")
+	var pens=[3] if f.profile==f.HILLS and not full else [f.PIG_PEN_MENU]
 	if full: pens.append_array([3,f.COW_LEDGER,f.SHEEP_LEDGER])
 	for pen in pens:
 		for row in f.LivestockPanel.animal_rows(f,pen,0):
@@ -946,7 +995,7 @@ func check_journal(f,full:bool):
 	f.gold=f.DAILY_CARE_PRICE
 	f.buy_daily_care()
 	f._input(key)
-	check(f.gold==0 and f.menu==f.DAILY_CARE_MENU and f.care_line(3,0).contains("Fed:"),"Journal shortcut and purchase")
+	check(f.gold==0 and f.menu==f.DAILY_CARE_MENU and f.care_line(starter_kind,0).contains("Fed:"),"Journal shortcut and purchase")
 	check(f.menu_action_icon(244)=="book" and hud.call_caption(f,3)=="Call next (3)","Journal enables care totals")
 	for pen in pens:
 		for row in f.LivestockPanel.animal_rows(f,pen,0):
@@ -969,7 +1018,7 @@ func check_reactions(f,full:bool):
 	var w=f.scene_3d
 	var reactions=w.Reactions
 	check(reactions.request_pitch(0,.185)>.5 and reactions.request_pitch(1,1.15)<0,"Food nudges and raised thirsty muzzle")
-	for k in ([0,1,2,3,4,5] if full else [3]):
+	for k in ([0,1,2,3,4,5] if full else ([0,2] if f.profile==f.HILLS else [3])):
 		var record=f.animal_records(k)[0]
 		var root=w.animal_node(k,0)
 		var model=root.get_meta("rig") if k<3 else (w.pigs[0] if k==3 else (w.cow_models[record.id] if k==4 else w.sheep_models[record.id]))

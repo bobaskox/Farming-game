@@ -545,6 +545,23 @@ func run() -> void:
 		push_error("Menu navigation did not reach Animals")
 		quit(1)
 		return
+	# Validate the actual ordinary Hills start on both revisions without changing
+	# the matched full-herd timing workloads above. The previous release had
+	# a single starter pig; the new release has a mature duck pair.
+	f.sandbox_mode=false
+	f.set_profile(f.HILLS)
+	f.save_path="user://starter-bench-%d.save" % Time.get_ticks_usec()
+	f.start_new_session()
+	if not f.validate_state(f.snapshot_state()) or f.gold!=20 or f.day!=1:
+		push_error("Invalid normal Hills starter")
+		quit(1)
+		return
+	var starter_size:int=f.flock_size()+f.pig_data.size()
+	if starter_size not in [1,2] or (starter_size==2 and (f.hens!=1 or f.rooster_count!=1 or not f.coop_built or not f.pig_data.is_empty())):
+		push_error("Unexpected Hills starter stock")
+		quit(1)
+		return
+	print("HILLS STARTER birds=",f.flock_size()," pigs=",f.pig_data.size())
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

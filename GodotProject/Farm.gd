@@ -804,14 +804,29 @@ func start_new_session() -> void:
 	for key in ["hen_data","rooster_data","chick_data","chick_ages","chick_male"]: fresh[key].clear()
 	fresh.pig_data.resize(1)
 	if profile==HILLS:
-		var starter: Dictionary=fresh.pig_data[0]
-		starter.special_ania=false
-		starter.protected=false
-		starter.custom_name=false
-		starter.name="Mangalitsa %d" % int(starter.id)
 		fresh.player=Vector2(2.3,5.25)
-	fresh.pig_data[0].growth=3
-	fresh.pig_data[0].age=3
+		if sandbox_mode:
+			# Preserve the existing full-farm population and performance fixture.
+			var starter: Dictionary=fresh.pig_data[0]
+			starter.special_ania=false
+			starter.protected=false
+			starter.custom_name=false
+			starter.name="Mangalitsa %d" % int(starter.id)
+		else:
+			# Only new Hills games: a mature breeding pair with a ready duck house.
+			fresh.pig_data.clear()
+			fresh.coop_built=true
+			var previous_id: int=next_bird_id
+			next_bird_id=fresh.next_bird_id
+			fresh.hen_data.append(new_bird("Hen",LivestockRules.POULTRY.growth))
+			fresh.rooster_data.append(new_bird("Rooster",LivestockRules.POULTRY.growth))
+			fresh.next_bird_id=next_bird_id
+			next_bird_id=previous_id
+			fresh.hens=1
+			fresh.rooster_count=1
+	if not fresh.pig_data.is_empty():
+		fresh.pig_data[0].growth=3
+		fresh.pig_data[0].age=3
 	fresh.mode=HOE_MODE
 	for i in range(fresh.plots.size()):
 		fresh.plots[i].prepared=false

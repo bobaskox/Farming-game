@@ -16,7 +16,7 @@ var last_grain:=-1
 static func available(f,k:int) -> bool:
 	match k:
 		0: return f.coop_built
-		3: return true
+		3: return f.pen_built or f.profile!=f.HILLS or not f.pig_data.is_empty()
 		4: return f.cow_level>0
 		5: return f.sheep_level>0
 	return false

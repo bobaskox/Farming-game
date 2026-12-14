@@ -27,7 +27,10 @@ static func new_pig(farm: Node) -> Dictionary:
 	return record
 
 static func pig_capacity(farm: Node) -> int:
-	return int(farm.PIG_CAPACITIES[farm.pig_pen_level-1]) if farm.pen_built else 1
+	if farm.pen_built: return int(farm.PIG_CAPACITIES[farm.pig_pen_level-1])
+	# Existing Hills saves may still own or have ordered the old starter pig.
+	if farm.profile==farm.HILLS and farm.pig_data.is_empty() and farm.pending_pigs()==0: return 0
+	return 1
 
 static func pig_reserved_places(farm: Node) -> int:
 	return LivestockRules.reserved_places(farm.pig_data,farm.pending_pigs())
