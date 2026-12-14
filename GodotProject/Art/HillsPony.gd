@@ -1,6 +1,7 @@
 extends RefCounted
 
-const GROWTH := preload("res://Systems/SeasonSystem.gd").DAYS_PER_SEASON
+const ARRIVAL_DAY := 10
+const GROWTH := 12
 const COAT := "#b76840"
 const MANE := "#593831"
 const SOCK := "#fff0ce"
@@ -43,7 +44,7 @@ func build(w,parent:Node3D,at:Vector3) -> void:
 func update(day:int,clock:float) -> void:
 	if age_day!=day:
 		age_day=day
-		var growth:=clampf(float(day-1)/GROWTH,0,1)
+		var growth:=clampf(float(day-ARRIVAL_DAY)/GROWTH,0,1)
 		root.scale=Vector3.ONE*lerpf(.65,1.0,growth)
 		head.scale=Vector3.ONE*lerpf(1.13,1.0,growth)
 	var affection:=clampf((loved_until-clock)/2.0,0,1)

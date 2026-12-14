@@ -107,7 +107,7 @@ func build(w,k:int) -> void:
 						w.ball(holder,Vector3(.062*side,.093,.076),Vector3.ONE*.064,"#386967")
 				eggs.append(holder)
 	w.batch_static(room,room.get_children())
-	if k==STABLE:
+	if k==STABLE and (w.farm.sandbox_mode or w.farm.day>=Pony.ARRIVAL_DAY):
 		pony=Pony.new()
 		pony.build(w,room,bed(0,k))
 	if k!=STABLE:
@@ -169,7 +169,7 @@ func display(w) -> void:
 		feed=null
 		water=null
 	if k>=0 and not is_instance_valid(room): build(w,k)
-	if k==STABLE: pony.update(f.day,f.clock)
+	if k==STABLE and pony!=null: pony.update(f.day,f.clock)
 	if k==0:
 		for i in eggs.size():
 			eggs[i].visible=i%6<(f.nest_eggs-f.fertile_eggs if i<6 else f.fertile_eggs+f.incubating.size())

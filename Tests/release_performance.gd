@@ -556,6 +556,10 @@ func run() -> void:
 		push_error("Invalid normal Hills starter")
 		quit(1)
 		return
+	if f.SeasonSystem.DAYS_PER_SEASON==28 and (f.feed!=14 or f.NIGHT_AT!=300.0 or f.SeasonSystem.year(113)!=2):
+		push_error("Unexpected Hills supplies or calendar")
+		quit(1)
+		return
 	var starter_size:int=f.flock_size()+f.pig_data.size()
 	if starter_size not in [1,2] or (starter_size==2 and (f.hens!=1 or f.rooster_count!=1 or not f.coop_built or not f.pig_data.is_empty())):
 		push_error("Unexpected Hills starter stock")

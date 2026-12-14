@@ -105,7 +105,7 @@ static func simulate(test, grind: bool) -> Array:
 			inputs=0
 			building=0
 		if day%10==0: await test.process_frame
-	test.check(f.day==121 and f.relief_day==0 and carrots>0 and wheat>0,label+" full year from starting resources")
+	test.check(f.day==113 and f.relief_day==0 and carrots>0 and wheat>0,label+" full year from starting resources")
 	test.check(f.mill_built==grind and (milled>0)==grind,label+" feed strategy")
 	print("ECONOMY ",label," opening=",opening," minimum=",lowest," carrots=",carrots," wheat=",wheat," consumed=",consumed," bought_feed=",bought_feed," bought_wheat=",bought_wheat," milled=",milled," build_day=",build_day," closing=",f.gold)
 	f.queue_free()

@@ -332,7 +332,7 @@ func run() -> void:
 	var before_quote: int = farm.shipment_value()
 	check(Trade.pack_product(farm,"fixture:sale",2) == 2, "Generic packing")
 	check(farm.shipment_value() == before_quote+14, "Registry shipment valuation")
-	farm.day = 31
+	farm.day = 29
 	farm.merchant_pending = true
 	check(farm.shipment_value() == before_quote+14, "Shipment quote across season boundary")
 	check(Trade.pack_product(farm,"fixture:sale",1) == 0 and Trade.place_item_order(farm,"seeds",1) == 0, "Closed merchant blocks mutations")
@@ -465,7 +465,7 @@ func run() -> void:
 	daily.gold=0
 	daily.seeds=0
 	daily.wheat_seeds=0
-	daily.day=31
+	daily.day=29
 	daily.cabbage_seeds=1
 	daily.delivered_cabbage_seeds=1
 	check(daily.recovery_available(),"Summer cabbage seeds cannot block relief")
@@ -474,10 +474,10 @@ func run() -> void:
 	daily.delivered_wheat_seeds=0
 	daily.request_recovery()
 	check(daily.seeds==3 and daily.gold==0,"Summer relief provides plantable seeds")
-	daily.day=84
+	daily.day=78
 	check(daily.menu_action_icon(237)=="carrot_seed","Seed relief icon during planting season")
 	check(not daily.recovery_available(),"Carrots still mature on final autumn morning")
-	daily.day=85
+	daily.day=79
 	check(daily.menu_action_icon(237)=="coin","Coin relief icon before winter")
 	daily.plots[0].crop="carrot"
 	daily.plots[0].age=1
@@ -489,20 +489,20 @@ func run() -> void:
 	daily.request_recovery()
 	check(daily.gold==6 and daily.seeds==3,"Late autumn grants coins instead of unusable seeds")
 	daily.gold=0
-	daily.day=91
+	daily.day=85
 	daily.save_progress()
 	daily.relief_day=0
 	daily.continue_session()
-	check(daily.relief_day==85 and not daily.recovery_available(),"Winter grant limit survives reload")
-	daily.day=121
+	check(daily.relief_day==79 and not daily.recovery_available(),"Winter grant limit survives reload")
+	daily.day=113
 	check(not daily.recovery_available(),"Spring seeds become usable again")
-	daily.day=211
+	daily.day=197
 	daily.carrots=1
 	check(not daily.recovery_available(),"Sellable produce blocks winter grant")
 	daily.carrots=0
 	daily.open_menu(0)
 	daily.menu_action(237)
-	check(daily.gold==6 and daily.relief_day==211,"New winter allows a new trading post grant")
+	check(daily.gold==6 and daily.relief_day==197,"New winter allows a new trading post grant")
 	for suffix in ["",".tmp",".bak",".bak2",".bak3"]:
 		if FileAccess.file_exists(slot+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(slot+suffix))
 	daily.queue_free()

@@ -2993,7 +2993,7 @@ var lighting_state := Vector4(-1,-1,-1,-1)
 func update_lighting() -> void:
 	var elapsed: float=farm.day_elapsed
 	# Between morning and dusk there is no need to re-submit identical light uniforms.
-	var state := Vector4(visual_season,farm.weather,minf(elapsed,DAWN_DURATION),clampf(elapsed-farm.EVENING_AT,0,30))
+	var state := Vector4(visual_season,farm.weather,minf(elapsed,DAWN_DURATION),clampf(elapsed-farm.EVENING_AT,0,farm.NIGHT_AT-farm.EVENING_AT))
 	if farm.inside_home: state=Vector4(-2,0,0,0)
 	if state==lighting_state: return
 	lighting_state=state
@@ -3005,7 +3005,7 @@ func update_lighting() -> void:
 		farm_environment.ambient_light_energy=.82
 		return
 	var morning := smoothstep(0.0,DAWN_DURATION,elapsed)
-	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/30.0,0.0,1.0)
+	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/(farm.NIGHT_AT-farm.EVENING_AT),0.0,1.0)
 	var weather: int=int(farm.weather)
 	var overcast: bool=weather!=WeatherSystem.SUNNY
 	var light_factor: float=1.0 if not overcast else (.66 if weather==WeatherSystem.RAINY else .80)

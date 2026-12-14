@@ -91,7 +91,7 @@ static func draw_hud(farm: Node) -> void:
 		draw_home(farm)
 		return
 	# Tint the world only; controls and text retain their daytime contrast.
-	var dusk = clampf((farm.day_elapsed-farm.EVENING_AT)/30.0,0.0,1.0)
+	var dusk = clampf((farm.day_elapsed-farm.EVENING_AT)/(farm.NIGHT_AT-farm.EVENING_AT),0.0,1.0)
 	if dusk>0.0:
 		farm.draw_rect(Rect2(Vector2.ZERO,farm.screen),Color(.08,.14,.30,.24*dusk))
 	# Native 3D world is rendered by Camera3D. Canvas only draws the HUD.
@@ -123,8 +123,8 @@ static func draw_hud(farm: Node) -> void:
 		var date_rect:=Rect2(Vector2(6,5)*s,Vector2(185,44)*s)
 		farm.rounded_panel(date_rect,Style.CARD,Style.EDGE,int(8*s),1)
 		farm.icon_at(weather_icon,date_rect.position+Vector2(19,22)*s,30*s)
-		farm.draw_string(farm.font,date_rect.position+Vector2(38,18)*s,"%s | Day %d" % [farm.SeasonSystem.season_name(farm.day),farm.SeasonSystem.season_day(farm.day)],HORIZONTAL_ALIGNMENT_LEFT,143*s,int(15*s),Style.INK)
-		farm.draw_string(farm.font,date_rect.position+Vector2(38,36)*s,"Y%d | %s" % [farm.SeasonSystem.year(farm.day),farm.WeatherSystem.weather_name(farm.weather)],HORIZONTAL_ALIGNMENT_LEFT,143*s,int(13*s),Style.INK)
+		farm.draw_string(farm.font,date_rect.position+Vector2(38,18)*s,farm.SeasonSystem.short_label(farm.day),HORIZONTAL_ALIGNMENT_LEFT,143*s,int(15*s),Style.INK)
+		farm.draw_string(farm.font,date_rect.position+Vector2(38,36)*s,"Y%d  %s  %s" % [farm.SeasonSystem.year(farm.day),farm.WeatherSystem.weather_name(farm.weather),farm.SeasonSystem.clock_label(farm.day_elapsed)],HORIZONTAL_ALIGNMENT_LEFT,143*s,int(13*s),Style.INK)
 		var gold_rect:=Rect2(Vector2(farm.screen.x*.5-66*s,5*s),Vector2(132,44)*s)
 		farm.rounded_panel(gold_rect,Style.CARD,Style.EDGE,int(8*s),1)
 		farm.icon_at("coin",gold_rect.position+Vector2(20,22)*s,27*s)
@@ -137,7 +137,7 @@ static func draw_hud(farm: Node) -> void:
 		farm.draw_string(farm.font,bag_rect.position+Vector2(0,38)*s,"Bag",HORIZONTAL_ALIGNMENT_CENTER,bag_rect.size.x,int(11*s),Style.INK)
 	else:
 		farm.rounded_panel(Rect2(Vector2(3,2)*s,Vector2(farm.screen.x-6*s,53*s)),Style.CARD,Style.EDGE,int(10*s),1)
-		farm.draw_string(farm.font,Vector2(10,18)*s,farm.SeasonSystem.label(farm.day),HORIZONTAL_ALIGNMENT_LEFT,farm.screen.x-20*s,int(14*s),Style.INK)
+		farm.draw_string(farm.font,Vector2(10,18)*s,farm.SeasonSystem.label(farm.day)+"   "+farm.SeasonSystem.clock_label(farm.day_elapsed),HORIZONTAL_ALIGNMENT_LEFT,farm.screen.x-20*s,int(14*s),Style.INK)
 		farm.icon_at(weather_icon,Vector2(16,35)*s,19*s)
 		farm.draw_string(farm.font,Vector2(29,40)*s,farm.WeatherSystem.weather_name(farm.weather)+" | "+str(farm.gold)+" G",HORIZONTAL_ALIGNMENT_LEFT,farm.screen.x-40*s,int(14*s),Style.INK)
 	if farm.visible_notice().is_empty() and ((farm.day_elapsed>=farm.EVENING_AT and farm.day_elapsed<farm.EVENING_AT+5.0) or (farm.day_elapsed>=farm.NIGHT_AT and farm.day_elapsed<farm.NIGHT_AT+5.0)):
@@ -257,7 +257,7 @@ static func draw_home(farm: Node) -> void:
 	farm.icon_at("home" if not barn else "animals",header.position+Vector2(20,24)*s,27*s)
 	var title:String=farm.scene_3d.lodgings.TITLES[farm.animal_room] if barn else "Halfling Home"
 	farm.draw_string(farm.font,header.position+Vector2(39,20)*s,title,HORIZONTAL_ALIGNMENT_LEFT,header.size.x-42*s,int(15*s),Style.INK)
-	farm.draw_string(farm.font,header.position+Vector2(39,38)*s,farm.SeasonSystem.short_label(farm.day)+"   |   "+str(farm.gold)+" G",HORIZONTAL_ALIGNMENT_LEFT,header.size.x-42*s,int(12*s),Style.INK)
+	farm.draw_string(farm.font,header.position+Vector2(39,38)*s,farm.SeasonSystem.short_label(farm.day)+"  "+farm.SeasonSystem.clock_label(farm.day_elapsed)+"  "+str(farm.gold)+" G",HORIZONTAL_ALIGNMENT_LEFT,header.size.x-42*s,int(12*s),Style.INK)
 	draw_pause(farm)
 	if farm.menu<0:
 		if not barn:

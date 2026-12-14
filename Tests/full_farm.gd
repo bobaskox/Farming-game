@@ -104,11 +104,11 @@ func run() -> void:
 		var vines=view.find_child("SpringVines",true,false)
 		var snow=view.find_child("WinterTurf",true,false)
 		var today:int=farm.day
-		for d in [1,60,61,91,121]:
+		for d in [1,56,57,85,113]:
 			farm.day=d
 			view.update_season_visuals()
-			check(view.get_node("SeasonalMeadowFlowers").visible==(d<=60 or d==121),"Meadow flowers follow seasons")
-			check(vines.visible==(d<=60 or d==121) and snow.visible==(d==91),"Seasonal trim day "+str(d))
+			check(view.get_node("SeasonalMeadowFlowers").visible==(d<=56 or d==113),"Meadow flowers follow seasons")
+			check(vines.visible==(d<=56 or d==113) and snow.visible==(d==85),"Seasonal trim day "+str(d))
 		farm.day=today
 		view.update_season_visuals()
 		farm.gold=121
@@ -138,7 +138,7 @@ func check_hills_start(f) -> void:
 	var before:Dictionary=f.snapshot_state()
 	var enabled:bool=f.save_enabled
 	f.save_enabled=false
-	check(f.day==1 and f.gold==20 and f.feed==20,"Starter budget and feed unchanged")
+	check(f.day==1 and f.gold==20 and f.feed==14 and f.seeds==6 and f.wheat_seeds==6,"Seven days of feed for two ducks and both seed packs")
 	check(f.hens==1 and f.rooster_count==1 and f.chick_data.is_empty(),"One duck and one drake, no ducklings")
 	check(f.hen_data[0].age==f.LivestockRules.POULTRY.growth and f.rooster_data[0].age==f.LivestockRules.POULTRY.growth,"Adult starter pair")
 	check(f.hen_data[0].name.begins_with("Duck ") and f.rooster_data[0].name.begins_with("Drake "),"Regional starter names")
@@ -573,7 +573,11 @@ func check_lodgings(f,full:bool):
 					f.set(product,0)
 					f.interact_or_pet()
 					check(f.get(product)>0,"Sheltered product "+product)
-		if k==6:
+		if k==6 and not full:
+			check(l.pony==null and not l.room.has_node("HillsPony"),"Empty starter stable")
+			f.home_position=Vector2(0,.35)
+			check(l.action(f)!="Pet","No invisible pony interaction")
+		if k==6 and full:
 			var saved_day:int=f.day
 			f.day=1
 			f.update_camera()
@@ -588,9 +592,9 @@ func check_lodgings(f,full:bool):
 			f.day=16
 			f.update_camera()
 			check(l.pony.root.scale.x>size and l.pony.root.scale.x<1,"Growing foal")
-			f.day=31
+			f.day=22
 			f.update_camera()
-			check(l.pony.root.scale.is_equal_approx(Vector3.ONE),"Adult after one season")
+			check(l.pony.root.scale.is_equal_approx(Vector3.ONE),"Adult model at 12 days")
 			check(l.move_local(Vector2.ZERO,Vector2(0,-.25)).distance_to(l.STALL)>.8,"Pony blocks walking")
 			f.day=121
 			f.update_camera()

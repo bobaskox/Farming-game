@@ -133,7 +133,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	for key in ["hen_data","chick_data","rooster_data","pig_data","cow_data","sheep_data"]:
 		for record in data[key]:
 			if not record is Dictionary or not record.has_all(["id","name","age","trust","petted","custom_name","lifetime_eggs","cared_days"]): return false
-			if int(record.id)<1 or int(record.id)>=int(data.next_bird_id) or seen.has(record.id) or int(record.trust)<0 or int(record.trust)>10: return false
+			if int(record.id)<1 or int(record.id)>=int(data.next_bird_id) or seen.has(record.id) or int(record.trust)<0 or int(record.trust)>farm.LivestockRules.TRUST_MAX: return false
 			seen[record.id]=true
 			if record.has("pair_day") or record.has("partner_id"):
 				if not record.get("pair_day") is int or not record.get("partner_id") is int: return false
@@ -408,6 +408,9 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 			if not data.has("pond_open_day"): data.pond_open_day=0
 			if not data.has("bucket_water"): data.bucket_water=0
 			if not data.has("water_times"): data.water_times=farm.initial_state.water_times.duplicate()
+		# Preserve the absolute day of older saves. Ice is a seasonal visual only.
+		if not payload.has("season_length") and data.get("day") is int and data.get("pond_open_day")==data.day and farm.SeasonSystem.season(data.day)!=3:
+			data.pond_open_day=0
 		if schema==1: data=farm.migrate_legacy_state(data)
 		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
@@ -442,7 +445,7 @@ static func write_save(farm: Node, path: String) -> bool:
 	if metadata.is_empty(): return false
 	var file = FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if file==null: return false
-	file.store_var({"schema":farm.SAVE_SCHEMA,"content":metadata,"state":packed},false)
+	file.store_var({"schema":farm.SAVE_SCHEMA,"season_length":farm.SeasonSystem.DAYS_PER_SEASON,"content":metadata,"state":packed},false)
 	file.flush()
 	var error = file.get_error()
 	file.close()

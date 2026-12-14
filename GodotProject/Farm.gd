@@ -35,8 +35,8 @@ var day := 1
 # The first day is sunny for the tutorial. Later weather is rolled once at dawn.
 var weather := WeatherSystem.SUNNY
 # Cosmetic daylight cycle; sleeping remains available at any time.
-const EVENING_AT := 150.0
-const NIGHT_AT := 180.0
+const EVENING_AT := SeasonSystem.EVENING_AT
+const NIGHT_AT := SeasonSystem.NIGHT_AT
 var day_elapsed := 0.0
 const CAMERA_NAMES := ["Classic","Straight","Closer","Top"]
 var camera_mode := 1
@@ -798,7 +798,7 @@ func start_new_session() -> void:
 	fresh.land_level=0
 	fresh.seeds=6
 	fresh.wheat_seeds=6
-	fresh.feed=10*PIG_RATION
+	fresh.feed=14 if profile==HILLS and not sandbox_mode else 10*PIG_RATION
 	fresh.hens=0
 	fresh.rooster_count=0
 	for key in ["hen_data","rooster_data","chick_data","chick_ages","chick_male"]: fresh[key].clear()

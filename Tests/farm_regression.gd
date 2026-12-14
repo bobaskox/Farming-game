@@ -1881,10 +1881,12 @@ func run_test() -> void:
     pumpkin_farm.queue_free()
     await process_frame
     var calendar=load("res://Systems/SeasonSystem.gd")
+    check(calendar.weekday(1)=="Mon" and calendar.weekday(28)=="Sun" and calendar.weekday(29)=="Mon" and calendar.weekday(113)=="Mon","Four weeks per season")
+    check(calendar.clock_label(0)=="06:00" and calendar.clock_label(240)=="18:00" and calendar.clock_label(300)=="21:00" and calendar.clock_label(900)=="21:00","Five-minute day with unlimited night")
     check(calendar.year(1)==1 and calendar.season(1)==0 and calendar.season_day(1)==1,"Calendar starts in spring")
-    check(calendar.season(30)==0 and calendar.season_day(30)==30 and calendar.season(31)==1 and calendar.season_day(31)==1,"Spring to summer after 30 days")
-    check(calendar.season(60)==1 and calendar.season(61)==2 and calendar.season(90)==2 and calendar.season(91)==3,"Summer and autumn boundaries")
-    check(calendar.year(120)==1 and calendar.season_day(120)==30 and calendar.year(121)==2 and calendar.season(121)==0 and calendar.season_day(121)==1,"Year changes after 120 days")
+    check(calendar.season(28)==0 and calendar.season_day(28)==28 and calendar.season(29)==1 and calendar.season_day(29)==1,"Spring to summer after 28 days")
+    check(calendar.season(56)==1 and calendar.season(57)==2 and calendar.season(84)==2 and calendar.season(85)==3,"Summer and autumn boundaries")
+    check(calendar.year(112)==1 and calendar.season_day(112)==28 and calendar.year(113)==2 and calendar.season(113)==0 and calendar.season_day(113)==1,"Year changes after 112 days")
     var season_rules: Dictionary={"carrot":[0,1,2],"wheat":[0,1],"potato":[0,1,2],"cabbage":[0,2],"cucumber":[1],"strawberry":[0,1],"tomato":[1],"pumpkin":[1,2]}
     for crop in season_rules:
         for season in range(4):
@@ -1893,7 +1895,7 @@ func run_test() -> void:
     root.add_child(season_farm)
     season_farm.start_new_session()
     season_farm.bag_level=4
-    season_farm.day=30
+    season_farm.day=28
     season_farm.carrots=7
     season_farm.cabbage_seeds=2
     season_farm.cucumber_seeds=1
@@ -1917,7 +1919,7 @@ func run_test() -> void:
     season_farm.plots[1].age=12
     check(season_farm.plots[1].age==12 and season_farm.cabbage_seeds==1,"Late sowing permitted and ripe cabbage fixture")
     advance_day(season_farm)
-    check(season_farm.day==31 and season_farm.plots[0].crop=="carrot" and season_farm.plots[0].age==1,"Carrot continues across seasons")
+    check(season_farm.day==29 and season_farm.plots[0].crop=="carrot" and season_farm.plots[0].age==1,"Carrot continues across seasons")
     check(season_farm.plots[1].crop=="" and season_farm.plots[1].age==-1 and season_farm.cabbages==0 and season_farm.manure==2,"Ripe cabbage expires without refund")
     season_farm.plots[1].prepared=true
     season_farm.plots[1].debris=0
@@ -1934,15 +1936,15 @@ func run_test() -> void:
         season_farm.apply_tool(3,0)
     var season_partner: int=int(season_farm.plots[3].get("crop_partner",-1))
     check(season_partner>=0,"Summer pumpkin planted on two cells")
-    season_farm.day=60
+    season_farm.day=56
     season_farm.plots[1].age=10
     season_farm.plots[1].harvest_count=1
     advance_day(season_farm)
-    check(season_farm.day==61 and season_farm.plots[1].crop=="" and season_farm.plots[2].crop=="","Cucumber and wheat expire in autumn")
+    check(season_farm.day==57 and season_farm.plots[1].crop=="" and season_farm.plots[2].crop=="","Cucumber and wheat expire in autumn")
     check(season_farm.plots[3].crop=="pumpkin" and season_partner>=0 and season_farm.plots[season_partner].crop=="pumpkin","Pumpkin survives into autumn")
-    season_farm.day=90
+    season_farm.day=84
     advance_day(season_farm)
-    check(season_farm.day==91 and season_farm.plots[0].crop=="" and season_farm.plots[3].crop=="" and season_partner>=0 and season_farm.plots[season_partner].crop=="","Winter clears all remaining crops and both pumpkin cells")
+    check(season_farm.day==85 and season_farm.plots[0].crop=="" and season_farm.plots[3].crop=="" and season_partner>=0 and season_farm.plots[season_partner].crop=="","Winter clears all remaining crops and both pumpkin cells")
     check(season_farm.carrots==7 and season_farm.pig_data.size()==1,"Winter preserves stored crops and livestock")
     season_farm.gold=100
     season_farm.open_menu(season_farm.ORDER_SEEDS_MENU)
@@ -1952,11 +1954,11 @@ func run_test() -> void:
     season_farm.plots[0].debris=0
     season_farm.selected_crop="carrot"
     check(not season_farm.plot_can_use(0,0),"Winter prevents standard planting")
-    season_farm.day=120
+    season_farm.day=112
     advance_day(season_farm)
-    check(season_farm.day==121 and calendar.year(season_farm.day)==2,"New year preserves absolute day")
+    check(season_farm.day==113 and calendar.year(season_farm.day)==2,"New year preserves absolute day")
     var old_calendar: Dictionary=season_farm.snapshot_state()
-    old_calendar.day=91
+    old_calendar.day=85
     old_calendar.plots[0].crop="carrot"
     old_calendar.plots[0].age=3
     old_calendar.plots[0].prepared=true
@@ -1975,7 +1977,7 @@ func run_test() -> void:
     root.add_child(weather_farm)
     weather_farm.start_new_session()
     check(weather_farm.weather==0,"First day sunny")
-    weather_farm.day=31
+    weather_farm.day=29
     weather_farm.pumpkin_seeds=1
     weather_farm.tomato_seeds=1
     for i in range(6):
@@ -2014,7 +2016,7 @@ func run_test() -> void:
     old_weather.erase("weather")
     check(weather_farm.add_progression_defaults(old_weather).weather==0,"Older saves default to sunny")
     weather_farm.next_day()
-    check(weather_farm.day==32 and weather_farm.plots[0].age==1 and weather_farm.plots[3].age==1 and weather_farm.plots[4].age==1,"Rain advances growth exactly once overnight")
+    check(weather_farm.day==30 and weather_farm.plots[0].age==1 and weather_farm.plots[3].age==1 and weather_farm.plots[4].age==1,"Rain advances growth exactly once overnight")
     check(weather_farm.weather in [0,1,2] and weather_farm.plots[0].wet==(weather_farm.weather==2),"Dawn rolls summer weather and applies rain only if rainy")
     check(not weather_farm.plots[1].wet,"Wheat stays unaffected by weather")
     weather_farm.queue_free()
@@ -2028,13 +2030,13 @@ func run_test() -> void:
     var spring_grass: Color=grass_mat.albedo_color
     var spring_tree: Color=tree_mat.albedo_color
     check(visual_world.visual_season==0 and visual_world.snow_caps.size()>0 and not visual_world.snow_caps[0].visible,"Spring visuals and hidden snow caps")
-    visual_farm.day=31
+    visual_farm.day=29
     visual_world.update_scene(0.0)
     check(visual_world.visual_season==1 and grass_mat.albedo_color!=spring_grass and tree_mat.albedo_color!=spring_tree,"Summer changes existing materials")
-    visual_farm.day=61
+    visual_farm.day=57
     visual_world.update_scene(0.0)
     check(tree_mat.albedo_color.r>tree_mat.albedo_color.g and not visual_world.snow_caps[0].visible,"Autumn golden foliage")
-    visual_farm.day=91
+    visual_farm.day=85
     visual_farm.weather=3
     visual_world.update_scene(0.0)
     check(grass_mat.albedo_color.r>.85 and grass_mat.albedo_color.b>.85 and visual_world.snow_caps[0].visible,"Winter snow on ground and roof")
@@ -2042,7 +2044,7 @@ func run_test() -> void:
     check(visual_farm.precipitation_count()==65,"Standard snow budget")
     visual_farm.graphics_quality=0
     check(visual_farm.precipitation_count()==26,"Low graphics snow budget")
-    visual_farm.day=121
+    visual_farm.day=113
     visual_farm.weather=0
     visual_world.update_scene(0.0)
     check(grass_mat.albedo_color==spring_grass and tree_mat.albedo_color==spring_tree and not visual_world.snow_caps[0].visible,"Spring removes snow and restores foliage")
@@ -2054,7 +2056,7 @@ func run_test() -> void:
     check(visual_farm.precipitation_count()==90,"Standard rain budget")
     visual_farm.weather=1
     check(visual_farm.precipitation_count()==0,"No particles on cloudy days")
-    visual_farm.day=91
+    visual_farm.day=85
     visual_farm.weather=3
     check(visual_farm.restore_state(visual_farm.snapshot_state()) and visual_farm.scene_3d.visual_season==3 and visual_farm.scene_3d.snow_caps[0].visible,"Restoring winter rebuilds matching graphics")
     visual_farm.queue_free()
@@ -2077,7 +2079,7 @@ func run_test() -> void:
     storage_farm.open_menu(storage_farm.SHIP_ADD_MENU)
     for action in [1604,1605,1616,1617,1618,1633]: storage_farm.menu_action(action)
     check(storage_farm.shipment_value()==0 and storage_farm.cellar_total()==40,"Stored new crops cannot be sold")
-    storage_farm.day=120
+    storage_farm.day=112
     advance_day(storage_farm)
     check(storage_farm.cellar_total()==40,"Stored crops never spoil across year change")
     check(storage_farm.restore_state(storage_farm.snapshot_state()) and storage_farm.cellar_total()==40,"All cellar crops survive save and load")
@@ -2114,7 +2116,7 @@ func run_test() -> void:
     storage_farm.seeds=storage_farm.bag_capacity()*storage_farm.STACK_SIZE
     storage_farm.cellar_move(7,false)
     check(storage_farm.pumpkins==0 and storage_farm.cellar_pumpkins==4,"Full backpack preserves cellar stock")
-    storage_farm.day=31
+    storage_farm.day=29
     storage_farm.plots[0].crop="tomato"
     storage_farm.plots[0].age=9
     storage_farm.plots[0].prepared=true
@@ -2132,10 +2134,10 @@ func run_test() -> void:
     econ_farm.start_new_session()
     var expected_prices: Dictionary={"carrots":[5,5,5,8],"wheat":[2,2,3,3],"potatoes":[8,8,8,12],"cabbages":[30,40,30,45],"cucumbers":[6,4,6,8],"strawberries":[5,5,7,9],"tomatoes":[7,5,7,9],"pumpkins":[100,80,80,120]}
     for season in range(4):
-        econ_farm.day=1+season*30
+        econ_farm.day=1+season*28
         for product in expected_prices:
             check(econ_farm.crop_sale_price(product)==expected_prices[product][season],"Seasonal crop price "+product+" "+str(season))
-    econ_farm.day=90
+    econ_farm.day=84
     econ_farm.carrots=10
     econ_farm.pumpkins=2
     econ_farm.milk=1
@@ -2146,7 +2148,7 @@ func run_test() -> void:
     econ_farm.menu_action(1335)
     check(econ_farm.shipment_value()==230,"Autumn shipment quote includes fixed milk price")
     econ_farm.next_day()
-    check(econ_farm.day==91 and econ_farm.merchant_pending and econ_farm.shipment_value()==230 and econ_farm.crop_sale_price("carrots")==8,"Winter starts but pending shipment retains autumn quote")
+    check(econ_farm.day==85 and econ_farm.merchant_pending and econ_farm.shipment_value()==230 and econ_farm.crop_sale_price("carrots")==8,"Winter starts but pending shipment retains autumn quote")
     check(econ_farm.restore_state(econ_farm.snapshot_state()) and econ_farm.shipment_value()==230,"Pending quote survives save and load")
     econ_farm.day_elapsed=econ_farm.MERCHANT_ARRIVAL
     econ_farm.settle_merchant_arrival()
@@ -2178,9 +2180,9 @@ func run_test() -> void:
     econ_farm.quantity=2
     econ_farm.menu_action(1633)
     check(econ_farm.shipment_value()==240 and econ_farm.cellar_pumpkins==0,"Winter cellar sale uses winter price")
-    econ_farm.day=120
+    econ_farm.day=112
     econ_farm.next_day()
-    check(econ_farm.day==121 and econ_farm.shipment_value()==240,"Year boundary preserves winter shipment quote")
+    check(econ_farm.day==113 and econ_farm.shipment_value()==240,"Year boundary preserves winter shipment quote")
     econ_farm.day_elapsed=econ_farm.MERCHANT_ARRIVAL
     econ_farm.settle_merchant_arrival()
     check(econ_farm.cash_due==470,"Winter sale settled at original quote")
@@ -2204,7 +2206,7 @@ func run_test() -> void:
     mixed.cancel_order(3,1)
     mixed.cancel_order(5,1)
     check(mixed.gold==original_gold+52 and mixed.pending_order_value()==0,"Exact original refund")
-    # A real 360-dawn mixed farm integration test, with deterministic illnesses
+    # A real 336-dawn mixed farm integration test, with deterministic illnesses
     # disabled only in this fixture. Independent illness tests remain above.
     var long_farm=load("res://Farm.tscn").instantiate()
     root.add_child(long_farm)
@@ -2241,7 +2243,7 @@ func run_test() -> void:
     for product in audit_keys:
         harvested_total[product]=0
         sold_total[product]=0
-    for simulated_day in range(360):
+    for simulated_day in range(336):
         var season: int=audit_calendar.season(long_farm.day)
         seasonal_days[season]+=1
         # Real trader orders, deliveries, cash collection and purchased feed.
@@ -2335,16 +2337,16 @@ func run_test() -> void:
         check(long_farm.validate_state(long_farm.snapshot_state()),"Three-year daily save validates")
         for product in audit_keys:
             check(int(harvested_total[product])==int(sold_total[product])+int(long_farm.get(product))+int(long_farm.get("cellar_"+product)),"Three-year crop conservation "+product)
-        if simulated_day%120==119:
+        if simulated_day%112==111:
             check(long_farm.write_save(audit_path_long),"Annual save writes to disk")
             var annual: Dictionary=long_farm.read_save(audit_path_long)
             check(not annual.is_empty() and long_farm.restore_state(annual),"Annual disk save round trip")
             print("YEAR_AUDIT year=",audit_calendar.year(long_farm.day)-1," gold=",long_farm.gold," harvests=",harvested_total)
         await process_frame
-    check(long_farm.day==361 and seasonal_days==[90,90,90,90],"Three complete years and equal season lengths")
+    check(long_farm.day==337 and seasonal_days==[84,84,84,84],"Three complete years and equal season lengths")
     for product in audit_keys: check(int(harvested_total[product])>0,"Three-year simulation harvested "+product)
     check(winter_milk>0 and winter_wool>0 and long_farm.pig_data.size()==1,"Winter livestock production and survival")
-    print("THREE_YEAR_AUDIT days=360 harvested=",harvested_total," sold=",sold_total," winter milk=",winter_milk," winter wool=",winter_wool)
+    print("THREE_YEAR_AUDIT days=336 harvested=",harvested_total," sold=",sold_total," winter milk=",winter_milk," winter wool=",winter_wool)
     for suffix in ["",".bak",".tmp"]:
         if FileAccess.file_exists(audit_path_long+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(audit_path_long+suffix))
     long_farm.queue_free()

@@ -27,10 +27,10 @@ func run() -> void:
 	var after: Dictionary=farm.snapshot_state()
 	for key in before:
 		check(after.get(key)==before[key],"Preview rebuild preserves gameplay field: "+str(key))
-	for day in [1,31,61,91,121]:
+	for day in [1,29,57,85,113]:
 		farm.day=day
 		world.update_season_visuals()
-		check(world.visual_season==((day-1)/30)%4,"Season refresh")
+		check(world.visual_season==((day-1)/28)%4,"Season refresh")
 		for record in world.nature.seasonal_materials.values():
 			check(record.material.albedo_color==record.base*world.nature.TINTS[world.visual_season],"Imported season material refresh")
 	print("NATURE_PREVIEW ", "PASS" if failures==0 else "FAIL", " models=",first)
