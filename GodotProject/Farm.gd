@@ -167,6 +167,10 @@ const ORDER_PRICES := [2,3,2,30,9,28,30,9,30,120,120,30,15,7,3,250,250,500,450,5
 const OLD_ORDER_PRICES := {"3":24,"5":20,"14":4}
 var legacy_orders := {"3":0,"5":0,"14":0}
 const BIRD_SALE_PRICES := LivestockRules.POULTRY.sell
+# Per-slot introduction. Zero also means an older game which already has its supplies.
+enum Welcome { COMPLETE, ARRIVING, GREETING, SUPPLIES }
+var welcome_step := 0
+const STARTER_GIFT := {"seeds":6,"wheat_seeds":6,"feed":14}
 var merchant_day := 0
 var merchant_pending := false
 const MERCHANT_ARRIVAL := 8.0
@@ -230,7 +234,7 @@ const Care=preload("res://Systems/WaterCare.gd")
 var pond_open_day:=0
 var bucket_water:=0
 var water_times:Array[float]=[-2.0,-2.0,-2.0,-2.0,-2.0,-2.0]
-const SAVE_FIELDS := ["pond_open_day","bucket_water","water_times","home_layout","legacy_orders","resource_chest","sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","sheep_watered","shears","sheep_data","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","cow_watered","milk_pail","cow_data","construction_jobs","merchant_pending","mill_queue","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","daily_care_unlocked","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","incubating_hen_ids","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop","potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes","pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins","pumpkin_vertical","weather","cellar_potatoes","cellar_cabbages","cellar_cucumbers","cellar_strawberries","cellar_tomatoes","cellar_pumpkins","legacy_shipment_quote","legacy_carrot_orders"]
+const SAVE_FIELDS := ["welcome_step","pond_open_day","bucket_water","water_times","home_layout","legacy_orders","resource_chest","sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","sheep_watered","shears","sheep_data","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","cow_watered","milk_pail","cow_data","construction_jobs","merchant_pending","mill_queue","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","daily_care_unlocked","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","incubating_hen_ids","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","cellar_built","progression","coop_built","pen_built","mill_built","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","mill_seconds","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","fertile_laid_today","pig_watered","watered","feeding_requested","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data","player","day_elapsed","selected_crop","potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes","pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins","pumpkin_vertical","weather","cellar_potatoes","cellar_cabbages","cellar_cucumbers","cellar_strawberries","cellar_tomatoes","cellar_pumpkins","legacy_shipment_quote","legacy_carrot_orders"]
 const SAVE_INT_FIELDS := ["sheep_level","sheep_feeder_level","sheep_feed_reserve","sheep_manure_ready","wool","shipping_wool","sheep_medicine","ordered_sheep_medicine","delivered_sheep_medicine","ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams","cow_level","cow_feeder_level","cow_feed_reserve","cow_manure_ready","milk","shipping_milk","cow_medicine","ordered_cow_medicine","delivered_cow_medicine","ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls","flour","shipping_flour","mill_flour_ready","mill_kind","ordered_carrots","ordered_wheat","delivered_carrots","delivered_wheat","pig_medicine","poultry_medicine","ordered_pig_medicine","ordered_poultry_medicine","delivered_pig_medicine","delivered_poultry_medicine","ordered_male_chicks","ordered_male_piglets","ordered_sows","ordered_boars","hoe_level","watering_level","sickle_level","axe_level","pick_level","wood","stone","fiber","house_level","land_level","tool_level","construction_kind","construction_days","mill_pending","pantry_carrots","pantry_wheat","pantry_feed","pantry_seeds","bag_level","cellar_carrots","cellar_wheat","mill_ready","day","camera_mode","gold","seeds","wheat_seeds","wheat","ordered_wheat_seeds","delivered_wheat_seeds","shipping_wheat","pig_pen_level","pig_feeder_level","manure","manure_ready","truffles","truffles_ready","shipping_truffles","ordered_pigs","pig_feed_reserve","carrots","eggs","feed","ordered_seeds","ordered_feed","delivered_seeds","delivered_feed","shipping_carrots","shipping_eggs","cash_due","nest_eggs","fertile_eggs","hens","rooster_count","coop_level","feeder_level","stored_feed","merchant_day","fed_chicks","fed_roosters","ordered_hens","ordered_chicks","ordered_roosters","fed","next_bird_id","drunk_hens","drunk_chicks","drunk_roosters","mode","relief_day","graphics_quality","sound_level","potato_seeds","cabbage_seeds","potatoes","cabbages","ordered_potato_seeds","ordered_cabbage_seeds","delivered_potato_seeds","delivered_cabbage_seeds","shipping_potatoes","shipping_cabbages","cucumber_seeds","cucumbers","ordered_cucumber_seeds","delivered_cucumber_seeds","shipping_cucumbers","strawberry_seeds","strawberries","ordered_strawberry_seeds","delivered_strawberry_seeds","shipping_strawberries","tomato_seeds","tomatoes","ordered_tomato_seeds","delivered_tomato_seeds","shipping_tomatoes","pumpkin_seeds","pumpkins","ordered_pumpkin_seeds","delivered_pumpkin_seeds","shipping_pumpkins","weather","cellar_potatoes","cellar_cabbages","cellar_cucumbers","cellar_strawberries","cellar_tomatoes","cellar_pumpkins","legacy_carrot_orders"]
 const SAVE_ARRAY_FIELDS := ["water_times","sheep_data","cow_data","construction_jobs","mill_queue","incubating_hen_ids","plots","pig_data","nest_records","egg_stock","egg_shipping","incubation_quality","incubating","incubating_male","chick_ages","chick_male","hen_data","chick_data","rooster_data"]
 # New-farm progression. Existing saves retain their purchased infrastructure.
@@ -548,6 +552,7 @@ const HalflingPack = preload("res://Content/Halfling/Pack.gd")
 const ContentRegistry = preload("res://Core/ContentRegistry.gd")
 var content_registry := ContentRegistry.new()
 var item_registry := ItemRegistry.new()
+var save_field_index := {}
 var stock := preload("res://Core/ItemStorage.gd").new()
 
 func _get(property: StringName) -> Variant:
@@ -572,6 +577,7 @@ func _ready() -> void:
 	if not registration_error.is_empty():
 		push_error(registration_error)
 		return
+	for field in SAVE_FIELDS: save_field_index[field]=true
 	stock.configure(item_registry)
 	stock.locations.bag.seeds = 12
 	stock.locations.bag.wheat_seeds = START_WHEAT_SEEDS
@@ -798,7 +804,7 @@ func start_new_session() -> void:
 	fresh.land_level=0
 	fresh.seeds=6
 	fresh.wheat_seeds=6
-	fresh.feed=14 if profile==HILLS and not sandbox_mode else 10*PIG_RATION
+	fresh.feed=10*PIG_RATION
 	fresh.hens=0
 	fresh.rooster_count=0
 	for key in ["hen_data","rooster_data","chick_data","chick_ages","chick_male"]: fresh[key].clear()
@@ -814,6 +820,9 @@ func start_new_session() -> void:
 			starter.name="Mangalitsa %d" % int(starter.id)
 		else:
 			# Only new Hills games: a mature breeding pair with a ready duck house.
+			fresh.welcome_step=Welcome.ARRIVING
+			fresh.merchant_day=1
+			for key in STARTER_GIFT: fresh[key]=0
 			fresh.pig_data.clear()
 			fresh.coop_built=true
 			var previous_id: int=next_bird_id
@@ -933,7 +942,39 @@ func _notification(what: int) -> void:
 		finger=-99
 		joy=Vector2.ZERO
 
+func in_welcome() -> bool:
+	return welcome_step!=Welcome.COMPLETE and session_active and menu<0
+
+func advance_welcome(skip:bool=false) -> void:
+	if not in_welcome(): return
+	if welcome_step==Welcome.ARRIVING:
+		day_elapsed=MERCHANT_ARRIVAL
+		update_camera()
+	if not skip and welcome_step!=Welcome.SUPPLIES:
+		welcome_step+=1
+	else:
+		var overflow:=false
+		for key in STARTER_GIFT:
+			var count:int=STARTER_GIFT[key]
+			var carried:=mini(count,bag_room(key))
+			stock.put(self,"bag",key,stock.amount(self,"bag",key)+carried)
+			if carried<count:
+				overflow=true
+				stock.put(self,"deliveries",key,stock.amount(self,"deliveries",key)+count-carried)
+		welcome_step=Welcome.COMPLETE
+		notice="Extra supplies at the delivery point." if overflow else "Received 14 feed and 12 seeds."
+		notice_left=4.0
+	save_progress()
+	queue_redraw()
+
 func _input(event: InputEvent) -> void:
+	if in_welcome():
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.physical_keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_E]: advance_welcome()
+			elif event.physical_keycode==KEY_ESCAPE: advance_welcome(true)
+		elif (event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT)) and event.pressed and event.device!=InputEvent.DEVICE_ID_EMULATION:
+			FarmHud.welcome_press(self,event.position)
+		return
 	var previous:=menu
 	FarmInput.handle_input(self, event)
 	if event is InputEventKey and event.pressed and menu>=0 and previous!=menu: menu_keys.using_keys=true
@@ -955,6 +996,15 @@ func _process(delta: float) -> void:
 		first_backup_left=maxf(0.0,first_backup_left-delta)
 		if first_backup_left==0.0 and not FileAccess.file_exists(save_path+".bak"):
 			save_progress()
+	if in_welcome():
+		if welcome_step==Welcome.ARRIVING:
+			day_elapsed+=minf(delta,.05)
+			if day_elapsed>=MERCHANT_ARRIVAL: advance_welcome()
+			else: scene_3d.update_merchant()
+		if screen!=get_viewport_rect().size:
+			update_camera()
+			queue_redraw()
+		return
 	var had_notice := notice_left>0.0
 	# Presentation time continues in paused menus, independently of the farm clock.
 	notice_left=maxf(0.0,notice_left-delta)
@@ -2754,6 +2804,9 @@ func draw_precipitation() -> void:
 
 func _draw() -> void:
 	if is_instance_valid(shop_panel) and not ShopCards.supports(self): shop_panel.hide()
+	if in_welcome():
+		FarmHud.draw_welcome(self)
+		return
 	FarmHud.draw_hud(self)
 	if menu>=0: menu_keys.paint(self)
 

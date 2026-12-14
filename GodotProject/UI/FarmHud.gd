@@ -80,6 +80,49 @@ static func nearby_marker(farm:Node,point:Vector2,key:String) -> void:
 	if at.x>0 and at.x<farm.screen.x and at.y>75*farm.ui and at.y<farm.screen.y-100*farm.ui:
 		farm.draw_station_tag("",at,key)
 
+const WELCOME_LINES := [
+	"", "A visitor is coming up the lane.",
+	"Welcome to Halfling Hills! Your ducks are settling in. Give them fresh water from the well each day.",
+	"I brought 14 portions of feed for your first week, plus 6 carrot seeds and 6 wheat seeds. Happy planting!"
+]
+
+static func welcome_rect(f) -> Rect2:
+	var s:float=f.ui
+	var width:=minf(f.screen.x-20*s,460*s)
+	var h:float=(96 if f.welcome_step==1 else 198)*s
+	return Rect2((f.screen.x-width)*.5,f.screen.y-h-12*s,width,h)
+
+static func welcome_buttons(f) -> Array:
+	var r:=welcome_rect(f)
+	var s:float=f.ui
+	var width:float=(r.size.x-36*s)*.5
+	var at:=Vector2(r.position.x+12*s,r.end.y-56*s)
+	return [Rect2(at,Vector2(width,44*s)),Rect2(at+Vector2(width+12*s,0),Vector2(width,44*s))]
+
+static func welcome_press(f,pt:Vector2) -> void:
+	var buttons:=welcome_buttons(f)
+	if buttons[1].has_point(pt): f.advance_welcome()
+	elif f.welcome_step!=1 and buttons[0].has_point(pt): f.advance_welcome(true)
+
+static func draw_welcome(f) -> void:
+	var r:=welcome_rect(f)
+	var s:float=f.ui
+	var stage:int=f.welcome_step
+	f.rounded_panel(r,Style.CARD,Style.EDGE,int(12*s),1)
+	var title:String=WELCOME_LINES[stage] if stage==1 else "Merchant"
+	f.draw_string(f.font,r.position+Vector2(16,26)*s,title,HORIZONTAL_ALIGNMENT_LEFT,r.size.x-28*s,int(16*s),Style.PRIMARY)
+	if stage!=1:
+		var size:=int(15*s)
+		var lines:Array=f.menu_wrap(WELCOME_LINES[stage],r.size.x-32*s,size)
+		for i in lines.size():
+			f.draw_string(f.font,r.position+Vector2(16,51+19*i)*s,lines[i],HORIZONTAL_ALIGNMENT_LEFT,r.size.x-32*s,size,Style.INK)
+	var buttons:=welcome_buttons(f)
+	for i in range(1 if stage==1 else 0,2):
+		var b:Rect2=buttons[i]
+		f.rounded_panel(b,Style.PRIMARY if i else Style.MUTED,Style.EDGE,int(8*s),1)
+		var label:String=["","Meet","Next","Take supplies"][stage] if i else "Skip & collect"
+		f.draw_string(f.font,b.position+Vector2(0,27)*s,label,HORIZONTAL_ALIGNMENT_CENTER,b.size.x,int(14*s),Style.LIGHT if i else Style.INK)
+
 static func draw_hud(farm: Node) -> void:
 	if farm.font==null:
 		return

@@ -103,7 +103,7 @@ func unpack_state(farm, packed: Dictionary) -> Dictionary:
 	data.erase("stores")
 	for field in aliases:
 		if data.has(field): return {}
-		if field in farm.SAVE_FIELDS: data[field] = 0
+		if field in farm.save_field_index: data[field] = 0
 	for field in ["resource_chest","eggs","shipping_eggs","egg_stock","egg_shipping","extra_stock"]:
 		if data.has(field): return {}
 	data.merge({"eggs":0,"shipping_eggs":0,"egg_stock":[0,0,0,0],"egg_shipping":[0,0,0,0],"resource_chest":{},"extra_stock":{}})
@@ -124,7 +124,7 @@ func unpack_state(farm, packed: Dictionary) -> Dictionary:
 				if place == "bag": data.eggs += n
 				else: data.shipping_eggs += n
 			elif place == "resource_chest" and key in farm.RESOURCE_KEYS: data.resource_chest[key] = n
-			elif field in farm.SAVE_FIELDS: data[field] = n
+			elif field in farm.save_field_index: data[field] = n
 			else:
 				if not data.extra_stock.has(place): data.extra_stock[place] = {}
 				data.extra_stock[place][key] = n
@@ -145,4 +145,4 @@ func is_extra(farm, place: String, key: String) -> bool:
 	if not locations.has(place) or not locations[place].has(key): return false
 	if registry.by_key[key].has("egg_grade") and place in ["bag","shipment"]: return false
 	if place == "resource_chest": return key not in farm.RESOURCE_KEYS
-	return alias(place,key) not in farm.SAVE_FIELDS
+	return alias(place,key) not in farm.save_field_index

@@ -415,7 +415,7 @@ static func draw_menu(farm: Node) -> void:
 				var saved: bool=farm.occupied_slots[id]
 				if id==farm.LEGACY and not saved: continue
 				var verb: String="Resume" if farm.session_active and id==farm.profile else ("Play" if saved else "Start")
-				var animals: String=["Original save","Ania","Mangalitsas"][id]
+				var animals: String=["Original save","Ania","Ducks"][id]
 				rows.append({"text":"%s  |  %s  ·  %s" % [verb,farm.FARM_NAMES[id],animals],"id":farm.SELECT_FARM+id,"ok":true})
 			rows.append({"text":"Back","id":234,"ok":true})
 		farm.TITLE_MENU:

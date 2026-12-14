@@ -135,6 +135,21 @@ func run() -> void:
 	quit(0 if failures==0 else 1)
 
 func check_hills_start(f) -> void:
+	var empty_start:Dictionary=f.snapshot_state()
+	check(f.in_welcome() and f.feed==0 and f.seeds==0 and f.wheat_seeds==0,"No supplies before greeting")
+	f.day_elapsed=f.MERCHANT_ARRIVAL-.01
+	f._process(.02)
+	check(f.welcome_step==2 and f.scene_3d.merchant_cart.visible,"Merchant arrived")
+	var paused:float=f.day_elapsed
+	f._process(.04)
+	check(f.day_elapsed==paused,"Conversation pauses the day")
+	f.FarmHud.welcome_press(f,f.FarmHud.welcome_buttons(f)[1].get_center())
+	f.continue_session()
+	check(f.welcome_step==3 and f.feed==0,"Resume interrupted conversation")
+	f.advance_welcome()
+	f.advance_welcome()
+	f.continue_session()
+	check(not f.in_welcome() and f.feed==14,"No duplicate gift on reload")
 	var before:Dictionary=f.snapshot_state()
 	var enabled:bool=f.save_enabled
 	f.save_enabled=false
@@ -149,6 +164,10 @@ func check_hills_start(f) -> void:
 	f.gold=1000
 	f.order_pig(false,false)
 	check(f.pending_pigs()==0 and f.gold==1000,"Build pig enclosure before purchase")
+	check(f.restore_state(empty_start),"Restore introduction for skip test")
+	f.carrots=f.bag_capacity()*int(f.item_registry.by_key.carrots.stack)
+	f.advance_welcome(true)
+	check(not f.in_welcome() and f.delivered_feed==14 and f.delivered_seeds==6 and f.delivered_wheat_seeds==6 and f.feed==0,"Full bag gift remains at delivery point")
 	check(f.restore_state(before),"Restore starter")
 	# Preserve the earlier Hills starter in saves without converting it into birds.
 	var old:Dictionary=before.duplicate(true)

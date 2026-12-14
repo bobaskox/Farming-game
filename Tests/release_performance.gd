@@ -556,6 +556,8 @@ func run() -> void:
 		push_error("Invalid normal Hills starter")
 		quit(1)
 		return
+	if f.has_method("advance_welcome"):
+		f.advance_welcome(true)
 	if f.SeasonSystem.DAYS_PER_SEASON==28 and (f.feed!=14 or f.NIGHT_AT!=300.0 or f.SeasonSystem.year(113)!=2):
 		push_error("Unexpected Hills supplies or calendar")
 		quit(1)

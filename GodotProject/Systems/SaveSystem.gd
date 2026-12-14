@@ -32,6 +32,8 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	for key in farm.SAVE_FIELDS:
 		if not data.has(key): return false
 		if typeof(data[key])!=typeof(farm.initial_state[key]): return false
+	if data.welcome_step<0 or data.welcome_step>farm.Welcome.SUPPLIES: return false
+	if data.welcome_step!=0 and (data.day!=1 or data.merchant_day!=1 or data.merchant_pending or farm.profile!=farm.HILLS or farm.sandbox_mode): return false
 	if data.pond_open_day!=0 and (data.pond_open_day!=data.day or farm.SeasonSystem.season(data.day)!=3): return false
 	if data.bucket_water<0 or data.bucket_water>4 or data.water_times.size()!=6: return false
 	for stamp in data.water_times:
@@ -388,7 +390,10 @@ static func content_block(farm: Node, payload: Variant) -> String:
 const BACKUPS := [".bak", ".bak2", ".bak3"]
 
 static func refresh_block(farm: Node,path: String) -> String:
-	var reason: String=content_block(farm,read_payload(path))
+	return check_files(farm,path,read_payload(path))
+
+static func check_files(farm: Node,path:String,primary:Variant) -> String:
+	var reason: String=content_block(farm,primary)
 	for suffix in BACKUPS:
 		if not reason.is_empty(): break
 		reason=content_block(farm,read_payload(path+suffix))
@@ -405,6 +410,7 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		if schema>=1 and schema<24 and not data.is_empty() and not data.has("home_layout"):
 			data.home_layout=HomeLayout.defaults()
 		if not data.is_empty():
+			if not data.has("welcome_step"): data.welcome_step=0
 			if not data.has("pond_open_day"): data.pond_open_day=0
 			if not data.has("bucket_water"): data.bucket_water=0
 			if not data.has("water_times"): data.water_times=farm.initial_state.water_times.duplicate()
@@ -436,7 +442,9 @@ static func archive_day(farm: Node, path: String, previous_day: int) -> bool:
 	return DirAccess.rename_absolute(absolute,absolute+".bak") == OK
 
 static func write_save(farm: Node, path: String) -> bool:
-	if farm.work_index>=0 or not refresh_block(farm,path).is_empty(): return false
+	if farm.work_index>=0: return false
+	var primary:Variant=read_payload(path)
+	if not check_files(farm,path,primary).is_empty(): return false
 	var state = farm.snapshot_state()
 	# Never replace a good save/backup with an invalid intermediate state.
 	if not farm.validate_state(state): return false
@@ -456,12 +464,13 @@ static func write_save(farm: Node, path: String) -> bool:
 		# Only a confirmed new game may discard the old farm's history.
 		for suffix in BACKUPS:
 			if FileAccess.file_exists(path+suffix) and DirAccess.remove_absolute(absolute+suffix) != OK: return false
-	else:
-		var previous: Dictionary = farm.read_single_save(path)
-		if not previous.is_empty():
-			# Bootstrap a fallback on day one, then only rotate across days.
-			var first_backup := not FileAccess.file_exists(path+".bak") and not FileAccess.file_exists(path+".bak2") and not FileAccess.file_exists(path+".bak3")
-			if previous.day < state.day or first_backup:
+	elif primary is Dictionary and primary.get("state") is Dictionary:
+		# A same-day autosave with a backup never rotates. Fully validate any
+		# previous file before letting it replace a known-good backup.
+		var first_backup := not FileAccess.file_exists(path+".bak") and not FileAccess.file_exists(path+".bak2") and not FileAccess.file_exists(path+".bak3")
+		if first_backup or primary.state.get("day")!=state.day:
+			var previous: Dictionary = farm.read_single_save(path)
+			if not previous.is_empty() and (previous.day<state.day or first_backup):
 				if not archive_day(farm,path,previous.day): return false
 	if DirAccess.rename_absolute(absolute+".tmp",absolute) != OK: return false
 	if path == farm.save_path: farm.reset_save_history=false
