@@ -699,7 +699,7 @@ func hud_pets_left(parent: int) -> int:
 
 func hud_care_left() -> int:
 	if hud_care_count<0:
-		hud_care_count=0
+		hud_care_count=int(PonyCare.pending(pony_state))
 		for parent in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER]:
 			hud_care_count+=daily_check_entries(parent,false).size()
 	return hud_care_count

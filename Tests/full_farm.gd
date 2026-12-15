@@ -167,12 +167,17 @@ func check_pony_visit(f) -> void:
 		f.PonyCare.act(f,1)
 		check(not f.pony_state.watered and f.bucket_water==1,"Pony needs two in heat")
 		f.bucket_water=2
-		for i in [0,0,1,1,2,2,3,3]: f.PonyCare.act(f,i)
+		var tasks=f.hud_care_left()
+		for i in [0,0,1,1,2,2]: f.PonyCare.act(f,i)
+		check(f.hud_care_left()==tasks,"One pony remains until brushed")
+		for i in [3,3]: f.PonyCare.act(f,i)
+		check(f.hud_care_left()==tasks-1,"Completed pony leaves counter once")
 		check(f.feed==13 and f.bucket_water==0 and f.pony_state.trust==2,"Once daily care")
 		f.leave_home()
 		check(f.write_save(path) and f.restore_state(f.read_single_save(path)) and f.pony_state.brushed and f.pony_state.watered,"Daily care persists")
 		f.next_day()
 		check(f.pony_state.growth==1 and not f.pony_state.fed,"First dawn")
+		check(f.PonyCare.pending(f.pony_state),"New day resets care")
 		f.next_day()
 		check(f.pony_state.growth==1 and f.pony_state.trust==0,"Missed care delays growth")
 		for i in 11:
@@ -1202,6 +1207,7 @@ func check_journal(f,full:bool):
 	f.save_enabled=false
 	f.close_menu()
 	f.daily_care_unlocked=false
+	check(ui.journal_lines(f).size()==1,"Locked journal hides names and tasks")
 	check(f.menu_action_icon(244)=="call" and hud.call_caption(f,3)=="Call next","No journal counts before purchase")
 	var key=InputEventKey.new()
 	key.physical_keycode=KEY_J
@@ -1222,6 +1228,21 @@ func check_journal(f,full:bool):
 	f._input(key)
 	check(f.gold==0 and f.menu==f.DAILY_CARE_MENU and f.care_line(starter_kind,0).contains("Fed:"),"Journal shortcut and purchase")
 	check(f.menu_action_icon(244)=="book" and hud.call_caption(f,3)=="Call next (3)","Journal enables care totals")
+	var pending:=0
+	for pen in pens: pending+=f.daily_check_entries(pen,false).size()
+	check(f.hud_care_left()==pending+int(not f.pony_state.is_empty()),"Journal counts one unfinished pony")
+	var first=f.animal_records(starter_kind)[0]
+	var saved=first.duplicate(true)
+	first.sick=true
+	first.treatment_days=0
+	first.name="Hen Maple"
+	f.invalidate_care_counts()
+	var lines=ui.journal_lines(f)
+	check(lines[1].begins_with("Hen Maple (") and lines[1].contains("Sick"),"Untreated animal first, preserve name")
+	check(lines[0].contains("To do: %d "%f.hud_care_left()),"Journal matches HUD")
+	if f.profile==f.HILLS: check(lines[1].contains("(Duck)"),"Regional species only")
+	first.assign(saved)
+	f.invalidate_care_counts()
 	for pen in pens:
 		for row in f.LivestockPanel.animal_rows(f,pen,0):
 			check(row.text.contains("Trust "),"Journal trust visible")

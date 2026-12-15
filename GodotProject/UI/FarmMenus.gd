@@ -341,6 +341,38 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
 	if farm.session_active or farm.menu not in [farm.TITLE_MENU,farm.SETTINGS_MENU,farm.HELP_MENU,farm.NEW_GAME_MENU]:
 		farm.menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
 
+static func journal_lines(f:Node) -> Array[String]:
+	var lines:Array[String]=[]
+	if not f.daily_care_unlocked:
+		lines.append("Purchase Daily Check at home first." if f.profile==f.LEGACY else "Buy the Animal Journal at home.")
+		return lines
+	var urgent:Array[String]=[]
+	var pending:Array[String]=[]
+	var done:Array[String]=[]
+	var sick:=0
+	if not f.pony_state.is_empty():
+		var pony:String=f.PonyCare.summary(f.pony_state)+"\n"+f.PonyCare.status(f.pony_state)
+		if f.PonyCare.pending(f.pony_state): pending.append(pony)
+		else: done.append(pony)
+	for kind in 6:
+		var records:Array=f.animal_records(kind)
+		var species:String=f.stock_label(["Hen","Chick","Rooster","Pig","Cattle","Sheep"][kind])
+		for i in records.size():
+			var animal:Dictionary=records[i]
+			var trust:String=" | Trust %d/10"%animal.trust if f.profile!=f.LEGACY else ""
+			var line:="%s (%s)%s\n%s"%[animal.name,species,trust,f.stock_label(f.care_line(kind,i))]
+			var ill:bool=f.animal_is_sick(animal)
+			if ill: sick+=1
+			if ill and int(animal.get("treatment_days",0))<=0: urgent.append(line)
+			elif f.fully_cared(kind,i): done.append(line)
+			else: pending.append(line)
+	var left:=urgent.size()+pending.size()
+	lines.append("Sick animals: %d  |  To do: %d  |  Done: %d"%[sick,left,done.size()])
+	lines.append_array(urgent)
+	lines.append_array(pending)
+	lines.append_array(done)
+	return lines
+
 static func draw_menu(farm: Node) -> void:
 	farm.menu_buttons.clear()
 	farm.draw_rect(Rect2(Vector2.ZERO,farm.screen),Color(.14,.20,.10,.44))
@@ -380,14 +412,7 @@ static func draw_menu(farm: Node) -> void:
 					rows.append({"text":"Take %s (%d)" % [farm.RESOURCE_LABELS[k],int(farm.resource_chest[key])],"id":1518+k,"ok":int(farm.resource_chest[key])>0 and farm.bag_room(key)>0})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		farm.DAILY_CARE_MENU:
-			if farm.daily_care_unlocked:
-				details=["Sick animals: %d" % (farm.sick_count()+farm.sick_count(true)+farm.cow_sick_count()+farm.sheep_sick_count())]
-				if not farm.pony_state.is_empty(): details.append(farm.PonyCare.summary(farm.pony_state)+"\n"+farm.PonyCare.status(farm.pony_state))
-				for kind in range(6):
-					var records = farm.animal_records(kind)
-					for i in range(records.size()):
-						details.append("%s (%s)\n%s" % [records[i].name+(" | Trust %d/10" % records[i].trust if farm.profile!=farm.LEGACY else ""),["Hen","Chick","Rooster","Pig","Cattle","Sheep"][kind],farm.care_line(kind,i)])
-			else: details=["Purchase Daily Check at home first." if farm.profile==farm.LEGACY else "Buy the Animal Journal at home."]
+			details=journal_lines(farm)
 		farm.COW_LEDGER:
 
 			for job in farm.construction_jobs:
@@ -894,7 +919,7 @@ static func draw_menu(farm: Node) -> void:
 		if Livestock.is_ledger(farm,farm.menu) and farm.husbandry_tab==0:
 			if not farm.has_care_records(): details=["Feed in bag: %d" % farm.feed]
 			if farm.menu==farm.PIG_PEN_MENU: details.append("C at the feeder adds carrots.")
-	if farm.profile==farm.HILLS:
+	if farm.profile==farm.HILLS and farm.menu!=farm.DAILY_CARE_MENU:
 		for k in details.size(): details[k]=farm.stock_label(details[k])
 		for row in rows: row.text=farm.stock_label(row.text)
 	var livestock_top: float=50*m

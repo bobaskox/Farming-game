@@ -57,6 +57,12 @@ static func act(f,i:int) -> void:
 static func summary(p:Dictionary) -> String:
 	return "%s  |  %s  |  Trust %d/10"%[p.name,"Adult" if p.growth==GROWTH else "Foal %d/12"%p.growth,p.trust]
 
+static func pending(p:Dictionary) -> bool:
+	if p.is_empty(): return false
+	for flag in FLAGS:
+		if not p[flag]: return true
+	return false
+
 static func status(p:Dictionary) -> String:
 	var todo:=PackedStringArray()
 	for i in 4:

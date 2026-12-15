@@ -465,13 +465,23 @@ func run() -> void:
 	# Build the same four lists and care summaries on both releases.
 	f.daily_care_unlocked=true
 	var journal=[0]
+	var pending_count:=[0]
 	measure("journal",func(_i):
+		# Include the uncached HUD total on both versions.
+		f.invalidate_care_counts()
+		pending_count[0]=f.hud_care_left()
 		journal[0]=0
 		for pen in [3,f.PIG_PEN_MENU,f.COW_LEDGER,f.SHEEP_LEDGER]:
 			var animals=f.LivestockPanel.animal_rows(f,pen,0)
 			for row in animals:
 				var entry=f.LivestockPanel.entry_for(row.id)
 				if row.text.contains("Trust ") and not f.care_line(entry.x,entry.y).is_empty(): journal[0]+=1,50)
+	if f.FarmMenus.get_script_method_list().any(func(m): return m.name=="journal_lines"):
+		var lines=f.FarmMenus.journal_lines(f)
+		if not lines[0].contains("To do: %d "%pending_count[0]) or lines.size()!=1+journal[0]+int(not f.pony_state.is_empty()):
+			push_error("Journal summary inconsistent")
+			quit(1)
+			return
 	if journal[0]!=f.flock_size()+f.pig_data.size()+f.cow_data.size()+f.sheep_data.size():
 		push_error("Missing journal records")
 		quit(1)
