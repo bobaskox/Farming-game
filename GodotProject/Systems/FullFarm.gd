@@ -6,6 +6,7 @@ static func populate(farm: Node, fresh: Dictionary) -> bool:
 	fresh.gold=Gold
 	for operation in farm.Buildings.OPERATIONS.values():
 		var field: String=operation.field
+		if field=="orchard_level" and farm.profile!=farm.HILLS: continue
 		fresh[field]=true if bool(operation.boolean) else int(operation.min_level)+operation.prices.size()
 	fresh.land_level=farm.LAND_COUNTS.size()-1
 	fresh.bag_level=farm.BAG_CAPS.size()

@@ -80,9 +80,9 @@ func run() -> void:
 		[6,"pig_pen_level",1,[300,700,1400],[2,3,4],2],[7,"feeder_level",1,[100,250],[1,1],1],
 		[8,"pig_feeder_level",1,[150,350],[1,1],2],[9,"cellar_built",0,[90],[2],9],
 		[10,"cow_level",0,[1500,2500,4000],[3,4,5],10],[11,"cow_feeder_level",1,[150,350],[1,1],10],
-		[12,"sheep_level",0,[1000,1800,3000],[3,4,5],12],[13,"sheep_feeder_level",1,[150,350],[1,1],12]
+		[12,"sheep_level",0,[1000,1800,3000],[3,4,5],12],[13,"sheep_feeder_level",1,[150,350],[1,1],12],[14,"orchard_level",0,[300,600,1000],[2,3,4],14]
 	]
-	check(Buildings.OPERATIONS.size()==13,"All existing construction operations")
+	check(Buildings.OPERATIONS.size()==14,"All existing construction operations")
 	var seen_builds: Dictionary={}
 	var seen_actions: Dictionary={}
 	for row in expected:

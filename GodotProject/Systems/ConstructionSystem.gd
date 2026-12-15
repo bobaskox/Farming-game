@@ -19,6 +19,7 @@ static func upgrade_coop(farm: Node) -> void:
 	farm.begin_build(5)
 
 static func build_quote(farm: Node, kind: int) -> Vector2i:
+	if kind==farm.Orchard.KIND and farm.profile!=farm.HILLS: return Vector2i.ZERO
 	var quote:=Rules.quote(Buildings.OPERATIONS.get(kind,{}),farm)
 	if farm.profile==farm.HILLS and quote.x>0:
 		if kind==10 and farm.cow_level==0: quote.x=farm.LivestockRules.GOAT.barn

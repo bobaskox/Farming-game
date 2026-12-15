@@ -30,6 +30,7 @@ func run() -> void:
 	check(farm.gold==farm.FullFarm.Gold,"Sandbox starting gold")
 	for operation in farm.Buildings.OPERATIONS.values():
 		var expected= true if bool(operation.boolean) else int(operation.min_level)+operation.prices.size()
+		if operation.field=="orchard_level": expected=0
 		check(farm.get(operation.field)==expected,"Max building: "+str(operation.field))
 	for key in farm.TOOL_KEYS: check(farm.get(key)==3,"Max tool: "+key)
 	check(farm.daily_care_unlocked and farm.milk_pail and farm.shears and farm.bag_level==4 and farm.land_level==2,"All equipment and expansion unlocked")
@@ -63,6 +64,7 @@ func run() -> void:
 		check(farm.profile==farm.HUMAN and farm.session_active,"Open human farm")
 		check(farm.scene_3d.has_node("HumanCottage") and farm.scene_3d.farmer.name=="HumanFarmer","Human home and avatar")
 		check_human(farm)
+		check(farm.orchard_level==0 and farm.build_quote(farm.Orchard.KIND)==Vector2i.ZERO,"Orchard is Hills only")
 		check_natural(farm,full)
 		check_water(farm,full)
 		check_products(farm,full)
@@ -89,6 +91,7 @@ func run() -> void:
 			check_pony_visit(farm)
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check_halfling(farm)
+		check_orchard(farm,full)
 		if full: check_mangalitsa(farm)
 		check_litters(farm)
 		check_guests(farm.scene_3d)
@@ -139,6 +142,74 @@ func run() -> void:
 	await process_frame
 	print("FULL_FARM ", "PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
+
+func check_orchard(f,full:bool) -> void:
+	var before:Dictionary=f.snapshot_state()
+	var enabled:bool=f.save_enabled
+	f.save_enabled=false
+	var o=f.Orchard
+	check(f.orchard_level==(3 if full else 0),"Orchard starter level")
+	var prior:Dictionary={}
+	for level in [1,2,3]:
+		var positions:Dictionary={}
+		var species:Dictionary={}
+		for slot in o.slots(level):
+			check(not positions.has(slot.id) and not positions.values().has(slot.position),"Unique orchard position")
+			positions[slot.id]=slot.position
+			species[slot.species]=species.get(slot.species,0)+1
+			check(f.CropSystem!=null and o.BOUNDS.has_point(slot.position),"Slot inside reserved ground")
+		check(positions.size()==[14,24,34][level-1],"Correct capacity")
+		for id in prior: check(positions.get(id)==prior[id],"Stable existing slot "+id)
+		for key in o.TREES: check(species[key]==level+1,"Tree section")
+		for key in o.BUSHES: check(species[key]==2*level,"Bush section")
+		prior=positions
+	if not full:
+		for level in [1,2,3]:
+			var quote:Vector2i=f.build_quote(o.KIND)
+			check(quote==Vector2i([300,600,1000][level-1],[2,3,4][level-1]),"Orchard quote")
+			f.gold=quote.x-1
+			check(not f.can_begin_build(o.KIND),"Insufficient funds")
+			f.gold=quote.x
+			f.open_menu(f.BUILD_MENU)
+			f.menu_action(o.ACTION)
+			check(f.gold==0 and f.construction_jobs.size()==1 and not f.can_begin_build(o.KIND),"One payment, reserved crew")
+			var path:String="user://orchard-job-%d.save"%Time.get_ticks_usec()
+			check(f.write_save(path) and f.read_single_save(path)==f.snapshot_state(),"Construction round trip")
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+			f.day+=1
+			check(not f.advance_construction(),"First work morning is not completed")
+			f.update_camera()
+			check(f.scene_3d.construction_sites.has(o.KIND),"Orchard builders")
+			for d in quote.y:
+				f.day+=1
+				var completed:bool=f.advance_construction()
+				check(completed==(d==quote.y-1),"Exact construction duration")
+			check(f.orchard_level==level,"Orchard upgrade complete")
+			f.rebuild_world()
+			check(f.scene_3d.has_node("OrchardGround"),"Orchard ground exists")
+	check(f.orchard_level==3 and f.build_quote(o.KIND)==Vector2i.ZERO,"Maximum orchard level")
+	var w=f.scene_3d
+	var entrance:Vector2=o.ENTRY
+	check(w.move_on_ground(entrance+Vector2(0,1),Vector2(0,-2)).is_equal_approx(entrance-Vector2(0,1)),"Walk through orchard entrance")
+	check(not w.move_on_ground(Vector2(17,6),Vector2(0,-2)).is_equal_approx(Vector2(17,4)),"Orchard fence blocks crossing")
+	for slot in o.slots(3):
+		for obstacle in w.obstacles:
+			check(w.obstacle_clearance(slot.position,obstacle)>=0,"Slot accessible "+slot.id)
+	var invalid:Dictionary=f.snapshot_state()
+	invalid.orchard_level=4
+	check(not f.validate_state(invalid),"Reject invalid orchard level")
+	var path:String="user://orchard-migration-%d.save"%Time.get_ticks_usec()
+	check(f.write_save(path),"Save completed orchard")
+	var payload=f.SaveSystem.read_payload(path)
+	payload.state.erase("orchard_level")
+	var file=FileAccess.open(path,FileAccess.WRITE)
+	file.store_var(payload)
+	file.close()
+	var old:Dictionary=f.read_single_save(path)
+	check(not old.is_empty() and old.orchard_level==0,"Older save defaults to locked orchard")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(f.restore_state(before),"Restore original orchard fixture")
+	f.save_enabled=enabled
 
 func check_pony_visit(f) -> void:
 	var old:Dictionary=f.snapshot_state()

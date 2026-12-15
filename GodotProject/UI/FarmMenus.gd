@@ -573,6 +573,7 @@ static func draw_menu(farm: Node) -> void:
 				if quote.x>0:
 					var name: String=farm.BUILD_NAMES[k]
 					if k==4: name="Home Lv %d | %d rooms" % [farm.house_level+1,3+2*farm.house_level]
+					if k==farm.Orchard.KIND: name="Orchard Lv %d | %d places"%[farm.orchard_level+1,farm.Orchard.slots(farm.orchard_level+1).size()]
 					rows.append({"text":"%s | %d G | %d days" % [name,quote.x,quote.y],"id":farm.Buildings.OPERATIONS[k].action,"ok":farm.can_begin_build(k)})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		farm.LAND_MENU:

@@ -1,7 +1,7 @@
 extends RefCounted
 # Base building operations. Integer kinds, state fields and site IDs are stable save/UI aliases.
 const Animals = preload("res://Content/Halfling/Animals.gd")
-const NAMES := ["","Chicken coop","Pig enclosure","Milling service","Home expansion","Coop expansion","Pen expansion","Chicken feeder","Pig feeder","Root cellar","Cowshed","Cow feeder","Sheep barn","Sheep feeder"]
+const NAMES := ["","Chicken coop","Pig enclosure","Milling service","Home expansion","Coop expansion","Pen expansion","Chicken feeder","Pig feeder","Root cellar","Cowshed","Cow feeder","Sheep barn","Sheep feeder","Orchard"]
 const HOUSE_PRICES := [500,1500,3000]
 const HOUSE_DAYS := [2,3,5]
 const COOP_PRICES := [200,500,1000]
@@ -27,5 +27,6 @@ const OPERATIONS := {
 	10: {"id":"halfling:cowshed","site":10,"field":"cow_level","boolean":false,"min_level":0,"prices":Animals.SPECIES.cow.build_prices,"days":Animals.SPECIES.cow.build_days,"requires":{},"action":1310},
 	11: {"id":"halfling:cow_feeder","site":10,"field":"cow_feeder_level","boolean":false,"min_level":1,"prices":COW_FEED_PRICES,"days":[1,1],"requires":{"cow_level":1},"action":1311},
 	12: {"id":"halfling:sheep_barn","site":12,"field":"sheep_level","boolean":false,"min_level":0,"prices":Animals.SPECIES.sheep.build_prices,"days":Animals.SPECIES.sheep.build_days,"requires":{},"action":1412},
-	13: {"id":"halfling:sheep_feeder","site":12,"field":"sheep_feeder_level","boolean":false,"min_level":1,"prices":SHEEP_FEED_PRICES,"days":[1,1],"requires":{"sheep_level":1},"action":1413}
+	13: {"id":"halfling:sheep_feeder","site":12,"field":"sheep_feeder_level","boolean":false,"min_level":1,"prices":SHEEP_FEED_PRICES,"days":[1,1],"requires":{"sheep_level":1},"action":1413},
+	14: {"id":"halfling:orchard","site":14,"field":"orchard_level","boolean":false,"min_level":0,"prices":[300,600,1000],"days":[2,3,4],"requires":{},"action":1945}
 }

@@ -39,6 +39,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	for key in farm.SAVE_FIELDS:
 		if not data.has(key): return false
 		if typeof(data[key])!=typeof(farm.initial_state[key]): return false
+	if data.orchard_level<0 or data.orchard_level>3 or (farm.profile!=farm.HILLS and data.orchard_level!=0): return false
 	if data.welcome_step<0 or data.welcome_step>farm.Welcome.SUPPLIES: return false
 	if not farm.PonyCare.valid(data.pony_state): return false
 	if data.saddle and farm.profile!=farm.HILLS: return false
@@ -93,6 +94,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	var occupied_sites: Array=[]
 	for job in data.construction_jobs:
 		if not ConstructionSystem.valid_saved_job(data,job): return false
+		if job.kind==farm.Orchard.KIND and farm.profile!=farm.HILLS: return false
 		var target: String="site:%d" % farm.construction_site(int(job.kind))
 		if not Tasks.reserve(occupied_sites,target,farm.MAX_BUILDS): return false
 	if data.construction_jobs.is_empty():
@@ -475,6 +477,7 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 					for key in PRIOR_QUOTES:
 						var count=data.get(PRIOR_QUOTES[key],0)
 						if count is int and count>0: data.old_hills_quotes[key]=count
+			if not data.has("orchard_level"): data.orchard_level=0
 			if not data.has("saddle"): data.saddle=false
 			if not data.has("riding"): data.riding=false
 			if not data.has("pony_cart"): data.pony_cart=false

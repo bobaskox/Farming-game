@@ -466,7 +466,9 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	build_coop()
 	build_economy_stations()
 	build_carpenter()
-	if farm.profile==farm.HILLS: lodgings.stable(self)
+	if farm.profile==farm.HILLS:
+		lodgings.stable(self)
+		if farm.orchard_level>0: preload("res://Art/OrchardGround.gd").build(self,farm.orchard_level)
 	build_pig_pen()
 	if int(farm.cow_level)>0: build_cowshed()
 	if int(farm.sheep_level)>0: build_sheep_barn()
@@ -974,6 +976,7 @@ func build_pond() -> void:
 		rod(pond,at,at+Vector3(.05,.4,0),.025,"#668b45")
 
 func build_tree(at: Vector3) -> void:
+	if farm.profile==farm.HILLS and farm.orchard_level>0 and farm.Orchard.BOUNDS.has_point(Vector2(at.x,at.z)): return
 	var root := group(self,at)
 	obstacle_ellipse(Vector2(at.x,at.z),Vector2(.16,.16))
 	# Keep the decorative orchard, its fruit and animations unchanged.
@@ -2906,6 +2909,7 @@ func construction_position(kind: int) -> Vector3:
 		9: return Vector3(farm.CELLAR_POSITION.x,0,farm.CELLAR_POSITION.y-1.10)
 		10,11: return Vector3(farm.COW_SITE.x-2,0,farm.COW_SITE.y-2)
 		12,13: return Vector3(farm.SHEEP_SITE.x-2,0,farm.SHEEP_SITE.y-2)
+		14: return farm.Orchard.CREW
 	return Vector3.ZERO
 
 func build_dwarf(parent: Node3D,index: int) -> Dictionary:

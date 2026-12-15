@@ -659,6 +659,19 @@ func run() -> void:
 		quit(1)
 		return
 	print("HILLS STARTER birds=",f.flock_size()," pigs=",f.pig_data.size())
+	# Compare the same walking route through the reserved terrain. In the
+	# reference release it is decorative ground; the candidate has 34 slots.
+	if f.get("orchard_level")!=null:
+		f.orchard_level=3
+		f.rebuild_world()
+	measure("orchard_access",func(i):
+		var from:=Vector2(23.3,5.8-float(i%60)*.18)
+		f.player=f.scene_3d.move_on_ground(from,Vector2(0,-.18))
+		f.scene_3d.update_scene(.016),60)
+	if f.player.y>-4.7:
+		push_error("Orchard access route blocked")
+		quit(1)
+		return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame
