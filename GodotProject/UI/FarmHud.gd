@@ -325,7 +325,19 @@ static func draw_home(farm: Node) -> void:
 
 static func draw_notice(farm: Node) -> void:
 	var text: String=farm.visible_notice()
-	if text.is_empty(): return
+	if text.is_empty():
+		if farm.menu>=0 or farm.profile==farm.LEGACY or farm.riding or farm.work_index>=0: return
+		var at:Vector2i=farm.Care.nearby(farm)
+		if at.x<0: return
+		if farm.inside_home:
+			if farm.scene_3d.lodgings.action(farm) not in ["Add feed","Fill water"]: return
+		elif farm.mode==farm.PET_MODE and farm.nearest_pet_target().x>=0: return
+		var scale:float=farm.ui
+		var width_px:float=minf(farm.screen.x-16*scale,280*scale)
+		var y:float=(60 if Layout.landscape(farm.screen) else 145)*scale
+		var box:=Rect2(Vector2((farm.screen.x-width_px)*.5,y),Vector2(width_px,38*scale))
+		farm.LivestockPanel.draw_supply(farm,box,scale,farm.LivestockPanel.supply(farm,at.x,at.y==1))
+		return
 	if text.begins_with("Harvested!") and farm.harvest_feedback_plot>=0 and not text.contains(" | Harvest "): return
 	var s: float=farm.ui
 	var size := maxi(13,int(15*s))

@@ -85,6 +85,7 @@ static func use(f,carrots:=false) -> bool:
 		var amount:=mini(f.bucket_water,total-f.poured[at.x])
 		f.bucket_water-=amount
 		f.poured[at.x]+=amount
+		f.scene_3d.care_scene.last_phase=-1
 		if f.poured[at.x]<total:
 			f.notice=progress(f,at.x)
 		else:
@@ -117,6 +118,7 @@ static func dawn(f) -> void:
 
 static func phase(f,k:int) -> int:
 	# -2 is an unused trough, -1 is yesterday's water.
+	if f.poured[k]>0: return 0
 	if not f.get(WATER[k]): return 4 if f.water_times[k]==-1.0 else -1
 	var age:float=f.day_elapsed-maxf(f.water_times[k],0)
 	return clampi(int(age*4.0/f.EVENING_AT),0,3)

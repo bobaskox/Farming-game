@@ -1962,7 +1962,7 @@ func update_pigs(elapsed: float) -> void:
 	if trough_state!=pig_trough_state:
 		pig_trough_state=trough_state
 		pig_feed_mesh.visible=int(farm.pig_feed_reserve)>0
-		pig_water_mesh.visible=bool(farm.pig_watered)
+		if farm.profile==farm.LEGACY: pig_water_mesh.visible=bool(farm.pig_watered)
 		pig_product_display.visible=int(farm.manure_ready)>0
 		pig_truffle_display.visible=int(farm.truffles_ready)>0
 		if is_instance_valid(pig_hopper_fill):
@@ -3250,7 +3250,7 @@ func update_scene(delta: float) -> void:
 		var trough_state: Array[int]=[int(farm.watered),int(farm.stored_feed),int(farm.feeder_capacity()),int(farm.feeder_level)]
 		if trough_state!=poultry_trough_state:
 			poultry_trough_state=trough_state
-			water_surface.visible=bool(farm.watered)
+			if farm.profile==farm.LEGACY: water_surface.visible=bool(farm.watered)
 			grain_display.visible=int(farm.stored_feed)>0
 			var fill := float(farm.stored_feed)/maxf(1.0,float(farm.feeder_capacity()))
 			grain_display.scale.y=clampf(fill*2,.24,1.0)

@@ -951,6 +951,9 @@ func check_water(f,full:bool):
 		f.bucket_water=3
 		f.interact_or_pet()
 		check(f.poured[0]==3 and not f.watered and f.bucket_water==0,"Hot day needs four for two ducks")
+		f.update_camera()
+		var meter=f.LivestockPanel.supply(f,0,true)
+		check(meter.amount==3 and meter.limit==4 and w.water_surface.visible,"Partial hot trough visible before herd drinks")
 		var partial=f.snapshot_state()
 		f.poured.fill(0)
 		check(f.restore_state(partial) and f.poured[0]==3,"Restore partial water")
@@ -969,6 +972,7 @@ func check_water(f,full:bool):
 		f.bucket_water=12
 		f.interact_or_pet()
 		check(f.watered and f.bucket_water==11,"Finish without wasting water")
+		check(f.LivestockPanel.supply(f,0,true).amount==4 and f.LivestockPanel.supply(f,6,true).amount==11,"Full water and bucket meters")
 		check(f.restore_state(before),"Restore after heat")
 		w=f.scene_3d
 		f.close_menu()
@@ -1044,6 +1048,8 @@ func check_water(f,full:bool):
 		f.set(c.FEED[k],0)
 		f.interact_or_pet()
 		check(w.gestures.action=="feed" and f.feed<30,"Direct feeding "+str(k))
+		var supply=f.LivestockPanel.supply(f,k,false)
+		check(supply.amount==f.get(c.FEED[k]) and supply.limit>=supply.amount,"Actual shared feed reserve")
 	f.player=c.WELL+Vector2(0,-1.05)
 	f.interact_or_pet()
 	f.next_day()

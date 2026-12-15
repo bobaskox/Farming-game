@@ -44,6 +44,7 @@ static func detail_symbol(farm:Node,index:int,line:String) -> String:
 	if farm.bird_kind()>=0 and index==0: return menu_detail_icon(farm,index)
 	if line.begins_with("Trust:"): return "heart"
 	if line.begins_with("Feed in bag:"): return "feed_sack"
+	if line.begins_with("Bucket "): return "water"
 	if line.begins_with("Sale price:"): return "coin"
 	if line.begins_with("Sick animals:") or line.begins_with("Health:"): return "medicine"
 	if line.begins_with("Fertilizer:"): return "manure"
@@ -836,9 +837,6 @@ static func draw_menu(farm: Node) -> void:
 					var capacity: int=farm.cow_feeder_capacity() if cow else farm.sheep_feeder_capacity()
 					var fresh: bool=farm.cow_watered if cow else farm.sheep_watered
 					details=["Feed: %d/%d   |   Water: %s" % [stored,capacity,"Fresh" if fresh else ("Stale" if farm.water_times[4 if cow else 5]==-1.0 else "Empty")],"Feed in bag: %d" % farm.feed]
-				if farm.profile!=farm.LEGACY:
-					var pen:int={3:0,farm.PIG_PEN_MENU:3,farm.COW_LEDGER:4,farm.SHEEP_LEDGER:5}[farm.menu]
-					details.append(farm.Care.progress(farm,pen))
 				for row in rows:
 					if int(row.id) in care_ids: filtered.append(row)
 				var sick := 0
@@ -880,7 +878,7 @@ static func draw_menu(farm: Node) -> void:
 				if filtered.is_empty(): details.append("Maximum level reached.")
 		rows=filtered
 	if farm.profile!=farm.LEGACY and farm.menu==farm.HELP_MENU:
-		details.append("E at the well, then E at each trough. C: carrots at pig feeder.")
+		details.append("E at the well, then E at each trough. Fill the whole bar for the herd. Hot days double water needs. C: carrots at pig feeder.")
 		if farm.profile==farm.HILLS: details.append("Winter pond: press E at the north bank shovel to clear the ice for today.")
 		details.append("J opens the Animal Journal after purchase at home.")
 		details.append("F beside an animal or pile to collect its products.")
@@ -942,6 +940,20 @@ static func draw_menu(farm: Node) -> void:
 			break
 	# Build pages of readable blocks. Never compress buttons to fit a crowded menu.
 	var blocks: Array[Dictionary]=[]
+	if farm.profile!=farm.LEGACY and Livestock.is_ledger(farm,farm.menu) and farm.husbandry_tab==0:
+		var pen:int=Livestock.kinds(farm,farm.menu)[0]
+		for drink in [false,true]:
+			blocks.append({"kind":"supply","item":Livestock.supply(farm,pen,drink),"height":42*m})
+		if not farm.has_care_records():
+			details.append("Bucket %d/%d"%[farm.bucket_water,farm.Care.capacity(farm)])
+		else:
+			details[1]="Bucket %d/%d  |  Bag: %d feed"%[farm.bucket_water,farm.Care.capacity(farm),farm.feed]
+			if pen==3: details[1]+="  |  Carrots: %d"%farm.carrots
+			if pen>=4:
+				var fed_count:=0
+				for animal in farm.animal_records(pen):
+					if animal.fed: fed_count+=1
+				details[0]="Fed today: %d/%d"%[fed_count,farm.animal_records(pen).size()]
 	if farm.menu in [farm.RESOURCE_CHEST_MENU,farm.CELLAR_MENU,farm.PANTRY_MENU]:
 		if rows.is_empty():
 			details.append("No items available to transfer.")
@@ -1005,6 +1017,8 @@ static func draw_menu(farm: Node) -> void:
 	for block in pages[farm.menu_content_page]:
 		var bh: float=block.height
 		match str(block.kind):
+			"supply":
+				Livestock.draw_supply(farm,Rect2(Vector2(origin.x+12*m,y),Vector2(w-24*m,bh-3*m)),m,block.item)
 			"detail":
 				farm.rounded_panel(Rect2(Vector2(origin.x+12*m,y),Vector2(w-24*m,bh-2*m)),Style.CARD,Color.TRANSPARENT,int(6*m),0)
 				farm.icon_at(detail_symbol(farm,int(block.index),details[block.index]),Vector2(origin.x+22*m,y+11*m),21*m)

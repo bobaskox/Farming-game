@@ -527,6 +527,12 @@ func run() -> void:
 				if f.icon_textures.has(f.menu_action_icon(action)): resolved[0]+=1
 			f.menu_wrap("Feed in bag: 12   |   Fertilizer: 3",235,16)
 		f.menu=-1,60)
+	if f.LivestockPanel.get_script_constant_map().has("LEVELS"):
+		for k in [0,3,4,5]:
+			if f.LivestockPanel.supply(f,k,true).limit!=f.Care.demand(f,k):
+				push_error("Inconsistent water display")
+				quit(1)
+				return
 	if resolved[0]!=20:
 		push_error("Missing livestock tab glyph")
 		quit(1)
