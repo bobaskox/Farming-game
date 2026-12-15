@@ -665,8 +665,8 @@ func run() -> void:
 		f.orchard_level=3
 		f.rebuild_world()
 	measure("orchard_access",func(i):
-		var from:=Vector2(23.3,5.8-float(i%60)*.18)
-		f.player=f.scene_3d.move_on_ground(from,Vector2(0,-.18))
+		if i%60==0: f.player=Vector2(23.3,5.8)
+		f.player=f.scene_3d.move_on_ground(f.player,Vector2(0,-.18))
 		f.scene_3d.update_scene(.016),60)
 	if f.player.y>-4.7:
 		push_error("Orchard access route blocked")

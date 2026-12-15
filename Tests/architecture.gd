@@ -10,6 +10,7 @@ const Items = preload("res://Content/Halfling/Items.gd")
 const Crops = preload("res://Systems/CropCatalog.gd")
 const Trade = preload("res://Systems/TradeSystem.gd")
 const Plants = preload("res://Systems/PlantLifecycle.gd")
+const Orchard = preload("res://Content/Halfling/Orchard.gd")
 const Animals = preload("res://LivestockRules.gd")
 const Buildings = preload("res://Content/Halfling/Buildings.gd")
 const BuildingRules = preload("res://Systems/BuildingRules.gd")
@@ -63,6 +64,18 @@ func run() -> void:
 	Plants.advance_perennial(perennial,plant,2,3,false)
 	Plants.advance_perennial(perennial,plant,3,0,true)
 	check(plant.age==2 and plant.harvest_count==0 and not plant.fertilized,"Annual reset retains mature plant")
+	var planting_cost:=0
+	var annual_manure:=0
+	var yield_normal:=0
+	var yield_fertilized:=0
+	for slot in Orchard.slots(3):
+		var rules:Dictionary=Orchard.rules(slot.species)
+		check(Plants.valid_perennial(rules),"Valid orchard species "+slot.species)
+		planting_cost+=int(rules.price)
+		annual_manure+=int(rules.fertilizer_cost)
+		yield_normal+=int(rules.yield)*int(rules.max_harvests)
+		yield_fertilized+=int(rules.fertilized_yield)*int(rules.max_harvests)
+	check(planting_cost==3680 and annual_manure==82 and yield_normal==504 and yield_fertilized==768,"Approved full orchard economics")
 	for key in Animals.SPECIES:
 		check(Animals.valid_mammal(Animals.SPECIES[key]),"Valid mammal: "+key)
 	check(Animals.birth_count("pig",.29)==1 and Animals.birth_count("pig",.30)==2 and Animals.birth_count("sheep",.69)==1 and Animals.birth_count("sheep",.70)==2,"Accepted birth distributions")

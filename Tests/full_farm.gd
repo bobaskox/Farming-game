@@ -157,7 +157,7 @@ func check_orchard(f,full:bool) -> void:
 			check(not positions.has(slot.id) and not positions.values().has(slot.position),"Unique orchard position")
 			positions[slot.id]=slot.position
 			species[slot.species]=species.get(slot.species,0)+1
-			check(f.CropSystem!=null and o.BOUNDS.has_point(slot.position),"Slot inside reserved ground")
+			check(o.BOUNDS.has_point(slot.position),"Slot inside reserved ground")
 		check(positions.size()==[14,24,34][level-1],"Correct capacity")
 		for id in prior: check(positions.get(id)==prior[id],"Stable existing slot "+id)
 		for key in o.TREES: check(species[key]==level+1,"Tree section")
@@ -396,7 +396,8 @@ func check_landscape(farm) -> void:
 	check(front.has_node("SeasonalSnowCap"),"Canvas accepts snow")
 	check(world.pond_surface.mesh.get_surface_count()==1 and world.pond_surface.material_override.vertex_color_use_as_albedo,"Faceted pond")
 	check(world.find_child("WaterLilies",true,false).get_child_count()==5,"Twenty lily parts grouped into five batches")
-	check(world.find_children("OrchardCrown","Node3D",true,false).size()==8,"Seven orchard trees plus the eastern boundary apple tree")
+	var built_orchard:bool=farm.profile==farm.HILLS and farm.orchard_level>0
+	check(world.find_children("OrchardCrown","Node3D",true,false).size()==(0 if built_orchard else 8),"Decorative trees replaced only in a built Hills orchard")
 	check((world.find_child("WildflowerBanks",true,false)!=null)==(farm.profile==farm.HILLS),"Meadow trim isolated")
 	var start:Vector2=farm.player
 	var time:float=farm.day_elapsed

@@ -31,8 +31,9 @@ static func build(w,level:int) -> void:
 		var p:Vector2=slot.position
 		var disk:Node3D=w.group(root,Vector3(p.x,0,p.y))
 		disk.name=slot.id.replace(":","_")
-		w.cylinder(disk,Vector3(0,.028,0),Vector3(1.24,.05,1.24),"#9c7350")
-		w.cylinder(disk,Vector3(0,.057,0),Vector3(.96,.025,.96),"#c69b69")
-		w.box(disk,Vector3(.58,.21,.38),Vector3(.10,.42,.10),"#805637")
-		w.box(disk,Vector3(.58,.40,.38),Vector3(.38,.18,.09),"#d9b469")
+		var at:=Vector3(p.x,0,p.y)
+		w.cylinder(root,at+Vector3(0,.028,0),Vector3(1.24,.05,1.24),"#9c7350")
+		w.cylinder(root,at+Vector3(0,.057,0),Vector3(.96,.025,.96),"#c69b69")
+		w.box(root,at+Vector3(.58,.21,.38),Vector3(.10,.42,.10),"#805637")
+		w.box(root,at+Vector3(.58,.40,.38),Vector3(.38,.18,.09),"#d9b469")
 	w.batch_static(root,root.get_children())
