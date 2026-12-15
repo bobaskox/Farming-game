@@ -625,6 +625,17 @@ func run_test() -> void:
     trade_farm.menu_action(92)
     check(trade_farm.shipment_value()==146, "All four goods and graded eggs valued")
     trade_farm.scene_3d.update_trade_displays()
+    var crates=trade_farm.scene_3d
+    var unchanged=crates.last_trade_revision
+    var packed_carrots=trade_farm.shipping_carrots
+    crates.update_trade_displays()
+    check(crates.last_trade_revision==unchanged,"No trade changes during a redraw")
+    trade_farm.stock.put(trade_farm,"shipment","carrots",0)
+    crates.update_trade_displays()
+    check(not crates.shipment_groups[0].get_child(0).visible,"Storage writes refresh the shipment")
+    trade_farm.shipping_carrots=packed_carrots
+    crates.update_trade_displays()
+    check(crates.shipment_groups[0].get_child(0).visible,"Legacy item access refreshes shipment")
     for category in trade_farm.scene_3d.shipment_groups:
         check(category.get_child(0).visible, "Packed product category displayed")
     check(trade_farm.scene_3d.shipment_groups[0].get_child(1).visible and not trade_farm.scene_3d.shipment_groups[0].get_child(2).visible, "Shipment count changes crate visuals")

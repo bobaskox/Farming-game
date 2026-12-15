@@ -160,6 +160,10 @@ func run() -> void:
 		measure("market_human" if profile_id==1 else "market_hills",func(i):
 			f.player=Vector2(4.5,6.6+i*.05)
 			f._process(.016),60)
+		if f.stock.get("trade_revision")!=null and f.scene_3d.last_trade_revision!=f.stock.trade_revision:
+			push_error("Stale market display")
+			quit(1)
+			return
 		if f.player.y<9.5 or not pond.is_visible_in_tree():
 			push_error("Market route incomplete")
 			quit(1)

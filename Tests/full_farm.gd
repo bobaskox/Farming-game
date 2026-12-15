@@ -1116,6 +1116,20 @@ func check_products(f,full:bool):
 		f.collect_nearby()
 		check(f.get(amount)==0 and not node.visible and f.bag_count(item)==1,"Empty pile "+amount)
 	if full:
+		var sheep=f.sheep_data[0]
+		var rig=w.sheep_models[sheep.id]
+		var age=sheep.growth
+		sheep.growth=0
+		sheep.wool_days=0
+		w.update_sheep_models(0.0)
+		var small=rig.root.scale.x
+		var shorn=rig.fleece.scale.x
+		sheep.growth=6
+		sheep.wool_days=3
+		w.update_sheep_models(0.0)
+		check(rig.root.scale.x>small and rig.fleece.scale.x>shorn,"Growth and coat refresh on both farms")
+		sheep.growth=age
+		w.update_sheep_models(0.0)
 		for k in [4,5]:
 			var r=f.animal_records(k)[0]
 			var tool="milk_pail" if k==4 else "shears"

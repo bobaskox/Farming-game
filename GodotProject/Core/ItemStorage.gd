@@ -3,6 +3,7 @@ extends RefCounted
 # Item quantities are addressed by location and registry key. Aliases only serve old callers and saves.
 const PREFIX := {"bag":"","pantry":"pantry_","cellar":"cellar_","orders":"ordered_","deliveries":"delivered_","shipment":"shipping_"}
 const LOCATIONS := ["bag","pantry","cellar","orders","deliveries","shipment","resource_chest","mill"]
+var trade_revision:=0
 var locations := {}
 var aliases := {}
 var registry
@@ -45,6 +46,7 @@ func put(farm, place: String, key: String, count: int) -> void:
 		else: farm.shipping_eggs += delta
 	else:
 		locations[place][key] = count
+		if place=="deliveries" or place=="shipment": trade_revision+=1
 
 func total(farm, place: String) -> int:
 	var count := 0

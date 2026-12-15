@@ -23,10 +23,6 @@ static func demand(f,k:int) -> int:
 	var count:int=f.flock_size() if k==0 else f.animal_records(k).size()
 	return count*ration(f)
 
-static func progress(f,k:int) -> String:
-	var total:=demand(f,k)
-	return "Water %d/%d | Bucket %d/%d"%[total if f.get(WATER[k]) else f.poured[k],total,f.bucket_water,capacity(f)]
-
 static func available(f,k:int) -> bool:
 	match k:
 		0: return f.coop_built
@@ -51,7 +47,7 @@ static func nearby(f) -> Vector2i:
 				if f.home_position.distance_to(Vector2(3*side,2.86))<1.32: return Vector2i(room,int(side>0))
 		return Vector2i(-1,-1)
 	var p:Vector2=f.player
-	if p.distance_to(WELL)<1.36: return Vector2i(6,1)
+	if p.distance_squared_to(WELL)<1.36*1.36: return Vector2i(6,1)
 	# Pens occupy separate map regions at every construction level.
 	var k:=3 if p.x<1 else (0 if p.x<13 else (4 if p.y<18 else 5))
 	if available(f,k):
@@ -63,8 +59,9 @@ static func nearby(f) -> Vector2i:
 static func use(f,carrots:=false) -> bool:
 	if f.menu>=0 or f.work_index>=0: return false
 	var at:=nearby(f)
-	var before:int=f.carrots if carrots else f.feed
 	if at.x<0: return false
+	var before:=0
+	if at.y==0: before=f.carrots if carrots else f.feed
 	if carrots:
 		if at!=Vector2i(3,0): return false
 		f.feed_pig_carrots()
@@ -82,21 +79,23 @@ static func use(f,carrots:=false) -> bool:
 		if f.bucket_water==0:
 			f.notice="Draw water at the well by the pond."
 			return true
-		var amount:=mini(f.bucket_water,total-f.poured[at.x])
+		var prior:int=f.poured[at.x]
+		var amount:=mini(f.bucket_water,total-prior)
+		var filled:=prior+amount
 		f.bucket_water-=amount
-		f.poured[at.x]+=amount
-		f.scene_3d.care_scene.last_phase=-1
-		if f.poured[at.x]<total:
-			f.notice=progress(f,at.x)
+		f.poured[at.x]=0 if filled==total else filled
+		f.notice="Water %d/%d | Bucket %d/%d"%[filled,total,f.bucket_water,capacity(f)]
+		# Completion changes the watered flag. Only the first partial pour
+		# needs an explicit refresh while that flag is still false.
+		if filled<total:
+			if prior==0: f.scene_3d.care_scene.last_phase=-1
 		else:
-			f.poured[at.x]=0
 			f.water_times[at.x]=f.day_elapsed
 			f.set(WATER[at.x],true)
 			if at.x==0:
 				f.drunk_hens=f.hens
 				f.drunk_chicks=f.chick_ages.size()
 				f.drunk_roosters=f.rooster_count
-			f.notice=progress(f,at.x)
 	else:
 		match at.x:
 			0: f.refill_feeder()
@@ -104,8 +103,9 @@ static func use(f,carrots:=false) -> bool:
 			4: f.cow_refill()
 			5: f.sheep_refill()
 	if at.y==1 or before>(f.carrots if carrots else f.feed):
-		var target:=WELL if at.x==6 else point(f,at.x,at.y==1)
+		var target:=WELL
 		if f.animal_room>=0: target=Vector2(3 if at.y==1 else -3,2.86)
+		elif at.x!=6: target=point(f,at.x,at.y==1)
 		f.scene_3d.gestures.play(f,"draw" if at.x==6 else ("water" if at.y==1 else "feed"),target)
 	f.save_progress()
 	return true

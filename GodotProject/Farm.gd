@@ -577,6 +577,7 @@ func _set(property: StringName, value: Variant) -> bool:
 	if stock != null and stock.aliases.has(property):
 		var address: Array = stock.aliases[property]
 		stock.locations[address[0]][address[1]] = value
+		if address[0]=="deliveries" or address[0]=="shipment": stock.trade_revision+=1
 		return true
 	return false
 

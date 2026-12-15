@@ -112,7 +112,8 @@ var soil_materials: Array[StandardMaterial3D] = []
 var bed_state: Array[int] = []
 var trade_display_state: Array[int]=[]
 var cosmetic_frame := 0
-var bed_refresh_elapsed := 0.0
+var last_trade_revision:=-1
+var last_packed_eggs:=-1
 var previous_egg_count:=0
 var egg_visual_state: Array[int]=[]
 var poultry_trough_state: Array[int]=[]
@@ -1633,6 +1634,10 @@ func update_merchant() -> void:
 		wheel.rotation.x=distance/.27
 
 func update_trade_displays() -> void:
+	update_merchant()
+	if last_trade_revision==farm.stock.trade_revision and last_packed_eggs==farm.shipping_eggs: return
+	last_trade_revision=farm.stock.trade_revision
+	last_packed_eggs=farm.shipping_eggs
 	# Read the canonical storage directly instead of resolving old save aliases every frame.
 	var incoming: Dictionary=farm.stock.locations.deliveries
 	var outgoing: Dictionary=farm.stock.locations.shipment
@@ -1653,7 +1658,6 @@ func update_trade_displays() -> void:
 			var count := mini(3,ceili(float(shipments[i])/6.0))
 			for j in range(shipment_groups[i].get_child_count()):
 				shipment_groups[i].get_child(j).visible=j<count
-	update_merchant()
 
 func rebuild_pig_pen() -> void:
 	pig_trough_state.clear()
@@ -1981,10 +1985,13 @@ func update_pigs(elapsed: float) -> void:
 		if delta<0: continue
 		if i==pig_visitor: model.pending_step=0.0
 		var growth: int=record.growth
-		var maturity:=clampf(float(growth)/float(farm.PIG_GROWTH),0,1)
-		root.scale=Vector3.ONE*lerpf(1.0,1.6,maturity)
-		if farm.profile==farm.HILLS:
-			head.scale=Vector3.ONE*lerpf(1.16,1.0,maturity)
+		var appearance:int=growth
+		if model.get("appearance",-1)!=appearance:
+			model.appearance=appearance
+			var maturity:=clampf(float(growth)/float(farm.PIG_GROWTH),0,1)
+			root.scale=Vector3.ONE*lerpf(1.0,1.6,maturity)
+			if farm.profile==farm.HILLS:
+				head.scale=Vector3.ONE*lerpf(1.16,1.0,maturity)
 		if model.has("dirt"):
 			var fade:=clampf((float(model.clean_at)-float(farm.clock))/5,0,1)
 			model.dirt.visible=fade>0
@@ -2251,7 +2258,6 @@ func build_bed(uv: Vector2) -> void:
 
 func refresh_all_beds() -> void:
 	for i in range(beds.size()): sync_bed(i)
-	bed_refresh_elapsed=0.0
 
 const BED_CODES := {"":0,"carrot":1,"wheat":2,"potato":3,"cabbage":4,"cucumber":5,"strawberry":6,"tomato":7,"pumpkin":8}
 
@@ -3273,8 +3279,8 @@ func update_scene(delta: float) -> void:
 		for i in range(cosmetic_frame if low_detail else 0,tree_crowns.size(),4 if low_detail else 1):
 			if low_detail or delta<=0.0 or cosmetic_frame==i%4 or crown_origins[i].distance_squared_to(farmer_at)<144.0:
 				tree_crowns[i].rotation.z=sin(clock_phase+i)*.012
-	bed_refresh_elapsed+=delta
-	if delta<=0.0 or bed_refresh_elapsed>=.25: refresh_all_beds()
+	# Tool actions sync affected beds, dawn and explicit world refreshes sync all.
+	if delta<=0.0: refresh_all_beds()
 	var viewport_size := get_viewport().get_visible_rect().size
 	var aspect := viewport_size.x/maxf(viewport_size.y,1.0)
 	var base_size := 13.0 if aspect<1.0 else 12.6
@@ -3507,14 +3513,17 @@ func update_cow_models(elapsed: float) -> void:
 		var delta:=pasture_step(model,id,elapsed)
 		if delta<0: continue
 		var grown: bool=int(record.growth)>=8
-		root.scale=Vector3.ONE*lerpf(.53,1.0,float(record.growth)/8.0)*(1.12 if grown and bool(record.male) else 1.0)
-		if farm.profile==farm.HILLS:
-			root.position.y=0.0
-			var maturity:=clampf(float(record.growth)/8.0,0,1)
-			model.head.scale=Vector3.ONE*lerpf(1.23,1.0,maturity)
-			model.horns.scale=Vector3(1,.26,.26).lerp(Vector3.ONE*(1.12 if record.male else .75),maturity)
-			if model.has("beard"): model.beard.visible=grown
-		model.udder.visible=grown and not bool(record.male)
+		if farm.profile==farm.HILLS: root.position.y=0.0
+		var appearance:int=int(record.growth)*2+int(record.male)
+		if model.get("appearance",-1)!=appearance:
+			model.appearance=appearance
+			root.scale=Vector3.ONE*lerpf(.53,1.0,float(record.growth)/8.0)*(1.12 if grown and bool(record.male) else 1.0)
+			if farm.profile==farm.HILLS:
+				var maturity:=clampf(float(record.growth)/8.0,0,1)
+				model.head.scale=Vector3.ONE*lerpf(1.23,1.0,maturity)
+				model.horns.scale=Vector3(1,.26,.26).lerp(Vector3.ONE*(1.12 if record.male else .75),maturity)
+				if model.has("beard"): model.beard.visible=grown
+			model.udder.visible=grown and not bool(record.male)
 		if lodgings.active and lodgings.sheltered(farm,4,id,visual_season):
 			if farm.animal_room==4:
 				herd_animate(model,model.root.position,0,delta,false,false,id,true,bool(record.get("sick",false)))
@@ -3528,10 +3537,10 @@ func update_cow_models(elapsed: float) -> void:
 			if need>=0:
 				var station:=Care.point(farm,4,need==1)
 				target=Vector3(station.x+(1.12 if need==0 else -1.12),0,station.y)
-		if is_called(4,i):
+		var called: bool=is_called(4,i)
+		if called:
 			var call: Vector2=farm.call_target
 			target=Vector3(clampf(call.x,at.x-2.2,at.x+2.2),0,clampf(call.y,at.y-.8,at.y+3.0))
-		var called: bool=is_called(4,i)
 		var allowed: bool=float(farm.day_elapsed)<float(farm.EVENING_AT) or called
 		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .66,delta,allowed,called,id,true,bool(record.get("sick",false)),need)
 		if farm.profile==farm.HILLS:
@@ -3639,16 +3648,19 @@ func update_sheep_models(elapsed: float) -> void:
 		var delta:=pasture_step(model,id,elapsed)
 		if delta<0: continue
 		var grown: bool=int(record.growth)>=6
-		root.scale=Vector3.ONE*lerpf(.52,1.0,float(record.growth)/6.0)*(1.08 if grown and bool(record.male) else 1.0)
-		var stage: int=int(record.wool_days)
-		if farm.profile==farm.HILLS:
-			root.scale=Vector3.ONE*lerpf(.57,1.0,float(record.growth)/6.0)
-			model.head.scale=Vector3.ONE*lerpf(1.15,1.0,float(record.growth)/6.0)
-			if model.has("horns"): model.horns.visible=grown
-			model.fleece.scale=Vector3.ONE*lerpf(.91,1.0,stage/3.0)
-		else:
-			model.fleece.visible=stage>0
-			model.fleece.scale=Vector3.ONE*[.40,.63,.82,1.0][stage]
+		var appearance:int=(int(record.growth)*2+int(record.male))*4+int(record.wool_days)
+		if model.get("appearance",-1)!=appearance:
+			model.appearance=appearance
+			if farm.profile!=farm.HILLS: root.scale=Vector3.ONE*lerpf(.52,1.0,float(record.growth)/6.0)*(1.08 if grown and bool(record.male) else 1.0)
+			var stage: int=int(record.wool_days)
+			if farm.profile==farm.HILLS:
+				root.scale=Vector3.ONE*lerpf(.57,1.0,float(record.growth)/6.0)
+				model.head.scale=Vector3.ONE*lerpf(1.15,1.0,float(record.growth)/6.0)
+				if model.has("horns"): model.horns.visible=grown
+				model.fleece.scale=Vector3.ONE*lerpf(.91,1.0,stage/3.0)
+			else:
+				model.fleece.visible=stage>0
+				model.fleece.scale=Vector3.ONE*[.40,.63,.82,1.0][stage]
 		if lodgings.active and lodgings.sheltered(farm,5,id,visual_season):
 			if farm.animal_room==5:
 				herd_animate(model,model.root.position,0,delta,false,false,id,false,bool(record.get("sick",false)))
