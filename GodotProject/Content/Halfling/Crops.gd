@@ -75,6 +75,60 @@ const CROPS := {
 		"sale_price": 5, "regrowth_days": 3, "max_harvests": 4, "footprint": 1,
 		"plant_notice": "Tomato planted. First harvest after 9 watered days."
 	},
+	"onion": {
+		"season_prices": [
+			6,
+			6,
+			6,
+			9
+		],
+		"seasons": [
+			0,
+			1
+		],
+		"growth_days": 8,
+		"yield": 3,
+		"fertilized_yield": 5,
+		"water": true,
+		"fertilizer_cost": 1,
+		"harvest_kind": "hand",
+		"seed_key": "onion_seeds",
+		"product_key": "onions",
+		"seed_icon": "onion_seed",
+		"seed_price": 4,
+		"sale_price": 6,
+		"regrowth_days": 0,
+		"max_harvests": 1,
+		"footprint": 1,
+		"plant_notice": "Onion planted. Water for 8 growing days."
+	},
+	"radish": {
+		"season_prices": [
+			4,
+			4,
+			4,
+			6
+		],
+		"seasons": [
+			0,
+			2
+		],
+		"growth_days": 4,
+		"yield": 2,
+		"fertilized_yield": 3,
+		"water": true,
+		"fertilizer_cost": 1,
+		"harvest_kind": "hand",
+		"seed_key": "radish_seeds",
+		"product_key": "radishes",
+		"seed_icon": "radish_seed",
+		"seed_price": 2,
+		"sale_price": 4,
+		"regrowth_days": 0,
+		"max_harvests": 1,
+		"footprint": 1,
+		"plant_notice": "Radish planted. Water for 4 growing days."
+	},
 	"pumpkin": {
 		"season_prices": [100,80,80,120],
 		"seasons": [1,2],

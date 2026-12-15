@@ -98,6 +98,32 @@ func run() -> void:
 		for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
 			if FileAccess.file_exists(path+suffix):
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+	# One watered dawn on 24 single-harvest beds plus quotes for both crops.
+	# The reference build uses its two established root crops.
+	var roots_added:bool=f.CropCatalog.has_crop("onion")
+	var roots=["onion","radish"] if roots_added else ["potato","carrot"]
+	var beds_before=f.plots.duplicate(true)
+	var quote=[0]
+	for i in f.plots.size(): f.plots[i].crop=roots[i%2]
+	measure("root_dawn",func(_i):
+		for bed in f.plots:
+			bed.age=f.crop_days(bed.crop)-1
+			bed.wet=true
+		f.CropSystem.advance_day(f)
+		quote[0]=0
+		for crop in roots:
+			var rules=f.CropCatalog.rules(crop)
+			quote[0]+=f.crop_sale_price(rules.product_key)*f.CropCatalog.harvest_amount(crop,true),100)
+	if quote[0]!=(42 if roots_added else 73):
+		push_error("Unexpected spring root harvest quote")
+		quit(1)
+		return
+	for bed in f.plots:
+		if bed.age!=f.crop_days(bed.crop) or bed.wet:
+			push_error("Root crop dawn failed")
+			quit(1)
+			return
+	f.plots.assign(beds_before)
 	# Deliberately exceed the sandbox's typical occupancy, up to each pen limit.
 	for i in range(f.flock_size(),f.coop_capacity()):
 		f.hen_data.append(f.new_bird("Hen",f.LivestockRules.POULTRY.growth))

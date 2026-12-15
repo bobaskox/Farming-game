@@ -1641,8 +1641,8 @@ func update_trade_displays() -> void:
 	# Read the canonical storage directly instead of resolving old save aliases every frame.
 	var incoming: Dictionary=farm.stock.locations.deliveries
 	var outgoing: Dictionary=farm.stock.locations.shipment
-	var deliveries := [int(incoming.seeds)+int(incoming.carrots)+int(incoming.potato_seeds)+int(incoming.cabbage_seeds)+int(incoming.cucumber_seeds)+int(incoming.strawberry_seeds)+int(incoming.tomato_seeds)+int(incoming.pumpkin_seeds),int(incoming.wheat_seeds)+int(incoming.wheat),int(incoming.feed)+int(incoming.pig_medicine)+int(incoming.poultry_medicine)+int(incoming.cow_medicine)+int(incoming.sheep_medicine)]
-	var shipments := [int(outgoing.carrots)+int(outgoing.potatoes)+int(outgoing.cabbages)+int(outgoing.cucumbers)+int(outgoing.strawberries)+int(outgoing.tomatoes)+int(outgoing.pumpkins),int(farm.shipping_eggs),int(outgoing.wheat)+int(outgoing.flour)+int(outgoing.milk)+int(outgoing.wool),int(outgoing.truffles)]
+	var deliveries := [int(incoming.seeds)+int(incoming.carrots)+int(incoming.potato_seeds)+int(incoming.cabbage_seeds)+int(incoming.cucumber_seeds)+int(incoming.strawberry_seeds)+int(incoming.tomato_seeds)+int(incoming.pumpkin_seeds)+int(incoming.onion_seeds)+int(incoming.radish_seeds),int(incoming.wheat_seeds)+int(incoming.wheat),int(incoming.feed)+int(incoming.pig_medicine)+int(incoming.poultry_medicine)+int(incoming.cow_medicine)+int(incoming.sheep_medicine)]
+	var shipments := [int(outgoing.carrots)+int(outgoing.potatoes)+int(outgoing.cabbages)+int(outgoing.cucumbers)+int(outgoing.strawberries)+int(outgoing.tomatoes)+int(outgoing.pumpkins)+int(outgoing.onions)+int(outgoing.radishes),int(farm.shipping_eggs),int(outgoing.wheat)+int(outgoing.flour)+int(outgoing.milk)+int(outgoing.wool),int(outgoing.truffles)]
 	var visual_state: Array[int]=[]
 	for amount in deliveries+shipments: visual_state.append(mini(3,ceili(float(amount)/6.0)))
 	if visual_state!=trade_display_state:
@@ -2259,7 +2259,7 @@ func build_bed(uv: Vector2) -> void:
 func refresh_all_beds() -> void:
 	for i in range(beds.size()): sync_bed(i)
 
-const BED_CODES := {"":0,"carrot":1,"wheat":2,"potato":3,"cabbage":4,"cucumber":5,"strawberry":6,"tomato":7,"pumpkin":8}
+const BED_CODES := {"":0,"carrot":1,"wheat":2,"potato":3,"cabbage":4,"cucumber":5,"strawberry":6,"tomato":7,"pumpkin":8,"onion":9,"radish":10}
 
 func sync_bed(i: int) -> void:
 	var data: Dictionary=farm.plots[i]
@@ -2299,6 +2299,24 @@ func sync_bed(i: int) -> void:
 			3:
 				var scale_factor := 1.0+float(hardness-1)*.52
 				ball(root,Vector3(.03,.12*scale_factor,0),Vector3(.43,.29,.37)*scale_factor,"#858b80")
+		return
+	if crop in ["onion","radish"]:
+		var onion:=crop=="onion"
+		var stage:=clampf(float(age)/farm.crop_days(crop),0,1)
+		var radius:=.07+.19*stage
+		for side in [-1,1]:
+			var base:=Vector3(.19*side,0,.09*side)
+			var neck:=base+Vector3.UP*radius*.55
+			if stage>=.25:
+				var skin:="#edac49" if onion else "#db345c"
+				ball(root,base+Vector3.UP*radius*.12,Vector3(radius,radius*(.85 if onion else 1.15),radius),skin)
+			for k in [-1,0,1]:
+				var leaf:=Vector3(k*.11,.08+.26*stage-absf(k)*.04,k*.06*side)
+				if onion: rod(root,neck,neck+leaf,.021,"#508e42")
+				else:
+					var blade:=ball(root,neck+leaf*.44,Vector3(.095,leaf.y,.08),"#6aa83d")
+					blade.rotation.z=-k*.55
+		batch_static(root,root.get_children())
 		return
 	if crop=="pumpkin":
 		# Draw the plant only from the lower-index cell; both beds retain their soil.

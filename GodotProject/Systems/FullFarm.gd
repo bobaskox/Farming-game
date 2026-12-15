@@ -84,7 +84,7 @@ static func populate(farm: Node, fresh: Dictionary) -> bool:
 		elif key in farm.SAVE_FIELDS:
 			fresh[key]=count
 		else:
-			if not fresh.extra_stock.has("bag"): fresh.extra_stock.bag={}
+			if not fresh.extra_stock.has("bag"): fresh.extra_stock["bag"]={}
 			fresh.extra_stock.bag[key]=count
 	fresh.eggs=0
 	for count in fresh.egg_stock: fresh.eggs+=int(count)
@@ -93,5 +93,9 @@ static func populate(farm: Node, fresh: Dictionary) -> bool:
 	fresh.pantry_wheat=40
 	fresh.pantry_carrots=40
 	fresh.pantry_seeds=40
-	for key in farm.CELLAR_KEYS: fresh["cellar_"+key]=10
+	for key in farm.CELLAR_KEYS:
+		if "cellar_"+key in farm.save_field_index: fresh["cellar_"+key]=10
+		else:
+			if not fresh.extra_stock.has("cellar"): fresh.extra_stock["cellar"]={}
+			fresh.extra_stock.cellar[key]=10
 	return farm.validate_state(fresh)

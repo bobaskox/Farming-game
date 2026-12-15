@@ -143,7 +143,7 @@ func run() -> void:
 	check(positions.size()==24 and positions[0]==Vector2(5,3) and positions[11]==Vector2(8,5) and positions[12]==Vector2(10,3) and positions[23]==Vector2(13,5),"Stable base plot indices")
 	var registry := Registry.new()
 	check(registry.register("halfling", Items.definitions(), Crops.CROPS) == "", "Register base items")
-	check(registry.bag_keys.size() == 33 and registry.items.size() == 40, "All carried items and equipment")
+	check(registry.bag_keys.size() == 37 and registry.items.size() == 44, "All carried items and equipment")
 	for crop in Crops.CROPS.values():
 		check(registry.by_key.has(crop.product_key) and registry.by_key.has(crop.seed_key), "Catalog references")
 	for kind in Recipes.MILL:
@@ -155,7 +155,7 @@ func run() -> void:
 	check(Tasks.reserve(reserved,"site:3",2) and not Tasks.reserve(reserved,"site:9",2),"Crew limit")
 	check(Tasks.remaining_after_dawn(2,5,5)==2 and Tasks.remaining_after_dawn(2,5,6)==1,"Full work days preserved")
 	var sample := {"key":"sample","name":"Sample","category":"metal","icon":"stone","stack":7,"stores":["bag"]}
-	check(registry.register("fixture", [sample, sample], {}) != "" and registry.items.size() == 40, "Atomic duplicate rejection")
+	check(registry.register("fixture", [sample, sample], {}) != "" and registry.items.size() == 44, "Atomic duplicate rejection")
 	check(registry.register("fixture", [sample], {}) == "" and registry.items.has("fixture:sample"), "Namespaced extension")
 	sample.crop = "absent"
 	check(registry.register("invalid", [sample], {}) != "", "Reject broken crop reference")

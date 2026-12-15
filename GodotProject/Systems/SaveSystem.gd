@@ -85,7 +85,8 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if int(data[key])<1 or int(data[key])>3: return false
 	var stored_total: int=0
 	for n in extra.get("cellar",{}).values(): stored_total += n
-	for key in farm.CELLAR_KEYS: stored_total+=int(data["cellar_"+key])
+	for key in farm.CELLAR_KEYS:
+		if "cellar_"+key in farm.save_field_index: stored_total+=int(data["cellar_"+key])
 	if int(data.bag_level)<1 or int(data.bag_level)>4 or stored_total>farm.CELLAR_CAP: return false
 	if not bool(data.cellar_built) and stored_total>0: return false
 	if data.construction_jobs.size()>farm.MAX_BUILDS: return false

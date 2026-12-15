@@ -6,14 +6,14 @@ const LivestockRules = preload("res://LivestockRules.gd")
 const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 
 # Legacy menu indices remain stable; item IDs and prices come from the registry.
-const ITEM_ORDER_KEYS := {0:"seeds",1:"wheat_seeds",2:"feed",11:"pig_medicine",12:"poultry_medicine",13:"carrots",14:"wheat",19:"cow_medicine",24:"sheep_medicine",25:"potato_seeds",26:"cabbage_seeds",27:"cucumber_seeds",28:"strawberry_seeds",29:"tomato_seeds",30:"pumpkin_seeds"}
-const SHIPMENT_KEYS := ["carrots","wheat","truffles","egg_0","egg_1","egg_2","egg_3","flour","milk","wool","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins"]
+const ITEM_ORDER_KEYS := {0:"seeds",1:"wheat_seeds",2:"feed",11:"pig_medicine",12:"poultry_medicine",13:"carrots",14:"wheat",19:"cow_medicine",24:"sheep_medicine",25:"potato_seeds",26:"cabbage_seeds",27:"cucumber_seeds",28:"strawberry_seeds",29:"tomato_seeds",30:"pumpkin_seeds",31:"onion_seeds",32:"radish_seeds"}
+const SHIPMENT_KEYS := ["carrots","wheat","truffles","egg_0","egg_1","egg_2","egg_3","flour","milk","wool","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins","onions","radishes"]
 # Stable menu action IDs and display order, separate from prices.
-const SEED_MENU := [["seeds",10],["wheat_seeds",13],["potato_seeds",1602],["cabbage_seeds",1603],["cucumber_seeds",1613],["strawberry_seeds",1614],["tomato_seeds",1615],["pumpkin_seeds",1632]]
+const SEED_MENU := [["seeds",10],["wheat_seeds",13],["potato_seeds",1602],["cabbage_seeds",1603],["cucumber_seeds",1613],["strawberry_seeds",1614],["tomato_seeds",1615],["pumpkin_seeds",1632],["onion_seeds",1662],["radish_seeds",1663]]
 const SUPPLY_MENU := [["feed",11],["pig_medicine",809],["poultry_medicine",810],["cow_medicine",1324],["sheep_medicine",1424]]
-const SHIP_ADD_MENU := [["carrots",20],["wheat",23],["eggs",21],["truffles",138],["flour",817],["milk",1335],["wool",1435],["potatoes",1604],["cabbages",1605],["cucumbers",1616],["strawberries",1617],["tomatoes",1618],["pumpkins",1633]]
-const SHIP_REMOVE_MENU := [["carrots",180],["wheat",181],["truffles",182],["eggs",147],["flour",818],["milk",1336],["wool",1436],["potatoes",1606],["cabbages",1607],["cucumbers",1619],["strawberries",1620],["tomatoes",1621],["pumpkins",1634]]
-const SUMMARY_PRIORITY := ["carrots","wheat","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins","flour","truffles","milk","wool","egg_0","egg_1","egg_2","egg_3"]
+const SHIP_ADD_MENU := [["carrots",20],["wheat",23],["eggs",21],["truffles",138],["flour",817],["milk",1335],["wool",1435],["potatoes",1604],["cabbages",1605],["cucumbers",1616],["strawberries",1617],["tomatoes",1618],["pumpkins",1633],["onions",1664],["radishes",1665]]
+const SHIP_REMOVE_MENU := [["carrots",180],["wheat",181],["truffles",182],["eggs",147],["flour",818],["milk",1336],["wool",1436],["potatoes",1606],["cabbages",1607],["cucumbers",1619],["strawberries",1620],["tomatoes",1621],["pumpkins",1634],["onions",1666],["radishes",1667]]
+const SUMMARY_PRIORITY := ["carrots","wheat","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins","onions","radishes","flour","truffles","milk","wool","egg_0","egg_1","egg_2","egg_3"]
 
 static func shipment_summary_keys(farm: Node) -> Array:
 	var keys: Array = SUMMARY_PRIORITY.duplicate()
@@ -22,7 +22,7 @@ static func shipment_summary_keys(farm: Node) -> Array:
 	return keys
 
 # Preserve the previous collection priority when the bag is nearly full.
-const DELIVERY_PRIORITY := ["seeds","wheat_seeds","feed","pig_medicine","poultry_medicine","carrots","wheat","cow_medicine","sheep_medicine","potato_seeds","cabbage_seeds","cucumber_seeds","strawberry_seeds","tomato_seeds","pumpkin_seeds"]
+const DELIVERY_PRIORITY := ["seeds","wheat_seeds","feed","pig_medicine","poultry_medicine","carrots","wheat","cow_medicine","sheep_medicine","potato_seeds","cabbage_seeds","cucumber_seeds","strawberry_seeds","tomato_seeds","pumpkin_seeds","onion_seeds","radish_seeds"]
 
 static func delivery_keys(farm: Node) -> Array:
 	var keys: Array = DELIVERY_PRIORITY.duplicate()
@@ -255,7 +255,7 @@ static func order_produce(farm: Node, kind: int) -> void:
 	farm.save_progress()
 
 static func pending_order_counts(farm: Node) -> Array[int]:
-	return [farm.ordered_seeds,farm.ordered_wheat_seeds,farm.ordered_feed,farm.ordered_hens,farm.ordered_chicks,farm.ordered_roosters,farm.ordered_pigs,farm.ordered_male_chicks,farm.ordered_male_piglets,farm.ordered_sows,farm.ordered_boars,farm.ordered_pig_medicine,farm.ordered_poultry_medicine,farm.ordered_carrots,farm.ordered_wheat,farm.ordered_female_calves,farm.ordered_male_calves,farm.ordered_cows,farm.ordered_bulls,farm.ordered_cow_medicine,farm.ordered_female_lambs,farm.ordered_male_lambs,farm.ordered_ewes,farm.ordered_rams,farm.ordered_sheep_medicine,farm.ordered_potato_seeds,farm.ordered_cabbage_seeds,farm.ordered_cucumber_seeds,farm.ordered_strawberry_seeds,farm.ordered_tomato_seeds,farm.ordered_pumpkin_seeds]
+	return [farm.ordered_seeds,farm.ordered_wheat_seeds,farm.ordered_feed,farm.ordered_hens,farm.ordered_chicks,farm.ordered_roosters,farm.ordered_pigs,farm.ordered_male_chicks,farm.ordered_male_piglets,farm.ordered_sows,farm.ordered_boars,farm.ordered_pig_medicine,farm.ordered_poultry_medicine,farm.ordered_carrots,farm.ordered_wheat,farm.ordered_female_calves,farm.ordered_male_calves,farm.ordered_cows,farm.ordered_bulls,farm.ordered_cow_medicine,farm.ordered_female_lambs,farm.ordered_male_lambs,farm.ordered_ewes,farm.ordered_rams,farm.ordered_sheep_medicine,farm.ordered_potato_seeds,farm.ordered_cabbage_seeds,farm.ordered_cucumber_seeds,farm.ordered_strawberry_seeds,farm.ordered_tomato_seeds,farm.ordered_pumpkin_seeds,farm.ordered_onion_seeds,farm.ordered_radish_seeds]
 
 static func order_paid_value(farm: Node,kind: int,count: int) -> int:
 	if kind==13:

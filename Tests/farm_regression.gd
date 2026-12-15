@@ -1671,7 +1671,74 @@ func run_test() -> void:
     check(animal_system.cow_capacity(mixed)==mixed.cow_capacity(),"Animal service capacity")
     check(crop_system.crop_days(mixed,"wheat")==mixed.WHEAT_GROWTH,"Crop service maturity")
     var crop_catalog = load("res://Systems/CropCatalog.gd")
-    check(crop_catalog.CROPS.size()==8 and crop_catalog.has_crop("pumpkin"),"Stage four enables eight crops")
+    check(crop_catalog.CROPS.size()==10 and crop_catalog.has_crop("pumpkin"),"Ten crops including pumpkin")
+    var roots=load("res://Farm.tscn").instantiate()
+    root.add_child(roots)
+    roots.save_enabled=false
+    roots.start_new_session()
+    roots.gold=100
+    roots.open_menu(roots.ORDER_SEEDS_MENU)
+    roots.quantity=3
+    for id in [1662,1663]: roots.menu_action(id)
+    check(roots.gold==82 and roots.pending_order_value()==18,"Onion and radish seed quotes")
+    roots.open_menu(roots.ORDER_CANCEL_MENU)
+    roots.quantity=1
+    for id in [201,202]: roots.menu_action(id)
+    check(roots.gold==88 and roots.pending_order_value()==12,"Refund both root orders")
+    advance_day(roots)
+    roots.collect_delivery()
+    check(roots.onion_seeds==2 and roots.radish_seeds==2,"Root seed delivery")
+    roots.manure=2
+    for i in 4:
+        roots.plots[i].merge({"age":-1,"crop":"","prepared":true,"debris":0},true)
+        roots.open_menu(roots.SOW_MENU)
+        roots.menu_action(1660+i%2)
+        roots.day=57 if i%2==0 else 29
+        check(not roots.plot_can_use(i,0),"Wrong season blocked")
+        roots.day=29 if i%2==0 else 57
+        check(roots.plot_can_use(i,0),"Second growing season allowed")
+        roots.day=2
+        roots.apply_tool(i,0)
+        if i>=2: roots.fertilize_plot(i)
+    crop_system.advance_day(roots)
+    check(roots.plots[0].age==0 and roots.plots[1].age==0 and roots.manure==0,"Dry roots stall and fertilizer consumed")
+    var root_path="user://root-crops-%d.save"%Time.get_ticks_usec()
+    for d in 8:
+        for i in 4:
+            if roots.plot_can_use(i,1): roots.apply_tool(i,1)
+        crop_system.advance_day(roots)
+        if d==2:
+            check(roots.write_save(root_path) and roots.restore_state(roots.read_single_save(root_path)),"Mid-growth save")
+            check(not roots.plot_can_use(1,roots.HARVEST_MODE),"Radish cannot be harvested early")
+        if d==3:
+            check(roots.plots[1].age==4 and not roots.plot_can_use(0,roots.HARVEST_MODE),"Radish ready before onion")
+            for i in [1,3]: roots.apply_tool(i,roots.HARVEST_MODE)
+    for i in [0,2]: roots.apply_tool(i,roots.HARVEST_MODE)
+    check(roots.onions==8 and roots.radishes==5,"Normal and fertilized root harvests")
+    roots.cellar_built=true
+    roots.open_menu(roots.CELLAR_MENU)
+    roots.quantity=1
+    for i in [8,9]:
+        roots.menu_action(roots.CELLAR_STORE_BASE+i)
+        check(roots.icon_textures.has(roots.menu_action_icon(roots.CELLAR_TAKE_BASE+i)),"Root cellar icon")
+    roots.open_menu(roots.SHIP_ADD_MENU)
+    roots.quantity=2
+    for id in [1664,1665]: roots.menu_action(id)
+    check(roots.shipment_value()==20 and roots.cellar_total()==2,"Root product quotes and cellar separation")
+    var root_snapshot=roots.snapshot_state()
+    check(roots.write_save(root_path) and roots.read_single_save(root_path)==root_snapshot,"Root inventory round trip")
+    roots.open_menu(roots.SHIP_REMOVE_MENU)
+    roots.quantity=1
+    for id in [1666,1667]: roots.menu_action(id)
+    roots.day=85
+    check(roots.shipment_value()==15 and roots.onions==6 and roots.radishes==3,"Root withdrawals and winter prices")
+    roots.open_menu(roots.CELLAR_MENU)
+    roots.quantity=1
+    for i in [8,9]: roots.menu_action(roots.CELLAR_TAKE_BASE+i)
+    check(roots.onions==7 and roots.radishes==4 and roots.cellar_total()==0,"Return both roots from cellar")
+    for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
+        if FileAccess.file_exists(root_path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(root_path+suffix))
+    roots.queue_free()
     check(crop_system.crop_seed_count(mixed,"unknown")==0,"Unknown crop cannot consume carrot seeds")
     check(crop_catalog.requires_water("carrot") and not crop_catalog.requires_water("wheat"),"Crop catalog watering rules")
     check(crop_catalog.harvest_amount("carrot",false)==3 and crop_catalog.harvest_amount("carrot",true)==5 and crop_catalog.harvest_amount("wheat",true)==8,"Crop catalog harvest quantities")
@@ -2079,14 +2146,14 @@ func run_test() -> void:
     storage_farm.cellar_built=true
     storage_farm.open_menu(storage_farm.CELLAR_MENU)
     storage_farm.quantity=5
-    check(storage_farm.CELLAR_KEYS.size()==8 and storage_farm.STACK_SIZE==20 and storage_farm.CELLAR_CAP==200,"Cellar supports eight crops with existing limits")
+    check(storage_farm.CELLAR_KEYS.size()==10 and storage_farm.STACK_SIZE==20 and storage_farm.CELLAR_CAP==200,"Cellar supports ten crops with existing limits")
     for i in range(8):
         var product: String=storage_farm.CELLAR_KEYS[i]
         storage_farm.set(product,5)
         storage_farm.menu_action(storage_farm.CELLAR_STORE_BASE+i)
         check(int(storage_farm.get(product))==0 and int(storage_farm.get("cellar_"+product))==5,"Cellar stores "+product)
         check(storage_farm.icon_textures.has(storage_farm.menu_action_icon(storage_farm.CELLAR_STORE_BASE+i)),"Cellar icon "+product)
-    check(storage_farm.cellar_total()==40,"Cellar total includes all eight crops")
+    check(storage_farm.cellar_total()==40,"Cellar total includes all original crops")
     storage_farm.open_menu(storage_farm.SHIP_ADD_MENU)
     for action in [1604,1605,1616,1617,1618,1633]: storage_farm.menu_action(action)
     check(storage_farm.shipment_value()==0 and storage_farm.cellar_total()==40,"Stored new crops cannot be sold")

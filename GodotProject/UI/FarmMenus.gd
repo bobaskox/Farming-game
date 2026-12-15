@@ -130,6 +130,9 @@ static func menu_action_icon(farm: Node, action: int) -> String:
 	if action<=Livestock.FILTER_BASE and action>Livestock.FILTER_BASE-4: return ""
 	if action>=farm.CELLAR_STORE_BASE and action<farm.CELLAR_TAKE_BASE+farm.CELLAR_KEYS.size():
 		return farm.CELLAR_ICONS[(action-farm.CELLAR_STORE_BASE)%farm.CELLAR_KEYS.size()]
+	if action>=1660 and action<=1667:
+		var root_crop:String="onion" if action%2==0 else "radish"
+		return root_crop+"_seed" if action<1664 else root_crop
 	if action>=1630 and action<=1634: return "pumpkin_seed" if action<=1632 else "pumpkin"
 	if action>=1610 and action<=1621:
 		var crop: String = ["cucumber","strawberry","tomato"][(action-1610)%3]
@@ -171,7 +174,7 @@ static func menu_action_icon(farm: Node, action: int) -> String:
 	if action>=farm.PET_CALL_BASE and action<farm.PET_CALL_BASE+256: return "call"
 	if action>=761 and action<=768: return ["coop","pen","wheat","home","coop","pen","feeder","feeder"][action-761]
 	if action>=780 and action<=787: return ["carrot","wheat","feed_sack","carrot_seed"][(action-780)%4]
-	if farm.menu==farm.ORDER_CANCEL_MENU and action>=170 and action<170+farm.ORDER_NAMES.size(): return ["carrot_seed","wheat_seed","feed_sack","hen","chick","rooster","pig","chick","pig","pig","pig","medicine","medicine","carrot","wheat","cow","cow","cow","cow","medicine","sheep","sheep","sheep","sheep","medicine","potato_seed","cabbage_seed","cucumber_seed","strawberry_seed","tomato_seed","pumpkin_seed"][action-170]
+	if farm.menu==farm.ORDER_CANCEL_MENU and action>=170 and action<170+farm.ORDER_NAMES.size(): return ["carrot_seed","wheat_seed","feed_sack","hen","chick","rooster","pig","chick","pig","pig","pig","medicine","medicine","carrot","wheat","cow","cow","cow","cow","medicine","sheep","sheep","sheep","sheep","medicine","potato_seed","cabbage_seed","cucumber_seed","strawberry_seed","tomato_seed","pumpkin_seed","onion_seed","radish_seed"][action-170]
 	if action in [90,91,92,93]: return ["egg","egg_good","egg_high","egg_excellent"][action-90]
 	if action>=183 and action<=186: return ["egg","egg_good","egg_high","egg_excellent"][action-183]
 	if action>=190 and action<=193: return ["hen","chick","rooster","pig"][clampi(farm.animal_group,0,3)]
@@ -636,6 +639,8 @@ static func draw_menu(farm: Node) -> void:
 		farm.SOW_MENU:
 			details=[farm.SeasonSystem.label(farm.day)+" | "+farm.WeatherSystem.weather_name(farm.weather),"Seasons: Sp = Spring, Su = Summer, Au = Autumn.","Choose what to plant on empty beds.","Carrots: 6 watered days, yield 3 (5 fertilized)","Wheat: 8 days, yield 8, no water or fertilizer","Potatoes: 10 watered days, yield 4 (6 fertilized)","Cabbages: 12 watered days, yield 1 (2 fertilized)","Cucumber: 10 days + 3 regrowth, 5 harvests, yield 4 (6 fertilized)","Strawberry: 12 days + 4 regrowth, 4 harvests, yield 4 (6 fertilized)","Tomato: 9 days + 3 regrowth, 4 harvests, yield 3 (5 fertilized)","Pumpkin: 14 watered days, 2 adjacent prepared plots, yield 1 (2 fertilized)"]
 			rows=[{"text":"Carrot seeds (%d) | Sp/Su/Au" % farm.stock.locations.bag.seeds,"id":96,"ok":true},{"text":"Wheat seeds (%d) | Sp/Su" % farm.stock.locations.bag.wheat_seeds,"id":97,"ok":true},{"text":"Potato seeds (%d) | Sp/Su/Au" % farm.stock.locations.bag.potato_seeds,"id":1600,"ok":true},{"text":"Cabbage seeds (%d) | Sp/Au" % farm.stock.locations.bag.cabbage_seeds,"id":1601,"ok":true},{"text":"Cucumber seeds (%d) | Su" % farm.stock.locations.bag.cucumber_seeds,"id":1610,"ok":true},{"text":"Strawberry seeds (%d) | Sp/Su" % farm.stock.locations.bag.strawberry_seeds,"id":1611,"ok":true},{"text":"Tomato seeds (%d) | Su" % farm.stock.locations.bag.tomato_seeds,"id":1612,"ok":true},{"text":"Pumpkin (%d) | H | Su/Au" % farm.stock.locations.bag.pumpkin_seeds,"id":1630,"ok":true},{"text":"Pumpkin (%d) | V | Su/Au" % farm.stock.locations.bag.pumpkin_seeds,"id":1631,"ok":true}]
+			rows.append({"text":"Onion seeds (%d) | Sp/Su" % farm.stock.locations.bag.onion_seeds,"id":1660,"ok":true})
+			rows.append({"text":"Radish seeds (%d) | Sp/Au" % farm.stock.locations.bag.radish_seeds,"id":1661,"ok":true})
 		farm.SHIP_EGGS_MENU:
 			details=["Packed eggs value: %d gold" % farm.egg_value(farm.egg_shipping)]
 			for i in range(4):

@@ -169,8 +169,8 @@ var called_id := -1
 var call_until := 0.0
 var call_kind := -1
 var call_target := Vector2.ZERO
-const ORDER_NAMES := ["Carrot seeds","Wheat seeds","Feed","Hens","Female chicks","Roosters","Female piglets","Male chicks","Male piglets","Sows","Boars","Pig medicine","Poultry medicine","Carrots","Wheat","Female calf","Male calf","Cow","Bull","Cow medicine","Female lamb","Male lamb","Ewe","Ram","Sheep medicine","Potato seeds","Cabbage seeds","Cucumber seeds","Strawberry seeds","Tomato seeds","Pumpkin seeds"]
-const ORDER_PRICES := [2,3,2,30,9,28,30,9,30,120,120,30,15,7,3,250,250,500,450,50,150,150,300,250,30,5,7,18,18,15,20]
+const ORDER_NAMES := ["Carrot seeds","Wheat seeds","Feed","Hens","Female chicks","Roosters","Female piglets","Male chicks","Male piglets","Sows","Boars","Pig medicine","Poultry medicine","Carrots","Wheat","Female calf","Male calf","Cow","Bull","Cow medicine","Female lamb","Male lamb","Ewe","Ram","Sheep medicine","Potato seeds","Cabbage seeds","Cucumber seeds","Strawberry seeds","Tomato seeds","Pumpkin seeds","Onion seeds","Radish seeds"]
+const ORDER_PRICES := [2,3,2,30,9,28,30,9,30,120,120,30,15,7,3,250,250,500,450,50,150,150,300,250,30,5,7,18,18,15,20,4,2]
 const OLD_ORDER_PRICES := {"3":24,"5":20,"14":4}
 var legacy_orders := {"3":0,"5":0,"14":0}
 const BIRD_SALE_PRICES := LivestockRules.POULTRY.sell
@@ -323,10 +323,10 @@ const BAG_CAPS := [12,24,36,48]
 const BAG_PRICES := [100,300,700]
 const STACK_SIZE := 20
 const CELLAR_CAP := 200
-const CELLAR_KEYS := ["carrots","wheat","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins"]
-const CELLAR_ICONS := ["carrot","wheat","potato","cabbage","cucumber","strawberry","tomato","pumpkin"]
+const CELLAR_KEYS := ["carrots","wheat","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins","onions","radishes"]
+const CELLAR_ICONS := ["carrot","wheat","potato","cabbage","cucumber","strawberry","tomato","pumpkin","onion","radish"]
 const CELLAR_STORE_BASE := 1640
-const CELLAR_TAKE_BASE := 1648
+const CELLAR_TAKE_BASE := 1650
 var bag_level := 1
 var cellar_built := false
 const HOE_MODE := 5
@@ -505,6 +505,10 @@ const ICON_ART := {
 	"cucumber_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3H22L20 9Q29 15 28 25Q28 30 23 30H9Q4 30 4 25Q3 15 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2\"/><rect x=\"8\" y=\"12\" width=\"16\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\"/><g transform=\"translate(7 10) scale(.57)\"><rect x=\"10\" y=\"2\" width=\"12\" height=\"28\" rx=\"6\" transform=\"rotate(32 16 16)\" fill=\"#6ba94d\" stroke=\"#365d34\" stroke-width=\"1.5\"/><path d=\"M12 9l2 2m4 0l2 2m-9 5l2 2m5 0l2 2\" stroke=\"#a9cd73\" stroke-width=\"1.5\"/></g></svg>",
 	"strawberry": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M4 13Q5 4 16 9Q27 4 28 13Q27 23 16 30Q5 23 4 13Z\" fill=\"#db5348\" stroke=\"#8f302d\" stroke-width=\"1.4\"/><path d=\"M7 10L11 3L16 7L22 3L25 10L16 13Z\" fill=\"#5c9945\"/><g fill=\"#f3d288\"><circle cx=\"10\" cy=\"15\" r=\"1\"/><circle cx=\"21\" cy=\"15\" r=\"1\"/><circle cx=\"16\" cy=\"20\" r=\"1\"/><circle cx=\"15\" cy=\"26\" r=\"1\"/></g></svg>",
 	"strawberry_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3H22L20 9Q29 15 28 25Q28 30 23 30H9Q4 30 4 25Q3 15 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2\"/><rect x=\"8\" y=\"12\" width=\"16\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\"/><g transform=\"translate(7 10) scale(.57)\"><path d=\"M4 13Q5 4 16 9Q27 4 28 13Q27 23 16 30Q5 23 4 13Z\" fill=\"#db5348\" stroke=\"#8f302d\" stroke-width=\"1.4\"/><path d=\"M7 10L11 3L16 7L22 3L25 10L16 13Z\" fill=\"#5c9945\"/><g fill=\"#f3d288\"><circle cx=\"10\" cy=\"15\" r=\"1\"/><circle cx=\"21\" cy=\"15\" r=\"1\"/><circle cx=\"16\" cy=\"20\" r=\"1\"/><circle cx=\"15\" cy=\"26\" r=\"1\"/></g></g></svg>",
+	"onion_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"3\" y=\"2\" width=\"26\" height=\"28\" rx=\"3\" fill=\"#ffdf94\" stroke=\"#734820\" stroke-width=\"2\"/><path d=\"M4 7H28\" stroke=\"#734820\" stroke-width=\"2\"/><g transform=\"translate(6 7) scale(.64)\"><path d=\"M16 14L10 3L15 9L17 1L18 10L23 4L19 15Z\" fill=\"#70ae38\" stroke=\"#35632c\" stroke-width=\"1.5\"/><path d=\"M16 10C14 14 4 14 6 22Q8 31 16 28Q26 30 26 20Q25 14 16 10Z\" fill=\"#de963c\" stroke=\"#753828\" stroke-width=\"1.6\"/><path d=\"M14 15Q9 17 11 22\" fill=\"none\" stroke=\"#fff1bf\" stroke-width=\"2\"/></g></svg>",
+	"onion": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><g><path d=\"M16 14L10 3L15 9L17 1L18 10L23 4L19 15Z\" fill=\"#70ae38\" stroke=\"#35632c\" stroke-width=\"1.5\"/><path d=\"M16 10C14 14 4 14 6 22Q8 31 16 28Q26 30 26 20Q25 14 16 10Z\" fill=\"#de963c\" stroke=\"#753828\" stroke-width=\"1.6\"/><path d=\"M14 15Q9 17 11 22\" fill=\"none\" stroke=\"#fff1bf\" stroke-width=\"2\"/></g></svg>",
+	"radish_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><rect x=\"3\" y=\"2\" width=\"26\" height=\"28\" rx=\"3\" fill=\"#ffdf94\" stroke=\"#734820\" stroke-width=\"2\"/><path d=\"M4 7H28\" stroke=\"#734820\" stroke-width=\"2\"/><g transform=\"translate(6 7) scale(.64)\"><path d=\"M16 14Q1 4 11 3L16 10Q18 -2 23 3Q27 8 16 14Z\" fill=\"#70ae38\" stroke=\"#35632c\" stroke-width=\"1.5\"/><path d=\"M16 11C1 11 6 25 14 26L18 30L18 26C29 22 28 11 16 11Z\" fill=\"#dd335a\" stroke=\"#753828\" stroke-width=\"1.6\"/><path d=\"M14 15Q9 17 11 22\" fill=\"none\" stroke=\"#fff1bf\" stroke-width=\"2\"/></g></svg>",
+	"radish": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><g><path d=\"M16 14Q1 4 11 3L16 10Q18 -2 23 3Q27 8 16 14Z\" fill=\"#70ae38\" stroke=\"#35632c\" stroke-width=\"1.5\"/><path d=\"M16 11C1 11 6 25 14 26L18 30L18 26C29 22 28 11 16 11Z\" fill=\"#dd335a\" stroke=\"#753828\" stroke-width=\"1.6\"/><path d=\"M14 15Q9 17 11 22\" fill=\"none\" stroke=\"#fff1bf\" stroke-width=\"2\"/></g></svg>",
 	"tomato": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M16 8Q6 2 3 14Q1 28 16 29Q31 28 29 14Q26 2 16 8Z\" fill=\"#db5446\" stroke=\"#9e3730\" stroke-width=\"1.5\"/><path d=\"M16 2V9L8 6L12 12L16 10L22 13L20 9L25 6L16 8Z\" fill=\"#548044\"/><path d=\"M7 15Q6 20 9 23\" fill=\"none\" stroke=\"#f08a70\" stroke-width=\"2\"/></svg>",
 	"tomato_seed": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><path d=\"M10 3H22L20 9Q29 15 28 25Q28 30 23 30H9Q4 30 4 25Q3 15 12 9Z\" fill=\"#d6b17c\" stroke=\"#674a32\" stroke-width=\"1.5\"/><path d=\"M10 9H22\" stroke=\"#805637\" stroke-width=\"2\"/><rect x=\"8\" y=\"12\" width=\"16\" height=\"14\" rx=\"2\" fill=\"#f8e9c5\"/><g transform=\"translate(7 10) scale(.57)\"><path d=\"M16 8Q6 2 3 14Q1 28 16 29Q31 28 29 14Q26 2 16 8Z\" fill=\"#db5446\" stroke=\"#9e3730\" stroke-width=\"1.5\"/><path d=\"M16 2V9L8 6L12 12L16 10L22 13L20 9L25 6L16 8Z\" fill=\"#548044\"/><path d=\"M7 15Q6 20 9 23\" fill=\"none\" stroke=\"#f08a70\" stroke-width=\"2\"/></g></svg>",
 	"pumpkin": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 32 32\"><g fill=\"#e69a36\" stroke=\"#a96024\" stroke-width=\"1.1\"><ellipse cx=\"9\" cy=\"18\" rx=\"7\" ry=\"11\"/><ellipse cx=\"23\" cy=\"18\" rx=\"7\" ry=\"11\"/><ellipse cx=\"16\" cy=\"18\" rx=\"8\" ry=\"12\"/></g><path d=\"M16 7Q15 3 19 2\" fill=\"none\" stroke=\"#527441\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>",
@@ -2362,12 +2366,12 @@ func menu_action(action: int) -> void:
 		save_progress()
 		queue_redraw()
 		return
-	if (action>=1600 and action<=1607) or (action>=1610 and action<=1621):
-		var group_size: int = 2 if action<1610 else 3
-		var offset: int = action-(1600 if action<1610 else 1610)
+	if (action>=1600 and action<=1607) or (action>=1610 and action<=1621) or (action>=1660 and action<=1667):
+		var group_size: int = 3 if action>=1610 and action<=1621 else 2
+		var offset: int = action-(1660 if action>=1660 else (1600 if action<1610 else 1610))
 		var slot: int = offset%group_size
 		var operation: int = offset/group_size
-		var crop: String = (["potato","cabbage"] if action<1610 else ["cucumber","strawberry","tomato"])[slot]
+		var crop: String = (["onion","radish"] if action>=1660 else (["potato","cabbage"] if action<1610 else ["cucumber","strawberry","tomato"]))[slot]
 		var rules: Dictionary = CropCatalog.rules(crop)
 		var seed_key: String = str(rules.seed_key)
 		var product: String = str(rules.product_key)
@@ -2387,7 +2391,7 @@ func menu_action(action: int) -> void:
 			var count: int = TradeSystem.pack_product(self,product,sale_amount(bag_count(product)))
 			notice="Packed %d %s." % [count,product]
 		elif operation==3 and menu==SHIP_REMOVE_MENU:
-			withdraw_shipment((10 if action<1610 else 12)+slot,quantity)
+			withdraw_shipment(TradeSystem.SHIPMENT_KEYS.find(product),quantity)
 		save_progress()
 		queue_redraw()
 		return
