@@ -507,7 +507,7 @@ static func draw_menu(farm: Node) -> void:
 				var item: Dictionary = farm.item_registry.by_key[key]
 				if count==0: continue
 				var label: String = farm.EGG_NAMES[int(item.egg_grade)]+" eggs" if item.has("egg_grade") else farm.tr(item.name)
-				details.append("%s: %d | %d G" % [label,count,count*farm.crop_sale_price(key,true)])
+				details.append("%s: %d | %d G" % [label,count,farm.TradeSystem.shipment_line(farm,key,count,farm.TradeSystem.quote_season(farm))])
 			rows=[{"text":"Remove products","id":146,"ok":farm.shipment_value()>0 and not farm.merchant_pending}]
 			for kind in range(6):
 				var records = farm.animal_records(kind)
@@ -599,7 +599,7 @@ static func draw_menu(farm: Node) -> void:
 					rows.append({"text":title_text+" | Upgrade %d G" % price,"id":farm.TOOL_UPGRADE_BASE+k,"ok":farm.gold>=price})
 				else: rows.append({"text":title_text+" | MAX","id":farm.TOOL_UPGRADE_BASE+k,"ok":false})
 			rows.append({"text":"Milk Pail | Owned" if farm.milk_pail else "Buy Milk Pail | 150 G","id":1333,"ok":not farm.milk_pail and farm.gold>=150})
-			rows.append({"text":"Shears | Owned" if farm.shears else "Buy Shears | 100 G","id":1433,"ok":not farm.shears and farm.gold>=100})
+			rows.append({"text":"Shears | Owned" if farm.shears else "Buy Shears | %d G"%farm.fleece_tool_price,"id":1433,"ok":not farm.shears and farm.gold>=farm.fleece_tool_price})
 			if farm.profile==farm.HILLS:
 				rows.append({"text":"Saddle | Owned" if farm.saddle else "Buy Saddle | %d G"%farm.Riding.PRICE,"id":farm.Riding.BUY,"ok":not farm.saddle and farm.gold>=farm.Riding.PRICE})
 			rows.append({"text":"Back home","id":778,"ok":true})
@@ -687,12 +687,12 @@ static func draw_menu(farm: Node) -> void:
 					details.append("Cattle places: %d/%d | Pending: %d" % [farm.cow_reserved_places(),farm.cow_capacity(),farm.cow_pending()])
 					if farm.cow_level==0: details.append("Build a cowshed to unlock cattle.")
 					elif farm.cow_reserved_places()>=farm.cow_capacity(): details.append("Cowshed is full.")
-					for k in range(4): rows.append({"text":"%s | %d G" % [farm.ORDER_NAMES[15+k],farm.ORDER_PRICES[15+k]],"id":1320+k,"ok":farm.can_order_cow(k)})
+					for k in range(4): rows.append({"text":"%s | %d G" % [farm.ORDER_NAMES[15+k],farm.TradeSystem.item_order_price(farm,15+k)],"id":1320+k,"ok":farm.can_order_cow(k)})
 				3:
 					details.append("Sheep places: %d/%d | Pending: %d" % [farm.sheep_reserved_places(),farm.sheep_capacity(),farm.sheep_pending()])
 					if farm.sheep_level==0: details.append("Build a sheep barn to unlock sheep.")
 					elif farm.sheep_reserved_places()>=farm.sheep_capacity(): details.append("Sheep barn is full.")
-					for k in range(4): rows.append({"text":"%s | %d G" % [farm.ORDER_NAMES[20+k],farm.ORDER_PRICES[20+k]],"id":1420+k,"ok":farm.can_order_sheep(k)})
+					for k in range(4): rows.append({"text":"%s | %d G" % [farm.ORDER_NAMES[20+k],farm.TradeSystem.item_order_price(farm,20+k)],"id":1420+k,"ok":farm.can_order_sheep(k)})
 				_:
 					rows=[{"text":"Poultry" if farm.coop_built else "Poultry (locked)","id":1530,"ok":true},{"text":"Pigs" if farm.pen_built else "Pigs (locked)","id":1531,"ok":true},{"text":"Cattle" if farm.cow_level>0 else "Cattle (locked)","id":1532,"ok":true},{"text":"Sheep" if farm.sheep_level>0 else "Sheep (locked)","id":1533,"ok":true}]
 			if farm.profile==farm.HILLS and farm.order_animal_group<0:
@@ -725,7 +725,7 @@ static func draw_menu(farm: Node) -> void:
 			var record = farm.bird_record(kind,i)
 			if not record.is_empty() and kind==farm.SHEEP_KIND:
 				var adult = farm.LivestockRules.adult("sheep",record)
-				details=[farm.sheep_type(record)+("" if adult else (" | Male" if record.male else " | Female")),"Age: %d days" % record.age,"Trust: %d/10" % record.trust,care_summary(record.fed,farm.sheep_watered,record.petted),"Sale price: %d G" % farm.LivestockRules.sale_price("sheep",record)]
+				details=[farm.sheep_type(record)+("" if adult else (" | Male" if record.male else " | Female")),"Age: %d days" % record.age,"Trust: %d/10" % record.trust,care_summary(record.fed,farm.sheep_watered,record.petted),"Sale price: %d G" % (record.sale_price if record.get("for_sale",false) else farm.LivestockRules.sale_price(farm.fleece_species,record))]
 				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)},{"text":"Rename","id":73,"ok":true},{"text":"Cancel sale" if bool(record.get("for_sale",false)) else "Sell","id":1438,"ok":not farm.merchant_pending and int(record.pregnancy)==0}]
 				if not adult: details.append("Adult in %d cared days" % maxi(0,int(farm.LivestockRules.SPECIES.sheep.growth)-int(record.growth)))
 				if adult:
@@ -738,10 +738,10 @@ static func draw_menu(farm: Node) -> void:
 						if farm.profile==farm.LEGACY: details.append(farm.LivestockRules.breeding_blockers("sheep",farm.sheep_data,i,farm.sheep_watered,farm.sheep_capacity()-farm.sheep_reserved_places(),2))
 						if farm.profile==farm.LEGACY: rows.append({"text":"Breed","id":1437,"ok":farm.sheep_breed_ready(i)})
 			elif not record.is_empty() and kind==farm.COW_KIND:
-				var adult = farm.LivestockRules.adult("cow",record)
-				details=[farm.cow_type(record)+("" if adult else (" | Male" if record.male else " | Female")),"Age: %d days" % record.age,"Trust: %d/10" % record.trust,care_summary(record.fed,farm.cow_watered,record.petted),"Sale price: %d G" % farm.LivestockRules.sale_price("cow",record)]
+				var adult = farm.LivestockRules.adult(farm.dairy_species,record)
+				details=[farm.cow_type(record)+("" if adult else (" | Male" if record.male else " | Female")),"Age: %d days" % record.age,"Trust: %d/10" % record.trust,care_summary(record.fed,farm.cow_watered,record.petted),"Sale price: %d G" % (record.sale_price if record.get("for_sale",false) else farm.LivestockRules.sale_price(farm.dairy_species,record))]
 				rows=[{"text":"Pet","id":70,"ok":not bool(record.petted)},{"text":"Rename","id":73,"ok":true},{"text":"Cancel sale" if bool(record.get("for_sale",false)) else "Sell","id":1338,"ok":not farm.merchant_pending and int(record.pregnancy)==0}]
-				if not adult: details.append("Adult in %d cared days" % maxi(0,int(farm.LivestockRules.SPECIES.cow.growth)-int(record.growth)))
+				if not adult: details.append("Adult in %d cared days" % maxi(0,int(farm.LivestockRules.SPECIES[farm.dairy_species].growth)-int(record.growth)))
 				if adult and not bool(record.male):
 					if (farm.profile==farm.LEGACY or farm.daily_care_unlocked) and record.pregnancy>0: details.append("Pregnancy: %d days left" % record.pregnancy)
 					elif record.recovery>0: details.append("Recovery: %d days left" % record.recovery)

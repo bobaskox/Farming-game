@@ -40,7 +40,7 @@ static func ready(f,target:Vector2i) -> bool:
 	if target.x not in [4,5]: return false
 	var r:Dictionary=f.animal_records(target.x)[target.y]
 	if f.animal_is_sick(r): return false
-	if target.x==4: return not r.male and r.milk_ready>0 and f.LivestockRules.adult("cow",r)
+	if target.x==4: return not r.male and r.milk_ready>0 and f.LivestockRules.adult(f.dairy_species,r)
 	return r.wool_days>=f.LivestockRules.SPECIES.sheep.wool_days and f.LivestockRules.adult("sheep",r)
 
 static func nearest(f) -> Vector2i:

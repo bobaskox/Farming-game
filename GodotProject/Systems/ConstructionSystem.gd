@@ -19,7 +19,11 @@ static func upgrade_coop(farm: Node) -> void:
 	farm.begin_build(5)
 
 static func build_quote(farm: Node, kind: int) -> Vector2i:
-	return Rules.quote(Buildings.OPERATIONS.get(kind,{}),farm)
+	var quote:=Rules.quote(Buildings.OPERATIONS.get(kind,{}),farm)
+	if farm.profile==farm.HILLS and quote.x>0:
+		if kind==10 and farm.cow_level==0: quote.x=farm.LivestockRules.GOAT.barn
+		if kind==12 and farm.sheep_level==0: quote.x=farm.LivestockRules.CURLY.barn
+	return quote
 
 static func construction_site(farm: Node, kind: int) -> int:
 	return int(Buildings.OPERATIONS.get(kind,{}).get("site",kind))

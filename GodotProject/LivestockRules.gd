@@ -2,8 +2,11 @@ extends RefCounted
 # Shared, deterministic mammal rules. The farm owns stock, transactions and save data.
 # Cow and sheep share these rules with the pig system.
 const Base = preload("res://Content/Halfling/Animals.gd")
-const SPECIES := Base.SPECIES
-const GOAT_BIRTH := {"birth_reserve":2,"birth_weights":[.70,.30]}
+# Keep original save slots and barn limits. Only Hills uses these overrides.
+const GOAT := {"male_name":"Buck","growth":6,"gestation":8,"recovery":3,"young_ration":1,"adult_ration":1,"pregnant_ration":2,"young_buy":90,"female_buy":200,"male_buy":160,"young_sell":60,"female_sell":130,"male_sell":100,"medicine_price":25,"product_price":14,"barn":800,"manure":2,"birth_reserve":2,"birth_weights":[.70,.30]}
+const CURLY := {"male_name":"Ram","growth":6,"gestation":8,"recovery":3,"young_ration":1,"adult_ration":1,"pregnant_ration":2,"young_buy":100,"female_buy":220,"male_buy":180,"young_sell":60,"female_sell":150,"male_sell":120,"product_price":24,"tool_price":80,"barn":700,"manure":1,"birth_reserve":2,"birth_weights":[.70,.30]}
+const SPECIES := {"cow":Base.SPECIES.cow,"sheep":Base.SPECIES.sheep,"pig":Base.SPECIES.pig,"goat":GOAT,"curly":CURLY}
+const GOAT_BIRTH := GOAT
 const POULTRY := Base.POULTRY
 const ILLNESS_CHANCE := Base.ILLNESS_CHANCE
 const TREATMENT_DAYS := Base.TREATMENT_DAYS

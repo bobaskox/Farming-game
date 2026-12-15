@@ -67,6 +67,7 @@ func run() -> void:
 		check_water(farm,full)
 		check_products(farm,full)
 		check_reactions(farm,full)
+		check_regional_prices(farm,full)
 		check_journal(farm,full)
 		check_litters(farm)
 		check(farm.scene_3d.pond_guests==null,"No Hills wildlife at the human pond")
@@ -95,6 +96,7 @@ func run() -> void:
 		check_water(farm,full)
 		check_products(farm,full)
 		check_reactions(farm,full)
+		check_regional_prices(farm,full)
 		check_journal(farm,full)
 		check_hills_stock(farm,full)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
@@ -597,8 +599,8 @@ func check_hills_stock(f,full:bool):
 			var goat=f.scene_3d.cow_models[animal.id]
 			check(goat.body.has_node("GuardHair") and goat.head.has_node("GoatFace") and not goat.has("fleece"),"Short-haired goat rig")
 			check(goat.legs.size()==4 and goat.legs[0].get_node("Hoof").mesh==goat.legs[3].get_node("Hoof").mesh,"Shared hoof geometry")
-			check(goat.udder.visible==(animal.growth>=8 and not animal.male),"Dairy maturity")
-			if animal.male: check(goat.beard.visible==(animal.growth>=8),"Only mature bucks wear a beard")
+			check(goat.udder.visible==(animal.growth>=6 and not animal.male),"Dairy maturity")
+			if animal.male: check(goat.beard.visible==(animal.growth>=6),"Only mature bucks wear a beard")
 		var wool=f.wool
 		var milk=f.milk
 		f.milk_pail=true
@@ -626,7 +628,7 @@ func check_hills_stock(f,full:bool):
 			f.cow_feed_reserve=0
 			f.sheep_feed_reserve=0
 			f.drunk_roosters=0
-			for d in 10:
+			for d in 8:
 				f.fed=f.hens
 				f.drunk_hens=f.hens
 				f.cow_data[0].fed=true
@@ -636,7 +638,7 @@ func check_hills_stock(f,full:bool):
 				f.next_day()
 				if d==2: check(f.incubating.is_empty() and f.chick_data.back().name.begins_with("Duckling ") and f.chick_data.back().get("mother_id")==parent_id,"Duckling hatches")
 				if d==7: check(f.sheep_data.size()==4+count and f.sheep_data.back().growth==0,"Curlyling litter")
-			check(f.cow_data.size()==4+kids and f.cow_reserved_places()==4+kids and f.cow_data.back().name.begins_with("Kid "),"Kid born after ten fed days")
+			check(f.cow_data[0].recovery==3 and f.cow_data.size()==4+kids and f.cow_reserved_places()==4+kids and f.cow_data.back().name.begins_with("Kid "),"Kid born after eight fed days")
 	check(f.restore_state(before),"Restore original Hills fixture")
 	f.save_enabled=true
 
@@ -930,7 +932,7 @@ func check_natural(f,full:bool):
 	f.ordered_cows=0
 	f.day+=1
 	natural.finish(f,pairs)
-	check(pairs[3][0].pregnancy==5 and pairs[4][0].pregnancy==10 and pairs[5][0].pregnancy==8,"Full gestation on conception day")
+	check(pairs[3][0].pregnancy==5 and pairs[4][0].pregnancy==(8 if f.profile==f.HILLS else 10) and pairs[5][0].pregnancy==8,"Full gestation on conception day")
 	check(f.cow_reserved_places()==4+f.dairy_birth_places() and f.sheep_reserved_places()==6 and f.pig_reserved_places()==7,"Reserve all potential offspring")
 	f.cow_data[2].growth=8
 	var later=natural.select_pair(f,4,0)
@@ -1296,4 +1298,74 @@ func check_reactions(f,full:bool):
 	f.clock=start
 	f.pet_until=0
 	check(f.restore_state(before),"Restore reactions fixture")
+	f.save_enabled=enabled
+
+func check_regional_prices(f,full:bool):
+	var before=f.snapshot_state()
+	var enabled=f.save_enabled
+	f.save_enabled=false
+	var hills=f.profile==f.HILLS
+	var prices=[90,90,200,160,25,100,100,220,180,30] if hills else [250,250,500,450,50,150,150,300,250,30]
+	for i in prices.size():
+		check(f.TradeSystem.item_order_price(f,15+i)==prices[i],"Regional order "+str(i))
+	check(f.crop_sale_price("milk")== (14 if hills else 20) and f.crop_sale_price("wool")== (24 if hills else 30),"Regional products")
+	check(f.fleece_tool_price==(80 if hills else 100),"Regional fleece tool")
+	if not full:
+		check(f.build_quote(10).x==(800 if hills else 1500) and f.build_quote(12).x==(700 if hills else 1000),"Regional housing")
+		f.cow_level=1
+		f.sheep_level=1
+		f.gold=prices[2]-1
+		check(not f.can_order_cow(2),"Cannot underpay")
+		f.gold+=1
+		f.order_cow(2)
+		check(f.gold==0 and f.ordered_cows==1,"Exact dairy purchase")
+		f.shipping_milk=1
+		var kid=f.new_cow(false,false)
+		kid.growth=6
+		f.cow_data.append(kid)
+		var path="user://regional-%d.save"%Time.get_ticks_usec()
+		check(f.write_save(path),"Write regional fixture")
+		var payload=f.SaveSystem.read_payload(path)
+		payload.state.erase("old_hills_quotes")
+		var file=FileAccess.open(path,FileAccess.WRITE)
+		file.store_var(payload)
+		file.close()
+		var old=f.read_single_save(path)
+		check(not old.is_empty() and f.restore_state(old),"Migrate prior quotes")
+		check(f.cow_data.back().name.begins_with("Goat " if hills else "Calf "),"Legacy maturity names")
+		f.gold=prices[2]
+		f.order_cow(2)
+		f.shipping_milk+=1
+		check(f.shipment_value()==20+f.crop_sale_price("milk"),"Mixed milk prices")
+		var invalid=f.snapshot_state()
+		invalid.old_hills_quotes[17]=3
+		check(not f.validate_state(invalid),"Reject excess refunds")
+		check(f.write_save(path) and f.restore_state(f.read_single_save(path)),"Keep quotes across saves")
+		f.cancel_order(17,1)
+		check(f.gold==500,"Original refund")
+		f.cancel_order(17,1)
+		f.withdraw_shipment(8,1)
+		check(f.gold==500+prices[2] and f.shipment_value()==f.crop_sale_price("milk") and f.old_hills_quotes.is_empty(),"Consume old prices once")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var young=f.new_cow(false,false)
+	var species=f.dairy_species
+	for day in 6:
+		young.growth=f.LivestockRules.growth_after_day(species,young,true)
+		if day<5: check(not f.LivestockRules.adult(species,young),"No early maturity")
+	check(f.LivestockRules.adult(species,young)==hills,"Six cared days")
+	var adult=f.new_cow(false,true)
+	check(f.LivestockRules.ration(species,adult)==(1 if hills else 2),"Adult feed")
+	adult.pregnancy=8
+	check(f.LivestockRules.ration(species,adult)==(2 if hills else 4),"Pregnancy feed")
+	check(f.LivestockRules.sale_price(species,adult)==(130 if hills else 350),"Regional female value")
+	f.shears=false
+	f.open_menu(f.TOOLS_MENU)
+	f.gold=f.fleece_tool_price-1
+	f.menu_action(1433)
+	check(not f.shears,"Block tool below price")
+	f.gold+=1
+	f.menu_action(1433)
+	check(f.shears and f.gold==0,"Exact tool price")
+	f.close_menu()
+	check(f.restore_state(before),"Restore regional fixture")
 	f.save_enabled=enabled

@@ -186,7 +186,14 @@ func run() -> void:
 			# Check the same breeding eligibility across both generations.
 			measure("goat_pair",func(_i):
 				for index in f.cow_data.size():
-					f.cow_breed_ready(index),100)
+					f.cow_breed_ready(index)
+				f.TradeSystem.item_order_price(f,17)
+				f.crop_sale_price("milk"),100)
+			var regional=f.get("dairy_species")=="goat"
+			if f.TradeSystem.item_order_price(f,17)!=(200 if regional else 500) or f.crop_sale_price("milk")!=(14 if regional else 20):
+				push_error("Incorrect dairy price")
+				quit(1)
+				return
 			if not f.cow_breed_ready(0) or f.cow_breed_ready(1):
 				push_error("Goat pairing failed")
 				quit(1)

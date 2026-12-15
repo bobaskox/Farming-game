@@ -3497,6 +3497,7 @@ func pasture_step(model:Dictionary,id:int,elapsed:float) -> float:
 	return pending+elapsed if elapsed>0 else 0.0
 
 func update_cow_models(elapsed: float) -> void:
+	var days:int=farm.LivestockRules.SPECIES[farm.dairy_species].growth
 	var active := {}
 	for i in range(farm.cow_data.size()):
 		var record: Dictionary=farm.cow_data[i]
@@ -3512,14 +3513,14 @@ func update_cow_models(elapsed: float) -> void:
 		var root: Node3D=model.root
 		var delta:=pasture_step(model,id,elapsed)
 		if delta<0: continue
-		var grown: bool=int(record.growth)>=8
+		var grown: bool=int(record.growth)>=days
 		if farm.profile==farm.HILLS: root.position.y=0.0
 		var appearance:int=int(record.growth)*2+int(record.male)
 		if model.get("appearance",-1)!=appearance:
 			model.appearance=appearance
-			root.scale=Vector3.ONE*lerpf(.53,1.0,float(record.growth)/8.0)*(1.12 if grown and bool(record.male) else 1.0)
+			root.scale=Vector3.ONE*lerpf(.53,1.0,float(record.growth)/days)*(1.12 if grown and bool(record.male) else 1.0)
 			if farm.profile==farm.HILLS:
-				var maturity:=clampf(float(record.growth)/8.0,0,1)
+				var maturity:=clampf(float(record.growth)/days,0,1)
 				model.head.scale=Vector3.ONE*lerpf(1.23,1.0,maturity)
 				model.horns.scale=Vector3(1,.26,.26).lerp(Vector3.ONE*(1.12 if record.male else .75),maturity)
 				if model.has("beard"): model.beard.visible=grown

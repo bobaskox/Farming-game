@@ -31,11 +31,15 @@ static func delivery_keys(farm: Node) -> Array:
 	return keys
 
 static func item_buy_price(farm: Node, key: String) -> int:
+	if farm.profile==farm.HILLS and key=="cow_medicine": return LivestockRules.GOAT.medicine_price
 	var order_day: int = farm.day-1 if farm.merchant_pending else farm.day
 	return farm.item_registry.price(key, SeasonSystem.season(order_day), true)
 
 static func item_order_price(farm: Node, kind: int) -> int:
 	if ITEM_ORDER_KEYS.has(kind): return item_buy_price(farm, ITEM_ORDER_KEYS[kind])
+	if farm.profile==farm.HILLS and kind>=15 and kind<=23:
+		var spec:Dictionary=LivestockRules.GOAT if kind<20 else LivestockRules.CURLY
+		return spec[["young_buy","young_buy","female_buy","male_buy"][kind%5]]
 	return int(farm.ORDER_PRICES[kind])
 
 static func place_item_order(farm: Node, key: String, requested: int) -> int:
@@ -97,7 +101,7 @@ static func toggle_animal_sale(farm: Node, kind: int,index: int) -> void:
 	if bool(record.get("protected",false)) or int(record.get("pregnancy",0))>0 or (kind==0 and farm.hen_brooding_slot(index)>=0):
 		farm.notice="This animal cannot be sold."
 		return
-	var price = LivestockRules.sale_price("sheep",record) if kind==farm.SHEEP_KIND else (LivestockRules.sale_price("cow",record) if kind==farm.COW_KIND else (farm.pig_sale_price(index) if kind==3 else int(farm.BIRD_SALE_PRICES[kind])))
+	var price = LivestockRules.sale_price(farm.fleece_species,record) if kind==farm.SHEEP_KIND else (LivestockRules.sale_price(farm.dairy_species,record) if kind==farm.COW_KIND else (farm.pig_sale_price(index) if kind==3 else int(farm.BIRD_SALE_PRICES[kind])))
 	record.for_sale=true
 	record.sale_price=price
 	farm.notice="%s reserved for tomorrow | %d gold." % [record.name,price]
@@ -185,6 +189,7 @@ static func settle_merchant_arrival(farm: Node) -> void:
 	for key in delivery_keys(farm):
 		farm.stock.transfer(farm,"orders","deliveries",key,farm.stock.amount(farm,"orders",key))
 	farm.cash_due+=quoted_shipment
+	farm.old_hills_quotes.clear()
 	farm.legacy_shipment_quote=false
 	farm.legacy_carrot_orders=0
 	for key in farm.stock.locations.shipment:
@@ -256,6 +261,9 @@ static func order_paid_value(farm: Node,kind: int,count: int) -> int:
 	if kind==13:
 		var old_count: int=mini(count,int(farm.legacy_carrot_orders))
 		return old_count*farm.CARROT_BUY_PRICE+(count-old_count)*produce_buy_price(farm,0)
+	if farm.old_hills_quotes.has(kind):
+		var prior:=mini(count,farm.old_hills_quotes[kind])
+		return prior*int(farm.ORDER_PRICES[kind])+(count-prior)*item_order_price(farm,kind)
 	var legacy: int=mini(count,int(farm.legacy_orders.get(str(kind),0)))
 	var price: int = item_order_price(farm,kind)
 	return (count-legacy)*price+legacy*int(farm.OLD_ORDER_PRICES.get(str(kind),price))
@@ -297,6 +305,7 @@ static func cancel_order(farm: Node, kind: int,amount: int) -> void:
 	if kind==13: farm.legacy_carrot_orders=maxi(0,farm.legacy_carrot_orders-count)
 	if farm.legacy_orders.has(str(kind)):
 		farm.legacy_orders[str(kind)]=maxi(0,int(farm.legacy_orders[str(kind)])-count)
+	consume_old_quote(farm,kind,count)
 	farm.gold+=refund
 	farm.notice="Cancelled %d | Refunded %d gold." % [count,refund]
 	farm.save_progress()
@@ -307,21 +316,37 @@ static func quote_season(farm: Node) -> int:
 	return SeasonSystem.season(farm.day-1 if farm.merchant_pending else farm.day)
 
 static func crop_sale_price(farm: Node, product: String, quoted: bool=false) -> int:
+	if farm.profile==farm.HILLS:
+		if product=="milk": return LivestockRules.GOAT.product_price
+		if product=="wool": return LivestockRules.CURLY.product_price
 	return farm.item_registry.price(product,quote_season(farm) if quoted else SeasonSystem.season(farm.day))
 
 static func produce_buy_price(farm: Node, kind: int) -> int:
 	return item_buy_price(farm,"carrots" if kind==0 else "wheat")
 
+static func consume_old_quote(farm,key,count:int) -> void:
+	if not farm.old_hills_quotes.has(key): return
+	farm.old_hills_quotes[key]-=count
+	if farm.old_hills_quotes[key]<=0: farm.old_hills_quotes.erase(key)
+
+static func shipment_line(farm,key:String,count:int,season:int) -> int:
+	if count<=0: return 0
+	if farm.profile==farm.HILLS and key in ["milk","wool"]:
+		var prior:=mini(count,farm.old_hills_quotes.get(key,0))
+		return prior*farm.item_registry.price(key,season)+(count-prior)*crop_sale_price(farm,key)
+	return count*farm.item_registry.price(key,season)
+
 static func shipment_value(farm: Node) -> int:
 	var total: int = 0
 	var season: int = quote_season(farm)
 	for key in farm.stock.locations.shipment:
-		total += farm.stock.amount(farm,"shipment",key)*farm.item_registry.price(key,season)
+		total += shipment_line(farm,key,farm.stock.amount(farm,"shipment",key),season)
 	return total
 
 static func withdraw_shipment(farm: Node, kind: int,amount: int) -> void:
 	if farm.merchant_pending or kind<0 or kind>=SHIPMENT_KEYS.size(): return
 	var count: int = farm.stock.transfer(farm,"shipment","bag",SHIPMENT_KEYS[kind],amount)
+	consume_old_quote(farm,SHIPMENT_KEYS[kind],count)
 	farm.notice="Returned %d products to your bag." % count
 	farm.save_progress()
 
@@ -339,26 +364,26 @@ static func sale_amount(farm: Node, stock: int) -> int:
 	return stock if farm.quantity_all and farm.menu in [farm.SHIP_ADD_MENU,farm.SHIP_EGGS_MENU] else mini(stock,farm.quantity)
 
 static func can_order_cow(farm: Node, kind: int) -> bool:
-	return kind>=0 and kind<4 and not farm.merchant_pending and farm.cow_reserved_places()<farm.cow_capacity() and farm.gold>=int(farm.ORDER_PRICES[15+kind])
+	return kind>=0 and kind<4 and not farm.merchant_pending and farm.cow_reserved_places()<farm.cow_capacity() and farm.gold>=item_order_price(farm,15+kind)
 
 static func order_cow(farm: Node, kind: int) -> void:
 	if not farm.can_order_cow(kind):
 		farm.notice="Build a cowshed, reserve space and check gold."
 		return
-	farm.gold-=int(farm.ORDER_PRICES[15+kind])
+	farm.gold-=item_order_price(farm,15+kind)
 	var key: String=["ordered_female_calves","ordered_male_calves","ordered_cows","ordered_bulls"][kind]
 	farm.set(key,int(farm.get(key))+1)
 	farm.notice="Cattle ordered. Arrives tomorrow."
 	farm.save_progress()
 
 static func can_order_sheep(farm: Node, kind: int) -> bool:
-	return kind>=0 and kind<4 and not farm.merchant_pending and farm.sheep_reserved_places()<farm.sheep_capacity() and farm.gold>=int(farm.ORDER_PRICES[20+kind])
+	return kind>=0 and kind<4 and not farm.merchant_pending and farm.sheep_reserved_places()<farm.sheep_capacity() and farm.gold>=item_order_price(farm,20+kind)
 
 static func order_sheep(farm: Node, kind: int) -> void:
 	if not farm.can_order_sheep(kind):
 		farm.notice="Build a sheep barn, reserve space and check gold."
 		return
-	farm.gold-=int(farm.ORDER_PRICES[20+kind])
+	farm.gold-=item_order_price(farm,20+kind)
 	var key: String=["ordered_female_lambs","ordered_male_lambs","ordered_ewes","ordered_rams"][kind]
 	farm.set(key,int(farm.get(key))+1)
 	farm.notice="Sheep ordered. Arrives tomorrow."

@@ -31,7 +31,7 @@ static func select_pair(f,kind:int,roll:float) -> Array:
 	var father:Dictionary={}
 	for offset in stock.size():
 		var r:Dictionary=stock[(f.day+offset)%stock.size()]
-		if not Rules.breeding_parent_ready(SPECIES[kind],r,water,r.male): continue
+		if not Rules.breeding_parent_ready(f.dairy_species if kind==4 else SPECIES[kind],r,water,r.male): continue
 		if r.male and father.is_empty(): father=r
 		if not r.male and mother.is_empty(): mother=r
 		if not mother.is_empty() and not father.is_empty(): return [mother,father]
@@ -49,7 +49,7 @@ static func plan(f) -> Dictionary:
 	return pairs
 
 static func conceive(f,kind:int,mother:Dictionary) -> void:
-	var species:String=SPECIES[kind]
+	var species:String=f.dairy_species if kind==4 else SPECIES[kind]
 	var rules:Dictionary=Rules.SPECIES[species]
 	mother.pregnancy=rules.gestation
 	mother.litter=f.dairy_birth_places() if kind==4 else rules.birth_reserve

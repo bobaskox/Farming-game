@@ -64,7 +64,7 @@ static func populate(farm: Node, fresh: Dictionary) -> bool:
 	fresh.cow_feed_reserve=farm.COW_FEED_CAPS[fresh.cow_feeder_level-1]
 	fresh.sheep_feed_reserve=farm.SHEEP_FEED_CAPS[fresh.sheep_feeder_level-1]
 	for record in fresh.cow_data:
-		if not bool(record.male) and farm.LivestockRules.adult("cow",record): record.milk_ready=2
+		if not bool(record.male) and farm.LivestockRules.adult(farm.dairy_species,record): record.milk_ready=2
 	fresh.nest_records.clear()
 	fresh.nest_records.append({"quality":1,"fertile":true})
 	fresh.nest_records.append({"quality":2,"fertile":false})

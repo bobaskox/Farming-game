@@ -22,7 +22,7 @@ static func filters(farm: Node, menu: int) -> Array:
 
 static func category(farm: Node, kind: int, record: Dictionary) -> int:
 	if kind<3: return [2,1,3][kind]
-	var species: String=["pig","cow","sheep"][kind-3]
+	var species: String=["pig",farm.dairy_species,"sheep"][kind-3]
 	if not farm.LivestockRules.adult(species,record): return 1
 	return 3 if bool(record.male) else 2
 

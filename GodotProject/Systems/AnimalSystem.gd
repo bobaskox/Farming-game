@@ -255,7 +255,7 @@ static func care_line(farm: Node, kind: int,index: int) -> String:
 	var family:=""
 	if farm.daily_care_unlocked and int(record.get("pregnancy",0))>0:
 		family="Pregnant (%d days) | " % record.pregnancy
-	return family+"Fed: %s | Water: %s | Pet: %s | %s" % ["Yes" if has_food else "No","Yes" if has_water else "No","Yes" if bool(record.petted) else "No",farm.health_status(record)]+(" | Milk: %d" % int(record.milk_ready) if kind==farm.COW_KIND and LivestockRules.adult("cow",record) and not bool(record.male) else "")+(" | Wool: %d/3" % int(record.wool_days) if kind==farm.SHEEP_KIND and LivestockRules.adult("sheep",record) else "")
+	return family+"Fed: %s | Water: %s | Pet: %s | %s" % ["Yes" if has_food else "No","Yes" if has_water else "No","Yes" if bool(record.petted) else "No",farm.health_status(record)]+(" | Milk: %d" % int(record.milk_ready) if kind==farm.COW_KIND and LivestockRules.adult(farm.dairy_species,record) and not bool(record.male) else "")+(" | Wool: %d/3" % int(record.wool_days) if kind==farm.SHEEP_KIND and LivestockRules.adult("sheep",record) else "")
 
 static func sick_count(farm: Node, pigs_only: bool=false) -> int:
 	var total = 0
@@ -476,11 +476,11 @@ static func cow_sick_count(farm: Node) -> int:
 	return total
 
 static func cow_type(farm: Node, cow: Dictionary) -> String:
-	return ("Bull" if bool(cow.male) else "Cow") if LivestockRules.adult("cow",cow) else "Calf"
+	return ("Bull" if bool(cow.male) else "Cow") if LivestockRules.adult(farm.dairy_species,cow) else "Calf"
 
 static func new_cow(farm: Node, male: bool,adult: bool) -> Dictionary:
-	var record = farm.new_bird("Bull" if male and adult else ("Cow" if adult else "Calf"),int(LivestockRules.SPECIES.cow.growth) if adult else 0)
-	record.merge({"male":male,"growth":int(LivestockRules.SPECIES.cow.growth) if adult else 0,"fed":false,"pregnancy":0,"litter":0,"recovery":0,"milk_ready":0,"feed_credit":0},true)
+	var record = farm.new_bird("Bull" if male and adult else ("Cow" if adult else "Calf"),int(LivestockRules.SPECIES[farm.dairy_species].growth) if adult else 0)
+	record.merge({"male":male,"growth":int(LivestockRules.SPECIES[farm.dairy_species].growth) if adult else 0,"fed":false,"pregnancy":0,"litter":0,"recovery":0,"milk_ready":0,"feed_credit":0},true)
 	return record
 
 static func deliver_cows(farm: Node) -> void:
@@ -493,7 +493,7 @@ static func deliver_cows(farm: Node) -> void:
 static func cow_hungry_portions(farm: Node) -> int:
 	var total = 0
 	for cow in farm.cow_data:
-		if not bool(cow.fed): total+=LivestockRules.ration("cow",cow)
+		if not bool(cow.fed): total+=LivestockRules.ration(farm.dairy_species,cow)
 	return total
 
 static func cow_feeder_capacity(farm: Node) -> int:
@@ -508,7 +508,7 @@ static func feed_cows_from_reserve(farm: Node) -> void:
 	if farm.merchant_pending: return
 	for cow in farm.cow_data:
 		if bool(cow.fed): continue
-		var ration = LivestockRules.ration("cow",cow)
+		var ration = LivestockRules.ration(farm.dairy_species,cow)
 		if farm.cow_feed_reserve<ration: continue
 		farm.cow_feed_reserve-=ration
 		cow.fed=true
@@ -525,8 +525,8 @@ static func cow_breed_ready(farm: Node, index: int) -> bool:
 	# Avoid counting occupied places for ineligible animals in the ledger.
 	if index<0 or index>=farm.cow_data.size(): return false
 	var animal:Dictionary=farm.cow_data[index]
-	if animal.male or not LivestockRules.adult("cow",animal): return false
-	return not farm.merchant_pending and LivestockRules.breeding_pair_ready("cow",farm.cow_data,index,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),farm.dairy_birth_places())
+	if animal.male or not LivestockRules.adult(farm.dairy_species,animal): return false
+	return not farm.merchant_pending and LivestockRules.breeding_pair_ready(farm.dairy_species,farm.cow_data,index,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),farm.dairy_birth_places())
 
 static func breed_cow(farm: Node, index: int) -> void:
 	if not farm.cow_breed_ready(index):
@@ -535,7 +535,7 @@ static func breed_cow(farm: Node, index: int) -> void:
 	var cow: Dictionary=farm.cow_data[index]
 	Natural.conceive(farm,4,cow)
 	cow.fed=false
-	cow.feed_credit=LivestockRules.SPECIES.cow.adult_ration
+	cow.feed_credit=LivestockRules.SPECIES[farm.dairy_species].adult_ration
 	farm.feed_cows_from_reserve()
 	farm.notice=("%s is expecting kids." if farm.profile==farm.HILLS else "%s is expecting a calf.") % cow.name
 	farm.save_progress()
@@ -551,13 +551,13 @@ static func update_cows_at_dawn(farm: Node) -> void:
 		var cared = LivestockRules.cared_today(bool(cow.fed),farm.cow_watered)
 		var was_sick = farm.animal_is_sick(cow)
 		cow.milk_ready=0
-		if LivestockRules.production_allowed("cow",cow,farm.cow_watered):
+		if LivestockRules.production_allowed(farm.dairy_species,cow,farm.cow_watered):
 			farm.cow_manure_ready+=LivestockRules.SPECIES.cow.manure
 			if not bool(cow.male): cow.milk_ready=LivestockRules.yield_for_trust(int(cow.trust))
-		var grown = LivestockRules.adult("cow",cow)
+		var grown = LivestockRules.adult(farm.dairy_species,cow)
 		farm.daily_bird_update(cow,cared)
-		cow.growth=LivestockRules.growth_after_day("cow",cow,cared)
-		if not grown and LivestockRules.adult("cow",cow):
+		if not grown: cow.growth=LivestockRules.growth_after_day(farm.dairy_species,cow,cared)
+		if not grown and LivestockRules.adult(farm.dairy_species,cow):
 			if not bool(cow.custom_name): cow.name="%s %d" % [farm.cow_type(cow),int(cow.id)]
 			farm.cow_news="%s grew up!" % cow.name
 		farm.advance_health(cow,int(cow.pregnancy)>0)
@@ -573,7 +573,7 @@ static func update_cows_at_dawn(farm: Node) -> void:
 					babies.append(farm.new_cow(randf()<.5,false))
 				cow.erase("birth_count")
 				cow.litter=0
-				cow.recovery=LivestockRules.SPECIES.cow.recovery
+				cow.recovery=LivestockRules.SPECIES[farm.dairy_species].recovery
 				farm.cow_news="Twin kids were born!" if count==2 else ("A kid was born!" if farm.profile==farm.HILLS else "A calf was born!")
 		cow.fed=false
 		cow.feed_credit=0
@@ -586,7 +586,7 @@ static func collect_cow_milk(farm: Node, index: int) -> void:
 		farm.notice="Buy a Milk Pail in Tools first."
 		return
 	var cow: Dictionary=farm.cow_data[index]
-	if farm.animal_is_sick(cow) or bool(cow.male) or not LivestockRules.adult("cow",cow): return
+	if farm.animal_is_sick(cow) or bool(cow.male) or not LivestockRules.adult(farm.dairy_species,cow): return
 	var count = mini(int(cow.milk_ready),farm.bag_room("milk"))
 	if count<=0:
 		farm.notice="No milk ready or backpack full."

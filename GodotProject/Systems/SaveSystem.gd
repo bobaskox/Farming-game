@@ -20,6 +20,8 @@ static func snapshot_state(farm: Node) -> Dictionary:
 	data.extra_stock = farm.stock.extra_snapshot(farm)
 	return data
 
+const PRIOR_QUOTES:={15:"ordered_female_calves",16:"ordered_male_calves",17:"ordered_cows",18:"ordered_bulls",19:"ordered_cow_medicine",20:"ordered_female_lambs",21:"ordered_male_lambs",22:"ordered_ewes",23:"ordered_rams","milk":"shipping_milk","wool":"shipping_wool"}
+
 static func validate_state(farm: Node, data: Dictionary) -> bool:
 	if not data.get("house_level") is int or not HomeLayout.valid_layout(data.get("home_layout"),int(data.house_level)): return false
 	var extra: Variant = data.get("extra_stock", {})
@@ -56,6 +58,10 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if int(data[key])<0: return false
 	if int(data.legacy_carrot_orders)>int(data.ordered_carrots): return false
 	if bool(data.legacy_shipment_quote) and not bool(data.merchant_pending): return false
+	for key in data.old_hills_quotes:
+		if farm.profile!=farm.HILLS or not PRIOR_QUOTES.has(key): return false
+		var units=data.old_hills_quotes[key]
+		if not units is int or units<=0 or units>data[PRIOR_QUOTES[key]]: return false
 	if data.legacy_orders.size()!=3: return false
 	for pair in [["3","ordered_hens"],["5","ordered_roosters"],["14","ordered_wheat"]]:
 		if not data.legacy_orders.has(pair[0]) or not data.legacy_orders[pair[0]] is int or int(data.legacy_orders[pair[0]])<0 or int(data.legacy_orders[pair[0]])>int(data[pair[1]]): return false
@@ -202,7 +208,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 			if not cow.birth_count is int or cow.birth_count not in [1,2]: return false
 		elif int(cow.litter)!=(1 if int(cow.pregnancy)>0 else 0): return false
 		if bool(cow.male) and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
-		if int(cow.growth)<LivestockRules.SPECIES.cow.growth and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
+		if int(cow.growth)<LivestockRules.SPECIES[farm.dairy_species].growth and (int(cow.pregnancy)>0 or int(cow.milk_ready)>0): return false
 		if int(cow.pregnancy)>0 and bool(cow.get("for_sale",false)): return false
 	if int(data.sheep_level)>3 or int(data.sheep_feeder_level)<1 or int(data.sheep_feeder_level)>3: return false
 	var sheep_cap = 0 if int(data.sheep_level)==0 else int(LivestockRules.SPECIES.sheep.capacity[int(data.sheep_level)-1])
@@ -418,12 +424,19 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 	var payload: Variant=read_payload(path)
 	if not content_block(farm,payload).is_empty(): return {}
 	if payload is Dictionary and payload.get("state") is Dictionary and payload.get("schema") is int:
+		var prior_hills:bool=not payload.state.has("old_hills_quotes") and farm.profile==farm.HILLS
 		var schema: int=payload.schema
 		var data: Dictionary=payload.state
 		if schema in [22,23,24]: data = farm.stock.unpack_state(farm, data)
 		if schema>=1 and schema<24 and not data.is_empty() and not data.has("home_layout"):
 			data.home_layout=HomeLayout.defaults()
 		if not data.is_empty():
+			if not data.has("old_hills_quotes"):
+				data.old_hills_quotes={}
+				if farm.profile==farm.HILLS:
+					for key in PRIOR_QUOTES:
+						var count=data.get(PRIOR_QUOTES[key],0)
+						if count is int and count>0: data.old_hills_quotes[key]=count
 			if not data.has("saddle"): data.saddle=false
 			if not data.has("riding"): data.riding=false
 			if not data.has("pony_cart"): data.pony_cart=false
@@ -443,7 +456,12 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		if schema==1: data=farm.migrate_legacy_state(data)
 		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,farm.SAVE_SCHEMA] and farm.validate_state(data): return data
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,farm.SAVE_SCHEMA] and farm.validate_state(data):
+			if prior_hills:
+				for animal in data.cow_data:
+					if animal.growth in [6,7] and not animal.get("custom_name",false):
+						animal.name="%s %d"%[farm.cow_type(animal),animal.id]
+			return data
 	return {}
 
 static func read_save(farm: Node, path: String) -> Dictionary:
