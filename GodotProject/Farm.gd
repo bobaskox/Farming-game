@@ -384,6 +384,8 @@ var save_tick := 0.0
 var first_backup_left := 0.0
 var save_status := ""
 var save_blocked := ""
+# Runtime only, one entry per backup suffix across all farms.
+var backup_payloads:Dictionary={}
 const LivestockPanel = preload("res://UI/LivestockPanel.gd")
 const CozyStyle = preload("res://UI/CozyStyle.gd")
 var husbandry_tab := 0

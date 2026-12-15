@@ -74,6 +74,7 @@ func run() -> void:
 			return
 		f.close_menu(false)
 		f.mill_built=unlocked
+		# Time repeated writes including live checks of the first backup.
 		var saves: Array[int]=[]
 		for i in range(21):
 			f.day_elapsed+=.1
@@ -84,6 +85,10 @@ func run() -> void:
 				push_error("Save benchmark failed")
 				quit(1)
 				return
+		if not FileAccess.file_exists(path+".bak") or f.read_single_save(path+".bak").is_empty():
+			push_error("Missing or unusable benchmark backup")
+			quit(1)
+			return
 		saves.sort()
 		print("METRIC ",tag,"_save ",saves[10])
 		if f.read_single_save(path)!=f.snapshot_state():

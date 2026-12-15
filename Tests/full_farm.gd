@@ -68,6 +68,7 @@ func run() -> void:
 		check_products(farm,full)
 		check_reactions(farm,full)
 		check_regional_prices(farm,full)
+		check_backup_refresh(farm)
 		check_journal(farm,full)
 		check_litters(farm)
 		check(farm.scene_3d.pond_guests==null,"No Hills wildlife at the human pond")
@@ -97,6 +98,7 @@ func run() -> void:
 		check_products(farm,full)
 		check_reactions(farm,full)
 		check_regional_prices(farm,full)
+		check_backup_refresh(farm)
 		check_journal(farm,full)
 		check_hills_stock(farm,full)
 		check(farm.read_single_save(farm.slot_path(farm.HUMAN)).is_empty(),"Reject cross-map save")
@@ -1388,3 +1390,26 @@ func check_regional_prices(f,full:bool):
 	f.close_menu()
 	check(f.restore_state(before),"Restore regional fixture")
 	f.save_enabled=enabled
+
+func check_backup_refresh(f):
+	var path="user://backup-check-%d.save"%Time.get_ticks_usec()
+	var original=f.snapshot_state()
+	check(f.write_save(path) and f.write_save(path),"Create backup fixture")
+	var backup=path+".bak"
+	var prior=FileAccess.get_file_as_bytes(backup)
+	var primary=FileAccess.get_file_as_bytes(path)
+	check(f.SaveSystem.refresh_block(f,path)=="" and f.backup_payloads.has(".bak"),"Warm backup check")
+	var future=f.SaveSystem.read_payload(backup)
+	future.schema=f.SAVE_SCHEMA+1
+	var file=FileAccess.open(backup,FileAccess.WRITE)
+	file.store_var(future,false)
+	file.close()
+	var changed=FileAccess.get_file_as_bytes(backup)
+	check(prior.size()==changed.size() and prior!=changed,"Same-length backup replacement")
+	check(not f.write_save(path) and FileAccess.get_file_as_bytes(path)==primary and FileAccess.get_file_as_bytes(backup)==changed,"Future backup blocks overwrite")
+	file=FileAccess.open(backup,FileAccess.WRITE)
+	file.store_buffer(prior)
+	file.close()
+	check(f.write_save(path) and f.snapshot_state()==original and f.read_single_save(path)==original,"Recheck restored bytes and preserve live state")
+	for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
+		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))

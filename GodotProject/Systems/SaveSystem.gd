@@ -11,10 +11,15 @@ const Tasks = preload("res://Systems/TaskRules.gd")
 const HomeLayout = preload("res://Systems/HomeLayout.gd")
 
 static func snapshot_state(farm: Node) -> Dictionary:
+	return _collect_state(farm,true)
+
+# Only the synchronous writer can borrow nested values. It never mutates
+# or retains them. Public snapshots still own every nested record.
+static func _collect_state(farm: Node, detach: bool) -> Dictionary:
 	var data = {}
 	for key in farm.SAVE_FIELDS:
 		var value: Variant=farm.get(key)
-		data[key]=value.duplicate(true) if value is Array or value is Dictionary else value
+		data[key]=value.duplicate(true) if detach and (value is Array or value is Dictionary) else value
 	data.resource_chest = {}
 	for key in farm.RESOURCE_KEYS: data.resource_chest[key] = farm.resource_chest[key]
 	data.extra_stock = farm.stock.extra_snapshot(farm)
@@ -414,11 +419,41 @@ const BACKUPS := [".bak", ".bak2", ".bak3"]
 static func refresh_block(farm: Node,path: String) -> String:
 	return check_files(farm,path,read_payload(path))
 
+# Read the actual bytes on every check, including same-size replacements.
+# Cache decoding only. Always check against the live map, packs and inventory.
+static func _backup_block(farm: Node,path:String,suffix:String) -> String:
+	var cache:Dictionary=farm.backup_payloads
+	if not FileAccess.file_exists(path):
+		cache.erase(suffix)
+		return ""
+	var file:=FileAccess.open(path,FileAccess.READ)
+	if file==null: return content_block(farm,read_payload(path))
+	var size:=file.get_length()
+	if size<4 or size>131072:
+		file.close()
+		cache.erase(suffix)
+		return content_block(farm,read_payload(path))
+	var bytes:=file.get_buffer(size)
+	file.close()
+	if bytes.size()!=size or bytes.decode_u32(0)!=size-4:
+		cache.erase(suffix)
+		return content_block(farm,read_payload(path))
+	var entry:Dictionary=cache.get(suffix,{})
+	if entry.is_empty() or entry.bytes!=bytes:
+		var payload:Variant=bytes.decode_var(4,false)
+		if not payload is Dictionary:
+			cache.erase(suffix)
+			return content_block(farm,read_payload(path))
+		if payload.get("schema") in [22,23,24]: migrate_base_pack(payload)
+		entry={"bytes":bytes,"payload":payload}
+		cache[suffix]=entry
+	return content_block(farm,entry.payload)
+
 static func check_files(farm: Node,path:String,primary:Variant) -> String:
 	var reason: String=content_block(farm,primary)
 	for suffix in BACKUPS:
 		if not reason.is_empty(): break
-		reason=content_block(farm,read_payload(path+suffix))
+		reason=_backup_block(farm,path+suffix,suffix)
 	if path==farm.save_path: farm.save_blocked=reason
 	return reason
 
@@ -488,7 +523,7 @@ static func write_save(farm: Node, path: String) -> bool:
 	if farm.work_index>=0: return false
 	var primary:Variant=read_payload(path)
 	if not check_files(farm,path,primary).is_empty(): return false
-	var state = farm.snapshot_state()
+	var state = _collect_state(farm,false)
 	# Never replace a good save/backup with an invalid intermediate state.
 	if not farm.validate_state(state): return false
 	var packed: Dictionary=farm.stock.pack_state(farm,state,true)
