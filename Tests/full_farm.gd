@@ -601,6 +601,13 @@ func check_hills_stock(f,full:bool):
 			check(goat.legs.size()==4 and goat.legs[0].get_node("Hoof").mesh==goat.legs[3].get_node("Hoof").mesh,"Shared hoof geometry")
 			check(goat.udder.visible==(animal.growth>=6 and not animal.male),"Dairy maturity")
 			if animal.male: check(goat.beard.visible==(animal.growth>=6),"Only mature bucks wear a beard")
+		var mature=f.cow_data[0]
+		var original_growth=mature.growth
+		mature.growth=8
+		f.scene_3d.update_scene(0.0)
+		check(is_equal_approx(f.scene_3d.cow_models[mature.id].root.scale.x,1.12 if mature.male else 1.0),"Legacy goats retain adult scale")
+		mature.growth=original_growth
+		f.scene_3d.update_scene(0.0)
 		var wool=f.wool
 		var milk=f.milk
 		f.milk_pail=true
@@ -1304,6 +1311,18 @@ func check_regional_prices(f,full:bool):
 	var before=f.snapshot_state()
 	var enabled=f.save_enabled
 	f.save_enabled=false
+	var expected=int(f.PonyCare.pending(f.pony_state))
+	for group in [3,f.PIG_PEN_MENU,f.COW_LEDGER,f.SHEEP_LEDGER]:
+		expected+=f.daily_check_entries(group,false).size()
+	f.invalidate_care_counts()
+	check(f.hud_care_left()==expected,"HUD matches journal on both farms")
+	var detached=f.stock.pack_state(f,before)
+	var decoded=f.stock.unpack_state(f,detached)
+	decoded.plots[0].age=-2
+	check(before.plots[0].age>=-1 and detached.plots[0].age>=-1 and not f.validate_state(decoded),"Snapshot isolation and invalid age")
+	var empty=before.duplicate(true)
+	empty.plots[0].merge({"age":-1,"crop":"","crop_partner":-1,"harvest_count":1},true)
+	check(not f.validate_state(empty),"Reject harvest history on empty soil")
 	var hills=f.profile==f.HILLS
 	var prices=[90,90,200,160,25,100,100,220,180,30] if hills else [250,250,500,450,50,150,150,300,250,30]
 	for i in prices.size():

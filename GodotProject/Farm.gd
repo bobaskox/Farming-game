@@ -707,8 +707,12 @@ func hud_pets_left(parent: int) -> int:
 func hud_care_left() -> int:
 	if hud_care_count<0:
 		hud_care_count=int(PonyCare.pending(pony_state))
-		for parent in [3,PIG_PEN_MENU,COW_LEDGER,SHEEP_LEDGER]:
-			hud_care_count+=daily_check_entries(parent,false).size()
+		# Count in place. The journal alone needs indexed rows.
+		for kind in 6:
+			var records:=animal_records(kind)
+			for index in records.size():
+				if not records[index].petted or not fully_cared(kind,index):
+					hud_care_count+=1
 	return hud_care_count
 
 func save_progress() -> void:

@@ -114,6 +114,13 @@ func run() -> void:
 		f.scene_3d.animal_node(0,0).position=Vector3(8.35,0,10)
 		f.pet_animal(0,0)
 		f.hud_care_left(),50)
+	var expected_pending=0
+	for group in [3,f.PIG_PEN_MENU,f.COW_LEDGER,f.SHEEP_LEDGER]:
+		expected_pending+=f.daily_check_entries(group,false).size()
+	if f.hud_care_left()!=expected_pending:
+		push_error("HUD mismatch after petting")
+		quit(1)
+		return
 	if not f.hen_data[0].petted:
 		push_error("Pet benchmark did not complete")
 		quit(1)

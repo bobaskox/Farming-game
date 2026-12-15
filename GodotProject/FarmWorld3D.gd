@@ -2570,8 +2570,8 @@ func build_farmer() -> void:
 		seeds_fx.append(seed_node)
 
 func reset_bird_pose(bird: Node3D) -> void:
-	bird.rotation.x=0
-	bird.rotation.z=0
+	var rot:=bird.rotation
+	if rot.x!=0.0 or rot.z!=0.0: bird.rotation=Vector3(0,rot.y,0)
 	var rig: Dictionary=bird.get_meta("rig",{})
 	if rig.is_empty(): return
 	var body: Node3D=rig.body
@@ -2580,9 +2580,9 @@ func reset_bird_pose(bird: Node3D) -> void:
 	body.rotation=Vector3.ZERO
 	head.rotation=Vector3.ZERO
 	for wing in rig.wings:
-		wing.rotation=Vector3.ZERO
+		if wing.rotation!=Vector3.ZERO: wing.rotation=Vector3.ZERO
 	for leg in rig.legs:
-		leg.rotation=Vector3.ZERO
+		if leg.rotation!=Vector3.ZERO: leg.rotation=Vector3.ZERO
 	if rig.has("beak"):
 		rig.beak.rotation.x=0
 
@@ -3459,18 +3459,22 @@ func herd_animate(model: Dictionary,target: Vector3,speed: float,delta: float,al
 	model.head_pitch=move_toward(float(model.head_pitch),pitch,delta*2.4)
 	if root.position.distance_squared_to(farmer.position)>=196.0 and cosmetic_frame!=id%4 and delta>0.0: return
 	var body: Node3D=model.body
-	var bob: float=(.012 if is_cow else .017)*sin(cycle*TAU*2.0)*blend
-	body.position.y=bob-resting*(.29 if is_cow else .18)
-	var hip: float=.68 if is_cow else .45
-	var length: float=.675 if is_cow else .43
-	for j in range(4):
-		var leg: Node3D=model.legs[j]
-		var pose: Vector2=herd_foot_pose(cycle,j,.26 if is_cow else .31,.065 if is_cow else .060)
-		var swing: float=lerpf(pose.x*blend,.96,resting)
-		leg.rotation.x=swing
-		# Compensate for the shortened vertical leg during rotation, and for
-		# body bob, so planted hooves do not bounce in the air.
-		leg.position.y=hip-body.position.y-length*(1.0-cos(swing))+pose.y*blend
+	# Standing legs retain their last neutral pose. Always refresh after a
+	# step, a change in resting height, or an explicit scene refresh.
+	if blend!=0.0 or delta<=0.0 or model.get("posed_rest",-1.0)!=resting:
+		model.posed_rest=resting if blend==0.0 else -1.0
+		var bob: float=(.012 if is_cow else .017)*sin(cycle*TAU*2.0)*blend
+		body.position.y=bob-resting*(.29 if is_cow else .18)
+		var hip: float=.68 if is_cow else .45
+		var length: float=.675 if is_cow else .43
+		for j in range(4):
+			var leg: Node3D=model.legs[j]
+			var pose: Vector2=herd_foot_pose(cycle,j,.26 if is_cow else .31,.065 if is_cow else .060)
+			var swing: float=lerpf(pose.x*blend,.96,resting)
+			leg.rotation.x=swing
+			# Compensate for the shortened vertical leg during rotation, and for
+			# body bob, so planted hooves do not bounce in the air.
+			leg.position.y=hip-body.position.y-length*(1.0-cos(swing))+pose.y*blend
 	var head: Node3D=model.head
 	head.rotation.x=float(model.head_pitch)+sin(float(farm.clock)*3.0+id)*.025*float(model.grazing)
 	head.rotation.y=sin(float(farm.clock)*.75+id)*.10*(1.0-blend)*(1.0-float(model.grazing))
@@ -3518,7 +3522,7 @@ func update_cow_models(elapsed: float) -> void:
 		var appearance:int=int(record.growth)*2+int(record.male)
 		if model.get("appearance",-1)!=appearance:
 			model.appearance=appearance
-			root.scale=Vector3.ONE*lerpf(.53,1.0,float(record.growth)/days)*(1.12 if grown and bool(record.male) else 1.0)
+			root.scale=Vector3.ONE*lerpf(.53,1.0,minf(1.0,float(record.growth)/days))*(1.12 if grown and bool(record.male) else 1.0)
 			if farm.profile==farm.HILLS:
 				var maturity:=clampf(float(record.growth)/days,0,1)
 				model.head.scale=Vector3.ONE*lerpf(1.23,1.0,maturity)

@@ -523,10 +523,16 @@ static func cow_refill(farm: Node) -> void:
 
 static func cow_breed_ready(farm: Node, index: int) -> bool:
 	# Avoid counting occupied places for ineligible animals in the ledger.
-	if index<0 or index>=farm.cow_data.size(): return false
-	var animal:Dictionary=farm.cow_data[index]
-	if animal.male or not LivestockRules.adult(farm.dairy_species,animal): return false
-	return not farm.merchant_pending and LivestockRules.breeding_pair_ready(farm.dairy_species,farm.cow_data,index,farm.cow_watered,farm.cow_capacity()-farm.cow_reserved_places(),farm.dairy_birth_places())
+	var herd:Array=farm.cow_data
+	if index<0 or index>=herd.size() or not farm.cow_watered or farm.merchant_pending: return false
+	var animal:Dictionary=herd[index]
+	if animal.male or not animal.fed: return false
+	var species:String=farm.dairy_species
+	if not LivestockRules.breeding_parent_ready(species,animal,true,false): return false
+	if cow_capacity(farm)-cow_reserved_places(farm)<farm.dairy_birth_places(): return false
+	for mate in herd:
+		if mate.male and LivestockRules.breeding_parent_ready(species,mate,true,true): return true
+	return false
 
 static func breed_cow(farm: Node, index: int) -> void:
 	if not farm.cow_breed_ready(index):

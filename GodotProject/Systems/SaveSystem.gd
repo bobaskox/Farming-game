@@ -99,6 +99,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	if extra_pantry + int(data.pantry_carrots)+int(data.pantry_wheat)+int(data.pantry_feed)+int(data.pantry_seeds)>farm.PANTRY_CAPS[int(data.house_level)-1]: return false
 	if not bool(data.coop_built) and int(data.hens)+int(data.rooster_count)+data.chick_ages.size()+data.incubating.size()+int(data.ordered_hens)+int(data.ordered_chicks)+int(data.ordered_male_chicks)+int(data.ordered_roosters)>0: return false
 	if not bool(data.pen_built) and data.pig_data.size()+int(data.ordered_pigs)+int(data.ordered_male_piglets)+int(data.ordered_sows)+int(data.ordered_boars)>1: return false
+	var original_plots:Array=farm.initial_state.plots
 	for i in range(data.plots.size()):
 		var bed: Variant=data.plots[i]
 		if not bed is Dictionary or not bed.has_all(["uv","age","wet","crop"]): return false
@@ -107,11 +108,12 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 			if bed.has(key) and not bed[key] is bool: return false
 		for key in ["debris","hardness","vacant_days"]:
 			if bed.has(key) and not bed[key] is int: return false
-		if bed.uv!=farm.initial_state.plots[i].uv or int(bed.age)<-1 or (str(bed.crop)!="" and not CropCatalog.has_crop(str(bed.crop))): return false
-		if int(bed.age)>farm.crop_days(str(bed.crop)) or (int(bed.age)==-1)!=(str(bed.crop)==""): return false
+		if bed.uv!=original_plots[i].uv or int(bed.age)<-1 or (str(bed.crop)!="" and not CropCatalog.has_crop(str(bed.crop))): return false
+		if (bed.age==-1)!=(bed.crop==""): return false
+		if bed.age>=0 and bed.age>farm.crop_days(bed.crop): return false
 		var partner: Variant = bed.get("crop_partner",-1)
 		if not partner is int: return false
-		if CropCatalog.footprint(str(bed.crop))==2:
+		if bed.age>=0 and CropCatalog.footprint(bed.crop)==2:
 			if partner<0 or partner>=data.plots.size() or partner==i: return false
 			var second: Variant = data.plots[partner]
 			if not second is Dictionary or not second.has_all(["uv","age","wet","crop"]): return false
@@ -124,7 +126,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 			if not bool(bed.get("prepared",false)) or int(bed.get("debris",0))!=0: return false
 		elif partner!=-1: return false
 		var count: Variant = bed.get("harvest_count",0)
-		if not count is int or count<0 or count>=CropCatalog.max_harvests(str(bed.crop)): return false
+		if not count is int or count<0 or count>=(1 if bed.age<0 else CropCatalog.max_harvests(bed.crop)): return false
 		if count>0 and int(bed.age)<CropCatalog.growth_days(str(bed.crop))-CropCatalog.regrowth_days(str(bed.crop)): return false
 		if int(bed.age)>=0 and ((not CropCatalog.requires_water(str(bed.crop)) and bool(bed.wet)) or (CropCatalog.fertilizer_cost(str(bed.crop))==0 and bool(bed.get("fertilized",false)))): return false
 		if int(bed.get("debris",0)) not in [0,1,2,3] or int(bed.get("hardness",1)) not in [1,2,3]: return false
@@ -427,7 +429,7 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		var prior_hills:bool=not payload.state.has("old_hills_quotes") and farm.profile==farm.HILLS
 		var schema: int=payload.schema
 		var data: Dictionary=payload.state
-		if schema in [22,23,24]: data = farm.stock.unpack_state(farm, data)
+		if schema in [22,23,24]: data = farm.stock.unpack_state(farm, data,true)
 		if schema>=1 and schema<24 and not data.is_empty() and not data.has("home_layout"):
 			data.home_layout=HomeLayout.defaults()
 		if not data.is_empty():
@@ -489,7 +491,7 @@ static func write_save(farm: Node, path: String) -> bool:
 	var state = farm.snapshot_state()
 	# Never replace a good save/backup with an invalid intermediate state.
 	if not farm.validate_state(state): return false
-	var packed: Dictionary=farm.stock.pack_state(farm,state)
+	var packed: Dictionary=farm.stock.pack_state(farm,state,true)
 	var metadata: Dictionary=farm.content_registry.required_content(farm.ACTIVE_MAP,farm.ACTIVE_RACE,packed,farm.item_registry)
 	if metadata.is_empty(): return false
 	var file = FileAccess.open(path+".tmp",FileAccess.WRITE)

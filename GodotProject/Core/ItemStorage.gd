@@ -84,8 +84,9 @@ func transfer(farm, source: String, target: String, key: String, requested: int)
 
 # Disk schema 22 stores only one copy of each quantity. Keep the public flat snapshot
 # as a compatibility view for older migration routines, UI fixtures and external callers.
-func pack_state(farm, flat: Dictionary) -> Dictionary:
-	var data := flat.duplicate(true)
+func pack_state(farm, flat: Dictionary, owned: bool=false) -> Dictionary:
+	# The save writer owns its detached snapshot. Other callers retain deep isolation.
+	var data := flat if owned else flat.duplicate(true)
 	var stores := {}
 	for place in LOCATIONS:
 		var contents := {}
@@ -99,9 +100,9 @@ func pack_state(farm, flat: Dictionary) -> Dictionary:
 	data.stores = stores
 	return data
 
-func unpack_state(farm, packed: Dictionary) -> Dictionary:
+func unpack_state(farm, packed: Dictionary, owned: bool=false) -> Dictionary:
 	if not packed.get("stores") is Dictionary or packed.stores.size() != LOCATIONS.size(): return {}
-	var data := packed.duplicate(true)
+	var data := packed.duplicate(not owned)
 	data.erase("stores")
 	for field in aliases:
 		if data.has(field): return {}
