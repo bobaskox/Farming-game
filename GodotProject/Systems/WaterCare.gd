@@ -1,5 +1,6 @@
 extends RefCounted
 
+const POND:=7
 const WELL:=Vector2(4.85,8.15)
 const WATER:=["watered","","","pig_watered","cow_watered","sheep_watered"]
 const FEED:=["stored_feed","","","pig_feed_reserve","cow_feed_reserve","sheep_feed_reserve"]
@@ -48,6 +49,7 @@ static func nearby(f) -> Vector2i:
 		return Vector2i(-1,-1)
 	var p:Vector2=f.player
 	if p.distance_squared_to(WELL)<1.36*1.36: return Vector2i(6,1)
+	if f.profile==f.HILLS and f.scene_3d.winter_pond.at_bank(f): return Vector2i(POND,1)
 	# Pens occupy separate map regions at every construction level.
 	var k:=3 if p.x<1 else (0 if p.x<13 else (4 if p.y<18 else 5))
 	if available(f,k):
@@ -65,7 +67,12 @@ static func use(f,carrots:=false) -> bool:
 	if carrots:
 		if at!=Vector2i(3,0): return false
 		f.feed_pig_carrots()
-	elif at.x==6:
+	elif at.x==6 or at.x==POND:
+		if at.x==POND:
+			if f.riding or f.scene_3d.winter_pond.frozen(f): return false
+			if f.bucket_water==capacity(f):
+				f.notice="Bucket already full."
+				return true
 		f.bucket_water=capacity(f)
 		f.notice="Bucket full: %d | %d per animal"%[f.bucket_water,ration(f)]
 	elif at.y==1:
@@ -77,7 +84,7 @@ static func use(f,carrots:=false) -> bool:
 			f.notice="No animals here."
 			return true
 		if f.bucket_water==0:
-			f.notice="Draw water at the well by the pond."
+			f.notice="Fill your bucket at the well or pond." if f.profile==f.HILLS else "Draw water at the well."
 			return true
 		var prior:int=f.poured[at.x]
 		var amount:=mini(f.bucket_water,total-prior)
@@ -105,8 +112,9 @@ static func use(f,carrots:=false) -> bool:
 	if at.y==1 or before>(f.carrots if carrots else f.feed):
 		var target:=WELL
 		if f.animal_room>=0: target=Vector2(3 if at.y==1 else -3,2.86)
+		elif at.x==POND: target=f.scene_3d.winter_pond.BANK
 		elif at.x!=6: target=point(f,at.x,at.y==1)
-		f.scene_3d.gestures.play(f,"draw" if at.x==6 else ("water" if at.y==1 else "feed"),target)
+		f.scene_3d.gestures.play(f,"draw" if at.x in [6,POND] else ("water" if at.y==1 else "feed"),target)
 	f.save_progress()
 	return true
 

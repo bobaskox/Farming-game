@@ -484,6 +484,15 @@ func run() -> void:
 	f.update_camera()
 	var ice=f.scene_3d.get("winter_pond")
 	if ice: f.interact_or_pet()
+	# Both builds render the same thaw. Check the additional draw on supported builds.
+	var can_draw:bool=ice!=null and ice.has_method("at_bank")
+	if can_draw:
+		f.bucket_water=0
+		f.interact_or_pet()
+		if f.bucket_water!=f.Care.capacity(f) or f.scene_3d.gestures.action!="draw":
+			push_error("Missing pond refill or animation")
+			quit(1)
+			return
 	measure("winter_pond",func(_i): f._process(.016),45)
 	if f.day_elapsed<=5 or (ice and (f.pond_open_day!=91 or ice.sheet.visible or not ice.rim.visible)):
 		push_error("Winter pond did not open")

@@ -79,6 +79,9 @@ const Style=preload("res://UI/CozyStyle.gd")
 const LEVELS:=["feeder_level","","","pig_feeder_level","cow_feeder_level","sheep_feeder_level"]
 
 static func supply(f,k:int,drink:bool) -> Dictionary:
+	if k==f.Care.POND:
+		var frozen:bool=f.scene_3d.winter_pond.frozen(f)
+		return {"icon":"snowy" if frozen else "water","label":"Bucket","amount":f.bucket_water,"limit":f.Care.capacity(f),"hint":"Clear ice" if frozen else "Pond"}
 	if k==6:
 		return {"icon":"water","label":"Bucket","amount":f.bucket_water,"limit":f.Care.capacity(f),"hint":"%d per animal"%f.Care.ration(f)}
 	if drink:

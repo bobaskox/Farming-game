@@ -39,7 +39,7 @@ static func act(f,i:int) -> void:
 	if i==0 and f.feed<ration:
 		f.notice="Need %d feed."%ration
 	elif i==1 and f.bucket_water<f.Care.ration(f):
-		f.notice="Need %d water from the well."%f.Care.ration(f)
+		f.notice="Need %d water from the well or pond."%f.Care.ration(f)
 	else:
 		if i==0: f.feed-=ration
 		if i==1: f.bucket_water-=f.Care.ration(f)

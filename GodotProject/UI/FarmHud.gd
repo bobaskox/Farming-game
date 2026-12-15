@@ -87,7 +87,7 @@ const PONY_LINES := [
 ]
 const WELCOME_LINES := [
 	"", "A visitor is coming up the lane.",
-	"Welcome to Halfling Hills! Your ducks are settling in. Give them fresh water from the well each day.",
+	"Welcome to Halfling Hills! Your ducks are settling in. Give them fresh water from the well or pond each day.",
 	"I brought 14 portions of feed for your first week, plus 6 carrot seeds and 6 wheat seeds. Happy planting!"
 ]
 
@@ -204,7 +204,8 @@ static func draw_hud(farm: Node) -> void:
 	var symbol:="heart" if farm.mode==farm.PET_MODE or farm.called_pet_index()>=0 else "hand"
 	if farm.profile!=farm.LEGACY and symbol=="hand":
 		var station:Vector2i=farm.Care.nearby(farm)
-		if station.x>=0: symbol="water" if station.y==1 else "feed_sack"
+		if station.x==farm.Care.POND and farm.scene_3d.winter_pond.frozen(farm): symbol="hand"
+		elif station.x>=0: symbol="water" if station.y==1 else "feed_sack"
 	draw_use(farm,symbol,farm.work_index>=0)
 	for i in range(farm.toolbar_slots()):
 		var width = Layout.toolbar_width(farm.screen)/farm.toolbar_slots()
@@ -232,6 +233,9 @@ static func draw_hud(farm: Node) -> void:
 			for side in 2:
 				nearby_marker(farm,farm.Care.point(farm,kind,side==1),"feeder" if side==0 else "trough")
 		if farm.profile!=farm.LEGACY: nearby_marker(farm,farm.Care.WELL,"water")
+		if farm.profile==farm.HILLS:
+			var pond=farm.scene_3d.winter_pond
+			nearby_marker(farm,pond.BANK,"snowy" if pond.frozen(farm) else "water")
 		for kind in range(6):
 			var records = farm.animal_records(kind)
 			for k in range(records.size()):

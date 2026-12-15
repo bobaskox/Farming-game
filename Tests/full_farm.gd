@@ -828,20 +828,37 @@ func check_ducks(f,full:bool):
 	var enabled=f.save_enabled
 	f.save_enabled=false
 	f.player=ice.BANK+Vector2(0,-1.1)
-	check(not ice.use(f),"Cannot break ice remotely")
+	check(not ice.use(f) and not f.Care.use(f),"Cannot draw or break ice remotely")
 	f.player=ice.BANK+Vector2(0,-.55)
 	for obstacle in w.obstacles:
 		check(w.obstacle_clearance(f.player,obstacle)>=0,"Shovel reachable")
 	f.open_menu(f.HELP_MENU)
 	check(not ice.use(f),"No shovelling from menus")
 	f.close_menu()
+	f.bucket_water=1
 	var water=f.bucket_water
+	check(not f.Care.use(f) and f.bucket_water==water,"Frozen water blocks direct refill")
 	f.interact_or_pet()
 	f.update_camera()
 	check(f.pond_open_day==91 and not ice.sheet.visible and ice.rim.visible and w.pond_surface.visible and not ice.use(f),"Clear once per day")
-	check(f.bucket_water==water,"Pond does not refill the well bucket")
+	check(f.bucket_water==water,"Shovel never fills the bucket")
+	var old_screen=f.screen
+	var old_ui=f.ui
+	for size in [Vector2(420,800),Vector2(1366,768)]:
+		f.screen=size
+		f.ui=1.0
+		f.bucket_water=1
+		f.press(f.use_center(),3)
+		f.release(3)
+		check(f.bucket_water==f.Care.capacity(f) and w.gestures.action=="draw","Draw at cleared bank on "+str(size))
+	f.screen=old_screen
+	f.ui=old_ui
+	var started=w.gestures.start
+	f.interact_or_pet()
+	check(f.bucket_water==f.Care.capacity(f) and w.gestures.start==started,"No overfill")
+
 	var saved_ice="user://winter-pond-%d.save"%Time.get_ticks_usec()
-	check(f.write_save(saved_ice) and f.read_single_save(saved_ice).get("pond_open_day")==91,"Winter pond save round trip")
+	check(f.write_save(saved_ice) and f.read_single_save(saved_ice).get("pond_open_day")==91 and f.read_single_save(saved_ice).get("bucket_water")==f.Care.capacity(f),"Winter pond save round trip")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(saved_ice))
 	if full:
 		for i in 224:
@@ -859,10 +876,16 @@ func check_ducks(f,full:bool):
 		check(w.outing.members.is_empty(),"Winter rain ends outing")
 	f.day=92
 	f.update_camera()
-	check(ice.sheet.visible and not w.pond_ripples[0].visible,"Refreeze next morning")
+	f.bucket_water=0
+	check(ice.sheet.visible and not w.pond_ripples[0].visible and not f.Care.use(f),"Refreeze next morning")
 	f.day=121
 	f.update_camera()
 	check(not ice.sheet.visible and not ice.rim.visible and ice.flowers.visible and not ice.use(f),"Spring thaw")
+	for level in [1,2,3]:
+		f.bucket_level=level
+		f.bucket_water=0
+		f.interact_or_pet()
+		check(f.bucket_water==4*level and f.pond_open_day!=f.day,"Spring refill without shovel")
 	f.save_enabled=enabled
 	f.clock=prior_clock
 	check(f.restore_state(before),"Restore duck fixture")

@@ -36,13 +36,17 @@ func build(w,pond:Node3D,lilies:Node3D) -> void:
 	w.rod(shovel,Vector3(-.14,.20,0),Vector3(.14,.20,0),.047,"#854328")
 	shovel.rotation.z=-.18
 
+func at_bank(f) -> bool:
+	return f.profile==f.HILLS and not f.inside_home and f.player.distance_squared_to(BANK)<=.95*.95
+
+func frozen(f) -> bool:
+	return f.SeasonSystem.season(f.day)==3 and f.pond_open_day!=f.day
+
 func use(f) -> bool:
-	if f.profile!=f.HILLS or f.inside_home or f.menu>=0 or f.work_index>=0: return false
-	if f.SeasonSystem.season(f.day)!=3 or f.pond_open_day==f.day: return false
-	if f.player.distance_squared_to(BANK)>.95*.95: return false
+	if f.menu>=0 or f.work_index>=0 or f.riding or not at_bank(f) or not frozen(f): return false
 	f.pond_open_day=f.day
 	strike=f.clock
-	f.notice="Ice cleared until tomorrow morning."
+	f.notice="Ice cleared until dawn. Use again to fill your bucket."
 	f.save_progress()
 	return true
 

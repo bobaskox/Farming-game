@@ -558,7 +558,7 @@ static func draw_menu(farm: Node) -> void:
 				rows.append({"text":"Pickaxe","id":776,"ok":true})
 		farm.SMITH_MENU:
 			var size:int=farm.Care.capacity(farm)
-			details=["Water bucket | %d units | %d G"%[size,farm.gold],"One unit per animal, two on hot days. Refill at the well."]
+			details=["Water bucket | %d units | %d G"%[size,farm.gold],"One unit per animal, two on hot days. Refill at the well or pond." if farm.profile==farm.HILLS else "One unit per animal, two on hot days. Refill at the well."]
 			if farm.bucket_level<3:
 				var cost:int=farm.TOOL_PRICES[5][farm.bucket_level-1]
 				rows.append({"text":"Upgrade to %d units | %d G"%[size+4,cost],"id":farm.BUCKET_UPGRADE,"ok":farm.gold>=cost})
@@ -879,7 +879,7 @@ static func draw_menu(farm: Node) -> void:
 		rows=filtered
 	if farm.profile!=farm.LEGACY and farm.menu==farm.HELP_MENU:
 		details.append("E at the well, then E at each trough. Fill the whole bar for the herd. Hot days double water needs. C: carrots at pig feeder.")
-		if farm.profile==farm.HILLS: details.append("Winter pond: press E at the north bank shovel to clear the ice for today.")
+		if farm.profile==farm.HILLS: details.append("Pond: use E or the action button on the north bank. In winter, clear the ice first, then use again to fill the bucket.")
 		details.append("J opens the Animal Journal after purchase at home.")
 		details.append("F beside an animal or pile to collect its products.")
 	if farm.profile!=farm.LEGACY:
