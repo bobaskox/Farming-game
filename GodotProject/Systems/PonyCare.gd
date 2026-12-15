@@ -38,11 +38,11 @@ static func act(f,i:int) -> void:
 	var ration:=2 if p.growth==GROWTH else 1
 	if i==0 and f.feed<ration:
 		f.notice="Need %d feed."%ration
-	elif i==1 and f.bucket_water<1:
-		f.notice="Fill your bucket at the well."
+	elif i==1 and f.bucket_water<f.Care.ration(f):
+		f.notice="Need %d water from the well."%f.Care.ration(f)
 	else:
 		if i==0: f.feed-=ration
-		if i==1: f.bucket_water-=1
+		if i==1: f.bucket_water-=f.Care.ration(f)
 		if i>=2:
 			p.trust=mini(Rules.TRUST_MAX,p.trust+1)
 			var l=f.scene_3d.lodgings

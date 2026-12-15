@@ -390,6 +390,10 @@ func run() -> void:
 	f.close_menu()
 	f.mode=0
 	f.weather=f.WeatherSystem.SUNNY
+	var expected_left:=0
+	if care and f.get("bucket_level")!=null:
+		var units:int=f.flock_size()+f.pig_data.size()+f.cow_data.size()+f.sheep_data.size()
+		expected_left=posmod(-units,care.capacity(f))
 	measure("well_round",func(_i):
 		f.watered=false
 		f.pig_watered=false
@@ -401,8 +405,13 @@ func run() -> void:
 			f.player=care.WELL+Vector2(0,-1.05)
 			f.interact_or_pet()
 			for k in care.KINDS:
-				f.player=care.point(f,k,true)+Vector2(0,.76 if k<4 else -.93)
-				f.interact_or_pet()
+				for trip in 24:
+					if f.bucket_water==0:
+						f.player=care.WELL+Vector2(0,-1.05)
+						f.interact_or_pet()
+					f.player=care.point(f,k,true)+Vector2(0,.76 if k<4 else -.93)
+					f.interact_or_pet()
+					if f.get(care.WATER[k]): break
 			f.player=care.point(f,4,false)+Vector2(0,-.93)
 			f.interact_or_pet()
 		else:
@@ -411,7 +420,7 @@ func run() -> void:
 				f.menu_action(action)
 				f.close_menu(false)
 		f.scene_3d.update_scene(.016),30)
-	if not f.watered or not f.pig_watered or not f.cow_watered or not f.sheep_watered or f.feed>=30 or (care and f.bucket_water!=0):
+	if not f.watered or not f.pig_watered or not f.cow_watered or not f.sheep_watered or f.feed>=30 or (care and f.bucket_water!=expected_left):
 		push_error("Incomplete well round")
 		quit(1)
 		return

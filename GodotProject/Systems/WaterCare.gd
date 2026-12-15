@@ -13,6 +13,20 @@ var last_flags:=-1
 var last_room:=-2
 var last_grain:=-1
 
+static func capacity(f) -> int:
+	return 4*f.bucket_level
+
+static func ration(f) -> int:
+	return 2 if f.weather==f.WeatherSystem.HOT else 1
+
+static func demand(f,k:int) -> int:
+	var count:int=f.flock_size() if k==0 else f.animal_records(k).size()
+	return count*ration(f)
+
+static func progress(f,k:int) -> String:
+	var total:=demand(f,k)
+	return "Water %d/%d | Bucket %d/%d"%[total if f.get(WATER[k]) else f.poured[k],total,f.bucket_water,capacity(f)]
+
 static func available(f,k:int) -> bool:
 	match k:
 		0: return f.coop_built
@@ -55,23 +69,33 @@ static func use(f,carrots:=false) -> bool:
 		if at!=Vector2i(3,0): return false
 		f.feed_pig_carrots()
 	elif at.x==6:
-		f.bucket_water=4
-		f.notice="Fresh water for four troughs."
+		f.bucket_water=capacity(f)
+		f.notice="Bucket full: %d | %d per animal"%[f.bucket_water,ration(f)]
 	elif at.y==1:
 		if f.get(WATER[at.x]):
 			f.notice="Water already changed today."
 			return true
+		var total:=demand(f,at.x)
+		if total==0:
+			f.notice="No animals here."
+			return true
 		if f.bucket_water==0:
 			f.notice="Draw water at the well by the pond."
 			return true
-		f.bucket_water-=1
-		f.water_times[at.x]=f.day_elapsed
-		f.set(WATER[at.x],true)
-		if at.x==0:
-			f.drunk_hens=f.hens
-			f.drunk_chicks=f.chick_ages.size()
-			f.drunk_roosters=f.rooster_count
-		f.notice="Fresh water. Bucket: %d/4" % f.bucket_water
+		var amount:=mini(f.bucket_water,total-f.poured[at.x])
+		f.bucket_water-=amount
+		f.poured[at.x]+=amount
+		if f.poured[at.x]<total:
+			f.notice=progress(f,at.x)
+		else:
+			f.poured[at.x]=0
+			f.water_times[at.x]=f.day_elapsed
+			f.set(WATER[at.x],true)
+			if at.x==0:
+				f.drunk_hens=f.hens
+				f.drunk_chicks=f.chick_ages.size()
+				f.drunk_roosters=f.rooster_count
+			f.notice=progress(f,at.x)
 	else:
 		match at.x:
 			0: f.refill_feeder()
@@ -87,6 +111,7 @@ static func use(f,carrots:=false) -> bool:
 
 static func dawn(f) -> void:
 	f.bucket_water=0
+	f.poured.fill(0)
 	for k in KINDS:
 		if f.get(WATER[k]): f.water_times[k]=-1.0
 

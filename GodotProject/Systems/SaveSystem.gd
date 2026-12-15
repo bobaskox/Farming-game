@@ -41,7 +41,15 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if data.day not in [1,farm.PonyCare.ARRIVAL] or data.merchant_day!=data.day or farm.profile!=farm.HILLS or farm.sandbox_mode or not data.pony_state.is_empty(): return false
 		if data.merchant_pending and (data.day==1 or not data.pony_cart): return false
 	if data.pond_open_day!=0 and (data.pond_open_day!=data.day or farm.SeasonSystem.season(data.day)!=3): return false
-	if data.bucket_water<0 or data.bucket_water>4 or data.water_times.size()!=6: return false
+	if data.bucket_level<1 or data.bucket_level>3 or data.poured.size()!=6: return false
+	for k in 6:
+		var units=data.poured[k]
+		if not units is int or units<0: return false
+		if units==0: continue
+		if k not in farm.Care.KINDS or data.get(farm.Care.WATER[k]): return false
+		var count:int=data.hens+data.rooster_count+data.chick_ages.size() if k==0 else data[["","","","pig_data","cow_data","sheep_data"][k]].size()
+		if units>=count*(2 if data.weather==WeatherSystem.HOT else 1): return false
+	if data.bucket_water<0 or data.bucket_water>4*data.bucket_level or data.water_times.size()!=6: return false
 	for stamp in data.water_times:
 		if not stamp is float or not is_finite(stamp) or (stamp<0 and stamp not in [-2.0,-1.0]): return false
 	for key in farm.SAVE_INT_FIELDS:
@@ -55,7 +63,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 	for key in farm.RESOURCE_KEYS:
 		if not data.resource_chest.has(key) or not data.resource_chest[key] is int or int(data.resource_chest[key])<0: return false
 	if int(data.day)<1 or int(data.camera_mode)>=farm.CAMERA_NAMES.size() or int(data.mode)>farm.HARVEST_MODE: return false
-	if int(data.weather)>WeatherSystem.SNOWY: return false
+	if int(data.weather)>WeatherSystem.HOT: return false
 	if int(data.coop_level)<1 or int(data.coop_level)>4 or int(data.pig_pen_level)<1 or int(data.pig_pen_level)>4: return false
 	if int(data.feeder_level)<1 or int(data.feeder_level)>3 or int(data.pig_feeder_level)<1 or int(data.pig_feeder_level)>3: return false
 	if int(data.graphics_quality)>1 or int(data.sound_level)>100 or float(data.day_elapsed)<0 or not is_finite(float(data.day_elapsed)): return false
@@ -425,6 +433,8 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 					data.pony_state=farm.PonyCare.new_pony()
 			if not data.has("welcome_step"): data.welcome_step=0
 			if not data.has("pond_open_day"): data.pond_open_day=0
+			if not data.has("bucket_level"): data.bucket_level=1
+			if not data.has("poured"): data.poured=[0,0,0,0,0,0]
 			if not data.has("bucket_water"): data.bucket_water=0
 			if not data.has("water_times"): data.water_times=farm.initial_state.water_times.duplicate()
 		# Preserve the absolute day of older saves. Ice is a seasonal visual only.

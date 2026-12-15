@@ -76,7 +76,8 @@ static func run(test) -> void:
 	f.start_new_session()
 	for screen in [Vector2(640,320),Vector2(390,844),Vector2(1366,768)]:
 		f.screen=screen
-		for panel in [f.BUILD_MENU,f.ORDER_BIRDS,f.TOOLS_MENU,3,f.COW_LEDGER,f.SHEEP_LEDGER]:
+		f.bucket_level=1
+		for panel in [f.BUILD_MENU,f.ORDER_BIRDS,f.TOOLS_MENU,f.SMITH_MENU,3,f.COW_LEDGER,f.SHEEP_LEDGER]:
 			f.open_menu(panel)
 			for tab in range(5 if f.LivestockPanel.is_ledger(f,panel) else 1):
 				f.husbandry_tab=tab
@@ -84,6 +85,7 @@ static func run(test) -> void:
 				f.queue_redraw()
 				await test.process_frame
 				test.check(not f.menu_buttons.is_empty(),"Hills livestock controls")
+				if panel==f.SMITH_MENU: test.check(f.menu_buttons.any(func(b): return b.action==f.BUCKET_UPGRADE),"Blacksmith bucket action")
 				for button in f.menu_buttons:
 					test.check(Rect2(Vector2.ZERO,screen).encloses(button.rect),"Hills controls in bounds")
 	await keyboard_tests(test,f)

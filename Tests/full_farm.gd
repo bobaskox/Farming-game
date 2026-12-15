@@ -162,7 +162,11 @@ func check_pony_visit(f) -> void:
 		f.player=f.scene_3d.lodgings.DOOR
 		f.interact_or_pet()
 		f.home_position=Vector2(0,.35)
+		f.weather=f.WeatherSystem.HOT
 		f.bucket_water=1
+		f.PonyCare.act(f,1)
+		check(not f.pony_state.watered and f.bucket_water==1,"Pony needs two in heat")
+		f.bucket_water=2
 		for i in [0,0,1,1,2,2,3,3]: f.PonyCare.act(f,i)
 		check(f.feed==13 and f.bucket_water==0 and f.pony_state.trust==2,"Once daily care")
 		f.leave_home()
@@ -657,7 +661,7 @@ func check_lodgings(f,full:bool):
 	check(l.napping(4,0,false) and not l.napping(5,0,false) and l.napping(5,0,true) and not l.napping(24,0,true),"Sick herds rest longer")
 	f.player=f.Care.WELL+Vector2(0,-1.05)
 	f.interact_or_pet()
-	check(f.bucket_water==4,"Draw water for indoor troughs")
+	check(f.bucket_water==f.Care.capacity(f),"Draw water for indoor troughs")
 	check(w.has_node("PonyStable"),"Stable exists on Hills")
 	for pair in [[0,Vector2(8.1,9.45)],[3,Vector2(-3.8,10.33)],[4,Vector2(18.4,11.65)],[5,Vector2(21.6,22.65)],[6,l.DOOR]]:
 		var k:int=pair[0]
@@ -685,7 +689,10 @@ func check_lodgings(f,full:bool):
 			check(f.feed<20 and f.feed>=0,"Shared feed supply "+str(k))
 			f.home_position=Vector2(3,1.98)
 			f.set(l.WATER[k],false)
-			f.interact_or_pet()
+			for trip in 24:
+				if f.bucket_water==0: f.bucket_water=f.Care.capacity(f)
+				f.interact_or_pet()
+				if f.get(l.WATER[k]): break
 			check(f.get(l.WATER[k]),"Shared trough")
 			if l.residents.size():
 				var r=l.residents[0]
@@ -937,6 +944,35 @@ func check_water(f,full:bool):
 	f.save_enabled=false
 	f.close_menu()
 	f.mode=0
+	if not full and f.profile==f.HILLS:
+		f.weather=f.WeatherSystem.HOT
+		f.watered=false
+		f.player=c.point(f,0,true)+Vector2(0,.76)
+		f.bucket_water=3
+		f.interact_or_pet()
+		check(f.poured[0]==3 and not f.watered and f.bucket_water==0,"Hot day needs four for two ducks")
+		var partial=f.snapshot_state()
+		f.poured.fill(0)
+		check(f.restore_state(partial) and f.poured[0]==3,"Restore partial water")
+		f.gold=350
+		f.open_menu(f.TOOLS_MENU)
+		f.menu_action(f.BUCKET_UPGRADE)
+		check(c.capacity(f)==4 and f.gold==350,"No bucket sale in Tools")
+		f.open_menu(2)
+		f.menu_action(f.SMITH_MENU)
+		check(f.menu==f.SMITH_MENU,"Visit blacksmith")
+		f.menu_action(f.BUCKET_UPGRADE)
+		check(c.capacity(f)==8 and f.gold==250,"Second bucket")
+		f.menu_action(f.BUCKET_UPGRADE)
+		f.close_menu(false)
+		check(c.capacity(f)==12 and f.gold==0,"Third bucket")
+		f.bucket_water=12
+		f.interact_or_pet()
+		check(f.watered and f.bucket_water==11,"Finish without wasting water")
+		check(f.restore_state(before),"Restore after heat")
+		w=f.scene_3d
+		f.close_menu()
+		f.mode=0
 	check(w.has_node("FarmWell"),"Working farm well")
 	if full:
 		f.update_camera()
@@ -957,8 +993,8 @@ func check_water(f,full:bool):
 		check(w.obstacle_clearance(f.player,obstacle)>=0,"Well access "+str(obstacle))
 	f.interact_or_pet()
 	f.update_camera()
-	check(w.gestures.action=="draw" and f.bucket_water==4 and w.care_scene.bucket.visible,"Full bucket carried")
-	var left=4
+	check(w.gestures.action=="draw" and f.bucket_water==c.capacity(f) and w.care_scene.bucket.visible,"Full bucket carried")
+	var left=f.bucket_water
 	for k in c.KINDS:
 		var starter_kind:int=0 if f.profile==f.HILLS else 3
 		if not full and k!=starter_kind:
@@ -976,9 +1012,21 @@ func check_water(f,full:bool):
 		check(not f.get(field),"No free water or menu bypass")
 		f.bucket_water=saved
 		f.day_elapsed=80.0
+		var target=f.player
+		var required=c.demand(f,k)
+		for trip in 24:
+			if left==0:
+				f.player=c.WELL+Vector2(0,-1.05)
+				f.interact_or_pet()
+				f.player=target
+				left=c.capacity(f)
+			var used=mini(left,required)
+			required-=used
+			left-=used
+			f.interact_or_pet()
+			check(f.get(field)==(required==0) and left==f.bucket_water,"Measured pour")
+			if required==0: break
 		f.interact_or_pet()
-		f.interact_or_pet()
-		left-=1
 		check(w.gestures.action=="water" and f.get(field) and f.bucket_water==left,"One daily change per pen "+str(k))
 		var old_clock=f.clock
 		f.clock+=.42
@@ -1008,6 +1056,8 @@ func check_water(f,full:bool):
 	var path="user://well-test-%d.save"%Time.get_ticks_usec()
 	check(f.write_save(path),"Save stale troughs")
 	var payload=f.SaveSystem.read_payload(path)
+	payload.state.erase("bucket_level")
+	payload.state.erase("poured")
 	payload.state.erase("bucket_water")
 	payload.state.erase("pond_open_day")
 	payload.state.erase("water_times")

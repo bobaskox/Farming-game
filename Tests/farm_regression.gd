@@ -1968,9 +1968,9 @@ func run_test() -> void:
     season_farm.queue_free()
     await process_frame
     var weather_rules=load("res://Systems/WeatherSystem.gd")
-    var expected_weather: Array=[[50,20,30,0],[70,15,15,0],[35,25,40,0],[25,35,0,40]]
+    var expected_weather: Array=[[50,20,30,0,0],[50,15,15,0,20],[35,25,40,0,0],[25,35,0,40,0]]
     for season in range(4):
-        var distribution: Array=[0,0,0,0]
+        var distribution: Array=[0,0,0,0,0]
         for roll in range(100): distribution[weather_rules.from_roll(season,roll)]+=1
         check(distribution==expected_weather[season],"Weather probabilities "+str(season))
     var weather_farm=load("res://Farm.tscn").instantiate()
@@ -2010,7 +2010,7 @@ func run_test() -> void:
     var rain_save: Dictionary=weather_farm.snapshot_state()
     check(weather_farm.restore_state(rain_save) and weather_farm.weather==2 and weather_farm.plots[3].wet,"Rain and watered plants survive save and load")
     var broken_weather: Dictionary=weather_farm.snapshot_state()
-    broken_weather.weather=4
+    broken_weather.weather=5
     check(not weather_farm.validate_state(broken_weather),"Reject invalid weather")
     var old_weather: Dictionary=weather_farm.snapshot_state()
     old_weather.erase("weather")

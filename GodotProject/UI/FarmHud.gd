@@ -167,7 +167,7 @@ static func draw_hud(farm: Node) -> void:
 	var s: float=farm.ui
 	var phase: String=farm.day_phase()
 	var phase_icon: String="moon" if phase=="Night" else ("sunset" if phase=="Evening" else "sun")
-	var weather_icon: String=["sun","cloudy","rainy","snowy"][clampi(farm.weather,0,3)]
+	var weather_icon: String=["sun","cloudy","rainy","snowy","sun"][clampi(farm.weather,0,4)]
 	var phase_color: Color=Color("#b5c9f3") if phase=="Night" else Color("#f0c77e")
 	if Layout.landscape(farm.screen):
 		var date_rect:=Rect2(Vector2(6,5)*s,Vector2(185,44)*s)

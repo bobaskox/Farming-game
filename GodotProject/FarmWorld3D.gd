@@ -3046,7 +3046,7 @@ func update_lighting() -> void:
 	var morning := smoothstep(0.0,DAWN_DURATION,elapsed)
 	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/(farm.NIGHT_AT-farm.EVENING_AT),0.0,1.0)
 	var weather: int=int(farm.weather)
-	var overcast: bool=weather!=WeatherSystem.SUNNY
+	var overcast: bool=weather not in [WeatherSystem.SUNNY,WeatherSystem.HOT]
 	var light_factor: float=1.0 if not overcast else (.66 if weather==WeatherSystem.RAINY else .80)
 	var light_color: Color=SEASON_LIGHT[visual_season]
 	var sky_color: Color=SEASON_SKY[visual_season]

@@ -160,9 +160,10 @@ static func menu_action_icon(farm: Node, action: int) -> String:
 	if action==819: return "book"
 	if action==808: return "book"
 	if action in [809,810,811]: return "medicine"
+	if action==farm.BUCKET_UPGRADE: return "water"
 	if action in [804,805,806]: return "pig"
 	if action==807: return "chick"
-	if action>=farm.TOOL_UPGRADE_BASE and action<farm.TOOL_UPGRADE_BASE+farm.TOOL_KEYS.size(): return farm.TOOL_ICONS[action-farm.TOOL_UPGRADE_BASE]
+	if action>=farm.TOOL_UPGRADE_BASE and action<farm.TOOL_UPGRADE_BASE+5: return farm.TOOL_ICONS[action-farm.TOOL_UPGRADE_BASE]
 	# Utility actions have their own glyphs; resource icons match inventory.
 	if action in [-1,-2,-3,-6]: return ""
 	if action==farm.PET_CALL_NEXT: return "call"
@@ -305,7 +306,7 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
 	elif farm.bird_kind()==3:
 		title=str(farm.bird_record(3,farm.bird_index()).get("name","Pig"))
 	elif farm.menu>=farm.SELL_MENU:
-		title={farm.FARMS_MENU:"My Farms",farm.TITLE_MENU:("Full Farm Sandbox" if farm.sandbox_mode else "Greenhill Farm"),farm.SETTINGS_MENU:"Settings",farm.NEW_GAME_MENU:"New game",farm.HELP_MENU:"Controls",farm.BUILD_MENU:"Farm construction",farm.LAND_MENU:"Field expansion",farm.TOOLS_MENU:"Tools",farm.FIELD_TOOLS_MENU:"Choose tool",farm.PANTRY_MENU:"Pantry",farm.CELLAR_MENU:"Root Cellar",farm.BAG_UPGRADE_MENU:"Backpack upgrades",farm.DAILY_CARE_MENU:("Daily Check" if farm.profile==farm.LEGACY else "Animal Journal"),farm.RESOURCE_CHEST_MENU:"Resource Chest",farm.PIG_PEN_MENU:"Pig Pen",farm.SELL_PIGS_MENU:"Sell pigs",farm.PIG_BREED_MENU:"Breed pigs",farm.PIG_FEED_MENU:"Pig feed",farm.PIG_PRODUCTS_MENU:"Pig products",farm.SELL_MENU:"Sell birds",farm.SELL_HENS:"Sell hens",farm.SELL_CHICKS:"Sell chicks",farm.SELL_ROOSTERS:"Sell roosters",farm.ORDER_BIRDS:"Order animals",farm.SHIP_EGGS_MENU:"Ship eggs",farm.MILL_MENU:"Milling service",farm.SOW_MENU:"Choose seeds",farm.ORDER_PRODUCE_MENU:"Order produce",farm.SHIP_SUMMARY_MENU:"Shipment summary",farm.ORDER_SEEDS_MENU:"Order seeds",farm.ORDER_SUPPLIES_MENU:"Animal supplies",farm.ORDER_DELIVERIES_MENU:"Deliveries",farm.ORDER_SUMMARY_MENU:"Order summary",farm.ORDER_CANCEL_MENU:"Cancel orders",farm.PIG_WATER_MENU:"Pig water",farm.ANIMAL_LIST_MENU:"Animals",farm.ANIMAL_GROUP_MENU:"Choose animals",farm.COOP_PRODUCTS_MENU:"Eggs & incubation",farm.SHIP_ADD_MENU:"Add products",farm.SHIP_REMOVE_MENU:"Remove products",farm.SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(farm.menu,"Birds")
+		title={farm.SMITH_MENU:"Blacksmith",farm.FARMS_MENU:"My Farms",farm.TITLE_MENU:("Full Farm Sandbox" if farm.sandbox_mode else "Greenhill Farm"),farm.SETTINGS_MENU:"Settings",farm.NEW_GAME_MENU:"New game",farm.HELP_MENU:"Controls",farm.BUILD_MENU:"Farm construction",farm.LAND_MENU:"Field expansion",farm.TOOLS_MENU:"Tools",farm.FIELD_TOOLS_MENU:"Choose tool",farm.PANTRY_MENU:"Pantry",farm.CELLAR_MENU:"Root Cellar",farm.BAG_UPGRADE_MENU:"Backpack upgrades",farm.DAILY_CARE_MENU:("Daily Check" if farm.profile==farm.LEGACY else "Animal Journal"),farm.RESOURCE_CHEST_MENU:"Resource Chest",farm.PIG_PEN_MENU:"Pig Pen",farm.SELL_PIGS_MENU:"Sell pigs",farm.PIG_BREED_MENU:"Breed pigs",farm.PIG_FEED_MENU:"Pig feed",farm.PIG_PRODUCTS_MENU:"Pig products",farm.SELL_MENU:"Sell birds",farm.SELL_HENS:"Sell hens",farm.SELL_CHICKS:"Sell chicks",farm.SELL_ROOSTERS:"Sell roosters",farm.ORDER_BIRDS:"Order animals",farm.SHIP_EGGS_MENU:"Ship eggs",farm.MILL_MENU:"Milling service",farm.SOW_MENU:"Choose seeds",farm.ORDER_PRODUCE_MENU:"Order produce",farm.SHIP_SUMMARY_MENU:"Shipment summary",farm.ORDER_SEEDS_MENU:"Order seeds",farm.ORDER_SUPPLIES_MENU:"Animal supplies",farm.ORDER_DELIVERIES_MENU:"Deliveries",farm.ORDER_SUMMARY_MENU:"Order summary",farm.ORDER_CANCEL_MENU:"Cancel orders",farm.PIG_WATER_MENU:"Pig water",farm.ANIMAL_LIST_MENU:"Animals",farm.ANIMAL_GROUP_MENU:"Choose animals",farm.COOP_PRODUCTS_MENU:"Eggs & incubation",farm.SHIP_ADD_MENU:"Add products",farm.SHIP_REMOVE_MENU:"Remove products",farm.SHIP_REMOVE_EGGS_MENU:"Return eggs"}.get(farm.menu,"Birds")
 	elif farm.bird_kind()>=0:
 		title=str(farm.bird_record(farm.bird_kind(),farm.bird_index()).get("name","Bird"))
 	var title_icon: String=farm.MENU_ICONS[farm.menu] if farm.menu<7 else ("chick" if farm.bird_kind()==1 else ("egg" if farm.menu==farm.SHIP_EGGS_MENU else ("wheat" if farm.menu==farm.MILL_MENU else ("carrot_seed" if farm.menu==farm.SOW_MENU else "hen"))))
@@ -322,7 +323,7 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
 		title_icon="pen" if farm.pen_built else "starter_pen"
 		if farm.profile==farm.HILLS: title="Mangalitsa Pen"
 		elif not farm.pen_built: title="Ania's temporary pen"
-	var special_icons = {farm.BUILD_MENU:"hammer",farm.LAND_MENU:"land",farm.TOOLS_MENU:"toolkit",farm.FIELD_TOOLS_MENU:"toolkit",farm.PANTRY_MENU:"pantry",farm.CELLAR_MENU:"cellar",farm.BAG_UPGRADE_MENU:"bag",farm.DAILY_CARE_MENU:"book",farm.RESOURCE_CHEST_MENU:"crate",farm.TITLE_MENU:"home",farm.SETTINGS_MENU:"settings",farm.NEW_GAME_MENU:"home",farm.HELP_MENU:"book",farm.ORDER_BIRDS:"animals",farm.SELL_HENS:"hen",farm.SELL_CHICKS:"chick",farm.SELL_ROOSTERS:"rooster",farm.SELL_MENU:"animals",farm.ANIMAL_GROUP_MENU:"animals",farm.PIG_FEED_MENU:"feeder",farm.PIG_WATER_MENU:"trough",farm.ORDER_PRODUCE_MENU:"carrot",farm.SHIP_SUMMARY_MENU:"book",farm.ORDER_SEEDS_MENU:"seed",farm.ORDER_SUPPLIES_MENU:"feed_sack",farm.ORDER_DELIVERIES_MENU:"parcel",farm.ORDER_SUMMARY_MENU:"book",farm.ORDER_CANCEL_MENU:"cancel"}
+	var special_icons = {farm.SMITH_MENU:"hammer",farm.BUILD_MENU:"hammer",farm.LAND_MENU:"land",farm.TOOLS_MENU:"toolkit",farm.FIELD_TOOLS_MENU:"toolkit",farm.PANTRY_MENU:"pantry",farm.CELLAR_MENU:"cellar",farm.BAG_UPGRADE_MENU:"bag",farm.DAILY_CARE_MENU:"book",farm.RESOURCE_CHEST_MENU:"crate",farm.TITLE_MENU:"home",farm.SETTINGS_MENU:"settings",farm.NEW_GAME_MENU:"home",farm.HELP_MENU:"book",farm.ORDER_BIRDS:"animals",farm.SELL_HENS:"hen",farm.SELL_CHICKS:"chick",farm.SELL_ROOSTERS:"rooster",farm.SELL_MENU:"animals",farm.ANIMAL_GROUP_MENU:"animals",farm.PIG_FEED_MENU:"feeder",farm.PIG_WATER_MENU:"trough",farm.ORDER_PRODUCE_MENU:"carrot",farm.SHIP_SUMMARY_MENU:"book",farm.ORDER_SEEDS_MENU:"seed",farm.ORDER_SUPPLIES_MENU:"feed_sack",farm.ORDER_DELIVERIES_MENU:"parcel",farm.ORDER_SUMMARY_MENU:"book",farm.ORDER_CANCEL_MENU:"cancel"}
 	title_icon=str(special_icons.get(farm.menu,title_icon))
 	if farm.menu==farm.ORDER_BIRDS and farm.order_animal_group in [0,1,2,3]:
 		title=["Order poultry","Order pigs","Order cattle","Order sheep"][farm.order_animal_group]
@@ -554,9 +555,17 @@ static func draw_menu(farm: Node) -> void:
 				rows.append({"text":"Hoe","id":774,"ok":true})
 				rows.append({"text":"Axe","id":775,"ok":true})
 				rows.append({"text":"Pickaxe","id":776,"ok":true})
+		farm.SMITH_MENU:
+			var size:int=farm.Care.capacity(farm)
+			details=["Water bucket | %d units | %d G"%[size,farm.gold],"One unit per animal, two on hot days. Refill at the well."]
+			if farm.bucket_level<3:
+				var cost:int=farm.TOOL_PRICES[5][farm.bucket_level-1]
+				rows.append({"text":"Upgrade to %d units | %d G"%[size+4,cost],"id":farm.BUCKET_UPGRADE,"ok":farm.gold>=cost})
+			else: details.append("Your bucket is fully upgraded.")
+			rows.append({"text":"Back home","id":778,"ok":true})
 		farm.TOOLS_MENU:
 			details=["%d G   |   Upgrades apply immediately" % farm.gold,"Hoe, watering can and sickle cover more beds. Axe and pickaxe clear tougher debris."]
-			for k in range(farm.TOOL_KEYS.size()):
+			for k in range(5):
 				var tier = int(farm.get(farm.TOOL_KEYS[k]))
 				var title_text = "%s | Lv %d/3" % [farm.TOOL_NAMES[k],tier]
 				if tier<3:
@@ -611,6 +620,7 @@ static func draw_menu(farm: Node) -> void:
 			if farm.merchant_pending: details.append("Wait for the merchant before sleeping.")
 			rows=[{"text":"Leave home" if farm.inside_home else "Enter home","id":1700,"ok":true},{"text":"Sleep until tomorrow","id":30,"ok":not farm.merchant_pending},{"text":"Build & expand","id":769,"ok":true}]
 			if not farm.daily_care_unlocked: rows.append({"text":("Unlock Daily Check | %d G" if farm.profile==farm.LEGACY else "Animal Journal | %d G") % farm.DAILY_CARE_PRICE,"id":808,"ok":farm.gold>=farm.DAILY_CARE_PRICE})
+			if farm.profile!=farm.LEGACY: rows.append({"text":"Blacksmith | Water bucket","id":farm.SMITH_MENU,"ok":true})
 			rows.append({"text":"Tools & upgrades","id":772,"ok":true})
 			rows.append({"text":"Resource Chest","id":1500,"ok":true})
 			if farm.house_level>=2: rows.append({"text":"Pantry","id":777,"ok":true})
@@ -826,6 +836,9 @@ static func draw_menu(farm: Node) -> void:
 					var capacity: int=farm.cow_feeder_capacity() if cow else farm.sheep_feeder_capacity()
 					var fresh: bool=farm.cow_watered if cow else farm.sheep_watered
 					details=["Feed: %d/%d   |   Water: %s" % [stored,capacity,"Fresh" if fresh else ("Stale" if farm.water_times[4 if cow else 5]==-1.0 else "Empty")],"Feed in bag: %d" % farm.feed]
+				if farm.profile!=farm.LEGACY:
+					var pen:int={3:0,farm.PIG_PEN_MENU:3,farm.COW_LEDGER:4,farm.SHEEP_LEDGER:5}[farm.menu]
+					details.append(farm.Care.progress(farm,pen))
 				for row in rows:
 					if int(row.id) in care_ids: filtered.append(row)
 				var sick := 0
