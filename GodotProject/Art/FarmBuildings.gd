@@ -158,7 +158,7 @@ static func build_house(world: Node3D) -> void:
 		log.rotation_degrees.x=90
 	decorate_burrow(world,home)
 	if world.farm.profile==world.farm.HILLS:
-		var garden:=world.HillsGarden.new()
+		var garden:=preload("res://Art/HillsGarden.gd").new()
 		garden.burrow(home)
 		var vines: Node3D = world.group(home)
 		vines.name="SpringVines"
