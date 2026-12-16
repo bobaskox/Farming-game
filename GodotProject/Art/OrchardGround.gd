@@ -38,7 +38,8 @@ static func build(w,level:int) -> void:
 		w.box(root,at+Vector3(.58,.40,.38),Vector3(.38,.18,.09),"#d9b469")
 	w.batch_static(root,root.get_children())
 
-# Only rebuild the small plant layer on a purchase or delivery, never per frame.
+# Only rebuild the small plant layer when care, growth or season changes, never per frame.
+const Seasons=preload("res://Systems/SeasonSystem.gd")
 static func refresh_plants(w) -> void:
 	var previous:Node3D=w.get_node_or_null("OrchardPlants")
 	if is_instance_valid(previous):
@@ -55,7 +56,18 @@ static func refresh_plants(w) -> void:
 			w.box(root,at+Vector3(0,.35,0),Vector3(.09,.70,.09),"#805637")
 			w.box(root,at+Vector3(0,.60,0),Vector3(.32,.23,.12),"#d9b469")
 		else:
-			w.cylinder(root,at+Vector3(0,.29,0),Vector3(.09,.56,.09),"#805637")
-			w.ball(root,at+Vector3(-.12,.42,0),Vector3(.30,.16,.20),"#88a85b")
-			w.ball(root,at+Vector3(.12,.56,0),Vector3(.30,.17,.22),"#719548")
+			var spec:=Orchard.rules(slot.species)
+			var progress:=clampf(float(record.age)/float(spec.growth_days),0.0,1.0)
+			var tree:bool=slot.species in Orchard.TREES
+			var scale:float=1.0+progress*(1.9 if tree else .6)
+			var season:=Seasons.season(w.farm.day)
+			w.cylinder(root,at+Vector3(0,.29,0)*scale,Vector3(.09,.56,.09)*scale,"#805637")
+			if season==3:
+				w.box(root,at+Vector3(-.08,.44,0)*scale,Vector3(.19,.035,.035)*scale,"#805637")
+				w.box(root,at+Vector3(.10,.51,0)*scale,Vector3(.21,.035,.035)*scale,"#805637")
+			else:
+				w.ball(root,at+Vector3(-.12,.42,0)*scale,Vector3(.30,.16,.20)*scale,"#c7a05c" if season==2 else "#88a85b")
+				w.ball(root,at+Vector3(.12,.56,0)*scale,Vector3(.30,.17,.22)*scale,"#b58a4d" if season==2 else "#719548")
+			if record.wet: w.cylinder(root,at+Vector3(0,.071,0),Vector3(.85,.024,.85),"#795c40")
+			if record.fertilized: w.box(root,at+Vector3(.58,.50,.38),Vector3(.17,.14,.08),"#63884f")
 	w.batch_static(root,root.get_children())

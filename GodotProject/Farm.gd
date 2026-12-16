@@ -1431,6 +1431,15 @@ func reset_home_controls() -> void:
 func use_nearby() -> void:
 	if menu>=0 or work_index>=0: return
 	var chosen := resolve_use_target()
+	if chosen.x==OrchardState.MENU:
+		var slot:=OrchardState.near(self)
+		var plant:Dictionary=orchard_plants.get(slot.get("id",""),{})
+		if not plant.is_empty() and plant.delivered_day>0 and mode in [1,3]:
+			use_finger=NO_USE_FINGER
+			if mode==1:
+				if OrchardState.water(self,slot)==0: notice="This plant does not need water."
+			elif not OrchardState.fertilize(self,slot): notice="Cannot fertilize this plant now."
+			return
 	if chosen.x>=0:
 		open_menu(chosen.x)
 	elif chosen.y>=0:
@@ -2036,7 +2045,7 @@ func next_day() -> void:
 	pony_at=Vector2.INF
 	PonyCare.dawn(pony_state)
 	day+=1
-	var orchard_delivery:=OrchardState.deliver(self)
+	var orchard_changed:=OrchardState.dawn(self)
 	pond_open_day=0
 	Natural.finish(self,pairs)
 	merchant_day=day if trade_today else 0
@@ -2061,6 +2070,7 @@ func next_day() -> void:
 	weather=WeatherSystem.roll_for_day(day)
 	if profile==LEGACY and weather==WeatherSystem.HOT: weather=WeatherSystem.SUNNY
 	CropSystem.apply_rain(self,false)
+	orchard_changed=OrchardState.rain(self) or orchard_changed
 	if is_instance_valid(scene_3d): scene_3d.refresh_all_beds()
 	for i in range(hens):
 		daily_bird_update(hen_data[i],i<fed and i<drunk_hens)
@@ -2138,7 +2148,7 @@ func next_day() -> void:
 	if completed_build: rebuild_world()
 	elif is_instance_valid(scene_3d):
 		scene_3d.update_construction_crews()
-		if orchard_delivery: preload("res://Art/OrchardGround.gd").refresh_plants(scene_3d)
+		if orchard_changed: preload("res://Art/OrchardGround.gd").refresh_plants(scene_3d)
 	save_progress()
 
 
@@ -2291,6 +2301,12 @@ func buy_furniture(id: String) -> bool:
 func menu_action(action: int) -> void:
 	if action==OrchardState.BUY:
 		OrchardState.purchase(self)
+		return
+	if action in [OrchardState.WATER,OrchardState.FERTILIZE]:
+		if menu==OrchardState.MENU:
+			var slot:=OrchardState.selected(self)
+			if action==OrchardState.WATER: OrchardState.water(self,slot)
+			else: OrchardState.fertilize(self,slot)
 		return
 	if action==SMITH_MENU:
 		if menu==2 and profile!=LEGACY: open_menu(SMITH_MENU)

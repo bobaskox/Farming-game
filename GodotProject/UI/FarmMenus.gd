@@ -413,7 +413,16 @@ static func draw_menu(farm: Node) -> void:
 				elif plant.delivered_day==0:
 					details.append("Ordered | Arrives tomorrow")
 				else:
-					details.append("Sapling | Growth %d/%d days"%[plant.age,spec.growth_days])
+					var season:int=farm.SeasonSystem.season(farm.day)
+					var mature:bool=plant.age>=spec.growth_days
+					var status:String="Dormant" if season==3 else ("Mature" if mature else "Growing")
+					details.append("%s | Growth %d/%d days"%[status,plant.age,spec.growth_days])
+					var thirsty:bool=farm.OrchardState.needs_water(spec,plant,season)
+					details.append("Needs water" if thirsty else ("Watered today" if plant.wet else "No water needed"))
+					details.append("Fertilized this year" if plant.fertilized else "Not fertilized this year")
+					if thirsty: rows.append({"text":"Water with watering can","id":farm.OrchardState.WATER,"ok":true})
+					if not plant.fertilized and season!=3 and plant.harvest_count==0:
+						rows.append({"text":"Fertilize | %d manure"%spec.fertilizer_cost,"id":farm.OrchardState.FERTILIZE,"ok":farm.OrchardState.can_fertilize(farm,slot)})
 		farm.CARPENTER_MENU:
 			details=["%d G" % farm.gold,"Use Decorate at home to move purchased furniture."]
 			for i in range(farm.HomeLayout.SHOP_IDS.size()):

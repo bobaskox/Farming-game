@@ -6,6 +6,9 @@ const Seasons=preload("res://Systems/SeasonSystem.gd")
 const Ground=preload("res://Art/OrchardGround.gd")
 const MENU:=1946
 const BUY:=1947
+const WATER:=1948
+const FERTILIZE:=1949
+const Weather=preload("res://Systems/WeatherSystem.gd")
 const USE_RANGE:=1.05
 
 static func near(farm:Node) -> Dictionary:
@@ -53,6 +56,84 @@ static func deliver(farm:Node) -> bool:
 			changed=true
 	return changed
 
+# A full day of care is credited before delivering the new orders.
+static func dawn(farm:Node) -> bool:
+	var changed:=false
+	var old_season:=Seasons.season(farm.day-1)
+	var season:=Seasons.season(farm.day)
+	var new_year:=Seasons.year(farm.day)!=Seasons.year(farm.day-1)
+	for id in farm.orchard_plants:
+		var plant:Dictionary=farm.orchard_plants[id]
+		if plant.delivered_day==0: continue
+		var spec:=Catalog.rules(str(id).get_slice(":",0))
+		var before:Dictionary=plant.duplicate()
+		Lifecycle.advance_perennial(spec,plant,old_season,season,new_year)
+		if before!=plant or old_season!=season: changed=true
+	return deliver(farm) or changed
+
+static func needs_water(spec:Dictionary,plant:Dictionary,season:int) -> bool:
+	return not plant.is_empty() and plant.delivered_day>0 and season in spec.growth_seasons and plant.age<spec.growth_days and not plant.wet
+
+static func can_fertilize(farm:Node,slot:Dictionary) -> bool:
+	if slot.is_empty(): return false
+	var plant:Dictionary=farm.orchard_plants.get(slot.id,{})
+	var spec:=Catalog.rules(slot.species)
+	return not plant.is_empty() and plant.delivered_day>0 and Seasons.season(farm.day)!=3 and plant.harvest_count==0 and not plant.fertilized and farm.manure>=int(spec.fertilizer_cost)
+
+static func rain(farm:Node) -> bool:
+	if farm.weather!=Weather.RAINY: return false
+	var changed:=false
+	var season:=Seasons.season(farm.day)
+	for id in farm.orchard_plants:
+		var plant:Dictionary=farm.orchard_plants[id]
+		if needs_water(Catalog.rules(str(id).get_slice(":",0)),plant,season):
+			plant.wet=true
+			changed=true
+	return changed
+
+# Match field-tool batching: target plus at most tier-1 eligible neighbors,
+# nearest first, within the tier-1 radius from the original target.
+static func water(farm:Node,slot:Dictionary) -> int:
+	if slot.is_empty() or near(farm).get("id","")!=slot.get("id",""): return 0
+	var season:=Seasons.season(farm.day)
+	var plant:Dictionary=farm.orchard_plants.get(slot.id,{})
+	if not needs_water(Catalog.rules(slot.species),plant,season): return 0
+	plant.wet=true
+	var count:=1
+	var tier:int=farm.tool_tier(1)
+	var center:Vector2=slot.position
+	var slots:=Catalog.slots(farm.orchard_level)
+	for k in range(tier-1):
+		var nearest:=float(tier-1)+.01
+		var best:Dictionary={}
+		for candidate in slots:
+			var p:Dictionary=farm.orchard_plants.get(candidate.id,{})
+			if not needs_water(Catalog.rules(candidate.species),p,season): continue
+			var distance:float=center.distance_to(candidate.position)
+			if distance<nearest:
+				nearest=distance
+				best=p
+		if best.is_empty(): break
+		best.wet=true
+		count+=1
+	farm.notice="Watered %d orchard plant(s)."%count
+	commit_care(farm)
+	return count
+
+static func fertilize(farm:Node,slot:Dictionary) -> bool:
+	if slot.is_empty() or near(farm).get("id","")!=slot.get("id","") or not can_fertilize(farm,slot): return false
+	var spec:=Catalog.rules(slot.species)
+	farm.manure-=int(spec.fertilizer_cost)
+	farm.orchard_plants[slot.id].fertilized=true
+	farm.notice="Fertilized for this year."
+	commit_care(farm)
+	return true
+
+static func commit_care(farm:Node) -> void:
+	if is_instance_valid(farm.scene_3d): Ground.refresh_plants(farm.scene_3d)
+	farm.save_progress()
+	farm.queue_redraw()
+
 static func valid(level:int,day:int,plants:Dictionary) -> bool:
 	var slots:Dictionary={}
 	for slot in Catalog.slots(level): slots[slot.id]=slot
@@ -67,8 +148,17 @@ static func valid(level:int,day:int,plants:Dictionary) -> bool:
 		if p.delivered_day==0:
 			if p.ordered_day!=day: return false
 		elif p.delivered_day!=p.ordered_day+1 or p.delivered_day>day: return false
-		# Stage two only creates pristine plants; future care extends this validator.
-		if p.age!=0 or p.fruit_progress!=0 or p.harvest_count!=0 or p.wet or p.fertilized: return false
+		var spec:=Catalog.rules(slots[id].species)
+		if p.delivered_day==0:
+			if p.age!=0 or p.fruit_progress!=0 or p.harvest_count!=0 or p.wet or p.fertilized: return false
+			continue
+		if p.age<0 or p.age>mini(int(spec.growth_days),day-int(p.delivered_day)): return false
+		if p.harvest_count<0 or p.harvest_count>spec.max_harvests: return false
+		var fruit_days:int=spec.fruit_days if p.harvest_count==0 else spec.regrowth_days
+		if p.fruit_progress<0 or p.fruit_progress>fruit_days: return false
+		if p.age<spec.growth_days and (p.harvest_count!=0 or p.fruit_progress!=0): return false
+		if p.wet and (p.age>=spec.growth_days or Seasons.season(day)==3): return false
+		if p.fruit_progress>0 and (Seasons.season(day) not in spec.fruit_seasons or p.harvest_count>=spec.max_harvests): return false
 	return true
 
 static func season_text(spec:Dictionary) -> String:

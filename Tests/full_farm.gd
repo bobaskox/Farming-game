@@ -233,6 +233,72 @@ func check_orchard(f,full:bool) -> void:
 	check(not f.validate_state(bad),"Reject future delivery")
 	for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(plant_path+suffix))
+	# Care uses the same slot and calendar, and persists across saves.
+	var care_before:Dictionary=f.snapshot_state()
+	var state=f.OrchardState
+	var first:Dictionary=f.orchard_plants[slot.id]
+	f.day=1
+	first.ordered_day=1
+	f.day=2
+	first.delivered_day=2
+	f.weather=f.WeatherSystem.SUNNY
+	f.player=slot.position
+	f.mode=1
+	f.watering_level=1
+	f.use_nearby()
+	check(first.wet,"Water with selected watering can")
+	check(state.water(f,slot)==0,"No repeat watering")
+	f.manure=3
+	check(not state.fertilize(f,slot) and f.manure==3,"Tree fertilizer needs four")
+	f.manure=5
+	check(state.fertilize(f,slot) and f.manure==1 and not state.fertilize(f,slot),"Fertilizer charged once")
+	f.day+=1
+	state.dawn(f)
+	check(first.age==1 and not first.wet and first.fertilized,"Cared day grows once")
+	f.day+=1
+	state.dawn(f)
+	check(first.age==1,"Dry day pauses without death")
+	f.weather=f.WeatherSystem.RAINY
+	check(state.rain(f) and first.wet,"Rain waters saplings")
+	f.day+=1
+	state.dawn(f)
+	check(first.age==2 and not first.wet,"Rain contributes one cared day")
+	# Place adjacent trees/bushes to exercise the same tier radius as field tools.
+	var neighbor:Dictionary={}
+	for candidate in o.slots(3):
+		if candidate.species=="pear" and str(candidate.id).ends_with(":1"): neighbor=candidate
+	f.gold=500
+	f.player=neighbor.position
+	f.mode=0
+	f.use_nearby()
+	f.menu_action(state.BUY)
+	f.close_menu(false)
+	f.day+=1
+	state.dawn(f)
+	f.player=slot.position
+	f.watering_level=3
+	check(state.water(f,slot)==2 and f.orchard_plants[neighbor.id].wet,"Upgraded can waters adjacent orchard slots")
+	# Last autumn day -> winter; then first spring resets fertilizer.
+	f.day=84
+	first.wet=true
+	f.day=85
+	state.dawn(f)
+	check(first.age==3 and not first.wet and first.fertilized,"Last autumn care credited before dormancy")
+	check(state.water(f,slot)==0 and not state.fertilize(f,slot),"Winter blocks care")
+	f.day=112
+	f.day+=1
+	state.dawn(f)
+	check(first.age==3 and not first.fertilized,"Winter pauses growth and spring resets fertilizer")
+	check(state.valid(3,f.day,f.orchard_plants),"Plant state remains valid after annual reset")
+	check(f.restore_state(care_before),"Restore purchase fixture")
+	f.player=slot.position
+	f.weather=f.WeatherSystem.SUNNY
+	check(state.water(f,slot)>0,"Care before save")
+	var care_path:String="user://orchard-care-%d.save"%Time.get_ticks_usec()
+	check(f.write_save(care_path) and f.read_single_save(care_path)==f.snapshot_state(),"Watered plant round trip")
+	for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(care_path+suffix))
+	check(f.restore_state(care_before),"Restore clean purchase fixture")
 	var invalid:Dictionary=f.snapshot_state()
 	invalid.orchard_level=4
 	check(not f.validate_state(invalid),"Reject invalid orchard level")
