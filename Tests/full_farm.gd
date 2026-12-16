@@ -196,6 +196,7 @@ func check_orchard(f,full:bool) -> void:
 		for obstacle in w.obstacles:
 			check(w.obstacle_clearance(slot.position,obstacle)>=0,"Slot accessible "+slot.id)
 	# Physical slot interaction and one-time payment, including save round trips.
+	f.close_menu(false)
 	var slot:Dictionary=o.slots(1)[0]
 	var other:Dictionary=o.slots(1)[1]
 	var price:int=o.rules(slot.species).price
