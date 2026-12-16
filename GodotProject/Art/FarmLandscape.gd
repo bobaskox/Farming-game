@@ -62,12 +62,12 @@ static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2A
 			colors.append(color)
 		if i>0:
 			for j in range(4):
-				world.path_vertex(surface,previous[j],height,previous_colors[j])
-				world.path_vertex(surface,row[j],height,colors[j])
-				world.path_vertex(surface,row[j+1],height,colors[j+1])
-				world.path_vertex(surface,previous[j],height,previous_colors[j])
-				world.path_vertex(surface,row[j+1],height,colors[j+1])
-				world.path_vertex(surface,previous[j+1],height,previous_colors[j+1])
+				path_vertex(world,surface,previous[j],height,previous_colors[j])
+				path_vertex(world,surface,row[j],height,colors[j])
+				path_vertex(world,surface,row[j+1],height,colors[j+1])
+				path_vertex(world,surface,previous[j],height,previous_colors[j])
+				path_vertex(world,surface,row[j+1],height,colors[j+1])
+				path_vertex(world,surface,previous[j+1],height,previous_colors[j+1])
 		previous=row
 		previous_colors=colors
 		if i>1 and i<samples.size()-2 and i%2==0:
@@ -82,21 +82,21 @@ static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2A
 					var b:=TAU*(k+1)/7.0
 					var p:=Vector2(.188*cos(a),.129*sin(a))
 					var q:=Vector2(.188*cos(b),.129*sin(b))
-					world.path_vertex(scatter,stone,height+.030,Color("#d3af83"))
-					world.path_vertex(scatter,stone+p,height+.018,Color("#c79c71"))
-					world.path_vertex(scatter,stone+q,height+.018,Color("#c79c71"))
+					path_vertex(world,scatter,stone,height+.030,Color("#d3af83"))
+					path_vertex(world,scatter,stone+p,height+.018,Color("#c79c71"))
+					path_vertex(world,scatter,stone+q,height+.018,Color("#c79c71"))
 					for edge in [p,q,q*1.15,p,q*1.15,p*1.15]:
-						world.path_vertex(scatter,stone+edge,height+(.018 if edge==p or edge==q else .001),Color("#a87c55"))
+						path_vertex(world,scatter,stone+edge,height+(.018 if edge==p or edge==q else .001),Color("#a87c55"))
 			var tint := soil.darkened(random.randf_range(.12,.25)) if i%4==0 else soil.lightened(random.randf_range(.12,.28))
 			for j in range(5):
 				var angle := float(j)*TAU/5.0
 				var next_angle := float(j+1)*TAU/5.0
-				world.path_vertex(scatter,at,height+.001,tint)
-				world.path_vertex(scatter,at+Vector2(cos(angle),sin(angle)*.65)*radius,height+.001,tint)
-				world.path_vertex(scatter,at+Vector2(cos(next_angle),sin(next_angle)*.65)*radius,height+.001,tint)
+				path_vertex(world,scatter,at,height+.001,tint)
+				path_vertex(world,scatter,at+Vector2(cos(angle),sin(angle)*.65)*radius,height+.001,tint)
+				path_vertex(world,scatter,at+Vector2(cos(next_angle),sin(next_angle)*.65)*radius,height+.001,tint)
 			flecks+=1
-	world.path_mesh(parent,surface,"DirtRibbon")
-	if flecks>0: world.path_mesh(parent,scatter,"PathFlecks")
+	path_mesh(world,parent,surface,"DirtRibbon")
+	if flecks>0: path_mesh(world,parent,scatter,"PathFlecks")
 
 static func build_ground(world: Node3D) -> void:
 	var flowers: Node3D = world.group(world)
@@ -116,22 +116,22 @@ static func build_ground(world: Node3D) -> void:
 	var road := PackedVector2Array()
 	for x in [-10,-7,-4,-1,2,5,8,11,14,17,20,23,26,29,32]:
 		road.append(Vector2(x,world.MARKET_ROAD_Z))
-	world.build_dirt_path(paths,road,1.56,.012,210,soil,verge)
+	build_dirt_path(world,paths,road,1.56,.012,210,soil,verge)
 	# A worn apron joins the cellar steps and both counters.
-	world.build_dirt_path(paths,PackedVector2Array([Vector2(-5.65,5.42),Vector2(-3.32,5.5),Vector2(-1.32,5.46),Vector2(.58,5.45),Vector2(2.45,5.16)]),1.52,.014,216,soil,verge)
-	world.build_dirt_path(paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.30,.016,211,soil,verge)
+	build_dirt_path(world,paths,PackedVector2Array([Vector2(-5.65,5.42),Vector2(-3.32,5.5),Vector2(-1.32,5.46),Vector2(.58,5.45),Vector2(2.45,5.16)]),1.52,.014,216,soil,verge)
+	build_dirt_path(world,paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.30,.016,211,soil,verge)
 	if world.farm.profile==world.farm.HILLS:
-		world.build_dirt_path(paths,PackedVector2Array([Vector2(-1.5,-3.3),Vector2(-1.5,-1.7),Vector2(-2,.12),Vector2(-4.1,.64),Vector2(-4.33,2.6),Vector2(-4.45,5.55)]),.89,.025,492,soil,verge)
+		build_dirt_path(world,paths,PackedVector2Array([Vector2(-1.5,-3.3),Vector2(-1.5,-1.7),Vector2(-2,.12),Vector2(-4.1,.64),Vector2(-4.33,2.6),Vector2(-4.45,5.55)]),.89,.025,492,soil,verge)
 		world.terrain=world.Terrain.new()
 		var ridge: MeshInstance3D =world.mesh(world,world.terrain.build(),Vector3.ZERO,Vector3.ONE,"#91b963")
 		ridge.name="WalkableRidge"
 	# Short branch to the round front door.
-	world.build_dirt_path(paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),1.14,.019,212,soil,verge)
+	build_dirt_path(world,paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),1.14,.019,212,soil,verge)
 	# Temporary comparison plaza, connected to the existing meadow walk.
-	world.build_dirt_path(paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(12.5,17.9),Vector2(10.0,18.75),Vector2(9.85,21.75)]),1.20,.023,215,soil,verge)
+	build_dirt_path(world,paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(12.5,17.9),Vector2(10.0,18.75),Vector2(9.85,21.75)]),1.20,.023,215,soil,verge)
 	# Meadow walks remain narrow and softly winding.
-	world.build_dirt_path(paths,PackedVector2Array([Vector2(14.55,6.5),Vector2(14.5,10),Vector2(14.7,13.8),Vector2(14.55,17.5),Vector2(14.4,22),Vector2(14.6,26),Vector2(14.55,29.8)]),1.32,.022,213,soil,verge)
-	world.build_dirt_path(paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),1.18,.025,214,soil,verge)
+	build_dirt_path(world,paths,PackedVector2Array([Vector2(14.55,6.5),Vector2(14.5,10),Vector2(14.7,13.8),Vector2(14.55,17.5),Vector2(14.4,22),Vector2(14.6,26),Vector2(14.55,29.8)]),1.32,.022,213,soil,verge)
+	build_dirt_path(world,paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),1.18,.025,214,soil,verge)
 	for i in range(60):
 		var x: float = world.rng.randf_range(-7.6,29.6)
 		var z: float = world.rng.randf_range(-7.6,29.6)
@@ -150,10 +150,10 @@ static func build_ground(world: Node3D) -> void:
 			if world.nature.place(flowers,"flower",Vector3(x,floor_y,z),.24,.25,float(i)*2.39996)==null:
 				world.ball(flowers,Vector3(x,floor_y+.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
 	for at in [Vector3(-5.6,0,-4.8),Vector3(-2.8,0,-5.7),Vector3(7.5,0,-4.5),Vector3(23.7,0,3.8),Vector3(26.0,0,10.7),Vector3(25.0,0,23.5),Vector3(17.5,0,26.8),Vector3(5.0,0,27.0),Vector3(-6.5,0,26.0)]:
-		world.build_tree(at+Vector3.UP*world.ground_height(Vector2(at.x,at.z)))
+		build_tree(world,at+Vector3.UP*world.ground_height(Vector2(at.x,at.z)))
 	# Low orchard away from the hens.
 	for i in range(7):
-		world.build_tree(Vector3(16.2+float(i%4)*2.1,0,1.3+float(i/4)*2.0))
+		build_tree(world,Vector3(16.2+float(i%4)*2.1,0,1.3+float(i/4)*2.0))
 	for i in range(45):
 		var x: float = world.rng.randf_range(11.3,21.7)
 		var z: float = world.rng.randf_range(8.0,21.7)
@@ -190,7 +190,7 @@ static func build_ground(world: Node3D) -> void:
 			world.ball(world,at,Vector3(.18,.09,.11),"#759e4f")
 	# Curated low flower clumps away from roads, buildings and crop beds.
 	for at in [Vector3(.45,.02,3.8),Vector3(.40,.02,4.2),Vector3(1.56,.02,4.52),Vector3(3.24,.02,5.85),Vector3(1.12,.02,9.20),Vector3(2.10,.02,10.6),Vector3(4.0,.02,1.6),Vector3(5.15,.02,2.25),Vector3(14.05,.02,2.2),Vector3(15.85,.02,5.1),Vector3(-4.52,.02,4.91),Vector3(-1.55,.02,7.0)]:
-		world.flower_patch(world,at,3,int(absf(at.x*101.0+at.z*97.0)))
+		flower_patch(world,world,at,3,int(absf(at.x*101.0+at.z*97.0)))
 	world.batch_static(flowers,flowers.get_children())
 	# Distant, low hills are behind the farm, never above the chickens.
 	for i in range(15):
@@ -222,7 +222,7 @@ static func flower_patch(world: Node3D, parent: Node3D,at: Vector3,count: int,se
 		var tone: String=["#fff0d6","#f2bbd4","#c1a0e3"][k%3]
 		var height: float=random.randf_range(.13,.25)
 		if world.nature.place(patch,"flower",pos,.22,height,float(k)*2.39996)==null:
-			world.meadow_flower(patch,pos,tone,height)
+			meadow_flower(world,patch,pos,tone,height)
 	world.batch_static(patch,patch.get_children())
 
 static func build_pond(world: Node3D) -> void:
