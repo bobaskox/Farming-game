@@ -40,7 +40,7 @@ static func next_day(farm: Node) -> void:
 	if farm.profile==farm.HILLS and not farm.sandbox_mode and farm.day==farm.PonyCare.ARRIVAL and farm.pony_state.is_empty():
 		farm.pony_cart=trade_today
 		farm.merchant_day=farm.day
-		farm.welcome_step=Welcome.ARRIVING
+		farm.welcome_step=farm.Welcome.ARRIVING
 		farm.inside_home=false
 		farm.animal_room=-1
 		farm.reset_home_controls()

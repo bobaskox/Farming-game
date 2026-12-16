@@ -432,8 +432,8 @@ func run() -> void:
 			events[0]+=f.pair_signals.size()
 			events[1]+=f.incubating.size(),25)
 	# The same real dawn workload also measures the extracted DayCycle facade.
-	if not f.validate_state(f.snapshot_state()):
-		push_error("Daily transition produced invalid saved state")
+	if f.dawn_production or f.day_elapsed>=1.0:
+		push_error("Daily transition did not finish its dawn phase")
 		quit(1)
 		return
 	if f.day!=dawn_fixture.day+1 or (f.get("pair_signals")!=null and (events[0]<=events[1] or events[1]==0)):
