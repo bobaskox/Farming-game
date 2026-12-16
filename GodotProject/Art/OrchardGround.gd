@@ -37,3 +37,25 @@ static func build(w,level:int) -> void:
 		w.box(root,at+Vector3(.58,.21,.38),Vector3(.10,.42,.10),"#805637")
 		w.box(root,at+Vector3(.58,.40,.38),Vector3(.38,.18,.09),"#d9b469")
 	w.batch_static(root,root.get_children())
+
+# Only rebuild the small plant layer on a purchase or delivery, never per frame.
+static func refresh_plants(w) -> void:
+	var previous:Node3D=w.get_node_or_null("OrchardPlants")
+	if is_instance_valid(previous):
+		w.remove_child(previous)
+		previous.queue_free()
+	if w.farm.orchard_level<1 or w.farm.orchard_plants.is_empty(): return
+	var root:Node3D=w.group(w)
+	root.name="OrchardPlants"
+	for slot in Orchard.slots(w.farm.orchard_level):
+		var record:Dictionary=w.farm.orchard_plants.get(slot.id,{})
+		if record.is_empty(): continue
+		var at:=Vector3(slot.position.x,0,slot.position.y)
+		if record.delivered_day==0:
+			w.box(root,at+Vector3(0,.35,0),Vector3(.09,.70,.09),"#805637")
+			w.box(root,at+Vector3(0,.60,0),Vector3(.32,.23,.12),"#d9b469")
+		else:
+			w.cylinder(root,at+Vector3(0,.29,0),Vector3(.09,.56,.09),"#805637")
+			w.ball(root,at+Vector3(-.12,.42,0),Vector3(.30,.16,.20),"#88a85b")
+			w.ball(root,at+Vector3(.12,.56,0),Vector3(.30,.17,.22),"#719548")
+	w.batch_static(root,root.get_children())

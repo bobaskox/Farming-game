@@ -40,6 +40,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		if not data.has(key): return false
 		if typeof(data[key])!=typeof(farm.initial_state[key]): return false
 	if data.orchard_level<0 or data.orchard_level>3 or (farm.profile!=farm.HILLS and data.orchard_level!=0): return false
+	if not farm.OrchardState.valid(data.orchard_level,data.day,data.orchard_plants): return false
 	if data.welcome_step<0 or data.welcome_step>farm.Welcome.SUPPLIES: return false
 	if not farm.PonyCare.valid(data.pony_state): return false
 	if data.saddle and farm.profile!=farm.HILLS: return false
@@ -478,6 +479,7 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 						var count=data.get(PRIOR_QUOTES[key],0)
 						if count is int and count>0: data.old_hills_quotes[key]=count
 			if not data.has("orchard_level"): data.orchard_level=0
+			if not data.has("orchard_plants"): data.orchard_plants={}
 			if not data.has("saddle"): data.saddle=false
 			if not data.has("riding"): data.riding=false
 			if not data.has("pony_cart"): data.pony_cart=false
@@ -593,6 +595,7 @@ static func restore_state(farm: Node, data: Dictionary) -> bool:
 	farm.invalidate_care_counts()
 	farm.target=farm.player
 	farm.menu_animal_id=-1
+	farm.orchard_selected=""
 	farm.work_index=-1
 	farm.work_tool=-1
 	farm.work_applied=false

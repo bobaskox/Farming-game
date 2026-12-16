@@ -333,6 +333,9 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
 		title=["Order poultry","Order pigs","Order cattle","Order sheep"][farm.order_animal_group]
 		if farm.profile==farm.HILLS and farm.order_animal_group==1: title="Order Mangalitsas"
 		title_icon=["hen","pig","cow","sheep"][farm.order_animal_group]
+	if farm.menu==farm.OrchardState.MENU:
+		title="Orchard"
+		title_icon="seed"
 	if farm.menu==farm.CARPENTER_MENU:
 		title="Carpenter"
 		title_icon="hammer"
@@ -396,6 +399,21 @@ static func draw_menu(farm: Node) -> void:
 	var rows: Array[Dictionary]=[]
 	var qty_needed = farm.menu in [farm.ORDER_CANCEL_MENU,farm.SHIP_REMOVE_EGGS_MENU,farm.SHIP_EGGS_MENU,farm.MILL_MENU,farm.PANTRY_MENU,farm.CELLAR_MENU,farm.RESOURCE_CHEST_MENU]
 	match farm.menu:
+		farm.OrchardState.MENU:
+			var slot:Dictionary=farm.OrchardState.selected(farm)
+			if slot.is_empty():
+				details=["Move closer to a planting place."]
+			else:
+				var spec:Dictionary=farm.Orchard.rules(slot.species)
+				var plant:Dictionary=farm.orchard_plants.get(slot.id,{})
+				details=["%s #%s"%[spec.name,str(slot.id).get_slice(":",1)],"Matures in %d cared days | Fruits: %s"%[spec.growth_days,farm.OrchardState.season_text(spec)],"Gold: %d G"%farm.gold]
+				if plant.is_empty():
+					details.append("Empty | Delivered tomorrow")
+					rows.append({"text":"Plant %s | %d G"%[spec.name,spec.price],"id":farm.OrchardState.BUY,"ok":farm.OrchardState.can_buy(farm,slot)})
+				elif plant.delivered_day==0:
+					details.append("Ordered | Arrives tomorrow")
+				else:
+					details.append("Sapling | Growth %d/%d days"%[plant.age,spec.growth_days])
 		farm.CARPENTER_MENU:
 			details=["%d G" % farm.gold,"Use Decorate at home to move purchased furniture."]
 			for i in range(farm.HomeLayout.SHOP_IDS.size()):

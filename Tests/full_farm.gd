@@ -195,6 +195,43 @@ func check_orchard(f,full:bool) -> void:
 	for slot in o.slots(3):
 		for obstacle in w.obstacles:
 			check(w.obstacle_clearance(slot.position,obstacle)>=0,"Slot accessible "+slot.id)
+	# Physical slot interaction and one-time payment, including save round trips.
+	var slot:Dictionary=o.slots(1)[0]
+	var other:Dictionary=o.slots(1)[1]
+	var price:int=o.rules(slot.species).price
+	f.player=slot.position
+	f.gold=price-1
+	f.use_nearby()
+	check(f.menu==f.OrchardState.MENU,"Use at planting slot")
+	f.menu_action(f.OrchardState.BUY)
+	check(f.orchard_plants.is_empty() and f.gold==price-1,"Insufficient sapling funds")
+	f.gold=price
+	f.menu_action(f.OrchardState.BUY)
+	f.menu_action(f.OrchardState.BUY)
+	check(f.gold==0 and f.orchard_plants.size()==1,"Single sapling payment")
+	check(f.orchard_plants[slot.id].delivered_day==0,"Ordered until dawn")
+	check(f.scene_3d.has_node("OrchardPlants"),"Order marker exists")
+	f.gold=price
+	f.player=other.position
+	f.menu_action(f.OrchardState.BUY)
+	check(f.gold==price and f.orchard_plants.size()==1,"Reject stale slot action")
+	f.close_menu(false)
+	f.player=slot.position
+	var plant_path:String="user://orchard-plant-%d.save"%Time.get_ticks_usec()
+	check(f.write_save(plant_path) and f.read_single_save(plant_path)==f.snapshot_state(),"Pending plant round trip")
+	check(not f.OrchardState.deliver(f),"No same day delivery")
+	f.day+=1
+	check(f.OrchardState.deliver(f) and not f.OrchardState.deliver(f),"Delivery exactly once")
+	check(f.orchard_plants[slot.id].age==0 and f.orchard_plants[slot.id].delivered_day==f.day,"Delivery has no growth")
+	check(f.write_save(plant_path) and f.read_single_save(plant_path)==f.snapshot_state(),"Delivered plant round trip")
+	var bad:Dictionary=f.snapshot_state()
+	bad.orchard_plants["apple:999"]=bad.orchard_plants[slot.id].duplicate(true)
+	check(not f.validate_state(bad),"Reject unknown orchard plant ID")
+	bad=f.snapshot_state()
+	bad.orchard_plants[slot.id].delivered_day=f.day+1
+	check(not f.validate_state(bad),"Reject future delivery")
+	for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(plant_path+suffix))
 	var invalid:Dictionary=f.snapshot_state()
 	invalid.orchard_level=4
 	check(not f.validate_state(invalid),"Reject invalid orchard level")
@@ -202,11 +239,12 @@ func check_orchard(f,full:bool) -> void:
 	check(f.write_save(path),"Save completed orchard")
 	var payload=f.SaveSystem.read_payload(path)
 	payload.state.erase("orchard_level")
+	payload.state.erase("orchard_plants")
 	var file=FileAccess.open(path,FileAccess.WRITE)
 	file.store_var(payload)
 	file.close()
 	var old:Dictionary=f.read_single_save(path)
-	check(not old.is_empty() and old.orchard_level==0,"Older save defaults to locked orchard")
+	check(not old.is_empty() and old.orchard_level==0 and old.orchard_plants.is_empty(),"Older save defaults to locked orchard")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	check(f.restore_state(before),"Restore original orchard fixture")
 	f.save_enabled=enabled

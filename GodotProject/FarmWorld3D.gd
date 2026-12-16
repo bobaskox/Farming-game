@@ -468,7 +468,9 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 	build_carpenter()
 	if farm.profile==farm.HILLS:
 		lodgings.stable(self)
-		if farm.orchard_level>0: preload("res://Art/OrchardGround.gd").build(self,farm.orchard_level)
+		if farm.orchard_level>0:
+			preload("res://Art/OrchardGround.gd").build(self,farm.orchard_level)
+			preload("res://Art/OrchardGround.gd").refresh_plants(self)
 	build_pig_pen()
 	if int(farm.cow_level)>0: build_cowshed()
 	if int(farm.sheep_level)>0: build_sheep_barn()
