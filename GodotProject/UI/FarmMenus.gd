@@ -389,7 +389,8 @@ static func journal_lines(f:Node) -> Array[String]:
 			if ill and int(animal.get("treatment_days",0))<=0: urgent.append(line)
 			elif f.fully_cared(kind,i): done.append(line)
 			else: pending.append(line)
-	var orchard:Array[String]=f.OrchardState.task_lines(f) if f.profile==f.HILLS and f.orchard_level>0 else []
+	var orchard:Array[String]=[]
+	if f.profile==f.HILLS and f.orchard_level>0: orchard.assign(f.OrchardState.task_lines(f))
 	var left:=urgent.size()+pending.size()+orchard.size()
 	lines.append("Sick animals: %d  |  To do: %d  |  Done: %d"%[sick,left,done.size()])
 	lines.append_array(urgent)

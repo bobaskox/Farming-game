@@ -76,6 +76,13 @@ func run() -> void:
 		yield_normal+=int(rules.yield)*int(rules.max_harvests)
 		yield_fertilized+=int(rules.fertilized_yield)*int(rules.max_harvests)
 	check(planting_cost==3680 and annual_manure==82 and yield_normal==504 and yield_fertilized==768,"Approved full orchard economics")
+	var revenue:Vector4i=Vector4i.ZERO
+	for slot in Orchard.slots(3):
+		var rules:Dictionary=Orchard.rules(slot.species)
+		var harvest_price:int=rules.season_prices[rules.fruit_seasons[0]]
+		var winter_price:int=rules.season_prices[3]
+		revenue+=Vector4i(rules.yield*rules.max_harvests*harvest_price,rules.fertilized_yield*rules.max_harvests*harvest_price,rules.yield*rules.max_harvests*winter_price,rules.fertilized_yield*rules.max_harvests*winter_price)
+	check(revenue==Vector4i(3128,4776,5496,8388),"Approved mature orchard gross revenue")
 	# Three complete 28-day-season years for all seven already mature species.
 	var seasons=preload("res://Systems/SeasonSystem.gd")
 	for species in Orchard.TREES+Orchard.BUSHES:

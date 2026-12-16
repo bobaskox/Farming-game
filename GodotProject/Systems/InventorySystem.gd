@@ -30,6 +30,10 @@ static func recovery_available(farm: Node) -> bool:
 		if relief_gold(farm.day)>0 and relief_gold(farm.relief_day)>0: return false
 	if farm.cash_due>0 or farm.shipment_value()>0 or farm.animal_sale_value()>0 or farm.pending_order_value()>0: return false
 	if farm.cellar_total()>0 or farm.mill_flour_ready>0 or farm.flour>0 or farm.milk>0 or farm.wool>0 or farm.eggs>0 or farm.truffles>0: return false
+	if farm.profile==farm.HILLS:
+		for fruit in farm.OrchardState.FRUITS:
+			if farm.bag_count(fruit)>0: return false
+		if farm.OrchardState.tasks(farm).y>0: return false
 	if farm.mill_pending>0 and farm.mill_kind==1: return false
 	for job in farm.mill_queue:
 		if int(job.kind)==1: return false

@@ -672,6 +672,21 @@ func run() -> void:
 		push_error("Orchard access route blocked")
 		quit(1)
 		return
+	# New-only workload: 34 mature plants and real book/task computation.
+	if f.get("orchard_level")!=null:
+		f.orchard_plants.clear()
+		f.day=155
+		for slot in f.Orchard.slots(3):
+			var spec:Dictionary=f.Orchard.rules(slot.species)
+			var record:Dictionary=f.OrchardState.Lifecycle.perennial_state()
+			record.ordered_day=1
+			record.delivered_day=2
+			record.age=spec.growth_days
+			record.fruit_progress=spec.fruit_days if 1 in spec.fruit_seasons else 0
+			f.orchard_plants[slot.id]=record
+		f.rebuild_world()
+		measure("orchard_book",func(_i): f.OrchardState.book_lines(f),100)
+		measure("orchard_tasks",func(_i): f.OrchardState.tasks(f),100)
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

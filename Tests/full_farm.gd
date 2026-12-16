@@ -92,7 +92,7 @@ func run() -> void:
 			check_pony_visit(farm)
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check_halfling(farm)
-		check_orchard(farm,full)
+		await check_orchard(farm,full)
 		if full: check_mangalitsa(farm)
 		check_litters(farm)
 		check_guests(farm.scene_3d)
@@ -466,7 +466,129 @@ func check_orchard(f,full:bool) -> void:
 	check(not old.is_empty() and old.orchard_level==0 and old.orchard_plants.is_empty(),"Older save defaults to locked orchard")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	check(f.restore_state(before),"Restore original orchard fixture")
+	if full: await audit_orchard(f)
 	f.save_enabled=enabled
+
+# A full three-year economy exercise on the real Hills farm and merchant.
+# Initial supplies are an isolated sandbox fixture, never a normal game grant.
+func audit_orchard(f) -> void:
+	var before:Dictionary=f.snapshot_state()
+	var clock_before:float=f.clock
+	var state=f.OrchardState
+	var catalog=f.Orchard
+	var season_system=f.SeasonSystem
+	f.close_menu(false)
+	f.day=1
+	f.day_elapsed=0.0
+	f.gold=100000
+	f.cash_due=0
+	f.merchant_pending=false
+	f.legacy_shipment_quote=false
+	f.orchard_plants.clear()
+	for place in ["bag","cellar","shipment","orders","deliveries"]:
+		for key in f.stock.locations[place]: f.stock.put(f,place,key,0)
+	f.stock.put(f,"bag","feed",80)
+	f.stock.put(f,"bag","manure",60)
+	f.cellar_built=true
+	f.orchard_level=3
+	var selected:Array[Dictionary]=[]
+	var planted_cost:=0
+	var harvested:Dictionary={}
+	var sold:Dictionary={}
+	var year_yield:Dictionary={}
+	for slot in catalog.slots(3):
+		if not str(slot.id).ends_with(":1"): continue
+		selected.append(slot)
+		harvested[slot.species]=0
+		sold[slot.species]=0
+		year_yield[slot.species]=0
+		f.player=slot.position
+		f.mode=0
+		f.open_menu(state.MENU)
+		f.menu_action(state.BUY)
+		f.close_menu(false)
+		planted_cost+=int(catalog.rules(slot.species).price)
+	check(f.orchard_plants.size()==7 and f.gold==100000-planted_cost,"Seven real sapling purchases")
+	var fertilizer_spent:=0
+	var gross:=0
+	var path:String="user://orchard-three-year-%d.save"%Time.get_ticks_usec()
+	for elapsed in range(336):
+		var season:int=season_system.season(f.day)
+		f.collect_delivery()
+		f.open_menu(1)
+		f.menu_action(22)
+		f.open_menu(f.ORDER_SUPPLIES_MENU)
+		f.quantity=60
+		if f.feed<20: f.menu_action(11)
+		f.cow_refill()
+		f.sheep_refill()
+		f.refill_pigs()
+		f.cow_watered=true
+		f.sheep_watered=true
+		f.pig_watered=true
+		f.close_menu(false)
+		for slot in selected:
+			f.player=slot.position
+			var record:Dictionary=f.orchard_plants[slot.id]
+			var rules:Dictionary=catalog.rules(slot.species)
+			if state.needs_water(rules,record,season): check(state.water(f,slot)>0,"Care advances orchard")
+			if state.can_fertilize(f,slot):
+				check(state.fertilize(f,slot),"Apply annual fertilizer")
+				fertilizer_spent+=int(rules.fertilizer_cost)
+			var amount:int=state.ready(f,slot)
+			if amount>0:
+				check(state.finish_harvest(f,slot)==amount,"Collect actual seasonal fruit batch")
+				harvested[slot.species]+=amount
+				year_yield[slot.species]+=amount
+		f.open_menu(f.CELLAR_MENU)
+		for species in state.FRUITS:
+			var stock:int=f.stock.amount(f,"cellar",species)
+			f.quantity=20 if season==3 else maxi(0,20-stock)
+			if f.quantity>0: state.fruit_cellar(f,species,season!=3)
+		f.open_menu(f.SHIP_ADD_MENU)
+		f.quantity_all=true
+		for i in state.FRUITS.size():
+			f.menu_action(state.SHIP_BASE+i)
+			var species:String=state.FRUITS[i]
+			sold[species]+=f.stock.amount(f,"shipment",species)
+		var quoted:int=f.shipment_value()
+		var cash_before:int=f.cash_due
+		var previous_day:int=f.day
+		f.close_menu(false)
+		f.next_day()
+		check(f.day==previous_day+1,"Orchard audit advances real calendar")
+		check(f.shipment_value()==quoted,"Orchard quote survives dawn")
+		if f.merchant_pending:
+			f.day_elapsed=f.MERCHANT_ARRIVAL
+			f.settle_merchant_arrival()
+			f.settle_merchant_arrival()
+			f.day_elapsed=0.0
+		check(f.cash_due==cash_before+quoted,"Fruit shipment settled once")
+		gross+=quoted
+		check(f.cellar_total()<=f.CELLAR_CAP and f.bag_used()<=f.bag_capacity(),"Orchard storage limits")
+		for species in state.FRUITS:
+			check(harvested[species]==sold[species]+f.bag_count(species)+f.stock.amount(f,"cellar",species),"Fruit conservation "+species)
+		check(f.validate_state(f.snapshot_state()),"Orchard daily save validates")
+		if elapsed%112==111:
+			for species in state.FRUITS:
+				var rules:Dictionary=catalog.rules(species)
+				var expected:int=rules.fertilized_yield*rules.max_harvests
+				if elapsed==111 and species=="cherry": expected=0
+				check(year_yield[species]==expected,"Annual yield "+species)
+				year_yield[species]=0
+			check(f.write_save(path),"Orchard annual disk save")
+			var loaded:Dictionary=f.read_save(path)
+			check(not loaded.is_empty() and f.restore_state(loaded),"Orchard annual reload")
+			print("ORCHARD_YEAR_AUDIT year=",season_system.year(f.day)-1," harvests=",harvested," gross=",gross)
+		await process_frame
+	check(f.day==337 and fertilizer_spent==57,"Three years and annual manure accounting")
+	check(f.pig_data.size()>0 and f.cow_data.size()>0 and f.sheep_data.size()>0,"Livestock remains present")
+	for species in state.FRUITS: check(harvested[species]>0 and harvested[species]==sold[species],"All fruits harvested and sold "+species)
+	print("ORCHARD_THREE_YEAR_AUDIT days=336 harvests=",harvested," sold=",sold," gross=",gross," manure=",fertilizer_spent)
+	for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+	check(f.restore_state(before),"Restore pre-audit sandbox")
+	f.clock=clock_before
 
 func check_pony_visit(f) -> void:
 	var old:Dictionary=f.snapshot_state()

@@ -1467,11 +1467,13 @@ func use_nearby() -> void:
 		notice="This crop cannot be planted in "+SeasonSystem.season_name(day)+"." if mode==0 and not CropCatalog.in_season(selected_crop,SeasonSystem.season(day)) else ("Backpack is full. Store or sell items first." if bag_used()>=bag_capacity() and mode in [2,HARVEST_MODE] else "No suitable plot or object nearby.")
 
 func open_menu(index: int) -> void:
-	if index==OrchardState.BOOK and not OrchardState.near_book(self): return
-	if index==OrchardState.MENU or index==OrchardState.REMOVE_MENU:
-		var slot:=OrchardState.near(self)
-		if slot.is_empty() or (index==OrchardState.REMOVE_MENU and not OrchardState.can_remove(self,slot)): return
-		orchard_selected=slot.id
+	if index>=OrchardState.MENU:
+		if index==OrchardState.BOOK and not OrchardState.near_book(self): return
+		if index==OrchardState.MENU or index==OrchardState.REMOVE_MENU:
+			var slot:=OrchardState.near(self)
+			if slot.is_empty() or (index==OrchardState.REMOVE_MENU and not OrchardState.can_remove(self,slot)): return
+			orchard_selected=slot.id
+		elif not orchard_selected.is_empty(): orchard_selected=""
 	elif not orchard_selected.is_empty(): orchard_selected=""
 	menu_keys.reset()
 	if index==FARMS_MENU:
