@@ -217,6 +217,10 @@ func run() -> void:
 			push_error("Stale market display")
 			quit(1)
 			return
+		if f.scene_3d.cow_models.size()!=f.cow_data.size() or f.scene_3d.sheep_models.size()!=f.sheep_data.size():
+			push_error("Market route lost herd models")
+			quit(1)
+			return
 		if f.player.y<9.5 or not pond.is_visible_in_tree():
 			push_error("Market route incomplete")
 			quit(1)

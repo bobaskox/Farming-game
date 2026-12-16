@@ -170,6 +170,16 @@ func check_audio(f) -> void:
 	f.play_flock_voice(Vector3.ZERO,false)
 	check(f.next_pig_sound==old_pig and f.next_flock_sound==old_flock,"No playback or cooldown change without audio players")
 	check(f.snapshot_state()==before,"Audio does not mutate saved progress")
+	# Even at daytime and after both cooldowns, absent players cannot consume a new cooldown.
+	var old_clock:float=f.clock
+	var old_elapsed:float=f.day_elapsed
+	f.clock=maxf(old_pig,old_flock)+10.0
+	f.day_elapsed=40.0
+	f.play_pig_voice(Vector3.ZERO,false)
+	f.play_flock_voice(Vector3.ZERO,false)
+	check(f.next_pig_sound==old_pig and f.next_flock_sound==old_flock,"Absent players short-circuit daytime playback")
+	f.clock=old_clock
+	f.day_elapsed=old_elapsed
 
 func check_session_guards(f) -> void:
 	var before:Dictionary=f.snapshot_state()

@@ -20,3 +20,7 @@ Punkt odniesienia: Alpha 0.37.0, e483af9.
 ## Etap 4 — FarmAudio
 - Systems/FarmAudio.gd przejmuje generowanie dźwięków, inicjalizację i zwalnianie odtwarzaczy, głośność, odtwarzanie i poranny śpiew koguta. Stan i publiczne API pozostają w Farm, wczesne blokady dźwięku pozostają w gorącej ścieżce Farm.play_* (wywoływanej przez renderer dla każdego zwierzęcia). Nie zmieniono próbek, kolejności RNG, głośności, dystansu ani czasu przerw.
 - check_audio w full_farm sprawdza długość, format, deterministyczność, poziom szczytowy i brak wpływu na zapis. Benchmark zachowuje identyczny tryb headless i wszystkie dotychczasowe progi; odsłuch na fizycznym urządzeniu pozostaje do wykonania. Osobna gałąź pozwala dokończyć CI etapu 3.
+
+### Weryfikacja etapu 4
+- CI 299: funkcjonalne i zapisy zaliczone, porównanie market_human niezaliczone (mediana ilorazów ok. 1.1014 przy limicie 1.10). Nie ustalono jednoznacznej przyczyny; nie zmieniamy progu ani scenariusza.
+- Optymalizacja: w renderowaniu krów i owiec odczyt stałych dla aktualizacji stada raz na klatkę zamiast dla każdego zwierzęcia; usunięto powtórne is_called dla owiec; w animacji wspólnej cache zegara i profilu na czas wywołania. Blokada niedostępnego odtwarzacza następuje przed obliczaniem fazy dnia, bez zmiany warunków odtwarzania i RNG. Testy market_human/market_hills sprawdzają również kompletność modeli. Etap krajobrazu odłożony do zaliczenia bramki wydajności.

@@ -1869,15 +1869,15 @@ func setup_pig_audio() -> void:
 	FarmAudio.setup_pig_audio(self)
 
 func play_pig_voice(at: Vector3,young: bool) -> void:
-	if clock<next_pig_sound or day_phase()=="Night" or not is_instance_valid(pig_audio) or pig_audio.playing: return
+	if not is_instance_valid(pig_audio) or pig_audio.playing or clock<next_pig_sound or day_phase()=="Night": return
 	FarmAudio.play_pig_voice_ready(self,at,young)
 
 func setup_flock_audio() -> void:
 	FarmAudio.setup_flock_audio(self)
 
 func play_flock_voice(at: Vector3,chick: bool) -> void:
-	if clock<next_flock_sound or day_phase()=="Night" or clock<crow_until: return
 	if not is_instance_valid(flock_audio) or flock_audio.playing: return
+	if clock<next_flock_sound or clock<crow_until or day_phase()=="Night": return
 	FarmAudio.play_flock_voice_ready(self,at,chick)
 
 func load_menu_icons() -> void:

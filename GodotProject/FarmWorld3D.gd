@@ -3449,9 +3449,11 @@ static func herd_foot_pose(cycle: float,leg: int,amplitude: float,lift: float) -
 	return Vector2(lerpf(amplitude,-amplitude,smoothstep(0.0,1.0,u)),sin(u*PI)*lift)
 
 func herd_animate(model: Dictionary,target: Vector3,speed: float,delta: float,allowed: bool,called: bool,id: int,is_cow: bool,sick:=false,need:=-1) -> void:
+	var clock:float=farm.clock
+	var profile:int=farm.profile
 	var resting:=0.0
-	if farm.profile==farm.HILLS:
-		var nap:bool=not called and (farm.day_elapsed>=farm.EVENING_AT or lodgings.napping(farm.clock,id,sick))
+	if profile==farm.HILLS:
+		var nap:bool=not called and (farm.day_elapsed>=farm.EVENING_AT or lodgings.napping(clock,id,sick))
 		if nap: allowed=false
 		resting=move_toward(float(model.get("rest",0)),1.0 if nap else 0.0,delta*2)
 		model.rest=resting
@@ -3473,7 +3475,7 @@ func herd_animate(model: Dictionary,target: Vector3,speed: float,delta: float,al
 	var desired: float=clampf(moved/maxf(.001,delta*speed),0.0,1.0) if delta>0.0 else 0.0
 	model.gait_blend=move_toward(float(model.gait_blend),desired,delta*5.0)
 	# Rest/graze in staggered intervals, without changing feed/water counters.
-	var rest_phase: float=fposmod(float(farm.clock)+float(id)*1.71,11.0)
+	var rest_phase: float=fposmod(clock+float(id)*1.71,11.0)
 	var graze: bool=allowed and not called and moved<.0005 and rest_phase>4.0 and rest_phase<8.5
 	model.grazing=move_toward(float(model.grazing),1.0 if graze else 0.0,delta*1.5)
 	var blend: float=model.gait_blend
@@ -3499,17 +3501,17 @@ func herd_animate(model: Dictionary,target: Vector3,speed: float,delta: float,al
 			# body bob, so planted hooves do not bounce in the air.
 			leg.position.y=hip-body.position.y-length*(1.0-cos(swing))+pose.y*blend
 	var head: Node3D=model.head
-	head.rotation.x=float(model.head_pitch)+sin(float(farm.clock)*3.0+id)*.025*float(model.grazing)
-	head.rotation.y=sin(float(farm.clock)*.75+id)*.10*(1.0-blend)*(1.0-float(model.grazing))
-	if allowed and not called and not sick and resting<.1 and farm.profile!=farm.LEGACY:
+	head.rotation.x=float(model.head_pitch)+sin(clock*3.0+id)*.025*float(model.grazing)
+	head.rotation.y=sin(clock*.75+id)*.10*(1.0-blend)*(1.0-float(model.grazing))
+	if allowed and not called and not sick and resting<.1 and profile!=farm.LEGACY:
 		if need>=0 and distance<=.10:
 			var facing:=PI*.5 if need==1 else -PI*.5
 			root.rotation.y=rotate_toward(root.rotation.y,facing,delta*4)
-			head.rotation.x=Reactions.request_pitch(need,farm.clock)
+			head.rotation.x=Reactions.request_pitch(need,clock)
 		elif need<0 and blend<.2 and model.grazing<.1:
 			Reactions.glance(root,head,farmer.position)
 	var tail: Node3D=model.tail
-	tail.rotation.z=sin(float(farm.clock)*1.8+id)*(.10+.07*blend)
+	tail.rotation.z=sin(clock*1.8+id)*(.10+.07*blend)
 
 # Offscreen pasture motion uses accumulated simulation time. Never defer a
 # call, a shelter transition, a first pose or a synchronous world refresh.
@@ -3526,13 +3528,21 @@ func pasture_step(model:Dictionary,id:int,elapsed:float) -> float:
 func update_cow_models(elapsed: float) -> void:
 	if farm.cow_data.is_empty() and cow_models.is_empty(): return
 	var days:int=farm.LivestockRules.SPECIES[farm.dairy_species].growth
+	var records: Array=farm.cow_data
+	var count:=records.size()
+	var at:Vector2=farm.COW_SITE
+	var center:=Vector3(at.x,0,at.y)
+	var half_width:=(5.8+float(farm.cow_level-1))*.5-.7
+	var hills:bool=farm.profile==farm.HILLS
+	var legacy:bool=farm.profile==farm.LEGACY
+	var clock:float=farm.clock
+	var daytime:bool=farm.day_elapsed<farm.EVENING_AT
+	var watered:bool=farm.cow_watered
 	var active := {}
-	for i in range(farm.cow_data.size()):
-		var record: Dictionary=farm.cow_data[i]
+	for i in range(count):
+		var record: Dictionary=records[i]
 		var id: int=record.id
 		active[id]=true
-		var at: Vector2=farm.COW_SITE
-		var center := Vector3(at.x,0,at.y)
 		if not cow_models.has(id):
 			cow_models[id]=build_cow_model(record)
 			var new_root: Node3D=cow_models[id].root
@@ -3542,12 +3552,12 @@ func update_cow_models(elapsed: float) -> void:
 		var delta:=pasture_step(model,id,elapsed)
 		if delta<0: continue
 		var grown: bool=int(record.growth)>=days
-		if farm.profile==farm.HILLS: root.position.y=0.0
+		if hills: root.position.y=0.0
 		var appearance:int=int(record.growth)*2+int(record.male)
 		if model.get("appearance",-1)!=appearance:
 			model.appearance=appearance
 			root.scale=Vector3.ONE*lerpf(.53,1.0,minf(1.0,float(record.growth)/days))*(1.12 if grown and bool(record.male) else 1.0)
-			if farm.profile==farm.HILLS:
+			if hills:
 				var maturity:=clampf(float(record.growth)/days,0,1)
 				model.head.scale=Vector3.ONE*lerpf(1.23,1.0,maturity)
 				model.horns.scale=Vector3(1,.26,.26).lerp(Vector3.ONE*(1.12 if record.male else .75),maturity)
@@ -3557,12 +3567,11 @@ func update_cow_models(elapsed: float) -> void:
 			if farm.animal_room==4:
 				herd_animate(model,model.root.position,0,delta,false,false,id,true,bool(record.get("sick",false)))
 			continue
-		var phase := floorf((float(farm.clock)+float(id)*1.71)/8.5)*2.399+float(id)*2.399
-		var half_width := (5.8+float(farm.cow_level-1))*.5-.7
-		var target := herd_wander_target(center,i,farm.cow_data.size(),half_width,phase,4)
+		var phase := floorf((clock+float(id)*1.71)/8.5)*2.399+float(id)*2.399
+		var target := herd_wander_target(center,i,count,half_width,phase,4)
 		var need:=-1
-		if farm.profile!=farm.LEGACY and not record.sick:
-			need=Care.need(farm.clock,id,record.fed,farm.cow_watered)
+		if not legacy and not record.sick:
+			need=Care.need(clock,id,record.fed,watered)
 			if need>=0:
 				var station:=Care.point(farm,4,need==1)
 				target=Vector3(station.x+(1.12 if need==0 else -1.12),0,station.y)
@@ -3570,12 +3579,12 @@ func update_cow_models(elapsed: float) -> void:
 		if called:
 			var call: Vector2=farm.call_target
 			target=Vector3(clampf(call.x,at.x-2.2,at.x+2.2),0,clampf(call.y,at.y-.8,at.y+3.0))
-		var allowed: bool=float(farm.day_elapsed)<float(farm.EVENING_AT) or called
+		var allowed: bool=daytime or called
 		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .66,delta,allowed,called,id,true,bool(record.get("sick",false)),need)
-		if farm.profile==farm.HILLS:
+		if hills:
 			var hop:=0.0
 			if not grown and allowed and not record.get("sick",false) and model.gait_blend>.3:
-				var t:=fposmod(float(farm.clock)+id*1.71,4.2)/.42
+				var t:=fposmod(clock+id*1.71,4.2)/.42
 				if t<1: hop=.64*t*(1.0-t)
 			root.position.y=hop
 	for id in cow_models.keys():
@@ -3662,13 +3671,21 @@ func build_sheep_model(record: Dictionary) -> Dictionary:
 
 func update_sheep_models(elapsed: float) -> void:
 	if farm.sheep_data.is_empty() and sheep_models.is_empty(): return
+	var records: Array=farm.sheep_data
+	var count:=records.size()
+	var at:Vector2=farm.SHEEP_SITE
+	var center:=Vector3(at.x,0,at.y)
+	var half_width:=(6.4+float(farm.sheep_level-1))*.5-.6
+	var hills:bool=farm.profile==farm.HILLS
+	var legacy:bool=farm.profile==farm.LEGACY
+	var clock:float=farm.clock
+	var daytime:bool=farm.day_elapsed<farm.EVENING_AT
+	var watered:bool=farm.sheep_watered
 	var active := {}
-	for i in range(farm.sheep_data.size()):
-		var record: Dictionary=farm.sheep_data[i]
+	for i in range(count):
+		var record: Dictionary=records[i]
 		var id: int=record.id
 		active[id]=true
-		var at: Vector2=farm.SHEEP_SITE
-		var center := Vector3(at.x,0,at.y)
 		if not sheep_models.has(id):
 			sheep_models[id]=build_sheep_model(record)
 			var new_root: Node3D=sheep_models[id].root
@@ -3681,9 +3698,9 @@ func update_sheep_models(elapsed: float) -> void:
 		var appearance:int=(int(record.growth)*2+int(record.male))*4+int(record.wool_days)
 		if model.get("appearance",-1)!=appearance:
 			model.appearance=appearance
-			if farm.profile!=farm.HILLS: root.scale=Vector3.ONE*lerpf(.52,1.0,float(record.growth)/6.0)*(1.08 if grown and bool(record.male) else 1.0)
+			if not hills: root.scale=Vector3.ONE*lerpf(.52,1.0,float(record.growth)/6.0)*(1.08 if grown and bool(record.male) else 1.0)
 			var stage: int=int(record.wool_days)
-			if farm.profile==farm.HILLS:
+			if hills:
 				root.scale=Vector3.ONE*lerpf(.57,1.0,float(record.growth)/6.0)
 				model.head.scale=Vector3.ONE*lerpf(1.15,1.0,float(record.growth)/6.0)
 				if model.has("horns"): model.horns.visible=grown
@@ -3695,20 +3712,19 @@ func update_sheep_models(elapsed: float) -> void:
 			if farm.animal_room==5:
 				herd_animate(model,model.root.position,0,delta,false,false,id,false,bool(record.get("sick",false)))
 			continue
-		var phase := floorf((float(farm.clock)+float(id)*1.37)/7.0)*2.399+float(id)*2.399
-		var half_width := (6.4+float(farm.sheep_level-1))*.5-.6
-		var target := herd_wander_target(center,i,farm.sheep_data.size(),half_width,phase,6)
+		var phase := floorf((clock+float(id)*1.37)/7.0)*2.399+float(id)*2.399
+		var target := herd_wander_target(center,i,count,half_width,phase,6)
 		var need:=-1
-		if farm.profile!=farm.LEGACY and not record.sick:
-			need=Care.need(farm.clock,id,record.fed,farm.sheep_watered)
+		if not legacy and not record.sick:
+			need=Care.need(clock,id,record.fed,watered)
 			if need>=0:
 				var station:=Care.point(farm,5,need==1)
 				target=Vector3(station.x+(1.12 if need==0 else -1.12),0,station.y)
-		if is_called(5,i):
+		var called: bool=is_called(5,i)
+		if called:
 			var call: Vector2=farm.call_target
 			target=Vector3(clampf(call.x,at.x-2.4,at.x+2.4),0,clampf(call.y,at.y-.8,at.y+3.0))
-		var called: bool=is_called(5,i)
-		var allowed: bool=float(farm.day_elapsed)<float(farm.EVENING_AT) or called
+		var allowed: bool=daytime or called
 		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .72,delta,allowed,called,id,false,bool(record.get("sick",false)),need)
 	for id in sheep_models.keys():
 		if not active.has(id):
