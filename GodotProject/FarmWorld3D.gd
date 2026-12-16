@@ -39,6 +39,9 @@ const COZY_PALETTE := {
 }
 const WOOD_COLORS := ["#805637","#916943","#b38758","#795136","#b48a58","#815b3b","#997348","#785135","#c79a65","#af8050","#a48153","#bd9b68","#a88857","#c1a06d","#94683e","#b18c60","#b47749","#925734","#ae8556","#795435","#b88754","#a27447","#8c603c","#b88d5a","#8a603e","#b48a58"]
 const ROOF_COLORS := ["#a45d40","#854830","#9c6443","#b47a4c","#97613d"]
+# Explicit natural surfaces only: keep fruits, animal coats and faces unchanged.
+const PAINTED_LEAVES := ["tree_dark","tree_mid","tree_light","tree_tip","tree_bright","#719747","#96b65d","#d09a48","#7d9d4c","#a8bd60","#dcb94c","#477f49","#78a65d","#c7794b","#64894d","#8ca85c","#b99752","#648d46","#99b458","#ba8b45","#5f8566","#91af79","#ae544b","#759a43","#a1bd58","#b09f49","#d09f49"]
+const PAINTED_EARTH := ["#9c7350","#c69b69","#daaa6b","#a37349","#8b5e3a"]
 
 # Seasonal materials are shared and recolored in place, not rebuilt each frame.
 const SEASON_PALETTES := {
@@ -250,32 +253,12 @@ var merchant_wheels: Array[Node3D]=[]
 var pony_legs: Array[Node3D]=[]
 var pony_head: Node3D
 
-# Small repeating, deterministic textures. They keep the warm illustrated
-# surface detail without importing large image files or using heavy shaders.
+# Variant A: bake soft brush marks into the same four shared 64px textures.
+# No screen overlay, animation uniform, extra lights or additional draw pass.
+const Painterly=preload("res://Art/Painterly.gd")
+
 func cozy_texture(kind: int) -> ImageTexture:
-	var image := Image.create_empty(64,64,false,Image.FORMAT_RGBA8)
-	var random := RandomNumberGenerator.new()
-	random.seed=17411+kind*211
-	for y in range(64):
-		for x in range(64):
-			var u := float(x)/64.0*TAU
-			var v := float(y)/64.0*TAU
-			var shade := .94
-			match kind:
-				0:
-					var patch:=sin(u*2+cos(v*3))+.65*cos(v*3+sin(u*4))
-					shade=.945+.027*roundf(patch*1.6)+.012*random.randf()
-					if sin(u*7+v*5+sin(v*4))>.84 and patch>.15: shade+=.042
-				1:
-					var grain:=u*7.0+sin(v*2.0)*.8+sin(v+u*2)*.55
-					shade=.94+.046*sin(grain)+.025*sin(grain*2)+.012*random.randf()
-					if cos(grain)>.94: shade-=.085
-				2: shade=.91+.045*sin(u*5.0+cos(v*6.0))+.035*random.randf()
-				3: shade=.94+.035*cos(v*4.0)+.025*random.randf()
-			shade=clampf(shade,.75,1.0)
-			image.set_pixel(x,y,Color(shade,shade,shade,1.0))
-	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	return ImageTexture.create_from_image(Painterly.image(kind))
 
 func material(hex: String) -> StandardMaterial3D:
 	if materials.has(hex):
@@ -297,6 +280,12 @@ func material(hex: String) -> StandardMaterial3D:
 	elif hex in ["#719648","#a3c16b"]:
 		mat.albedo_texture=grass_texture
 		mat.uv1_scale=Vector3(6,4,1)
+	elif hex in PAINTED_LEAVES:
+		mat.albedo_texture=grass_texture
+		mat.uv1_scale=Vector3(1.5,1.5,1)
+	elif hex in PAINTED_EARTH:
+		mat.albedo_texture=earth_texture
+		mat.uv1_scale=Vector3(1.5,1.5,1)
 	elif hex=="#ffd58c":
 		mat.emission_enabled=true
 		mat.emission=Color("#ffc76f")
@@ -500,6 +489,8 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 func path_vertex(surface: SurfaceTool,point: Vector2,height: float,color: Color) -> void:
 	surface.set_normal(Vector3.UP)
 	surface.set_color(color)
+	# Continuous world-space UVs, no seams at path segment joins.
+	surface.set_uv(point/1.7)
 	surface.add_vertex(Vector3(point.x,height,point.y))
 
 func path_mesh(parent: Node3D,surface: SurfaceTool,node_name: String) -> void:
@@ -508,6 +499,7 @@ func path_mesh(parent: Node3D,surface: SurfaceTool,node_name: String) -> void:
 	instance.mesh=surface.commit()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo=true
+	if node_name!="PathFlecks": mat.albedo_texture=earth_texture
 	mat.roughness=1.0
 	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 	instance.material_override=mat

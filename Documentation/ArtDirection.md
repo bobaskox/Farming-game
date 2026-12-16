@@ -13,3 +13,9 @@ To wzorzec artystyczny całej gry. Układ budynków, liczba zwierząt i plony na
 - W Halfling Hills powtarzaj motyw złotego liścia, drewna, mosiądzu, fioletowych kwiatów i dachów z darni. Na pozostałych mapach dopasuj ornamenty do kultury mieszkańców.
 - Sprawdzaj sylwetki w ruchu i z podstawowej kamery na ekranach pionowych i poziomych. Dekoracje nie mogą zmieniać kolizji, przesłaniać zwierząt ani sugerować dostępności zablokowanych funkcji.
 - Współdziel siatki i tekstury, grupuj drobne elementy i sprawdzaj widok po zmianie sezonu. Testy market_human i market_hills mierzą czas symulacji podczas spaceru obok straganu i stawu. Pomiar GPU i płynności wymaga osobnego sprawdzenia na urządzeniu.
+
+## Wariant A — subtelny styl malarski (zatwierdzony 16.12.2026)
+
+- Zachowujemy geometrię low poly, istniejące palety sezonowe, sylwetki i czytelność obiektów interaktywnych. Nie stosujemy rozmycia, pełnoekranowego filtra ani akwareli.
+- Cztery współdzielone, deterministyczne tekstury 64 × 64 z mipmapami: trawa/liście, ziemia, drewno, dach. Ślady pędzla mają miękkie brzegi, są miejscami nieregularne i zgodne z kierunkiem materiału. Ścieżki mają ciągłe UV, drzewa proceduralne i sad korzystają z tekstury trawy/liści. Importowane modele Kenney pozostają bez przeróbek; owoce, zwierzęta i HUD bez nowej faktury.
+- Parametry intensywności i rozmiar śladów są odwracalnym wyborem technicznym na podstawie zaakceptowanego wariantu A. Brak zmian zapisów, ekonomii, sterowania i kolizji. Testy: check_painterly w full_farm, istniejący orchard_access i pozostałe scenariusze release_performance; testy Chromium oraz porównanie obrazów na rzeczywistym telefonie przed akceptacją artystyczną. Headless mierzy CPU, nie GPU.

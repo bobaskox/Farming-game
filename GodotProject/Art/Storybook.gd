@@ -19,6 +19,8 @@ static func canopy() -> ArrayMesh:
 	for p in faces:
 		var v:=p.rotated(Vector3.UP,p.y*1.35)
 		v*=1.0+.077*sin(v.x*12+v.z*7)*cos(v.y*9)
+		# Continuous local projection for the soft brush texture on faceted crowns.
+		st.set_uv(Vector2(v.x+v.z*.35,v.y+v.z*.27)+Vector2(.5,.5))
 		st.add_vertex(v)
 	st.generate_normals()
 	foliage=st.commit()

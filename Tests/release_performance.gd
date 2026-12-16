@@ -669,10 +669,16 @@ func run() -> void:
 	if f.get("orchard_level")!=null:
 		f.orchard_level=3
 		f.rebuild_world()
+	# The candidate keeps the same shared texture dimensions as the reference.
+	var terrain_texture:ImageTexture=f.scene_3d.shared_assets().grass
 	measure("orchard_access",func(i):
 		if i%60==0: f.player=Vector2(23.3,5.8)
 		f.player=f.scene_3d.move_on_ground(f.player,Vector2(0,-.18))
 		f.scene_3d.update_scene(.016),60)
+	if terrain_texture.get_size()!=Vector2(64,64) or f.scene_3d.shared_assets().grass!=terrain_texture:
+		push_error("Terrain texture not reused during movement")
+		quit(1)
+		return
 	if f.player.y>-4.7:
 		push_error("Orchard access route blocked")
 		quit(1)

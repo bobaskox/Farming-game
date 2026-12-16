@@ -771,8 +771,44 @@ func check_hills_start(f) -> void:
 	check(f.restore_state(before),"Return to duck starter")
 	f.save_enabled=enabled
 
+func check_painterly(world) -> void:
+	var painter=preload("res://Art/Painterly.gd")
+	var assets:Dictionary=world.shared_assets()
+	for kind in 4:
+		var texture:ImageTexture=assets[["grass","wood","earth","roof"][kind]]
+		check(texture.get_size()==Vector2(64,64),"Painterly texture retains original dimensions")
+		var image:Image=painter.image(kind)
+		check(image.has_mipmaps() and image.get_format()==Image.FORMAT_RGBA8,"Opaque mipmapped paint")
+		check(image.get_data()==painter.image(kind).get_data(),"Deterministic baked paint")
+		var lo:=1.0
+		var hi:=0.0
+		var seam:=0.0
+		for i in 64:
+			seam+=absf(image.get_pixel(i,0).r-image.get_pixel(i,63).r)+absf(image.get_pixel(0,i).r-image.get_pixel(63,i).r)
+			for j in 64:
+				var c:Color=image.get_pixel(i,j)
+				lo=minf(lo,c.r)
+				hi=maxf(hi,c.r)
+		check(lo>=.79 and hi<=1.0 and hi-lo>=.05 and seam/128.0<.08,"Subtle tileable paint variation")
+	check(world.material("#91b963").albedo_texture==assets.grass,"Ground paint shared")
+	check(world.material("#805637").albedo_texture==assets.wood,"Wood paint shared")
+	check(world.material("#a45d40").albedo_texture==assets.roof,"Roof paint shared")
+	check(world.material("tree_mid").albedo_texture==assets.grass and world.material("#719747").albedo_texture==assets.grass,"Tree and orchard foliage share paint")
+	check(world.material("#c84c38").albedo_texture==null,"Fruit remains untextured for readability")
+	for soil in world.soil_materials: check(soil.albedo_texture==assets.earth,"Prepared soil uses shared paint")
+	var paths:Node3D=world.get_node("FarmPaths")
+	var painted_paths:=0
+	for part in paths.get_children():
+		if part is MeshInstance3D and part.material_override.albedo_texture==assets.earth:
+			painted_paths+=1
+			check(part.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]!=null,"Path UVs")
+	check(painted_paths>0,"Painted walking paths")
+	var canopy:Mesh=preload("res://Art/Storybook.gd").canopy()
+	check(canopy.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]!=null,"Canopy UVs")
+
 func check_landscape(farm) -> void:
 	var world=farm.scene_3d
+	check_painterly(world)
 	var stall=world.get_node("ShippingStation")
 	var front=stall.get_node("CanvasFront")
 	check(front.material_override==stall.get_node("CanvasBack").material_override and front.material_override.albedo_texture.get_size()==Vector2(144,32),"Shared striped canvas")
