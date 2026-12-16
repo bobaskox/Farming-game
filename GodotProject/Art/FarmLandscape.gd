@@ -1,0 +1,322 @@
+extends RefCounted
+# Deterministic outdoor geometry: paths, terrain, flowers, trees and pond.
+# World owns shared meshes, materials, nodes, collision and animation lists.
+
+static func path_vertex(world: Node3D, surface: SurfaceTool,point: Vector2,height: float,color: Color) -> void:
+	surface.set_normal(Vector3.UP)
+	surface.set_color(color)
+	# Continuous world-space UVs, no seams at path segment joins.
+	surface.set_uv(point/1.7)
+	surface.add_vertex(Vector3(point.x,height,point.y))
+
+static func path_mesh(world: Node3D, parent: Node3D,surface: SurfaceTool,node_name: String) -> void:
+	var instance := MeshInstance3D.new()
+	instance.name=node_name
+	instance.mesh=surface.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo=true
+	if node_name!="PathFlecks": mat.albedo_texture=world.earth_texture
+	mat.roughness=1.0
+	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	instance.material_override=mat
+	instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
+
+static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2Array,width: float,height: float,seed_value: int,soil: Color,verge: Color) -> void:
+	if points.size()<2: return
+	var random := RandomNumberGenerator.new()
+	random.seed=seed_value
+	var samples := PackedVector2Array()
+	for i in range(points.size()-1):
+		var a: Vector2=points[maxi(0,i-1)]
+		var b: Vector2=points[i]
+		var c: Vector2=points[i+1]
+		var d: Vector2=points[mini(points.size()-1,i+2)]
+		var steps := maxi(2,ceili(b.distance_to(c)/.23))
+		for j in range(steps):
+			var t := float(j)/float(steps)
+			samples.append(b.cubic_interpolate(c,a,d,t))
+	samples.append(points[points.size()-1])
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var scatter := SurfaceTool.new()
+	scatter.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var previous := PackedVector2Array()
+	var previous_colors := PackedColorArray()
+	var flecks := 0
+	for i in range(samples.size()):
+		var center: Vector2=samples[i]
+		var tangent := (samples[mini(samples.size()-1,i+1)]-samples[maxi(0,i-1)]).normalized()
+		var lateral := Vector2(-tangent.y,tangent.x)
+		var half_width := width*.5*(1.0+.07*sin(float(i)*.83)+.045*sin(float(i)*2.1))
+		# Rounded ends, slightly irregular shoulders, worn golden center.
+		var end_scale := .42 if i==0 or i==samples.size()-1 else ( .85 if i==1 or i==samples.size()-2 else 1.0)
+		half_width*=end_scale
+		var row := PackedVector2Array()
+		var colors := PackedColorArray()
+		var tone := random.randf_range(-.035,.035)
+		for j in range(5):
+			var across := float(j-2)*.5
+			row.append(center+lateral*half_width*across)
+			var color := verge if j==0 or j==4 else soil.lightened(.045+tone) if j==2 else soil.darkened(.08-tone)
+			colors.append(color)
+		if i>0:
+			for j in range(4):
+				world.path_vertex(surface,previous[j],height,previous_colors[j])
+				world.path_vertex(surface,row[j],height,colors[j])
+				world.path_vertex(surface,row[j+1],height,colors[j+1])
+				world.path_vertex(surface,previous[j],height,previous_colors[j])
+				world.path_vertex(surface,row[j+1],height,colors[j+1])
+				world.path_vertex(surface,previous[j+1],height,previous_colors[j+1])
+		previous=row
+		previous_colors=colors
+		if i>1 and i<samples.size()-2 and i%2==0:
+			# Small irregular ochre and stone-colored flecks, all in one mesh.
+			var at := center+lateral*half_width*random.randf_range(-.78,.78)
+			var radius := random.randf_range(.022,.069)
+			if i%6==0 and width>.8:
+				# Broken stone edges and a shallow shaded bevel in the existing scatter mesh.
+				var stone:=center+lateral*.09*sin(i)
+				for k in 7:
+					var a:=TAU*k/7.0
+					var b:=TAU*(k+1)/7.0
+					var p:=Vector2(.188*cos(a),.129*sin(a))
+					var q:=Vector2(.188*cos(b),.129*sin(b))
+					world.path_vertex(scatter,stone,height+.030,Color("#d3af83"))
+					world.path_vertex(scatter,stone+p,height+.018,Color("#c79c71"))
+					world.path_vertex(scatter,stone+q,height+.018,Color("#c79c71"))
+					for edge in [p,q,q*1.15,p,q*1.15,p*1.15]:
+						world.path_vertex(scatter,stone+edge,height+(.018 if edge==p or edge==q else .001),Color("#a87c55"))
+			var tint := soil.darkened(random.randf_range(.12,.25)) if i%4==0 else soil.lightened(random.randf_range(.12,.28))
+			for j in range(5):
+				var angle := float(j)*TAU/5.0
+				var next_angle := float(j+1)*TAU/5.0
+				world.path_vertex(scatter,at,height+.001,tint)
+				world.path_vertex(scatter,at+Vector2(cos(angle),sin(angle)*.65)*radius,height+.001,tint)
+				world.path_vertex(scatter,at+Vector2(cos(next_angle),sin(next_angle)*.65)*radius,height+.001,tint)
+			flecks+=1
+	world.path_mesh(parent,surface,"DirtRibbon")
+	if flecks>0: world.path_mesh(parent,scatter,"PathFlecks")
+
+static func build_ground(world: Node3D) -> void:
+	var flowers: Node3D = world.group(world)
+	flowers.name="SeasonalMeadowFlowers"
+	flowers.visible=world.SeasonSystem.season(world.farm.day)<2
+	world.seasonal_flowers.append(flowers)
+	if world.farm.profile==world.farm.HILLS: world.HillsGarden.new().meadow(flowers)
+	var extent: float=world.farm.MAP_SIZE
+	var center: float=(float(world.farm.MAP_MIN)+float(world.farm.MAP_MAX))*.5
+	world.box(world,Vector3(center,-.32,center),Vector3(extent+18,.55,extent+18),"#789f59")
+	world.box(world,Vector3(center,-.12,center),Vector3(extent,.22,extent),"#91b963")
+	var paths: Node3D = world.group(world)
+	paths.name="FarmPaths"
+	var soil := Color("#daaa6b")
+	var verge := Color("#a6bb58")
+	# A through road keeps the full team parallel to the narrow coop fence.
+	var road := PackedVector2Array()
+	for x in [-10,-7,-4,-1,2,5,8,11,14,17,20,23,26,29,32]:
+		road.append(Vector2(x,world.MARKET_ROAD_Z))
+	world.build_dirt_path(paths,road,1.56,.012,210,soil,verge)
+	# A worn apron joins the cellar steps and both counters.
+	world.build_dirt_path(paths,PackedVector2Array([Vector2(-5.65,5.42),Vector2(-3.32,5.5),Vector2(-1.32,5.46),Vector2(.58,5.45),Vector2(2.45,5.16)]),1.52,.014,216,soil,verge)
+	world.build_dirt_path(paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.30,.016,211,soil,verge)
+	if world.farm.profile==world.farm.HILLS:
+		world.build_dirt_path(paths,PackedVector2Array([Vector2(-1.5,-3.3),Vector2(-1.5,-1.7),Vector2(-2,.12),Vector2(-4.1,.64),Vector2(-4.33,2.6),Vector2(-4.45,5.55)]),.89,.025,492,soil,verge)
+		world.terrain=world.Terrain.new()
+		var ridge: MeshInstance3D =world.mesh(world,world.terrain.build(),Vector3.ZERO,Vector3.ONE,"#91b963")
+		ridge.name="WalkableRidge"
+	# Short branch to the round front door.
+	world.build_dirt_path(paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),1.14,.019,212,soil,verge)
+	# Temporary comparison plaza, connected to the existing meadow walk.
+	world.build_dirt_path(paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(12.5,17.9),Vector2(10.0,18.75),Vector2(9.85,21.75)]),1.20,.023,215,soil,verge)
+	# Meadow walks remain narrow and softly winding.
+	world.build_dirt_path(paths,PackedVector2Array([Vector2(14.55,6.5),Vector2(14.5,10),Vector2(14.7,13.8),Vector2(14.55,17.5),Vector2(14.4,22),Vector2(14.6,26),Vector2(14.55,29.8)]),1.32,.022,213,soil,verge)
+	world.build_dirt_path(paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),1.18,.025,214,soil,verge)
+	for i in range(60):
+		var x: float = world.rng.randf_range(-7.6,29.6)
+		var z: float = world.rng.randf_range(-7.6,29.6)
+		if absf(z-world.MARKET_ROAD_Z)<.75 or (x<2 and z>4.35 and z<6): continue
+		if world.farm.profile==world.farm.HILLS and x<3 and z>=-3.5 and z<.5: continue
+		if x>=0 and x<=22 and z>=0 and z<=22:
+			continue
+		if absf(x-world.PIG_PEN_ORIGIN.x)<4.2 and absf(z-world.PIG_PEN_ORIGIN.z)<4.1:
+			continue
+		var floor_y: float =world.ground_height(Vector2(x,z))
+		if i%3==0:
+			if world.nature.place(world,"grass",Vector3(x,floor_y,z),.40,.23,float(i)*2.39996)==null:
+				world.ball(world,Vector3(x,floor_y+.065,z),Vector3(.28,.11,.21),"#80aa56")
+		else: world.ball(world,Vector3(x,floor_y+.065,z),Vector3(.28,.11,.21),"#80aa56")
+		if i%3==0:
+			if world.nature.place(flowers,"flower",Vector3(x,floor_y,z),.24,.25,float(i)*2.39996)==null:
+				world.ball(flowers,Vector3(x,floor_y+.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
+	for at in [Vector3(-5.6,0,-4.8),Vector3(-2.8,0,-5.7),Vector3(7.5,0,-4.5),Vector3(23.7,0,3.8),Vector3(26.0,0,10.7),Vector3(25.0,0,23.5),Vector3(17.5,0,26.8),Vector3(5.0,0,27.0),Vector3(-6.5,0,26.0)]:
+		world.build_tree(at+Vector3.UP*world.ground_height(Vector2(at.x,at.z)))
+	# Low orchard away from the hens.
+	for i in range(7):
+		world.build_tree(Vector3(16.2+float(i%4)*2.1,0,1.3+float(i/4)*2.0))
+	for i in range(45):
+		var x: float = world.rng.randf_range(11.3,21.7)
+		var z: float = world.rng.randf_range(8.0,21.7)
+		if absf(x-14.55)<.7 or absf(z-17.5)<.7:
+			continue
+		world.ball(world,Vector3(x,.065,z),Vector3(.28,.11,.21),"#80aa56")
+		if i%3==0:
+			world.ball(flowers,Vector3(x,.15,z),Vector3(.13,.11,.13),"#f3d37e" if i%2==0 else "#e5a1b0")
+	# Small flowers and grass along the existing paths, clear of the crops.
+	for i in range(12):
+		var x: float = 3.1+float(i)*.63
+		var side := -1.0 if i%2==0 else 1.0
+		var z: float = world.MARKET_ROAD_Z+side*.96
+		if x>4.65 and side<0: continue
+		if x>6.0 and side>0: continue
+		var at := Vector3(x,.022,z)
+		world.ball(world,at+Vector3(0,.028,0),Vector3(.13,.065,.09),"#a69b83")
+		if i%3==0:
+			world.rod(flowers,at,at+Vector3(.12,.16,0),.014,"#4f813d")
+			world.ball(flowers,at+Vector3(.12,.17,0),Vector3(.105,.075,.105),"#f3d37e" if i%2==0 else "#e5a1b0")
+	for i in range(90):
+		var x: float = world.rng.randf_range(.15,10.8)
+		var z: float = world.rng.randf_range(.15,10.8)
+		if x<1.6 and z>4.3 and z<6: continue
+		if (x>4.65 and x<14.3 and z>2.65 and z<6.9) or (x>6 and z>7) or absf(z-world.MARKET_ROAD_Z)<.87 or absf(x-4.5)<.6:
+			continue
+		if Vector2(x,z).distance_to(Vector2(2.4,2.4))<2.1 or Vector2(x,z).distance_to(Vector2(2.2,7.3))<1.6:
+			continue
+		var at := Vector3(x,.065,z)
+		if i%4==0:
+			world.rod(flowers,at,at+Vector3(.03,.16,0),.018,"#4f813d")
+			world.ball(flowers,at+Vector3(.03,.19,0),Vector3(.15,.09,.15),"#f3d37e" if i%2==0 else "#e5a1b0")
+		else:
+			world.ball(world,at,Vector3(.18,.09,.11),"#759e4f")
+	# Curated low flower clumps away from roads, buildings and crop beds.
+	for at in [Vector3(.45,.02,3.8),Vector3(.40,.02,4.2),Vector3(1.56,.02,4.52),Vector3(3.24,.02,5.85),Vector3(1.12,.02,9.20),Vector3(2.10,.02,10.6),Vector3(4.0,.02,1.6),Vector3(5.15,.02,2.25),Vector3(14.05,.02,2.2),Vector3(15.85,.02,5.1),Vector3(-4.52,.02,4.91),Vector3(-1.55,.02,7.0)]:
+		world.flower_patch(world,at,3,int(absf(at.x*101.0+at.z*97.0)))
+	world.batch_static(flowers,flowers.get_children())
+	# Distant, low hills are behind the farm, never above the chickens.
+	for i in range(15):
+		var x: float = -10.0+i*2.7
+		world.ball(world,Vector3(x,-.45,-11.1),Vector3(4.2,2.6,4.0),"#86ae69")
+	for i in range(15):
+		var z: float = -10.0+i*2.7
+		if absf(z-world.MARKET_ROAD_Z)<2.8: continue
+		world.ball(world,Vector3(-11.1,-.55,z),Vector3(4,2.3,4),"#8eb473")
+
+static func meadow_flower(world: Node3D, parent: Node3D,at: Vector3,tone: String,height: float=.20) -> void:
+	world.rod(parent,at,at+Vector3(.025,height,0),.014,"#538744")
+	world.ball(parent,at+Vector3(-.055,height*.42,0),Vector3(.13,.045,.065),"#7cad49").rotation_degrees.z=-30
+	var center := at+Vector3(.025,height,0)
+	for k in range(5):
+		var angle := float(k)*TAU/5.0
+		world.ball(parent,center+Vector3(cos(angle)*.052,0,sin(angle)*.052),Vector3(.085,.045,.085),tone)
+	world.ball(parent,center+Vector3(0,.026,0),Vector3(.074,.05,.074),"#efc45c")
+
+static func flower_patch(world: Node3D, parent: Node3D,at: Vector3,count: int,seed_value: int) -> void:
+	var patch: Node3D = world.group(parent,at)
+	patch.name="Wildflowers"
+	patch.visible=world.SeasonSystem.season(world.farm.day)<2
+	world.seasonal_flowers.append(patch)
+	var random := RandomNumberGenerator.new()
+	random.seed=seed_value
+	for k in range(count):
+		var pos := Vector3(random.randf_range(-.24,.24),0,random.randf_range(-.17,.17))
+		var tone: String=["#fff0d6","#f2bbd4","#c1a0e3"][k%3]
+		var height: float=random.randf_range(.13,.25)
+		if world.nature.place(patch,"flower",pos,.22,height,float(k)*2.39996)==null:
+			world.meadow_flower(patch,pos,tone,height)
+	world.batch_static(patch,patch.get_children())
+
+static func build_pond(world: Node3D) -> void:
+	var pond: Node3D = world.group(world,Vector3(2.1,0,8.55))
+	world.obstacle_ellipse(Vector2(2.1,8.55),Vector2(1.36,1.06))
+	world.ball(pond,Vector3(0,.035,0),Vector3(2.65,.18,2.05),"#a9b191")
+	if world.farm.profile==world.farm.HILLS: world.HillsGarden.new().bank(pond)
+	if world.farm.profile==world.farm.HILLS:
+		world.pond_guests=world.PondGuests.new()
+		world.pond_guests.setup(world,pond)
+	world.pond_surface=MeshInstance3D.new()
+	world.pond_surface.name="TurquoisePond"
+	world.pond_surface.mesh=world.Storybook.pool()
+	world.pond_surface.scale=Vector3(1.225,1,.93)
+	var water:=StandardMaterial3D.new()
+	water.vertex_color_use_as_albedo=true
+	water.roughness=.49
+	world.pond_surface.material_override=water
+	world.pond_surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pond.add_child(world.pond_surface)
+	for i in range(12):
+		var a := i*TAU/12
+		if world.farm.profile==world.farm.HILLS and i==0: continue
+		if world.nature.place(pond,"rock",Vector3(cos(a)*1.25,.005,sin(a)*.95),.32,.23,a)==null:
+			world.ball(pond,Vector3(cos(a)*1.25,.12,sin(a)*.95),Vector3(.32,.23,.27),"#c8bea5")
+	var lilies: Node3D =world.group(pond)
+	lilies.name="WaterLilies"
+	for i in range(4):
+		var x: float = -.65+i*.38
+		if world.pond_guests: x=(float(i)-1.5)*.24
+		var z: float = sin(i*2.4)*(.12 if world.pond_guests else .42)
+		world.ball(lilies,Vector3(x,.18,z),Vector3(.34,.035,.27),"#78a94e")
+		if i%2==0:
+			world.ball(lilies,Vector3(x,.24,z),Vector3(.15,.13,.15),"#edb0c9")
+	# Delicate pink and ivory water lilies with a small, animated surface ripple.
+	for point in [Vector3(-.48,.182,-.22),Vector3(.52,.182,.26)]:
+		if world.pond_guests: point*=Vector3(.43,1,.46)
+		for k in range(6):
+			var angle := float(k)*TAU/6.0
+			var petal: MeshInstance3D = world.ball(lilies,point+Vector3(cos(angle)*.078,.045,sin(angle)*.078),Vector3(.13,.065,.09),"#fff0e3" if k%2==0 else "#efb0c9")
+			petal.rotation.y=-angle
+		world.ball(lilies,point+Vector3(0,.083,0),Vector3(.10,.055,.10),"#f3d37e")
+	world.batch_static(lilies,lilies.get_children())
+	if world.pond_guests: world.winter_pond.build(world,pond,lilies)
+	var ripple_mesh := TorusMesh.new()
+	ripple_mesh.inner_radius=.43
+	ripple_mesh.outer_radius=.48
+	ripple_mesh.rings=16
+	ripple_mesh.ring_segments=6
+	for i in range(2):
+		var ripple: MeshInstance3D = world.mesh(pond,ripple_mesh,Vector3(.28-float(i)*.55,.169,-.12+float(i)*.25),Vector3(.72,.035,.72),"#99d6d4")
+		ripple.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.pond_ripples.append(ripple)
+	for i in range(6):
+		var at := Vector3(-1.05+i*.13,.09,-.68)
+		world.rod(pond,at,at+Vector3(.05,.4,0),.025,"#668b45")
+
+static func build_tree(world: Node3D, at: Vector3) -> void:
+	if world.farm.profile==world.farm.HILLS and world.farm.orchard_level>0 and world.farm.Orchard.BOUNDS.has_point(Vector2(at.x,at.z)): return
+	var root: Node3D = world.group(world,at)
+	world.obstacle_ellipse(Vector2(at.x,at.z),Vector2(.16,.16))
+	# Keep the decorative orchard, its fruit and animations unchanged.
+	if not (at.x>=16.0 and at.x<24.0 and at.z<5.0):
+		var imported: Node3D =world.nature.place(root,"tree",Vector3.ZERO,2.1,2.6,at.x*2.39996+at.z)
+		if imported!=null:
+			world.tree_crowns.append(imported)
+			world.crown_origins.append(imported.global_position)
+			return
+	world.cylinder(root,Vector3(0,.67,0),Vector3(.29,1.34,.29),"#805637")
+	world.rod(root,Vector3(0,.65,0),Vector3(.45,1.42,.12),.10,"#916943")
+	world.rod(root,Vector3(0,.75,0),Vector3(-.43,1.42,-.15),.085,"#916943")
+	var crown: Node3D = world.group(root,Vector3(0,1.35,0))
+	var fruit_group: Node3D = world.group(crown)
+	fruit_group.visible=world.SeasonSystem.season(world.farm.day)<2
+	world.seasonal_flowers.append(fruit_group)
+	world.ball(crown,Vector3(-.37,.10,0),Vector3(1.35,1.30,1.35),"tree_dark")
+	world.ball(crown,Vector3(.38,.14,.12),Vector3(1.35,1.34,1.27),"tree_mid")
+	world.ball(crown,Vector3(0,.57,-.15),Vector3(1.40,1.35,1.35),"tree_light")
+	world.ball(crown,Vector3(.08,.14,.42),Vector3(1.21,.97,1.05),"tree_tip")
+	world.ball(crown,Vector3(-.12,.37,-.48),Vector3(1.10,1.18,1.15),"tree_tip")
+	for i in range(5):
+		var a := float(i)*2.4
+		var tuft: MeshInstance3D = world.ball(crown,Vector3(cos(a)*.54,.48+sin(a*2.0)*.15,sin(a)*.54),Vector3(.47,.32,.49),"tree_bright" if i%2==0 else "tree_tip")
+		tuft.rotation.y=a
+		if at.x>=16.0 and at.x<24.0 and at.z<5.0:
+			world.ball(fruit_group,Vector3(cos(a)*.79,.21+sin(a)*.21,sin(a)*.78),Vector3(.218,.213,.212),"#e34e2e")
+	for k in range(3):
+		var a := float(k)*TAU/3.0
+		world.rod(root,Vector3(0,.14,0),Vector3(cos(a)*.31,.04,sin(a)*.31),.075,"#916943")
+	for piece in crown.get_children():
+		if piece is MeshInstance3D: piece.mesh=world.Storybook.canopy()
+	crown.name="OrchardCrown"
+	world.batch_static(fruit_group,fruit_group.get_children())
+	world.batch_static(crown,crown.get_children())
+	world.tree_crowns.append(crown)
+	world.crown_origins.append(crown.global_position)
+

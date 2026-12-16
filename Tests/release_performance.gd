@@ -203,6 +203,12 @@ func run() -> void:
 		# Compare the same water and market area, including the animated ripples.
 		var pond=f.scene_3d.pond_surface
 		var triangles:int=pond.mesh.get_faces().size()/3
+		# Both releases must retain the textured path and pond collision.
+		var paths:Node3D=f.scene_3d.get_node("FarmPaths")
+		if paths.get_child_count()<12 or f.scene_3d.can_step(Vector2(2.1,7.0),Vector2(2.1,8.55)):
+			push_error("Landscape route geometry or pond collision changed")
+			quit(1)
+			return
 		print("POND triangles=",triangles)
 		if triangles<1 or triangles>650 or f.scene_3d.pond_ripples.size()!=2:
 			push_error("Invalid pond geometry")

@@ -923,9 +923,27 @@ func check_painterly(world) -> void:
 	var canopy:Mesh=preload("res://Art/Storybook.gd").canopy()
 	check(canopy.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]!=null,"Canopy UVs")
 
+func check_landscape_module(world) -> void:
+	var facade:=Node3D.new()
+	var direct:=Node3D.new()
+	var points:=PackedVector2Array([Vector2(0,0),Vector2(1,.2),Vector2(2,1)])
+	var soil:=Color("#daaa6b")
+	var verge:=Color("#a6bb58")
+	world.build_dirt_path(facade,points,1.3,.02,123,soil,verge)
+	world.FarmLandscape.build_dirt_path(world,direct,points,1.3,.02,123,soil,verge)
+	check(facade.get_child_count()==direct.get_child_count() and facade.get_child_count()==2,"Landscape facade creates ribbon and flecks")
+	for i in mini(facade.get_child_count(),direct.get_child_count()):
+		var first:MeshInstance3D=facade.get_child(i)
+		var second:MeshInstance3D=direct.get_child(i)
+		check(first.name==second.name and first.mesh.surface_get_arrays(0)==second.mesh.surface_get_arrays(0),"Deterministic path geometry and UVs")
+		check(first.material_override.albedo_texture==second.material_override.albedo_texture,"Path shared paint retained")
+	facade.free()
+	direct.free()
+
 func check_landscape(farm) -> void:
 	var world=farm.scene_3d
 	check_painterly(world)
+	check_landscape_module(world)
 	var stall=world.get_node("ShippingStation")
 	var front=stall.get_node("CanvasFront")
 	check(front.material_override==stall.get_node("CanvasBack").material_override and front.material_override.albedo_texture.get_size()==Vector2(144,32),"Shared striped canvas")

@@ -24,3 +24,8 @@ Punkt odniesienia: Alpha 0.37.0, e483af9.
 ### Weryfikacja etapu 4
 - CI 299: funkcjonalne i zapisy zaliczone, porównanie market_human niezaliczone (mediana ilorazów ok. 1.1014 przy limicie 1.10). Nie ustalono jednoznacznej przyczyny; nie zmieniamy progu ani scenariusza.
 - Optymalizacja: w renderowaniu krów i owiec odczyt stałych dla aktualizacji stada raz na klatkę zamiast dla każdego zwierzęcia; usunięto powtórne is_called dla owiec; w animacji wspólnej cache zegara i profilu na czas wywołania. Blokada niedostępnego odtwarzacza następuje przed obliczaniem fazy dnia, bez zmiany warunków odtwarzania i RNG. Testy market_human/market_hills sprawdzają również kompletność modeli. Etap krajobrazu odłożony do zaliczenia bramki wydajności.
+
+## Etap 5B — FarmLandscape
+- CI 300: wszystkie testy funkcjonalne i porównanie wydajności zaliczone; eksport Web zaliczony, Chromium w toku w chwili przygotowania etapu.
+- Art/FarmLandscape.gd przejmuje deterministyczne generowanie terenu, ścieżek, kwiatów, drzew i stawu. Zachowano geometrię, tekstury, kolejność RNG, współdzielone materiały, nazwy węzłów i rejestrację kolizji. FarmWorld3D pozostaje właścicielem sceny i list animacji, a jego dotychczasowe API deleguje do modułu.
+- Test ścieżki porównuje tablice siatki, UV i materiały wywołań fasady oraz modułu. Dotychczasowy check_landscape obejmuje oba profile, sezony, wysokość terenu, sad i staw. Benchmark zachowuje wszystkie pomiary i dodaje asercję kolizji stawu oraz obecności ścieżek.
