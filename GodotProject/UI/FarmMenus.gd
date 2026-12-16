@@ -22,6 +22,17 @@ static func load_menu_icons(farm: Node) -> void:
 	for key in ["duck","duckling","drake"]:
 		var color:String={"duck":"#fffbdd","duckling":"#ffe050","drake":"#287562"}[key]
 		extra_icons[key]='<path d="M3 13Q10 18 17 14Q13 3 23 5Q29 7 25 16Q30 27 16 27Q3 27 3 13Z" fill="'+color+'" stroke="#644124" stroke-width="1.6"/><path fill="#f59826" d="M24 11h7l-4 4h-4Z"/><circle cx="22" cy="10" r="1.6"/><path d="M8 18q3 8 11 2" fill="none" stroke="#cf9348" stroke-width="2"/>'
+	# Small, distinct fruit icons use the same SVG pipeline as existing items.
+	extra_icons["apple"]='<path d="M16 8Q5 3 4 16Q4 29 16 28Q28 29 28 16Q27 3 16 8Z" fill="#c94e45" stroke="#7b392c" stroke-width="1.5"/><path d="M16 9l2-7m0 4q6-5 10 0q-5 5-10 0" fill="#71974c" stroke="#4b6034" stroke-width="1.5"/>'
+	extra_icons["pear"]='<path d="M16 5Q10 5 10 13Q1 23 9 28Q16 32 23 28Q31 23 22 13Q22 5 16 5Z" fill="#b5c75d" stroke="#71813d" stroke-width="1.5"/><path d="M16 6l3-5" stroke="#654226" stroke-width="2"/>'
+	extra_icons["cherry"]='<path d="M8 19Q8 8 19 3Q19 13 24 20" fill="none" stroke="#658342" stroke-width="2"/><circle cx="8" cy="23" r="6" fill="#c94655" stroke="#873645"/><circle cx="24" cy="23" r="6" fill="#a72e47" stroke="#873645"/>'
+	extra_icons["plum"]='<ellipse cx="16" cy="18" rx="11" ry="13" fill="#7960a3" stroke="#4d3b73" stroke-width="1.5"/><path d="M16 7Q11 18 16 29M16 6l3-5" fill="none" stroke="#514064" stroke-width="1.5"/>'
+	for fruit in ["raspberry","blueberry","currant"]:
+		var color:String={"raspberry":"#d25278","blueberry":"#6277ba","currant":"#b83951"}[fruit]
+		var art:String='<path d="M16 7l4-5" stroke="#587846" stroke-width="2"/>'
+		var centers:Array=[Vector2(11,10),Vector2(21,10),Vector2(7,18),Vector2(16,18),Vector2(25,18),Vector2(12,26),Vector2(21,26)] if fruit=="raspberry" else ([Vector2(10,11),Vector2(22,16),Vector2(12,24)] if fruit=="blueberry" else [Vector2(15,9),Vector2(10,17),Vector2(22,18),Vector2(16,26)])
+		for at in centers: art+='<circle cx="%s" cy="%s" r="%s" fill="%s" stroke="#633f59" stroke-width="1"/>'%[at.x,at.y,5 if fruit=="raspberry" else 6,color]
+		extra_icons[fruit]=art
 	for key in extra_icons:
 		var image:=Image.new()
 		var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">'+str(extra_icons[key])+'</svg>'
@@ -420,6 +431,15 @@ static func draw_menu(farm: Node) -> void:
 					var thirsty:bool=farm.OrchardState.needs_water(spec,plant,season)
 					details.append("Needs water" if thirsty else ("Watered today" if plant.wet else "No water needed"))
 					details.append("Fertilized this year" if plant.fertilized else "Not fertilized this year")
+					if mature:
+						details.append("Harvests this year: %d/%d"%[plant.harvest_count,spec.max_harvests])
+						var amount:int=farm.OrchardState.ready(farm,slot)
+						if amount>0:
+							details.append("Ready to harvest: %d"%amount)
+							rows.append({"text":"Pick %d %s"%[amount,str(slot.species).capitalize()],"id":farm.OrchardState.HARVEST,"ok":farm.bag_room(slot.species)>=amount})
+							if farm.bag_room(slot.species)<amount: details.append("Not enough backpack room for the whole harvest.")
+						elif season in spec.fruit_seasons and plant.harvest_count<spec.max_harvests:
+							details.append("Fruit growing: %d/%d days"%[plant.fruit_progress,spec.fruit_days if plant.harvest_count==0 else spec.regrowth_days])
 					if thirsty: rows.append({"text":"Water with watering can","id":farm.OrchardState.WATER,"ok":true})
 					if not plant.fertilized and season!=3 and plant.harvest_count==0:
 						rows.append({"text":"Fertilize | %d manure"%spec.fertilizer_cost,"id":farm.OrchardState.FERTILIZE,"ok":farm.OrchardState.can_fertilize(farm,slot)})

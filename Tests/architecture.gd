@@ -76,6 +76,33 @@ func run() -> void:
 		yield_normal+=int(rules.yield)*int(rules.max_harvests)
 		yield_fertilized+=int(rules.fertilized_yield)*int(rules.max_harvests)
 	check(planting_cost==3680 and annual_manure==82 and yield_normal==504 and yield_fertilized==768,"Approved full orchard economics")
+	# Three complete 28-day-season years for all seven already mature species.
+	var seasons=preload("res://Systems/SeasonSystem.gd")
+	for species in Orchard.TREES+Orchard.BUSHES:
+		var spec:=Orchard.rules(species)
+		var mature:=Plants.perennial_state()
+		mature.age=spec.growth_days
+		var harvests:=0
+		for day in range(1,337):
+			if seasons.season_day(day)==1 and seasons.season(day)==0: mature.fertilized=true
+			var season:int=seasons.season(day)
+			var amount:int=Plants.perennial_yield(spec,mature,season)
+			if amount>0:
+				check(amount==spec.fertilized_yield,"Fertilized "+species+" yield")
+				check(Plants.harvest_perennial(spec,mature,season,amount-1)==0,"Atomic harvest "+species)
+				check(Plants.harvest_perennial(spec,mature,season,amount)==amount,"Collect "+species)
+				harvests+=1
+			Plants.advance_perennial(spec,mature,season,seasons.season(day+1),seasons.year(day+1)!=seasons.year(day))
+		check(harvests==3*spec.max_harvests,"Three-year harvest limits "+species)
+		check(mature.harvest_count==0 and not mature.fertilized,"Spring reset "+species)
+	var plum:=Orchard.rules("plum")
+	var crossing:=Plants.perennial_state()
+	crossing.age=plum.growth_days
+	crossing.fruit_progress=plum.fruit_days-1
+	Plants.advance_perennial(plum,crossing,1,2,false)
+	check(Plants.perennial_yield(plum,crossing,2)==plum.yield,"Plum ripens across summer-autumn")
+	Plants.advance_perennial(plum,crossing,2,3,false)
+	check(crossing.fruit_progress==0 and crossing.age==plum.growth_days,"Unpicked fruit expires, tree survives")
 	for key in Animals.SPECIES:
 		check(Animals.valid_mammal(Animals.SPECIES[key]),"Valid mammal: "+key)
 	check(Animals.birth_count("pig",.29)==1 and Animals.birth_count("pig",.30)==2 and Animals.birth_count("sheep",.69)==1 and Animals.birth_count("sheep",.70)==2,"Accepted birth distributions")
@@ -156,7 +183,7 @@ func run() -> void:
 	check(positions.size()==24 and positions[0]==Vector2(5,3) and positions[11]==Vector2(8,5) and positions[12]==Vector2(10,3) and positions[23]==Vector2(13,5),"Stable base plot indices")
 	var registry := Registry.new()
 	check(registry.register("halfling", Items.definitions(), Crops.CROPS) == "", "Register base items")
-	check(registry.bag_keys.size() == 37 and registry.items.size() == 44, "All carried items and equipment")
+	check(registry.bag_keys.size() == 44 and registry.items.size() == 51, "All carried items and equipment")
 	for crop in Crops.CROPS.values():
 		check(registry.by_key.has(crop.product_key) and registry.by_key.has(crop.seed_key), "Catalog references")
 	for kind in Recipes.MILL:
@@ -168,7 +195,7 @@ func run() -> void:
 	check(Tasks.reserve(reserved,"site:3",2) and not Tasks.reserve(reserved,"site:9",2),"Crew limit")
 	check(Tasks.remaining_after_dawn(2,5,5)==2 and Tasks.remaining_after_dawn(2,5,6)==1,"Full work days preserved")
 	var sample := {"key":"sample","name":"Sample","category":"metal","icon":"stone","stack":7,"stores":["bag"]}
-	check(registry.register("fixture", [sample, sample], {}) != "" and registry.items.size() == 44, "Atomic duplicate rejection")
+	check(registry.register("fixture", [sample, sample], {}) != "" and registry.items.size() == 51, "Atomic duplicate rejection")
 	check(registry.register("fixture", [sample], {}) == "" and registry.items.has("fixture:sample"), "Namespaced extension")
 	sample.crop = "absent"
 	check(registry.register("invalid", [sample], {}) != "", "Reject broken crop reference")

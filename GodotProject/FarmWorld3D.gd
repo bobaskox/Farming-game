@@ -3185,11 +3185,15 @@ func update_scene(delta: float) -> void:
 	if farm.riding or field_pony!=null or farm.pony_at.is_finite(): update_mount()
 	if active or previous_work_active:
 		for i in range(tools.size()):
-			tools[i].visible=active and work==i and (i!=farm.HARVEST_MODE or progress>.62)
+			tools[i].visible=active and work==i and farm.orchard_work_slot.is_empty() and (i!=farm.HARVEST_MODE or progress>.62)
 		var bed_at := farmer.position
 		if active:
-			var bed_uv: Vector2=farm.plots[farm.work_index].uv
-			bed_at=Vector3(bed_uv.x+.5,.19,bed_uv.y+.5)
+			if not farm.orchard_work_slot.is_empty():
+				var fruit_at:Vector2=farm.orchard_work_slot.position
+				bed_at=Vector3(fruit_at.x,.7,fruit_at.y)
+			elif farm.work_index<farm.plots.size():
+				var bed_uv: Vector2=farm.plots[farm.work_index].uv
+				bed_at=Vector3(bed_uv.x+.5,.19,bed_uv.y+.5)
 		for i in range(droplets.size()):
 			var drop: Node3D=droplets[i]
 			drop.visible=active and work==1 and progress>.22

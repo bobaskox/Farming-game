@@ -299,6 +299,41 @@ func check_orchard(f,full:bool) -> void:
 	for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(care_path+suffix))
 	check(f.restore_state(care_before),"Restore clean purchase fixture")
+	# Mature apple fixture: harvest through the physical hand-work path.
+	var fruit_before:Dictionary=f.snapshot_state()
+	f.day=70
+	f.day_elapsed=0.0
+	f.player=slot.position
+	f.mode=f.HARVEST_MODE
+	f.close_menu(false)
+	var apple:Dictionary=f.orchard_plants[slot.id]
+	apple.ordered_day=1
+	apple.delivered_day=2
+	apple.age=45
+	apple.wet=false
+	apple.fruit_progress=10
+	apple.fertilized=true
+	var wood:int=f.bag_count("wood")
+	f.stock.put(f,"bag","wood",f.bag_capacity()*20)
+	check(state.ready(f,slot)==15 and not state.start_harvest(f,slot),"Full bag blocks whole fruit batch")
+	check(apple.fruit_progress==10 and apple.harvest_count==0,"Blocked harvest retains all fruit")
+	f.stock.put(f,"bag","wood",wood)
+	for key in f.item_registry.bag_keys: f.stock.put(f,"bag",key,0)
+	f.use_nearby()
+	check(f.work_duration==.65 and not f.orchard_work_slot.is_empty(),"Hand harvest starts 0.65 second work")
+	for tick in 12: f._process(.05)
+	check(f.bag_count("apple")==0 and apple.harvest_count==0,"Fruit not collected early")
+	for tick in 2: f._process(.05)
+	check(f.bag_count("apple")==15 and apple.harvest_count==1 and apple.fruit_progress==0,"Fertilized batch collected exactly once")
+	check(not state.start_harvest(f,slot) and f.bag_count("apple")==15,"No duplicate tree harvest")
+	check(state.valid(3,f.day,f.orchard_plants),"Mature harvested plant state valid")
+	check(f.restore_state(fruit_before),"Restore after harvest fixture")
+	f.stock.put(f,"bag","apple",15)
+	var fruit_path:String="user://orchard-fruit-%d.save"%Time.get_ticks_usec()
+	check(f.write_save(fruit_path) and f.read_single_save(fruit_path)==f.snapshot_state(),"Fruit inventory survives disk round trip")
+	for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(fruit_path+suffix))
+	check(f.restore_state(fruit_before),"Restore original inventory")
 	var invalid:Dictionary=f.snapshot_state()
 	invalid.orchard_level=4
 	check(not f.validate_state(invalid),"Reject invalid orchard level")

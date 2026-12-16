@@ -1,6 +1,7 @@
 extends RefCounted
 
 const CropCatalog = preload("res://Systems/CropCatalog.gd")
+const Orchard=preload("res://Content/Halfling/Orchard.gd")
 
 const DEFINITIONS := [
 	{"key": "seeds", "name": "Carrot seeds", "icon": "carrot_seed", "category": "seed", "stack": 20, "stores": ["bag", "pantry", "orders", "deliveries"], "crop": "carrot", "uses": ["sow"]},
@@ -59,4 +60,7 @@ static func definitions() -> Array:
 		else:
 			item.sell = crop.sale_price
 			item.season_prices = crop.season_prices
+	# Trade and cellar routing are integrated in the next stage; use stable keys now.
+	for species in Orchard.TREES+Orchard.BUSHES:
+		result.append({"key":species,"name":str(species).capitalize(),"icon":species,"category":"fruit","stack":20,"stores":["bag"]})
 	return result

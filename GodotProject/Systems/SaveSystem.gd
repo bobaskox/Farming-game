@@ -596,6 +596,7 @@ static func restore_state(farm: Node, data: Dictionary) -> bool:
 	farm.target=farm.player
 	farm.menu_animal_id=-1
 	farm.orchard_selected=""
+	farm.orchard_work_slot.clear()
 	farm.work_index=-1
 	farm.work_tool=-1
 	farm.work_applied=false

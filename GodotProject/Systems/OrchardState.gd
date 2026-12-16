@@ -8,6 +8,8 @@ const MENU:=1946
 const BUY:=1947
 const WATER:=1948
 const FERTILIZE:=1949
+const HARVEST:=1950
+const HARVEST_DURATION:=.65
 const Weather=preload("res://Systems/WeatherSystem.gd")
 const USE_RANGE:=1.05
 
@@ -128,6 +130,54 @@ static func fertilize(farm:Node,slot:Dictionary) -> bool:
 	farm.notice="Fertilized for this year."
 	commit_care(farm)
 	return true
+
+static func ready(farm:Node,slot:Dictionary) -> int:
+	if slot.is_empty(): return 0
+	var plant:Dictionary=farm.orchard_plants.get(slot.id,{})
+	if plant.is_empty() or plant.delivered_day==0: return 0
+	return Lifecycle.perennial_yield(Catalog.rules(slot.species),plant,Seasons.season(farm.day))
+
+static func start_harvest(farm:Node,slot:Dictionary) -> bool:
+	if farm.work_index>=0 or farm.riding or slot.is_empty() or near(farm).get("id","")!=slot.get("id",""): return false
+	var count:=ready(farm,slot)
+	if count<=0:
+		farm.notice="No ripe fruit yet."
+		return false
+	if farm.bag_room(slot.species)<count:
+		farm.notice="Not enough backpack room for the whole harvest."
+		return false
+	farm.close_menu(false)
+	farm.orchard_work_slot=slot.duplicate()
+	# Non-field work uses the existing animation/movement/save lock.
+	farm.work_index=farm.plots.size()
+	farm.work_tool=farm.HARVEST_MODE
+	farm.work_elapsed=0.0
+	farm.work_duration=HARVEST_DURATION
+	farm.work_applied=false
+	farm.work_position=farm.p(slot.position)
+	var direction:Vector2=slot.position-farm.player
+	if direction.length()>.05: farm.facing=direction.normalized()
+	farm.target=farm.player
+	farm.pending=-1
+	farm.walking=false
+	farm.use_finger=farm.NO_USE_FINGER
+	farm.notice="Picking fruit..."
+	return true
+
+# Commit the whole batch only after the animation; check room and target again.
+static func finish_harvest(farm:Node,slot:Dictionary) -> int:
+	if slot.is_empty() or near(farm).get("id","")!=slot.get("id",""): return 0
+	var plant:Dictionary=farm.orchard_plants.get(slot.id,{})
+	if plant.is_empty() or plant.delivered_day==0: return 0
+	var count:=Lifecycle.harvest_perennial(Catalog.rules(slot.species),plant,Seasons.season(farm.day),farm.bag_room(slot.species))
+	if count<=0:
+		farm.notice="No ripe fruit or not enough backpack room."
+		return 0
+	farm.stock.put(farm,"bag",slot.species,farm.bag_count(slot.species)+count)
+	farm.notice="Picked %d %s."%[count,slot.species.capitalize()]
+	if is_instance_valid(farm.scene_3d): Ground.refresh_plants(farm.scene_3d)
+	farm.queue_redraw()
+	return count
 
 static func commit_care(farm:Node) -> void:
 	if is_instance_valid(farm.scene_3d): Ground.refresh_plants(farm.scene_3d)
