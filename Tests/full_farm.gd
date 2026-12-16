@@ -577,20 +577,58 @@ func check_orchard(f,full:bool) -> void:
 	var invalid:Dictionary=f.snapshot_state()
 	invalid.orchard_level=4
 	check(not f.validate_state(invalid),"Reject invalid orchard level")
-	var path:String="user://orchard-migration-%d.save"%Time.get_ticks_usec()
-	check(f.write_save(path),"Save completed orchard")
-	var payload=f.SaveSystem.read_payload(path)
-	payload.state.erase("orchard_level")
-	payload.state.erase("orchard_plants")
-	var file=FileAccess.open(path,FileAccess.WRITE)
-	file.store_var(payload)
-	file.close()
-	var old:Dictionary=f.read_single_save(path)
-	check(not old.is_empty() and old.orchard_level==0 and old.orchard_plants.is_empty(),"Older save defaults to locked orchard")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check_orchard_save_schema(f)
 	check(f.restore_state(before),"Restore original orchard fixture")
 	if full: await audit_orchard(f)
 	f.save_enabled=enabled
+
+# Schema 24 predates the orchard as well as being used by the first orchard
+# release. Schema 25 distinguishes current corruption from that legacy case.
+func check_orchard_save_schema(f) -> void:
+	var path:String="user://orchard-schema-%d.save"%Time.get_ticks_usec()
+	var original:Dictionary=f.snapshot_state()
+	check(f.write_save(path),"Save completed orchard")
+	var payload:Dictionary=f.SaveSystem.read_payload(path)
+	check(payload.schema==25 and payload.state.has("orchard_level") and payload.state.has("orchard_plants"),"Current save contains orchard fields")
+	var previous:Dictionary=payload.duplicate(true)
+	previous.schema=24
+	var file=FileAccess.open(path,FileAccess.WRITE)
+	file.store_var(previous,false)
+	file.close()
+	check(f.read_single_save(path)==original,"Schema 24 orchard preserved")
+	# The historical format with neither field is still accepted.
+	previous.state.erase("orchard_level")
+	previous.state.erase("orchard_plants")
+	file=FileAccess.open(path,FileAccess.WRITE)
+	file.store_var(previous,false)
+	file.close()
+	var old:Dictionary=f.read_single_save(path)
+	check(not old.is_empty() and old.orchard_level==0 and old.orchard_plants.is_empty(),"Pre-orchard schema 24 defaults to locked orchard")
+	# A missing single field is corruption even in schema 24.
+	previous.state.orchard_level=original.orchard_level
+	file=FileAccess.open(path,FileAccess.WRITE)
+	file.store_var(previous,false)
+	file.close()
+	check(f.read_single_save(path).is_empty(),"Reject incomplete schema 24 orchard")
+	file=FileAccess.open(path+".bak",FileAccess.WRITE)
+	file.store_var(payload,false)
+	file.close()
+	var backup_bytes:=FileAccess.get_file_as_bytes(path+".bak")
+	for missing in [["orchard_level"],["orchard_plants"],["orchard_level","orchard_plants"]]:
+		var broken:Dictionary=payload.duplicate(true)
+		for field in missing: broken.state.erase(field)
+		file=FileAccess.open(path,FileAccess.WRITE)
+		file.store_var(broken,false)
+		file.close()
+		var damaged_bytes:=FileAccess.get_file_as_bytes(path)
+		check(f.read_single_save(path).is_empty(),"Reject missing current orchard fields "+str(missing))
+		check(f.read_save(path)==original,"Recover intact orchard from backup")
+		check(FileAccess.get_file_as_bytes(path)==damaged_bytes and FileAccess.get_file_as_bytes(path+".bak")==backup_bytes,"Read recovery preserves both files")
+	check(f.snapshot_state()==original,"Read validation does not change live progress")
+	check(f.write_save(path) and f.read_single_save(path)==original,"Rewrite recovered current save")
+	check(FileAccess.get_file_as_bytes(path+".bak")==backup_bytes,"Corrupt primary does not replace valid backup")
+	for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
+		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 
 # A full three-year economy exercise on the real Hills farm and merchant.
 # Initial supplies are an isolated sandbox fixture, never a normal game grant.

@@ -106,6 +106,12 @@ func run() -> void:
 			return
 		saves.sort()
 		print("METRIC ",tag,"_save ",saves[10])
+		# Current and reference formats must both retain the full orchard pair.
+		var written:Dictionary=f.SaveSystem.read_payload(path)
+		if written.get("schema")!=f.SAVE_SCHEMA or not written.state.has("orchard_level") or not written.state.has("orchard_plants"):
+			push_error("Save benchmark lost orchard fields")
+			quit(1)
+			return
 		if f.read_single_save(path)!=f.snapshot_state():
 			push_error("Benchmark round trip failed")
 			quit(1)

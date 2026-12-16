@@ -363,7 +363,7 @@ static func read_payload(path: String) -> Variant:
 	if file==null or file.get_length()>2000000: return null
 	var payload: Variant=file.get_var(false)
 	file.close()
-	if payload is Dictionary and payload.get("schema") in [22,23,24]:
+	if payload is Dictionary and payload.get("schema") in [22,23,24,25]:
 		migrate_base_pack(payload)
 	return payload
 
@@ -394,14 +394,14 @@ static func content_block(farm: Node, payload: Variant) -> String:
 	if not payload.get("schema") is int: return ""
 	var schema: int=payload.schema
 	if schema>farm.SAVE_SCHEMA: return "Save requires a newer game version"
-	if schema in [23,24]:
+	if schema in [23,24,25]:
 		var error: String=farm.content_registry.compatibility_error(payload.get("content"),farm.ACTIVE_MAP,farm.ACTIVE_RACE)
 		if not error.is_empty(): return error
 	# Unknown furniture IDs are not corrupt data; preserve both save copies.
 	if payload.state.get("home_layout") is Dictionary:
 		for id in payload.state.home_layout:
 			if id not in HomeLayout.IDS: return "Required home furniture unavailable: "+str(id)
-	if schema not in [22,23,24]: return ""
+	if schema not in [22,23,24,25]: return ""
 	var stores: Variant=payload.state.get("stores")
 	if not stores is Dictionary: return ""
 	for contents in stores.values():
@@ -411,8 +411,8 @@ static func content_block(farm: Node, payload: Variant) -> String:
 			if not farm.item_registry.items.has(id): return "Required item unavailable: "+id
 			var pack: String=farm.item_registry.items[id].pack
 			if not farm.content_registry.accessible(pack): return "Required content unavailable: "+pack
-			if schema in [23,24] and not payload.content.packs.has(pack): return "Incomplete required content: "+pack
-	if schema in [23,24]:
+			if schema in [23,24,25] and not payload.content.packs.has(pack): return "Incomplete required content: "+pack
+	if schema in [23,24,25]:
 		var required: Dictionary=farm.content_registry.required_content(farm.ACTIVE_MAP,farm.ACTIVE_RACE,payload.state,farm.item_registry)
 		if not required.is_empty():
 			for id in required.packs:
@@ -449,7 +449,7 @@ static func _backup_block(farm: Node,path:String,suffix:String) -> String:
 		if not payload is Dictionary:
 			cache.erase(suffix)
 			return content_block(farm,read_payload(path))
-		if payload.get("schema") in [22,23,24]: migrate_base_pack(payload)
+		if payload.get("schema") in [22,23,24,25]: migrate_base_pack(payload)
 		entry={"bytes":bytes,"payload":payload}
 		cache[suffix]=entry
 	return content_block(farm,entry.payload)
@@ -469,7 +469,13 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		var prior_hills:bool=not payload.state.has("old_hills_quotes") and farm.profile==farm.HILLS
 		var schema: int=payload.schema
 		var data: Dictionary=payload.state
-		if schema in [22,23,24]: data = farm.stock.unpack_state(farm, data,true)
+		# Schema 24 was used before and after the orchard release. Only an
+		# older save missing BOTH fields may use the legacy locked-orchard default.
+		# From schema 25 onward the pair is mandatory; partial pairs are never valid.
+		var has_level:bool=data.has("orchard_level")
+		var has_plants:bool=data.has("orchard_plants")
+		if has_level!=has_plants or (schema>=25 and not has_level): return {}
+		if schema in [22,23,24,25]: data = farm.stock.unpack_state(farm, data,true)
 		if schema>=1 and schema<24 and not data.is_empty() and not data.has("home_layout"):
 			data.home_layout=HomeLayout.defaults()
 		if not data.is_empty():
@@ -479,8 +485,9 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 					for key in PRIOR_QUOTES:
 						var count=data.get(PRIOR_QUOTES[key],0)
 						if count is int and count>0: data.old_hills_quotes[key]=count
-			if not data.has("orchard_level"): data.orchard_level=0
-			if not data.has("orchard_plants"): data.orchard_plants={}
+			if schema<25 and not data.has("orchard_level"):
+				data.orchard_level=0
+				data.orchard_plants={}
 			if not data.has("saddle"): data.saddle=false
 			if not data.has("riding"): data.riding=false
 			if not data.has("pony_cart"): data.pony_cart=false
@@ -500,7 +507,7 @@ static func read_single_save(farm: Node, path: String) -> Dictionary:
 		if schema==1: data=farm.migrate_legacy_state(data)
 		if schema in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]: data=farm.add_progression_defaults(data)
 		if schema in [1,2,3,4] and farm.validate_state(data): data=farm.migrate_field_access(data)
-		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,farm.SAVE_SCHEMA] and farm.validate_state(data):
+		if schema in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,farm.SAVE_SCHEMA] and farm.validate_state(data):
 			if prior_hills:
 				for animal in data.cow_data:
 					if animal.growth in [6,7] and not animal.get("custom_name",false):
