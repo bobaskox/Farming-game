@@ -205,6 +205,10 @@ func run() -> void:
 		var triangles:int=pond.mesh.get_faces().size()/3
 		# Both releases must retain the textured path and pond collision.
 		var paths:Node3D=f.scene_3d.get_node("FarmPaths")
+		if not f.scene_3d.has_node("Cowshed") or not f.scene_3d.has_node("SheepBarn") or not is_instance_valid(f.scene_3d.pig_pen_root):
+			push_error("Farm building modules lost full herd structures")
+			quit(1)
+			return
 		if paths.get_child_count()<12 or f.scene_3d.can_step(Vector2(2.1,7.0),Vector2(2.1,8.55)):
 			push_error("Landscape route geometry or pond collision changed")
 			quit(1)

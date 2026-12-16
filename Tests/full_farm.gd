@@ -940,10 +940,30 @@ func check_landscape_module(world) -> void:
 	facade.free()
 	direct.free()
 
+func check_building_modules(world) -> void:
+	var f=world.farm
+	check(world.has_node("HumanCottage" if f.profile==f.HUMAN else "HalflingBurrow"),"Correct exterior home after extraction")
+	check(is_instance_valid(world.pig_pen_root),"Pig enclosure registered")
+	check(is_instance_valid(world.coop_root) and is_instance_valid(world.feeder_root),"Poultry exterior and feeder registered")
+	if f.cellar_built: check(world.has_node("RootCellar"),"Built cellar exterior retained")
+	if f.cow_level>0: check(world.has_node("Cowshed"),"Built dairy exterior retained")
+	if f.sheep_level>0: check(world.has_node("SheepBarn"),"Built wool exterior retained")
+	for kind in range(1,15):
+		check(world.construction_position(kind)==world.ConstructionVisuals.construction_position(world,kind),"Construction position facade "+str(kind))
+	var obstacles_before:int=world.obstacles.size()
+	var site:Dictionary=world.build_construction_site(14)
+	check(site.root.position==f.Orchard.CREW and site.crew.size()==2,"Orchard construction site geometry")
+	for i in site.crew.size():
+		var worker:Dictionary=site.crew[i]
+		check(worker.root.name=="DwarfBuilder%d"%(i+1) and worker.legs.size()==2 and is_instance_valid(worker.left) and is_instance_valid(worker.right),"Builder rig retained")
+	check(world.obstacles.size()==obstacles_before,"Decorative construction site creates no collision")
+	site.root.free()
+
 func check_landscape(farm) -> void:
 	var world=farm.scene_3d
 	check_painterly(world)
 	check_landscape_module(world)
+	check_building_modules(world)
 	var stall=world.get_node("ShippingStation")
 	var front=stall.get_node("CanvasFront")
 	check(front.material_override==stall.get_node("CanvasBack").material_override and front.material_override.albedo_texture.get_size()==Vector2(144,32),"Shared striped canvas")

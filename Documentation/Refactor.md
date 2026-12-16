@@ -29,3 +29,8 @@ Punkt odniesienia: Alpha 0.37.0, e483af9.
 - CI 300: wszystkie testy funkcjonalne i porównanie wydajności zaliczone; eksport Web zaliczony, Chromium w toku w chwili przygotowania etapu.
 - Art/FarmLandscape.gd przejmuje deterministyczne generowanie terenu, ścieżek, kwiatów, drzew i stawu. Zachowano geometrię, tekstury, kolejność RNG, współdzielone materiały, nazwy węzłów i rejestrację kolizji. FarmWorld3D pozostaje właścicielem sceny i list animacji, a jego dotychczasowe API deleguje do modułu.
 - Test ścieżki porównuje tablice siatki, UV i materiały wywołań fasady oraz modułu. Dotychczasowy check_landscape obejmuje oba profile, sezony, wysokość terenu, sad i staw. Benchmark zachowuje wszystkie pomiary i dodaje asercję kolizji stawu oraz obecności ścieżek.
+
+## Etap 5C — FarmBuildings i ConstructionVisuals
+- Etap 5B: funkcjonalne i zapisy zaliczone, porównanie wydajności w toku w chwili przygotowania. Osobna gałąź bez anulowania poprzedniego CI.
+- Art/FarmBuildings.gd przejmuje domy zewnętrzne, piwnicę, księgi, zagrody, kurnik, karmidła, oborę, owczarnię, warsztat stolarza i przebudowy. Art/ConstructionVisuals.gd przejmuje pozycje budów, geometrię placów oraz modele budowniczych. Animacja ekip i stan zadań pozostają w obecnych skryptach. Zachowano nazwy węzłów, kolejność wywołań, współdzielone materiały, rejestrację kolizji i publiczne API. Nie zmieniano kosztów, poziomów, harmonogramu ani danych zapisu.
+- check_building_modules sprawdza istniejące budynki i obie wersje gospodarstwa, pozycje budowy, rig dwóch budowniczych i brak nowych kolizji placu. Benchmark pełnej farmy sprawdza obecność budynków bez zmiany mierzonego scenariusza lub progów.
