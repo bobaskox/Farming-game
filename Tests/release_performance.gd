@@ -669,6 +669,13 @@ func run() -> void:
 	if f.get("orchard_level")!=null:
 		f.orchard_level=3
 		f.rebuild_world()
+	# Verify the extracted interaction facade without changing the paired route workload.
+	if f.get_script().get_script_constant_map().has("Interactions"):
+		f.player=f.OrchardState.BOOK_AT
+		if f.resolve_use_target()!=f.Interactions.resolve_use_target(f) or f.resolve_use_target().x!=f.OrchardState.BOOK:
+			push_error("Interaction facade lost orchard book target")
+			quit(1)
+			return
 	# The candidate keeps the same shared texture dimensions as the reference.
 	var terrain_texture:ImageTexture=f.scene_3d.shared_assets().grass
 	measure("orchard_access",func(i):

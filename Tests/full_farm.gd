@@ -65,6 +65,7 @@ func run() -> void:
 		check(farm.profile==farm.HUMAN and farm.session_active,"Open human farm")
 		check(farm.scene_3d.has_node("HumanCottage") and farm.scene_3d.farmer.name=="HumanFarmer","Human home and avatar")
 		check_human(farm)
+		check_modular_actions(farm)
 		check(farm.orchard_level==0 and farm.build_quote(farm.Orchard.KIND)==Vector2i.ZERO,"Orchard is Hills only")
 		check_natural(farm,full)
 		check_water(farm,full)
@@ -92,6 +93,7 @@ func run() -> void:
 			check_pony_visit(farm)
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check_halfling(farm)
+		check_modular_actions(farm)
 		await check_orchard(farm,full)
 		if full: check_mangalitsa(farm)
 		check_litters(farm)
@@ -143,6 +145,32 @@ func run() -> void:
 	await process_frame
 	print("FULL_FARM ", "PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
+
+func check_modular_actions(f) -> void:
+	var before:Dictionary=f.snapshot_state()
+	var save_enabled:bool=f.save_enabled
+	f.save_enabled=false
+	f.close_menu(false)
+	f.player=f.station_position(0)
+	check(f.resolve_use_target()==f.Interactions.resolve_use_target(f),"Interaction facade delegates selection")
+	check(f.resolve_use_target().x==0,"Merchant counter target preserved")
+	f.use_nearby()
+	check(f.menu==0,"Merchant opens through interaction facade")
+	f.menu_action(140)
+	check(f.menu==f.ORDER_SEEDS_MENU,"Menu action opens seed order")
+	f.menu_action(-3)
+	check(f.quantity==2,"Quantity increment through router")
+	f.menu_action(-2)
+	check(f.quantity==1,"Quantity decrement through router")
+	f.menu_action(-1)
+	check(f.menu<0,"Menu closes through router")
+	f.open_menu(0)
+	var mill:bool=f.mill_built
+	f.menu_action(f.MILL_SERVICE)
+	check(f.menu==(f.MILL_MENU if mill else 0),"Mill fast path retains unlock")
+	f.close_menu(false)
+	check(f.restore_state(before),"Modular interaction fixture restore")
+	f.save_enabled=save_enabled
 
 func check_orchard(f,full:bool) -> void:
 	var before:Dictionary=f.snapshot_state()
