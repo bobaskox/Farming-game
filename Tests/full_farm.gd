@@ -983,12 +983,37 @@ func check_livestock_models(world) -> void:
 	check(Vector3i(world.chickens.size(),world.chicks.size(),world.rooster_models.size())==counts,"Model fixture leaves live poultry lists unchanged")
 	check(farm.snapshot_state()==saved,"Geometry creation does not mutate saved progress")
 
+func check_animal_animation_modules(world) -> void:
+	var farm=world.farm
+	var saved:Dictionary=farm.snapshot_state()
+	for pig in [false,true]:
+		var cached:AStarGrid2D=world.animal_nav(pig)
+		var fresh:AStarGrid2D=world.AnimalNavigation.build_animal_nav(world,pig)
+		check(cached.region==fresh.region and cached.cell_size==fresh.cell_size,"Animal navigation grid retained")
+		for y in range(fresh.region.position.y,fresh.region.end.y):
+			for x in range(fresh.region.position.x,fresh.region.end.x):
+				var cell:=Vector2i(x,y)
+				check(cached.is_point_solid(cell)==fresh.is_point_solid(cell),"Animal navigation blockers retained")
+		check(world.animal_nav(pig)==cached,"Navigation cache reused")
+	var bird:Node3D=world.build_chick()
+	world.set_bird_state(bird,"walk",2.5,Vector3(8,0,10))
+	check(bird.get_meta("state")=="walk" and is_equal_approx(float(bird.get_meta("state_end")),float(farm.clock)+2.5),"Bird state transition clock retained")
+	bird.rotation=Vector3(.4,.6,.2)
+	world.reset_bird_pose(bird)
+	check(bird.rotation.is_equal_approx(Vector3(0,.6,0)),"Bird pose reset keeps heading")
+	bird.free()
+	for leg in 4:
+		for cycle in [0.0,.25,.5,.75,1.0]:
+			check(world.herd_foot_pose(cycle,leg,.26,.065)==world.HerdAnimation.herd_foot_pose(cycle,leg,.26,.065),"Herd gait facade")
+	check(farm.snapshot_state()==saved,"Navigation and pose fixture does not alter progress")
+
 func check_landscape(farm) -> void:
 	var world=farm.scene_3d
 	check_painterly(world)
 	check_landscape_module(world)
 	check_building_modules(world)
 	check_livestock_models(world)
+	check_animal_animation_modules(world)
 	var stall=world.get_node("ShippingStation")
 	var front=stall.get_node("CanvasFront")
 	check(front.material_override==stall.get_node("CanvasBack").material_override and front.material_override.albedo_texture.get_size()==Vector2(144,32),"Shared striped canvas")

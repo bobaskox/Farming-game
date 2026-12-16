@@ -7,6 +7,9 @@ const FarmLandscape = preload("res://Art/FarmLandscape.gd")
 const FarmBuildings = preload("res://Art/FarmBuildings.gd")
 const ConstructionVisuals = preload("res://Art/ConstructionVisuals.gd")
 const LivestockModels = preload("res://Art/LivestockModels.gd")
+const AnimalNavigation = preload("res://Art/AnimalNavigation.gd")
+const BirdBehavior = preload("res://Art/BirdBehavior.gd")
+const HerdAnimation = preload("res://Art/HerdAnimation.gd")
 var nature := NatureVisuals.new()
 var field_wood:=preload("res://Art/FieldWood.gd").new()
 const Terrain=preload("res://Art/HillsTerrain.gd")
@@ -580,119 +583,22 @@ func pig_trough_position(kind: int) -> Vector2:
 	return Vector2(at.x,at.z)
 
 func build_animal_nav(pig: bool) -> AStarGrid2D:
-	var nav := AStarGrid2D.new()
-	var lower: Vector2
-	var upper: Vector2
-	var blockers: Array[Rect2]=[]
-	if pig:
-		lower=Vector2(pig_pen_center.x-pig_pen_width+.3,pig_pen_center.z-pig_pen_depth+.3)
-		upper=Vector2(pig_pen_center.x+pig_pen_width-.3,pig_pen_center.z+pig_pen_depth-.3)
-		blockers.assign(pig_wall_blocks)
-	else:
-		lower=Vector2(6.45,7.05)
-		upper=Vector2(10.2+float(farm.coop_level-1)*1.12,11.15+float(farm.coop_level-1)*1.55)
-		for i in range(int(farm.coop_level)):
-			blockers.append(Rect2(Vector2(8.1+float(i)*1.12-.60,7.0),Vector2(1.20,1.08)))
-		blockers.append(Rect2(Vector2(6.74,8.99),Vector2(.52,.52)))
-		blockers.append(Rect2(Vector2(9.435,9.035),Vector2(.73,.43)))
-		if int(farm.feeder_level)>1:
-			blockers.append(Rect2(Vector2(6.67,8.61),Vector2(.66,.42)))
-	var first := Vector2i(ceili(lower.x/NAV_STEP),ceili(lower.y/NAV_STEP))
-	var last := Vector2i(floori(upper.x/NAV_STEP),floori(upper.y/NAV_STEP))
-	nav.region=Rect2i(first,last-first+Vector2i.ONE)
-	nav.cell_size=Vector2.ONE*NAV_STEP
-	nav.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	nav.update()
-	for y in range(first.y,last.y+1):
-		for x in range(first.x,last.x+1):
-			var id := Vector2i(x,y)
-			var pos := Vector2(id)*NAV_STEP
-			for rect in blockers:
-				if rect.grow(.13 if pig else .07).has_point(pos):
-					nav.set_point_solid(id,true)
-					break
-	return nav
+	return AnimalNavigation.build_animal_nav(self,pig)
 
 func nearest_nav_cell(nav: AStarGrid2D,at: Vector2) -> Vector2i:
-	var rounded := Vector2i(roundi(at.x/NAV_STEP),roundi(at.y/NAV_STEP))
-	var first := nav.region.position
-	var last := nav.region.end-Vector2i.ONE
-	rounded=rounded.clamp(first,last)
-	if not nav.is_point_solid(rounded): return rounded
-	var best := rounded
-	var best_distance := INF
-	for y in range(maxi(first.y,rounded.y-5),mini(last.y,rounded.y+5)+1):
-		for x in range(maxi(first.x,rounded.x-5),mini(last.x,rounded.x+5)+1):
-			var id := Vector2i(x,y)
-			if nav.is_point_solid(id): continue
-			var distance := (Vector2(id)*NAV_STEP).distance_squared_to(at)
-			if distance<best_distance:
-				best_distance=distance
-				best=id
-	return best
+	return AnimalNavigation.nearest_nav_cell(self,nav,at)
 
 func animal_nav(pig: bool) -> AStarGrid2D:
-	if pig:
-		if pig_nav_dirty or pig_nav==null:
-			pig_nav=build_animal_nav(true)
-			pig_nav_dirty=false
-		return pig_nav
-	if chicken_nav_dirty or chicken_nav==null:
-		chicken_nav=build_animal_nav(false)
-		chicken_nav_dirty=false
-	return chicken_nav
+	return AnimalNavigation.animal_nav(self,pig)
 
 func animal_step(root: Node3D,target: Vector3,speed: float,delta: float,pig: bool) -> Vector3:
-	var planar := Vector3(root.position.x,0,root.position.z)
-	var nav := animal_nav(pig)
-	var start := nearest_nav_cell(nav,Vector2(planar.x,planar.z))
-	var end := nearest_nav_cell(nav,Vector2(target.x,target.z))
-	var cached_end: Vector2i=root.get_meta("nav_end",Vector2i(999,999))
-	var cached_nav: int=root.get_meta("nav_grid",0)
-	var path: Array=root.get_meta("nav_path",[])
-	if cached_end!=end or cached_nav!=nav.get_instance_id():
-		path.assign(nav.get_id_path(start,end))
-		root.set_meta("nav_reachable",start==end or not path.is_empty())
-		root.set_meta("nav_end",end)
-		root.set_meta("nav_grid",nav.get_instance_id())
-	# Move to the first safe waypoint; drop waypoints only after arrival.
-	while not path.is_empty():
-		var cell: Vector2i=path[0]
-		var waypoint := Vector3(float(cell.x)*NAV_STEP,0,float(cell.y)*NAV_STEP)
-		if planar.distance_to(waypoint)>.045:
-			root.set_meta("nav_path",path)
-			return planar.move_toward(waypoint,speed*delta)
-		path.pop_front()
-	root.set_meta("nav_path",path)
-	# Exact interaction positions are retained if their nearest cell is usable.
-	if not bool(root.get_meta("nav_reachable",false)): return planar
-	var end_pos := Vector3(float(end.x)*NAV_STEP,0,float(end.y)*NAV_STEP)
-	var dest := target if target.distance_to(end_pos)<.23 else end_pos
-	return planar.move_toward(dest,speed*delta)
+	return AnimalNavigation.animal_step(self,root,target,speed,delta,pig)
 
 func call_destination(kind: int) -> Vector3:
-	var at: Vector2=farm.player
-	if kind==3:
-		at.x=clampf(at.x,pig_pen_center.x-pig_pen_width+.50,pig_pen_center.x+pig_pen_width-.50)
-		at.y=clampf(at.y,pig_pen_center.z-pig_pen_depth+(1.45 if not farm.pen_built else 1.9),pig_pen_center.z+pig_pen_depth-.50)
-	else:
-		at.x=clampf(at.x,6.65,10.05+float(farm.coop_level-1)*1.12)
-		at.y=clampf(at.y,9.0,10.95+float(farm.coop_level-1)*1.55)
-	var toward: Vector2=farm.player-at
-	if toward.length()<.45:
-		at.y+=.40 if kind==3 and at.y<pig_pen_center.z+pig_pen_depth-1.0 else (-.40 if kind==3 else .40)
-	if kind==3:
-		at.y=clampf(at.y,pig_pen_center.z-pig_pen_depth+(1.45 if not farm.pen_built else 1.9),pig_pen_center.z+pig_pen_depth-.50)
-	else:
-		at.y=clampf(at.y,9.0,10.95+float(farm.coop_level-1)*1.55)
-	var nav := animal_nav(kind==3)
-	var id := nearest_nav_cell(nav,at)
-	return Vector3(float(id.x)*NAV_STEP,0,float(id.y)*NAV_STEP)
+	return AnimalNavigation.call_destination(self,kind)
 
 func is_called(kind: int,index: int) -> bool:
-	if int(farm.called_id)<0 or int(farm.call_kind)!=kind or float(farm.clock)>float(farm.call_until): return false
-	var record: Dictionary=farm.bird_record(kind,index)
-	return not record.is_empty() and int(record.id)==int(farm.called_id)
+	return AnimalNavigation.is_called(self,kind,index)
 
 # Tile courses are children of the sloped roof mesh and inherit its angle.
 func cozy_roof_tiles(roof: MeshInstance3D) -> void:
@@ -1026,203 +932,19 @@ func build_pig(index: int) -> Dictionary:
 	return LivestockModels.build_pig(self,index)
 
 func remove_pig(index: int) -> void:
-	if index<0 or index>=pigs.size(): return
-	clear_pig_feed_visit()
-	var model: Dictionary=pigs[index]
-	pigs.remove_at(index)
-	var root: Node3D=model.root
-	root.hide()
-	root.queue_free()
+	HerdAnimation.remove_pig(self,index)
 
 func clear_pig_feed_visit() -> void:
-	pig_visitor=-1
-	pig_eat_elapsed=0.0
+	HerdAnimation.clear_pig_feed_visit(self)
 
 func pig_walk(model: Dictionary,target: Vector3,speed: float,delta: float) -> bool:
-	var root: Node3D=model.root
-	var planar := Vector3(root.position.x,0,root.position.z)
-	var difference := target-planar
-	if difference.length()<.05:
-		root.position=target
-		return true
-	var step := animal_step(root,target,speed,delta,true)
-	var heading_step := step-planar
-	if heading_step.length()>.001: root.rotation.y=lerp_angle(root.rotation.y,atan2(heading_step.x,heading_step.z),minf(1.0,delta*8))
-	root.position=step
-	for j in range(4):
-		model.feet[j].rotation.x=sin(float(farm.clock)*12.0+float(j%2)*PI+float(j/2)*PI)*.43
-	return root.position.distance_to(target)<.05
+	return HerdAnimation.pig_walk(self,model,target,speed,delta)
 
 func pig_sleep_position(index: int) -> Vector3:
-	if not farm.pen_built: return pig_pen_center+Vector3(0,0,-pig_pen_depth+.90)
-	# Positions use the same dimensions as the shelters, with room for adult bodies.
-	if index<4:
-		return pig_pen_center+Vector3(-1.65+float(index)*1.10,0,-pig_pen_depth+1.23)
-	var shelter_index := mini(int(farm.pig_pen_level)-2,int((index-4)/6))
-	var slot := (index-4)%6
-	return Vector3(pig_pen_center.x-2.0+(-.52 if slot%2==0 else .52),0,14.1+float(maxi(0,shelter_index))*3.2+(-.50+float(slot/2)*.85))
+	return HerdAnimation.pig_sleep_position(self,index)
 
 func update_pigs(elapsed: float) -> void:
-	var frozen:=visual_season==3
-	if farm.pen_built and is_instance_valid(lodgings.mud):
-		lodgings.ice.visible=frozen
-		lodgings.mud.visible=not frozen
-		var size:=1.22 if visual_season==2 and farm.weather==WeatherSystem.RAINY else (1.09 if visual_season==0 else 1.0)
-		lodgings.mud.scale=Vector3(size,1,size)
-	while pigs.size()<farm.pig_data.size():
-		pigs.append(build_pig(pigs.size()))
-	while pigs.size()>farm.pig_data.size():
-		remove_pig(pigs.size()-1)
-	var trough_state: Array[int]=[int(farm.pig_feed_reserve),int(farm.pig_watered),int(farm.manure_ready>0),int(farm.truffles_ready>0),int(farm.pig_feeder_capacity()),int(farm.pig_feeder_level)]
-	if trough_state!=pig_trough_state:
-		pig_trough_state=trough_state
-		pig_feed_mesh.visible=int(farm.pig_feed_reserve)>0
-		if farm.profile==farm.LEGACY: pig_water_mesh.visible=bool(farm.pig_watered)
-		pig_product_display.visible=int(farm.manure_ready)>0
-		pig_truffle_display.visible=int(farm.truffles_ready)>0
-		if is_instance_valid(pig_hopper_fill):
-			var fill := float(farm.pig_feed_reserve)/float(farm.pig_feeder_capacity())
-			pig_hopper_fill.visible=fill>0
-			pig_hopper_fill.scale.y=(.51 if int(farm.pig_feeder_level)==2 else .78)*maxf(.02,fill)
-			pig_hopper_fill.position.y=(.85 if int(farm.pig_feeder_level)==2 else 1.30)*(.15+.3*fill)
-	if pig_visitor<0: pig_visitor=int(farm.next_hungry_pig())
-	for i in range(pigs.size()):
-		var model: Dictionary=pigs[i]
-		var root: Node3D=model.root
-		var body: Node3D=model.body
-		var head: Node3D=model.head
-		var record: Dictionary=farm.pig_data[i]
-		var delta:=elapsed if i==pig_visitor else pasture_step(model,record.id,elapsed)
-		if delta<0: continue
-		if i==pig_visitor: model.pending_step=0.0
-		var growth: int=record.growth
-		var appearance:int=growth
-		if model.get("appearance",-1)!=appearance:
-			model.appearance=appearance
-			var maturity:=clampf(float(growth)/float(farm.PIG_GROWTH),0,1)
-			root.scale=Vector3.ONE*lerpf(1.0,1.6,maturity)
-			if farm.profile==farm.HILLS:
-				head.scale=Vector3.ONE*lerpf(1.16,1.0,maturity)
-		if model.has("dirt"):
-			var fade:=clampf((float(model.clean_at)-float(farm.clock))/5,0,1)
-			model.dirt.visible=fade>0
-			model.dirt.scale=Vector3.ONE*maxf(.001,fade)
-		if frozen and model.state=="mud": model.state="rest"
-		if int(record.pregnancy)>0:
-			body.scale=Vector3(1.12,1.04,1.0)
-		else:
-			body.scale=Vector3.ONE
-		farm.play_pig_voice(root.position,growth<int(farm.PIG_GROWTH))
-		body.position.y=.31
-		body.rotation=Vector3.ZERO
-		head.rotation=Vector3.ZERO
-		root.rotation.z=0
-		for foot in model.feet: foot.rotation.x=0
-		model.tail.rotation.z=sin(float(farm.clock)*5.0+float(i))*.18
-		if i==pig_visitor:
-			var approach := pig_feed_at+Vector3(0,0,.57+.15*float(growth)/float(farm.PIG_GROWTH))
-			if pig_walk(model,approach,1.15,delta):
-				root.rotation.y=PI
-				head.rotation.x=.25+.45*absf(sin(float(farm.clock)*9.0))
-				pig_eat_elapsed+=delta
-				if pig_eat_elapsed>=1.15:
-					farm.finish_pig_feed(i)
-					clear_pig_feed_visit()
-			continue
-		if lodgings.active and lodgings.sheltered(farm,3,record.id,visual_season):
-			var rest:bool=farm.day_elapsed>=farm.EVENING_AT or lodgings.napping(farm.clock,record.id,farm.animal_is_sick(record))
-			if rest:
-				body.position.y=.19
-				head.rotation.x=.15
-				for foot in model.feet: foot.rotation.x=.75
-			continue
-		if is_called(3,i):
-			pig_walk(model,call_destination(3),1.65,delta)
-			continue
-		if float(farm.day_elapsed)>=float(farm.EVENING_AT):
-			var bed := pig_sleep_position(i)
-			if pig_walk(model,bed,.95,delta):
-				root.position.y=.12 if farm.pen_built else .04
-				root.rotation.y=0.0
-				body.position.y=.19
-				head.rotation.x=.15
-				root.rotation.z=.18 if i%2==0 else -.18
-				for foot in model.feet: foot.rotation.x=.75
-			continue
-		var now: float=farm.clock
-		if farm.profile!=farm.LEGACY and not farm.animal_is_sick(record):
-			var need:=Care.need(now,record.id,record.fed,farm.pig_watered)
-			if need>=0:
-				if pig_walk(model,(pig_feed_at if need==0 else pig_water_at)+Vector3(0,0,.7),.76,delta):
-					root.rotation.y=PI
-					head.rotation.x=Reactions.request_pitch(need,now)
-				continue
-		if now>=float(model.until):
-			var choice := behavior_rng.randf()
-			if farm.animal_is_sick(record): choice=.62 if choice<.75 else .1
-			model.state="walk" if choice<.31 else ("root" if choice<.53 else ("rest" if choice<.70 else ("mud" if not frozen and choice<(.94 if visual_season==1 else .84) else ("play" if growth<int(farm.PIG_GROWTH) else "social"))))
-			model.until=now+behavior_rng.randf_range(3.0,7.0)
-			if not farm.pen_built and model.state in ["root","mud","social"]: model.state="walk"
-			model.target=pig_pen_center+Vector3(behavior_rng.randf_range(-minf(1.4,pig_pen_width-.55),minf(2.35,pig_pen_width-.55)),0,behavior_rng.randf_range(-pig_pen_depth+1.45 if not farm.pen_built else -pig_pen_depth+2.2,pig_pen_depth-.7))
-		# Piglets recognize their actual mother by persistent id.
-		if growth<int(farm.PIG_GROWTH) and int(record.mother_id)>=0 and str(model.state)=="walk":
-			for j in range(pigs.size()):
-				if int(farm.pig_data[j].id)==int(record.mother_id):
-					var mother: Node3D=pigs[j].root
-					if mother.position.distance_to(root.position)>1.0:
-						var target := mother.position+Vector3(.5*float(i%2),0,.65)
-						target.x=clampf(target.x,pig_pen_center.x-2.35,pig_pen_center.x+2.35)
-						target.z=clampf(target.z,pig_pen_center.z-pig_pen_depth+.7,pig_pen_center.z+pig_pen_depth-.7)
-						pig_walk(model,target,1.0,delta)
-						model.state="follow"
-					break
-		match str(model.state):
-			"follow":
-				model.state="walk"
-			"play":
-				var target: Vector3=model.target
-				pig_walk(model,target,1.45,delta)
-				body.position.y=.31+absf(sin(now*10))*.07
-			"social":
-				var other := (i+1)%pigs.size()
-				# A sow sometimes walks over to one of her own young and nuzzles it.
-				if not bool(record.male) and growth>=int(farm.PIG_GROWTH):
-					for j in range(pigs.size()):
-						if int(farm.pig_data[j].mother_id)==int(record.id) and int(farm.pig_data[j].growth)<int(farm.PIG_GROWTH):
-							other=j
-							break
-				if other!=i:
-					var companion: Node3D=pigs[other].root
-					var near := companion.position+Vector3(.85,0,0)
-					near.x=clampf(near.x,pig_pen_center.x-2.35,pig_pen_center.x+2.35)
-					near.z=clampf(near.z,pig_pen_center.z-pig_pen_depth+.7,pig_pen_center.z+pig_pen_depth-.7)
-					if pig_walk(model,near,.70,delta):
-						body.position.y=.20
-						head.rotation.x=.24+.12*sin(now*5)
-			"walk":
-				var target: Vector3=model.target
-				pig_walk(model,target,.45 if farm.animal_is_sick(record) else .85,delta)
-			"root":
-				if pig_walk(model,pig_search_at+Vector3(0,0,.55),.85,delta):
-					head.rotation.x=.45+.24*sin(now*7)
-					head.rotation.y=.18*sin(now*5)
-			"rest":
-				body.position.y=.19
-				for foot in model.feet: foot.rotation.x=.70
-			"mud":
-				if pig_walk(model,pig_mud_at,.95,delta):
-					if not model.has("dirt"):
-						model.dirt=group(body,Vector3(0,-.055,0))
-						for s in [-1,1]:
-							ball(model.dirt,Vector3(.24*s,0,.03),Vector3(.16,.18,.32),"#79513c")
-					model.clean_at=now+14
-					body.position.y=.19
-					root.rotation.z=.52*sin(now*4)
-					body.position.y=.19+.04*absf(sin(now*4))
-					head.rotation.x=.18
-			_:
-				head.rotation.y=.10*sin(now*2)
-				if farm.profile!=farm.LEGACY and not record.sick: Reactions.glance(root,head,farmer.position)
+	HerdAnimation.update_pigs(self,elapsed)
 
 func build_chicken(i: int) -> void:
 	LivestockModels.build_chicken(self,i)
@@ -1602,310 +1324,37 @@ func build_farmer() -> void:
 		seeds_fx.append(seed_node)
 
 func reset_bird_pose(bird: Node3D) -> void:
-	var rot:=bird.rotation
-	if rot.x!=0.0 or rot.z!=0.0: bird.rotation=Vector3(0,rot.y,0)
-	var rig: Dictionary=bird.get_meta("rig",{})
-	if rig.is_empty(): return
-	var body: Node3D=rig.body
-	var head: Node3D=rig.head
-	body.position.y=0
-	body.rotation=Vector3.ZERO
-	head.rotation=Vector3.ZERO
-	for wing in rig.wings:
-		if wing.rotation!=Vector3.ZERO: wing.rotation=Vector3.ZERO
-	for leg in rig.legs:
-		if leg.rotation!=Vector3.ZERO: leg.rotation=Vector3.ZERO
-	if rig.has("beak"):
-		rig.beak.rotation.x=0
+	BirdBehavior.reset_bird_pose(self,bird)
 
 func set_bird_state(bird: Node3D,state: String,duration: float,target: Vector3=Vector3.ZERO) -> void:
-	bird.set_meta("state",state)
-	bird.set_meta("state_start",float(farm.clock))
-	bird.set_meta("state_end",float(farm.clock)+duration)
-	bird.set_meta("state_target",target)
+	BirdBehavior.set_bird_state(self,bird,state,duration,target)
 
 func release_nest(bird: Node3D) -> void:
-	if nest_visitor==bird:
-		nest_visitor=null
+	BirdBehavior.release_nest(self,bird)
 
 func walk_bird(bird: Node3D,target: Vector3,speed: float,delta: float) -> bool:
-	var planar := Vector3(bird.position.x,0,bird.position.z)
-	var difference := target-planar
-	if difference.length()<.06:
-		bird.position=target
-		return true
-	var step := animal_step(bird,target,speed,delta,false)
-	var heading_step := step-planar
-	if heading_step.length()>.001: bird.rotation.y=lerp_angle(bird.rotation.y,atan2(heading_step.x,heading_step.z),minf(1.0,delta*10))
-	bird.position=step+Vector3(0,absf(sin(float(farm.clock)*19))* .022,0)
-	var rig: Dictionary=bird.get_meta("rig")
-	for j in range(2):
-		rig.legs[j].rotation.x=sin(float(farm.clock)*19+float(j)*PI)*.38
-	return step.distance_to(target)<.06
+	return BirdBehavior.walk_bird(self,bird,target,speed,delta)
 
 func yard_target(kind: int,index: int) -> Vector3:
-	var level: int=farm.coop_level
-	var x := behavior_rng.randf_range(6.7,10.05+float(level-1)*1.12)
-	var z := behavior_rng.randf_range(9.55,10.95+float(level-1)*1.55)
-	return Vector3(x,0,z)
+	return BirdBehavior.yard_target(self,kind,index)
 
 func select_behavior(bird: Node3D,kind: int,index: int) -> void:
-	var choice := behavior_rng.randf()
-	if kind==1 and not chickens.is_empty() and choice<.52:
-		set_bird_state(bird,"follow",behavior_rng.randf_range(3.0,7.0))
-	elif choice<.24:
-		set_bird_state(bird,"walk",behavior_rng.randf_range(2.5,5.0),yard_target(kind,index))
-	elif choice<.39:
-		set_bird_state(bird,"peck",behavior_rng.randf_range(1.6,3.8))
-	elif choice<.50:
-		set_bird_state(bird,"scratch",behavior_rng.randf_range(2.0,3.8))
-	elif choice<.64:
-		set_bird_state(bird,"preen",behavior_rng.randf_range(2.2,4.0))
-	elif choice<.75:
-		set_bird_state(bird,"rest",behavior_rng.randf_range(3.0,7.0))
-	elif choice<.85 and kind!=1:
-		var dust := Vector3(7.5+behavior_rng.randf_range(-.27,.27),0,10.45+behavior_rng.randf_range(-.18,.18))
-		set_bird_state(bird,"dust_walk",5.0,dust)
-	elif choice<.93:
-		set_bird_state(bird,"flap",1.3)
-	else:
-		set_bird_state(bird,"idle",behavior_rng.randf_range(1.4,4.5))
+	BirdBehavior.select_behavior(self,bird,kind,index)
 
 func update_natural_bird(bird: Node3D,kind: int,index: int,delta: float) -> void:
-	var now: float=farm.clock
-	var state: String=bird.get_meta("state","idle")
-	var end: float=bird.get_meta("state_end",0.0)
-	var entry := Vector3(8.1,0,8.48)
-	var rig: Dictionary=bird.get_meta("rig")
-	var body: Node3D=rig.body
-	var head: Node3D=rig.head
-	reset_bird_pose(bird)
-	if kind==0:
-		var slot: int=farm.hen_brooding_slot(index)
-		if slot>=0:
-			release_nest(bird)
-			bird.show()
-			bird.position=brooding_position(slot)
-			body.position.y=-.065
-			head.rotation.x=.18
-			return
-	# Day change wakes birds immediately; no animation can delay sleep.
-	if int(bird.get_meta("behavior_day",0))!=int(farm.day):
-		release_nest(bird)
-		if not bird.visible:
-			bird.position=entry
-			bird.remove_meta("nav_end")
-		bird.show()
-		bird.set_meta("behavior_day",int(farm.day))
-		set_bird_state(bird,"walk",4.0,yard_target(kind,index))
-		state="walk"
-		end=now+4.0
-	if is_called(kind,index):
-		release_nest(bird)
-		bird.show()
-		set_bird_state(bird,"idle",.4)
-		walk_bird(bird,call_destination(kind),1.85,delta)
-		return
-	if kind==2 and farm.profile!=farm.HILLS and now<float(farm.crow_until):
-		bird.show()
-		body.position.y=.045
-		head.rotation.x=-.5
-		rig.beak.rotation.x=sin(now*23)*.23+.24
-		for j in range(2):
-			rig.wings[j].rotation.z=(1.0 if j==0 else -1.0)*(.65+.45*sin(now*19))
-		return
-	if float(farm.day_elapsed)>=float(farm.EVENING_AT):
-		release_nest(bird)
-		if state=="sleep":
-			bird.hide()
-			return
-		if state!="return":
-			set_bird_state(bird,"return",30.0,entry)
-		if walk_bird(bird,entry,1.3,delta):
-			set_bird_state(bird,"sleep",999999.0)
-			bird.hide()
-		return
-	bird.show()
-	# A hen which has eaten and drunk may lay once per day in the nest.
-	if is_instance_valid(nest_visitor) and (nest_visitor.is_queued_for_deletion() or not nest_visitor.visible):
-		nest_visitor=null
-	if kind==0 and not is_instance_valid(nest_visitor) and bool(farm.hen_can_lay(index)) and float(farm.day_elapsed)>4.0:
-		nest_visitor=bird
-		set_bird_state(bird,"nest_walk",12.0,Vector3(8.1,0,9.18))
-		state="nest_walk"
-		end=now+12.0
-	if state=="nest_walk":
-		if walk_bird(bird,Vector3(8.1,0,9.18),1.25,delta):
-			set_bird_state(bird,"nest_lay",2.0)
-		elif now>end:
-			release_nest(bird)
-			set_bird_state(bird,"idle",1.0)
-		return
-	if state=="nest_lay":
-		body.position.y=-.065
-		head.rotation.x=.18
-		if now>=end:
-			release_nest(bird)
-			set_bird_state(bird,"walk",4.0,yard_target(kind,index))
-		return
-	if lodgings.active:
-		var record:Dictionary=farm.bird_record(kind,index)
-		if lodgings.sheltered(farm,kind,record.id,visual_season):
-			if lodgings.napping(now,record.id,farm.animal_is_sick(record)):
-				body.position.y=-.065
-				head.rotation.x=.18
-			return
-	if farm.profile!=farm.LEGACY and state!="rest":
-		var member:Dictionary=farm.hen_data[index] if kind==0 else (farm.chick_data[index] if kind==1 else farm.rooster_data[index])
-		var fed_today:bool=index<(farm.fed if kind==0 else (farm.fed_chicks if kind==1 else farm.fed_roosters))
-		var need:=Care.need(now,member.id,fed_today,farm.watered)
-		if need>=0 and not member.get("sick",false):
-			if walk_bird(bird,Vector3(7 if need==0 else 9.8,0,9.86),.92,delta):
-				bird.rotation.y=PI
-				head.rotation.x=Reactions.request_pitch(need,now)
-			return
-	if now>=end or state=="sleep" or state=="return":
-		if farm.animal_is_sick(farm.bird_record(kind,index)) and behavior_rng.randf()<.75:
-			set_bird_state(bird,"rest",behavior_rng.randf_range(3.0,7.0))
-		else: select_behavior(bird,kind,index)
-		state=str(bird.get_meta("state"))
-	var elapsed := now-float(bird.get_meta("state_start",now))
-	match state:
-		"walk":
-			var target: Vector3=bird.get_meta("state_target")
-			if walk_bird(bird,target,(1.05 if kind!=1 else .85)*(.55 if farm.animal_is_sick(farm.bird_record(kind,index)) else 1.0),delta):
-				set_bird_state(bird,"idle",behavior_rng.randf_range(1.0,2.0))
-		"follow":
-			if chickens.is_empty():
-				set_bird_state(bird,"idle",1.0)
-			else:
-				var hen: Node3D=chickens[index%chickens.size()]
-				var target := Vector3(hen.position.x+(.25 if index%2==0 else -.25),0,hen.position.z+.46)
-				if bird.position.distance_to(target)>.15:
-					walk_bird(bird,target,.95,delta)
-		"peck":
-			head.rotation.x=.15+.85*pow(maxf(0.0,sin(elapsed*TAU*2.7)),2)
-			body.rotation.x=.12
-		"scratch":
-			body.rotation.x=.08*sin(elapsed*12)
-			for j in range(2):
-				rig.legs[j].rotation.x=.65*maxf(0.0,sin(elapsed*12+float(j)*PI))
-			head.rotation.x=.28
-		"preen":
-			head.rotation.y=.85*sin(elapsed*3.5)
-			head.rotation.x=.65+.22*sin(elapsed*8)
-			rig.wings[0].rotation.z=.20
-			rig.wings[1].rotation.z=-.20
-		"rest":
-			body.position.y=-.055 if kind!=1 else -.028
-			head.rotation.x=.18
-			for foot in rig.legs: foot.rotation.x=.65
-		"dust_walk":
-			var target: Vector3=bird.get_meta("state_target")
-			if walk_bird(bird,target,1.1,delta):
-				set_bird_state(bird,"dust",3.7)
-		"dust":
-			bird.rotation.z=.38*sin(elapsed*5.0)
-			body.position.y=-.05
-			for j in range(2):
-				rig.wings[j].rotation.z=(1.0 if j==0 else -1.0)*(.42+.30*sin(elapsed*13))
-				rig.legs[j].rotation.x=.42*sin(elapsed*10+float(j)*PI)
-		"flap":
-			for j in range(2):
-				rig.wings[j].rotation.z=(1.0 if j==0 else -1.0)*(.65+.52*sin(elapsed*19))
-			body.position.y=absf(sin(elapsed*19))*.05
-		_:
-			head.rotation.y=.12*sin(now*2.5+index)
-			if farm.profile!=farm.LEGACY and not farm.bird_record(kind,index).sick: Reactions.glance(bird,head,farmer.position)
-	# One quiet sound at a time for the whole flock.
-	if kind!=2 and state!="rest" and behavior_rng.randf()<delta*.24:
-		if farm.profile!=farm.HILLS: farm.play_flock_voice(bird.position,kind==1)
+	BirdBehavior.update_natural_bird(self,bird,kind,index,delta)
 
 func care_owns(kind: int,index: int) -> bool:
-	return care_kind==kind and care_index==index
+	return BirdBehavior.care_owns(self,kind,index)
 
 func care_bird() -> Node3D:
-	match care_kind:
-		0:
-			if care_index>=0 and care_index<chickens.size():
-				return chickens[care_index]
-		1:
-			if care_index>=0 and care_index<chicks.size():
-				return chicks[care_index]
-		2:
-			if care_index>=0 and care_index<rooster_models.size():
-				return rooster_models[care_index].root
-	return null
+	return BirdBehavior.care_bird(self)
 
 func clear_care_visit() -> void:
-	care_kind=-1
-	care_index=-1
-	care_task=-1
-	care_phase=0
-	care_elapsed=0.0
+	BirdBehavior.clear_care_visit(self)
 
 func update_bird_care(delta: float) -> void:
-	if delta<=0:
-		return
-	if care_kind<0:
-		var visit: Vector3i=farm.next_care_visit()
-		if visit.x<0:
-			return
-		care_kind=visit.x
-		care_index=visit.y
-		care_task=visit.z
-		care_phase=0
-		care_elapsed=0.0
-	if care_kind==0 and int(farm.hen_brooding_slot(care_index))>=0:
-		farm.finish_care_visit(care_kind,care_index,care_task)
-		clear_care_visit()
-		return
-	var bird := care_bird()
-	if not is_instance_valid(bird):
-		clear_care_visit()
-		return
-	if outing.members.has(bird): return
-	if not bird.visible:
-		bird.position=Vector3(8.1,0,8.48)
-		bird.remove_meta("nav_end")
-		bird.show()
-	release_nest(bird)
-	set_bird_state(bird,"idle",1.0)
-	reset_bird_pose(bird)
-	var station := Vector3(7,0,9.25)
-	var reach := .40 if care_kind==1 else (.62 if care_kind==2 else .49)
-	var approach := station+Vector3(0,0,reach)
-	var exit_at := station+Vector3(.78,0,reach+.43)
-	var dt := minf(delta,.05)
-	var speed := 1.65 if care_kind==1 else 2.25
-	care_elapsed+=dt
-	if care_phase==0 or care_phase==2:
-		var destination := approach if care_phase==0 else exit_at
-		var planar := Vector3(bird.position.x,0,bird.position.z)
-		var heading := destination-planar
-		if heading.length()>.02:
-			bird.rotation.y=lerp_angle(bird.rotation.y,atan2(heading.x,heading.z),minf(1,dt*12))
-		planar=animal_step(bird,destination,speed,dt,false)
-		bird.position=planar+Vector3(0,absf(sin(care_elapsed*19))*.035,0)
-		bird.rotation.x=0
-		if planar.distance_to(destination)<.025:
-			bird.position=destination
-			care_elapsed=0
-			if care_phase==2:
-				clear_care_visit()
-			else:
-				care_phase=1
-		return
-	bird.position=approach
-	bird.rotation.y=PI
-	var rig: Dictionary=bird.get_meta("rig")
-	rig.head.rotation.x=.15+.85*pow(maxf(0.0,sin(care_elapsed*TAU*3.4)),2)
-	bird.rotation.x=.16+.18*sin(care_elapsed*TAU*3.4)
-	if care_elapsed>=.95:
-		reset_bird_pose(bird)
-		farm.finish_care_visit(care_kind,care_index,care_task)
-		care_phase=2
-		care_elapsed=0.0
+	BirdBehavior.update_bird_care(self,delta)
 
 func construction_position(kind: int) -> Vector3:
 	return ConstructionVisuals.construction_position(self,kind)
@@ -2320,169 +1769,24 @@ func build_cow_model(record: Dictionary) -> Dictionary:
 	return LivestockModels.build_cow_model(self,record)
 
 func herd_wander_target(center: Vector3,index: int,count: int,half_width: float,phase: float,max_columns: int) -> Vector3:
-	# Spread animals across the available yard instead of a common circular route.
-	var columns := mini(max_columns,maxi(1,count))
-	var rows := maxi(1,ceili(float(count)/float(columns)))
-	var x := lerpf(-half_width,half_width,float(index%columns+.5)/float(columns))
-	var z := lerpf(-.55,2.7,float(index/columns+.5)/float(rows))
-	return center+Vector3(clampf(x+cos(phase)*.34,-half_width,half_width),0,clampf(z+sin(phase)*.30,-.75,2.8))
+	return HerdAnimation.herd_wander_target(self,center,index,count,half_width,phase,max_columns)
 
 # A four-beat lateral-sequence walk: left hind, left fore, right hind,
 # right fore. Each foot stays low in stance and rises only in swing.
 # The same phase is driven by actual distance, not absolute game time.
 static func herd_foot_pose(cycle: float,leg: int,amplitude: float,lift: float) -> Vector2:
-	var phase: float=fposmod(cycle+float(leg)*.25,1.0)
-	const STANCE := .64
-	if phase<STANCE:
-		return Vector2(lerpf(-amplitude,amplitude,phase/STANCE),0.0)
-	var u: float=(phase-STANCE)/(1.0-STANCE)
-	return Vector2(lerpf(amplitude,-amplitude,smoothstep(0.0,1.0,u)),sin(u*PI)*lift)
+	return HerdAnimation.herd_foot_pose(cycle,leg,amplitude,lift)
 
 func herd_animate(model: Dictionary,target: Vector3,speed: float,delta: float,allowed: bool,called: bool,id: int,is_cow: bool,sick:=false,need:=-1) -> void:
-	var clock:float=farm.clock
-	var profile:int=farm.profile
-	var resting:=0.0
-	if profile==farm.HILLS:
-		var nap:bool=not called and (farm.day_elapsed>=farm.EVENING_AT or lodgings.napping(clock,id,sick))
-		if nap: allowed=false
-		resting=move_toward(float(model.get("rest",0)),1.0 if nap else 0.0,delta*2)
-		model.rest=resting
-	var root: Node3D=model.root
-	var before: Vector3=root.position
-	var motion: Vector3=target-before
-	var distance: float=motion.length()
-	if allowed and distance>.10 and delta>0.0:
-		var heading: float=atan2(motion.x,motion.z)
-		root.rotation.y=rotate_toward(root.rotation.y,heading,delta*(3.8 if is_cow else 5.0))
-		var error: float=absf(angle_difference(root.rotation.y,heading))
-		# Turn before advancing, avoiding the sideways skating of the old gait.
-		if error<.55:
-			var taper: float=clampf(distance/.30,.25,1.0)
-			root.position=root.position.move_toward(target,delta*speed*taper*cos(error))
-	var moved: float=before.distance_to(root.position)
-	var step_length: float=(.64 if is_cow else .46)*root.scale.x
-	model.gait=fposmod(float(model.gait)+moved/maxf(.05,step_length),1.0)
-	var desired: float=clampf(moved/maxf(.001,delta*speed),0.0,1.0) if delta>0.0 else 0.0
-	model.gait_blend=move_toward(float(model.gait_blend),desired,delta*5.0)
-	# Rest/graze in staggered intervals, without changing feed/water counters.
-	var rest_phase: float=fposmod(clock+float(id)*1.71,11.0)
-	var graze: bool=allowed and not called and moved<.0005 and rest_phase>4.0 and rest_phase<8.5
-	model.grazing=move_toward(float(model.grazing),1.0 if graze else 0.0,delta*1.5)
-	var blend: float=model.gait_blend
-	var cycle: float=model.gait
-	var pitch: float=float(model.grazing)*(.42 if is_cow else .48)+sin(cycle*TAU)*.045*blend
-	model.head_pitch=move_toward(float(model.head_pitch),pitch,delta*2.4)
-	if root.position.distance_squared_to(farmer.position)>=196.0 and cosmetic_frame!=id%4 and delta>0.0: return
-	var body: Node3D=model.body
-	# Standing legs retain their last neutral pose. Always refresh after a
-	# step, a change in resting height, or an explicit scene refresh.
-	if blend!=0.0 or delta<=0.0 or model.get("posed_rest",-1.0)!=resting:
-		model.posed_rest=resting if blend==0.0 else -1.0
-		var bob: float=(.012 if is_cow else .017)*sin(cycle*TAU*2.0)*blend
-		body.position.y=bob-resting*(.29 if is_cow else .18)
-		var hip: float=.68 if is_cow else .45
-		var length: float=.675 if is_cow else .43
-		for j in range(4):
-			var leg: Node3D=model.legs[j]
-			var pose: Vector2=herd_foot_pose(cycle,j,.26 if is_cow else .31,.065 if is_cow else .060)
-			var swing: float=lerpf(pose.x*blend,.96,resting)
-			leg.rotation.x=swing
-			# Compensate for the shortened vertical leg during rotation, and for
-			# body bob, so planted hooves do not bounce in the air.
-			leg.position.y=hip-body.position.y-length*(1.0-cos(swing))+pose.y*blend
-	var head: Node3D=model.head
-	head.rotation.x=float(model.head_pitch)+sin(clock*3.0+id)*.025*float(model.grazing)
-	head.rotation.y=sin(clock*.75+id)*.10*(1.0-blend)*(1.0-float(model.grazing))
-	if allowed and not called and not sick and resting<.1 and profile!=farm.LEGACY:
-		if need>=0 and distance<=.10:
-			var facing:=PI*.5 if need==1 else -PI*.5
-			root.rotation.y=rotate_toward(root.rotation.y,facing,delta*4)
-			head.rotation.x=Reactions.request_pitch(need,clock)
-		elif need<0 and blend<.2 and model.grazing<.1:
-			Reactions.glance(root,head,farmer.position)
-	var tail: Node3D=model.tail
-	tail.rotation.z=sin(clock*1.8+id)*(.10+.07*blend)
+	HerdAnimation.herd_animate(self,model,target,speed,delta,allowed,called,id,is_cow,sick,need)
 
 # Offscreen pasture motion uses accumulated simulation time. Never defer a
 # call, a shelter transition, a first pose or a synchronous world refresh.
 func pasture_step(model:Dictionary,id:int,elapsed:float) -> float:
-	var pending:float=model.get("pending_step",0.0)
-	if elapsed>0 and elapsed<.05 and cosmetic_frame!=id%4 and farm.called_id!=id and not lodgings.active and model.has("pending_step"):
-		var at:Vector3=model.root.position
-		if at.distance_squared_to(farmer.position)>144 and not camera.is_position_in_frustum(at):
-			model.pending_step=pending+elapsed
-			return -1
-	model.pending_step=0.0
-	return pending+elapsed if elapsed>0 else 0.0
+	return HerdAnimation.pasture_step(self,model,id,elapsed)
 
 func update_cow_models(elapsed: float) -> void:
-	if farm.cow_data.is_empty() and cow_models.is_empty(): return
-	var days:int=farm.LivestockRules.SPECIES[farm.dairy_species].growth
-	var records: Array=farm.cow_data
-	var count:=records.size()
-	var at:Vector2=farm.COW_SITE
-	var center:=Vector3(at.x,0,at.y)
-	var half_width:=(5.8+float(farm.cow_level-1))*.5-.7
-	var hills:bool=farm.profile==farm.HILLS
-	var legacy:bool=farm.profile==farm.LEGACY
-	var clock:float=farm.clock
-	var daytime:bool=farm.day_elapsed<farm.EVENING_AT
-	var watered:bool=farm.cow_watered
-	var active := {}
-	for i in range(count):
-		var record: Dictionary=records[i]
-		var id: int=record.id
-		active[id]=true
-		if not cow_models.has(id):
-			cow_models[id]=build_cow_model(record)
-			var new_root: Node3D=cow_models[id].root
-			new_root.position=center+Vector3(-1.5+float(i%4),0,-.3+float(i/4)*1.0)
-		var model: Dictionary=cow_models[id]
-		var root: Node3D=model.root
-		var delta:=pasture_step(model,id,elapsed)
-		if delta<0: continue
-		var grown: bool=int(record.growth)>=days
-		if hills: root.position.y=0.0
-		var appearance:int=int(record.growth)*2+int(record.male)
-		if model.get("appearance",-1)!=appearance:
-			model.appearance=appearance
-			root.scale=Vector3.ONE*lerpf(.53,1.0,minf(1.0,float(record.growth)/days))*(1.12 if grown and bool(record.male) else 1.0)
-			if hills:
-				var maturity:=clampf(float(record.growth)/days,0,1)
-				model.head.scale=Vector3.ONE*lerpf(1.23,1.0,maturity)
-				model.horns.scale=Vector3(1,.26,.26).lerp(Vector3.ONE*(1.12 if record.male else .75),maturity)
-				if model.has("beard"): model.beard.visible=grown
-			model.udder.visible=grown and not bool(record.male)
-		if lodgings.active and lodgings.sheltered(farm,4,id,visual_season):
-			if farm.animal_room==4:
-				herd_animate(model,model.root.position,0,delta,false,false,id,true,bool(record.get("sick",false)))
-			continue
-		var phase := floorf((clock+float(id)*1.71)/8.5)*2.399+float(id)*2.399
-		var target := herd_wander_target(center,i,count,half_width,phase,4)
-		var need:=-1
-		if not legacy and not record.sick:
-			need=Care.need(clock,id,record.fed,watered)
-			if need>=0:
-				var station:=Care.point(farm,4,need==1)
-				target=Vector3(station.x+(1.12 if need==0 else -1.12),0,station.y)
-		var called: bool=is_called(4,i)
-		if called:
-			var call: Vector2=farm.call_target
-			target=Vector3(clampf(call.x,at.x-2.2,at.x+2.2),0,clampf(call.y,at.y-.8,at.y+3.0))
-		var allowed: bool=daytime or called
-		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .66,delta,allowed,called,id,true,bool(record.get("sick",false)),need)
-		if hills:
-			var hop:=0.0
-			if not grown and allowed and not record.get("sick",false) and model.gait_blend>.3:
-				var t:=fposmod(clock+id*1.71,4.2)/.42
-				if t<1: hop=.64*t*(1.0-t)
-			root.position.y=hop
-	for id in cow_models.keys():
-		if not active.has(id):
-			var root: Node3D=cow_models[id].root
-			root.hide()
-			root.queue_free()
-			cow_models.erase(id)
+	HerdAnimation.update_cow_models(self,elapsed)
 
 func build_sheep_barn() -> void:
 	FarmBuildings.build_sheep_barn(self)
@@ -2491,68 +1795,7 @@ func build_sheep_model(record: Dictionary) -> Dictionary:
 	return LivestockModels.build_sheep_model(self,record)
 
 func update_sheep_models(elapsed: float) -> void:
-	if farm.sheep_data.is_empty() and sheep_models.is_empty(): return
-	var records: Array=farm.sheep_data
-	var count:=records.size()
-	var at:Vector2=farm.SHEEP_SITE
-	var center:=Vector3(at.x,0,at.y)
-	var half_width:=(6.4+float(farm.sheep_level-1))*.5-.6
-	var hills:bool=farm.profile==farm.HILLS
-	var legacy:bool=farm.profile==farm.LEGACY
-	var clock:float=farm.clock
-	var daytime:bool=farm.day_elapsed<farm.EVENING_AT
-	var watered:bool=farm.sheep_watered
-	var active := {}
-	for i in range(count):
-		var record: Dictionary=records[i]
-		var id: int=record.id
-		active[id]=true
-		if not sheep_models.has(id):
-			sheep_models[id]=build_sheep_model(record)
-			var new_root: Node3D=sheep_models[id].root
-			new_root.position=center+Vector3(-1.9+float(i%5)*.8,0,-.2+float(i/5)*.65)
-		var model: Dictionary=sheep_models[id]
-		var root: Node3D=model.root
-		var delta:=pasture_step(model,id,elapsed)
-		if delta<0: continue
-		var grown: bool=int(record.growth)>=6
-		var appearance:int=(int(record.growth)*2+int(record.male))*4+int(record.wool_days)
-		if model.get("appearance",-1)!=appearance:
-			model.appearance=appearance
-			if not hills: root.scale=Vector3.ONE*lerpf(.52,1.0,float(record.growth)/6.0)*(1.08 if grown and bool(record.male) else 1.0)
-			var stage: int=int(record.wool_days)
-			if hills:
-				root.scale=Vector3.ONE*lerpf(.57,1.0,float(record.growth)/6.0)
-				model.head.scale=Vector3.ONE*lerpf(1.15,1.0,float(record.growth)/6.0)
-				if model.has("horns"): model.horns.visible=grown
-				model.fleece.scale=Vector3.ONE*lerpf(.91,1.0,stage/3.0)
-			else:
-				model.fleece.visible=stage>0
-				model.fleece.scale=Vector3.ONE*[.40,.63,.82,1.0][stage]
-		if lodgings.active and lodgings.sheltered(farm,5,id,visual_season):
-			if farm.animal_room==5:
-				herd_animate(model,model.root.position,0,delta,false,false,id,false,bool(record.get("sick",false)))
-			continue
-		var phase := floorf((clock+float(id)*1.37)/7.0)*2.399+float(id)*2.399
-		var target := herd_wander_target(center,i,count,half_width,phase,6)
-		var need:=-1
-		if not legacy and not record.sick:
-			need=Care.need(clock,id,record.fed,watered)
-			if need>=0:
-				var station:=Care.point(farm,5,need==1)
-				target=Vector3(station.x+(1.12 if need==0 else -1.12),0,station.y)
-		var called: bool=is_called(5,i)
-		if called:
-			var call: Vector2=farm.call_target
-			target=Vector3(clampf(call.x,at.x-2.4,at.x+2.4),0,clampf(call.y,at.y-.8,at.y+3.0))
-		var allowed: bool=daytime or called
-		herd_animate(model,target,.32 if bool(record.get("sick",false)) else .72,delta,allowed,called,id,false,bool(record.get("sick",false)),need)
-	for id in sheep_models.keys():
-		if not active.has(id):
-			var root: Node3D=sheep_models[id].root
-			root.hide()
-			root.queue_free()
-			sheep_models.erase(id)
+	HerdAnimation.update_sheep_models(self,elapsed)
 
 # Temporary farm-side workshop. Move the anchor to a village when that map exists.
 func build_carpenter() -> void:

@@ -1,7 +1,7 @@
 name: Godot Web build and Pages
 on:
   push:
-    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'feature/halfling-home-stage1', 'feature/halfling-home-stage2', 'feature/halfling-home-stage3', 'feature/halfling-home-stage4', 'feature/halfling-home-stage5', 'feature/race-showcase', 'feature/ui-modernization', 'feature/alpha-025-calendar', 'feature/orchard', 'feature/painterly-a', 'refactor/farm-modules', 'refactor/day-cycle', 'refactor/farm-session', 'refactor/farm-audio', 'refactor/world-landscape', 'refactor/world-buildings', 'refactor/world-livestock']
+    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'feature/halfling-home-stage1', 'feature/halfling-home-stage2', 'feature/halfling-home-stage3', 'feature/halfling-home-stage4', 'feature/halfling-home-stage5', 'feature/race-showcase', 'feature/ui-modernization', 'feature/alpha-025-calendar', 'feature/orchard', 'feature/painterly-a', 'refactor/farm-modules', 'refactor/day-cycle', 'refactor/farm-session', 'refactor/farm-audio', 'refactor/world-landscape', 'refactor/world-buildings', 'refactor/world-livestock', 'refactor/world-animal-animation']
     paths:
       - 'GodotProject/**'
       - '.github/workflows/godot-web.yml'

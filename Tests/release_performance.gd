@@ -220,6 +220,12 @@ func run() -> void:
 			return
 		if profile_id==2: dawn_fixture=f.snapshot_state()
 		var spawn:Vector2=f.player
+		# Verify cached navigation still matches the current animal enclosure.
+		var nav:AStarGrid2D=f.scene_3d.animal_nav(false)
+		if nav.region.size.x<=0 or nav.region.size.y<=0 or f.scene_3d.animal_nav(false)!=nav:
+			push_error("Animal navigation cache unavailable")
+			quit(1)
+			return
 		measure("market_human" if profile_id==1 else "market_hills",func(i):
 			f.player=Vector2(4.5,6.6+i*.05)
 			f._process(.016),60)

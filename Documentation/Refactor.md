@@ -39,3 +39,7 @@ Punkt odniesienia: Alpha 0.37.0, e483af9.
 - CI 300–302: dźwięk/optimizacja, krajobraz, budynki i konstrukcje zaliczyły pełne testy, wydajność i Chromium.
 - Art/LivestockModels.gd przejmuje sześć fabryk modeli drobiu i ssaków, w tym delegowanie do HillsStock i Mangalitsa. Geometria, identyfikacja Ani, materiały i struktury rigów bez zmian. FarmWorld3D zachowuje stan, publiczne API i wszystkie pętle animacji. Wydzielenie animacji to osobny etap po CI.
 - Testy sprawdzają rigi, rozmiar młodych ptaków, brak zmian list i zapisu po utworzeniu modeli; benchmark sprawdza kompletność drobiu i pozostałych stad. Nie zmieniono progów ani mierzonych scenariuszy.
+
+## Etap 5E — nawigacja i animacje zwierząt
+- Art/AnimalNavigation.gd: siatki AStar, cache, wybór celu, ścieżki i przywoływanie. Art/BirdBehavior.gd: pozy, zachowanie, opieka nad drobiem. Art/HerdAnimation.gd: świnie, krowy, owce i wspólne animacje chodu. FarmWorld3D pozostaje właścicielem sceny, RNG, cache, stanu animacji i list modeli, zachowuje fasady. Połączenia wewnątrz modułów są bezpośrednie, aby ograniczyć narzut w gorących pętlach. Bez zmiany parametrów zachowań, RNG, blokad, odległości, kolejności aktualizacji i mechanik.
+- Nowe testy: zgodność siatek i przeszkód, ponowne użycie cache, stan ptaka, reset pozy, fasada chodu, niezmienność migawki. Benchmark sprawdza istniejący cache przed trasą handlową; nie zmienia pomiarów ani limitów. Etap na osobnej gałęzi, poprzedni CI w toku.
