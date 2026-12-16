@@ -170,7 +170,35 @@ func check_modular_actions(f) -> void:
 	check(f.menu==(f.MILL_MENU if mill else 0),"Mill fast path retains unlock")
 	f.close_menu(false)
 	check(f.restore_state(before),"Modular interaction fixture restore")
+	check_day_cycle_guards(f)
 	f.save_enabled=save_enabled
+
+func check_day_cycle_guards(f) -> void:
+	var before:Dictionary=f.snapshot_state()
+	var day:int=f.day
+	# All three sleep blockers must leave the calendar and persistent records intact.
+	f.riding=true
+	f.next_day()
+	check(f.day==day,"Riding blocks day change")
+	f.riding=before.riding
+	f.welcome_step=f.Welcome.ARRIVING
+	f.next_day()
+	check(f.day==day,"Welcome blocks day change")
+	f.welcome_step=before.welcome_step
+	f.merchant_pending=true
+	f.next_day()
+	check(f.day==day,"Pending merchant blocks day change")
+	f.merchant_pending=before.merchant_pending
+	# Isolate the work guard from the other blockers without running a day.
+	f.welcome_step=0
+	f.merchant_pending=false
+	f.work_index=0
+	f.next_day()
+	check(f.day==day,"Active work blocks day change")
+	f.work_index=-1
+	f.welcome_step=before.welcome_step
+	f.merchant_pending=before.merchant_pending
+	check(f.snapshot_state()==before,"Blocked day transition leaves persisted state unchanged")
 
 func check_orchard(f,full:bool) -> void:
 	var before:Dictionary=f.snapshot_state()

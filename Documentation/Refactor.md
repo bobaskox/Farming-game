@@ -6,3 +6,8 @@ Punkt odniesienia: Alpha 0.37.0, e483af9.
 - check_modular_actions w full_farm sprawdza oba profile, zwykłe i pełne farmy, wybór celu, otwieranie menu, ilość, zamykanie oraz blokadę młyna. Dotychczasowe testy menu, sadownictwa, handlu, zapisów i 336 dni nadal obowiązują.
 - release_performance zachowuje wszystkie pomiary i progi. Dodatkowa asercja sprawdza delegowanie celu księgi sadu.
 - Bez zmian mechanik, schematu zapisu, grafiki i ekonomii. Następne etapy mogą wydzielić zmianę dnia, sesję i renderer; nie należy łączyć ich z tym etapem przed zielonym CI.
+
+## Etap 2 — DayCycle
+- Przygotowany na osobnej gałęzi zależnej od etapu 1, aby nie anulować jego CI. Nie publikować przed zaliczeniem obu etapów.
+- Systems/DayCycle.gd przejmuje pełną sekwencję następnego dnia, zachowując kolejność operacji, wywołania losowe, blokady, zapis przed i po zmianie oraz publiczne Farm.next_day(). Stan trwały pozostaje w Farm.gd; brak migracji.
+- check_day_cycle_guards sprawdza blokadę podczas jazdy, powitania, oczekiwania na kupca i aktywnej pracy; porównuje migawkę stanu. Dotychczasowy audyt 336 dni i family_dawn mierzą faktyczne przejście. Dodano sprawdzenie walidacji stanu po family_dawn (bez zmian limitów). Jeżeli dotychczasowe syntetyczne dane benchmarku są nieprawidłowe, należy poprawić fixture, nie reguły gry.

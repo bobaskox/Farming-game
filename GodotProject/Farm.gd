@@ -18,6 +18,7 @@ const LivestockRules = preload("res://LivestockRules.gd")
 const Buildings = preload("res://Content/Halfling/Buildings.gd")
 const Recipes = preload("res://Content/Halfling/Recipes.gd")
 const Production = preload("res://Systems/ProductionSystem.gd")
+const DayCycle = preload("res://Systems/DayCycle.gd")
 const FarmMenus = preload("res://UI/FarmMenus.gd")
 const FarmHud = preload("res://UI/FarmHud.gd")
 const FarmInput = preload("res://UI/FarmInput.gd")
@@ -1858,141 +1859,7 @@ func regrow_weeds() -> void:
 var dawn_production := false
 
 func next_day() -> void:
-	if riding or welcome_step!=0: return
-	if merchant_pending:
-		notice="Wait for the merchant to arrive before sleeping."
-		return
-	if work_index>=0:
-		return
-	# Capture changes since the last autosave before advancing the calendar.
-	save_progress()
-	use_finger=NO_USE_FINGER
-	settle_pending_care()
-	if feeder_level==1:
-		# Basic bowl cannot hold overnight reserves; return unused grain.
-		return_feed(stored_feed)
-		stored_feed=0
-	# Produce from yesterday's care before ageing, births and new-day feeding.
-	if profile!=LEGACY: Care.dawn(self)
-	var pairs:=Natural.plan(self)
-	var first_egg:=nest_records.size()
-	dawn_production=true
-	for i in range(hens):
-		lay_hen_egg(i)
-	var trade_today := pending_order_value()>0 or shipment_value()>0 or animal_sale_value()>0
-	update_pigs_at_dawn()
-	update_cows_at_dawn()
-	update_sheep_at_dawn()
-	dawn_production=false
-	pony_at=Vector2.INF
-	PonyCare.dawn(pony_state)
-	day+=1
-	var orchard_changed:=OrchardState.dawn(self)
-	pond_open_day=0
-	Natural.finish(self,pairs)
-	merchant_day=day if trade_today else 0
-	merchant_pending=trade_today
-	if profile==HILLS and not sandbox_mode and day==PonyCare.ARRIVAL and pony_state.is_empty():
-		pony_cart=trade_today
-		merchant_day=day
-		welcome_step=Welcome.ARRIVING
-		inside_home=false
-		animal_room=-1
-		reset_home_controls()
-		scene_3d.camera_initialized=false
-	feed_cows_from_reserve()
-	feed_sheep_from_reserve()
-	day_elapsed=0.0
-	Production.finish_for_sleep(self)
-	var completed_build := advance_construction()
-	fertile_laid_today=false
-	CropSystem.advance_day(self)
-	var expired_crops: int = CropSystem.expire_for_season(self,day-1)
-	regrow_weeds()
-	weather=WeatherSystem.roll_for_day(day)
-	if profile==LEGACY and weather==WeatherSystem.HOT: weather=WeatherSystem.SUNNY
-	CropSystem.apply_rain(self,false)
-	orchard_changed=OrchardState.rain(self) or orchard_changed
-	if is_instance_valid(scene_3d): scene_3d.refresh_all_beds()
-	for i in range(hens):
-		daily_bird_update(hen_data[i],i<fed and i<drunk_hens)
-		advance_health(hen_data[i],hen_brooding_slot(i)>=0)
-	for i in range(rooster_count):
-		daily_bird_update(rooster_data[i],i<fed_roosters and i<drunk_roosters)
-		advance_health(rooster_data[i],false)
-	for i in range(chick_data.size()):
-		daily_bird_update(chick_data[i],i<fed_chicks and i<drunk_chicks)
-		advance_health(chick_data[i],false)
-	pet_fx=-1
-	var stalled := chick_ages.size()>0 and mini(fed_chicks,drunk_chicks)<chick_ages.size()
-	for i in range(chick_ages.size()-1,-1,-1):
-		if i>=fed_chicks or i>=drunk_chicks:
-			continue
-		chick_ages[i]+=1
-		if chick_ages[i]>=LivestockRules.POULTRY.growth:
-			var male: bool=chick_male[i]
-			var grown: Dictionary=chick_data[i]
-			chick_data.remove_at(i)
-			chick_ages.remove_at(i)
-			chick_male.remove_at(i)
-			scene_3d.remove_chick(i)
-			if not bool(grown.custom_name):
-				grown.name="%s %d" % [stock_label("Rooster" if male else "Hen"),int(grown.id)]
-			if male:
-				rooster_count+=1
-				rooster_data.append(grown)
-			else:
-				hens+=1
-				hen_data.append(grown)
-	for i in range(incubating.size()-1,-1,-1):
-		var parent := hen_index_by_id(incubating_hen_ids[i])
-		if parent>=0 and parent>=fed: continue
-		incubating[i]-=1
-		if incubating[i]<=0:
-			var mother_id:=incubating_hen_ids[i]
-			chick_male.append(incubating_male[i])
-			incubating.remove_at(i)
-			incubating_hen_ids.remove_at(i)
-			incubating_male.remove_at(i)
-			incubation_quality.remove_at(i)
-			chick_ages.append(0)
-			chick_data.append(new_bird("Chick",0))
-			if profile==HILLS and mother_id>0: chick_data.back().mother_id=mother_id
-	if profile!=LEGACY and nest_records.size()>first_egg: Natural.brood(self,first_egg,randf())
-	pair_signals=Natural.signals(self)
-	fed=0
-	fed_chicks=0
-	fed_roosters=0
-	drunk_hens=0
-	drunk_chicks=0
-	drunk_roosters=0
-	feeding_requested=false
-	watered=false
-	notice=""
-	if stalled:
-		notice="Some chicks need feed and water to grow."
-	if not pig_birth_notice.is_empty(): notice=pig_birth_notice
-	if not cow_news.is_empty(): notice=cow_news
-	if not sheep_news.is_empty(): notice=sheep_news
-	if SeasonSystem.season_day(day)==1:
-		notice=SeasonSystem.season_name(day)+" has begun."+((" %d crops withered." % expired_crops) if expired_crops>0 else "")
-	elif weather==WeatherSystem.HOT and notice.is_empty():
-		notice="Hot day! Animals need twice as much water."
-	elif weather==WeatherSystem.RAINY and notice.is_empty():
-		notice="Rainy morning! Your crops are watered."
-	# New arrivals are counted before the daily automatic feeder queue starts.
-	feeding_requested=stored_feed>0 and flock_size()>0
-	if rooster_count>0 and profile!=HILLS:
-		crow_until=clock+2.2
-		if is_instance_valid(crow_audio):
-			crow_audio.play()
-	if welcome_step!=0: update_camera()
-	if completed_build: rebuild_world()
-	elif is_instance_valid(scene_3d):
-		scene_3d.update_construction_crews()
-		if orchard_changed: preload("res://Art/OrchardGround.gd").refresh_plants(scene_3d)
-	save_progress()
-
+	DayCycle.next_day(self)
 
 func settle_merchant_arrival() -> void:
 	TradeSystem.settle_merchant_arrival(self)
