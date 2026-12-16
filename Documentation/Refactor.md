@@ -34,3 +34,8 @@ Punkt odniesienia: Alpha 0.37.0, e483af9.
 - Etap 5B: funkcjonalne i zapisy zaliczone, porównanie wydajności w toku w chwili przygotowania. Osobna gałąź bez anulowania poprzedniego CI.
 - Art/FarmBuildings.gd przejmuje domy zewnętrzne, piwnicę, księgi, zagrody, kurnik, karmidła, oborę, owczarnię, warsztat stolarza i przebudowy. Art/ConstructionVisuals.gd przejmuje pozycje budów, geometrię placów oraz modele budowniczych. Animacja ekip i stan zadań pozostają w obecnych skryptach. Zachowano nazwy węzłów, kolejność wywołań, współdzielone materiały, rejestrację kolizji i publiczne API. Nie zmieniano kosztów, poziomów, harmonogramu ani danych zapisu.
 - check_building_modules sprawdza istniejące budynki i obie wersje gospodarstwa, pozycje budowy, rig dwóch budowniczych i brak nowych kolizji placu. Benchmark pełnej farmy sprawdza obecność budynków bez zmiany mierzonego scenariusza lub progów.
+
+## Etap 5D — LivestockModels
+- CI 300–302: dźwięk/optimizacja, krajobraz, budynki i konstrukcje zaliczyły pełne testy, wydajność i Chromium.
+- Art/LivestockModels.gd przejmuje sześć fabryk modeli drobiu i ssaków, w tym delegowanie do HillsStock i Mangalitsa. Geometria, identyfikacja Ani, materiały i struktury rigów bez zmian. FarmWorld3D zachowuje stan, publiczne API i wszystkie pętle animacji. Wydzielenie animacji to osobny etap po CI.
+- Testy sprawdzają rigi, rozmiar młodych ptaków, brak zmian list i zapisu po utworzeniu modeli; benchmark sprawdza kompletność drobiu i pozostałych stad. Nie zmieniono progów ani mierzonych scenariuszy.

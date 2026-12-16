@@ -227,6 +227,10 @@ func run() -> void:
 			push_error("Stale market display")
 			quit(1)
 			return
+		if f.scene_3d.chickens.size()!=f.hens or f.scene_3d.rooster_models.size()!=f.rooster_count or f.scene_3d.chicks.size()!=f.chick_ages.size():
+			push_error("Market route lost poultry models")
+			quit(1)
+			return
 		if f.scene_3d.cow_models.size()!=f.cow_data.size() or f.scene_3d.sheep_models.size()!=f.sheep_data.size():
 			push_error("Market route lost herd models")
 			quit(1)

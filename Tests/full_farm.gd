@@ -959,11 +959,36 @@ func check_building_modules(world) -> void:
 	check(world.obstacles.size()==obstacles_before,"Decorative construction site creates no collision")
 	site.root.free()
 
+func check_livestock_models(world) -> void:
+	var farm=world.farm
+	var saved:Dictionary=farm.snapshot_state()
+	var counts:Vector3i=Vector3i(world.chickens.size(),world.chicks.size(),world.rooster_models.size())
+	# These builders return a detached-from-lists chick and herd rigs; dispose
+	# of the test nodes without touching live animals or their records.
+	var chick:Node3D=world.build_chick()
+	var direct:Node3D=world.LivestockModels.build_chick(world)
+	for bird in [chick,direct]:
+		var rig:Dictionary=bird.get_meta("rig")
+		check(is_instance_valid(rig.body) and is_instance_valid(rig.head) and rig.wings.size()==2 and rig.legs.size()==2,"Young bird rig")
+	check(model_size(chick).is_equal_approx(model_size(direct)),"Identical young bird geometry via facade")
+	chick.free()
+	direct.free()
+	for male in [false,true]:
+		var record:Dictionary={"id":999999,"male":male}
+		for cattle in [true,false]:
+			var model:Dictionary=world.build_cow_model(record) if cattle else world.build_sheep_model(record)
+			check(model.legs.size()==4 and is_instance_valid(model.head) and is_instance_valid(model.tail),"Four-legged rig")
+			check(model.has("udder" if cattle else "fleece"),"Product visual retained")
+			model.root.free()
+	check(Vector3i(world.chickens.size(),world.chicks.size(),world.rooster_models.size())==counts,"Model fixture leaves live poultry lists unchanged")
+	check(farm.snapshot_state()==saved,"Geometry creation does not mutate saved progress")
+
 func check_landscape(farm) -> void:
 	var world=farm.scene_3d
 	check_painterly(world)
 	check_landscape_module(world)
 	check_building_modules(world)
+	check_livestock_models(world)
 	var stall=world.get_node("ShippingStation")
 	var front=stall.get_node("CanvasFront")
 	check(front.material_override==stall.get_node("CanvasBack").material_override and front.material_override.albedo_texture.get_size()==Vector2(144,32),"Shared striped canvas")
