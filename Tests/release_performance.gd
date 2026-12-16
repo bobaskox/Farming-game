@@ -106,6 +106,12 @@ func run() -> void:
 			return
 		saves.sort()
 		print("METRIC ",tag,"_save ",saves[10])
+		# Current and reference formats must both retain the full orchard pair.
+		var written:Dictionary=f.SaveSystem.read_payload(path)
+		if written.get("schema")!=f.SAVE_SCHEMA or not written.state.has("orchard_level") or not written.state.has("orchard_plants"):
+			push_error("Save benchmark lost orchard fields")
+			quit(1)
+			return
 		if f.read_single_save(path)!=f.snapshot_state():
 			push_error("Benchmark round trip failed")
 			quit(1)
@@ -220,6 +226,12 @@ func run() -> void:
 			return
 		if profile_id==2: dawn_fixture=f.snapshot_state()
 		var spawn:Vector2=f.player
+		# Verify cached navigation still matches the current animal enclosure.
+		var nav:AStarGrid2D=f.scene_3d.animal_nav(false)
+		if nav.region.size.x<=0 or nav.region.size.y<=0 or f.scene_3d.animal_nav(false)!=nav:
+			push_error("Animal navigation cache unavailable")
+			quit(1)
+			return
 		measure("market_human" if profile_id==1 else "market_hills",func(i):
 			f.player=Vector2(4.5,6.6+i*.05)
 			f._process(.016),60)
@@ -396,6 +408,12 @@ func run() -> void:
 		f._process(.016),62)
 	if f.day_elapsed<=0 or (f.scene_3d.has_method("ground_height") and f.scene_3d.farmer.position.y<1.2):
 		push_error("Dawn ascent incomplete")
+		quit(1)
+		return
+	# The camera and daylight must remain valid during the measured dawn ascent.
+	# Both releases execute the same route; the candidate only changes state access.
+	if not f.scene_3d.camera.position.is_finite() or f.scene_3d.camera.size<=0 or f.scene_3d.daylight.light_energy<=0:
+		push_error("Dawn camera or lighting invalid")
 		quit(1)
 		return
 	# Traverse all three slopes at the same coordinates on both versions.

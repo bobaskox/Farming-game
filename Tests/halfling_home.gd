@@ -154,7 +154,7 @@ func test_home_save(farm: Node, saved: Dictionary) -> void:
 	check(not farm.home_edit_error.is_empty(),"Draft deliberately invalid")
 	check(farm.write_save(path),"Saving while decorating keeps last committed layout")
 	var payload: Dictionary=Save.read_payload(path)
-	check(payload.schema==24 and payload.state.home_layout==saved.home_layout,"Schema 24 persists committed layout only")
+	check(payload.schema==farm.SAVE_SCHEMA and payload.schema==25 and payload.state.home_layout==saved.home_layout,"Current schema 25 persists committed layout only")
 	check(not payload.state.has("home_candidate") and not payload.state.has("home_edit"),"Draft is never serialized")
 	var loaded: Dictionary=farm.read_single_save(path)
 	check(loaded==saved,"Exact disk round trip retains farm data and furniture")
@@ -174,7 +174,8 @@ func test_home_save(farm: Node, saved: Dictionary) -> void:
 	var expected:=saved.duplicate(true)
 	expected.home_layout=Furniture.defaults()
 	check(migrated==expected,"Schema 23 migration adds starter furnishings and changes no other state")
-	check(farm.restore_state(migrated) and farm.write_save(path+".v23"),"Migrated save writes schema 24")
+	check(farm.restore_state(migrated) and farm.write_save(path+".v23"),"Migrated save writes current schema")
+	check(Save.read_payload(path+".v23").schema==farm.SAVE_SCHEMA,"Migrated home saved with current schema")
 	check(farm.read_single_save(path+".v23")==expected,"Starter furniture granted exactly once")
 	# Invalid geometry, types and missing data must never overwrite a good backup.
 	write_payload(path+".bak",payload)

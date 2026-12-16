@@ -577,20 +577,58 @@ func check_orchard(f,full:bool) -> void:
 	var invalid:Dictionary=f.snapshot_state()
 	invalid.orchard_level=4
 	check(not f.validate_state(invalid),"Reject invalid orchard level")
-	var path:String="user://orchard-migration-%d.save"%Time.get_ticks_usec()
-	check(f.write_save(path),"Save completed orchard")
-	var payload=f.SaveSystem.read_payload(path)
-	payload.state.erase("orchard_level")
-	payload.state.erase("orchard_plants")
-	var file=FileAccess.open(path,FileAccess.WRITE)
-	file.store_var(payload)
-	file.close()
-	var old:Dictionary=f.read_single_save(path)
-	check(not old.is_empty() and old.orchard_level==0 and old.orchard_plants.is_empty(),"Older save defaults to locked orchard")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check_orchard_save_schema(f)
 	check(f.restore_state(before),"Restore original orchard fixture")
 	if full: await audit_orchard(f)
 	f.save_enabled=enabled
+
+# Schema 24 predates the orchard as well as being used by the first orchard
+# release. Schema 25 distinguishes current corruption from that legacy case.
+func check_orchard_save_schema(f) -> void:
+	var path:String="user://orchard-schema-%d.save"%Time.get_ticks_usec()
+	var original:Dictionary=f.snapshot_state()
+	check(f.write_save(path),"Save completed orchard")
+	var payload:Dictionary=f.SaveSystem.read_payload(path)
+	check(payload.schema==25 and payload.state.has("orchard_level") and payload.state.has("orchard_plants"),"Current save contains orchard fields")
+	var previous:Dictionary=payload.duplicate(true)
+	previous.schema=24
+	var file=FileAccess.open(path,FileAccess.WRITE)
+	file.store_var(previous,false)
+	file.close()
+	check(f.read_single_save(path)==original,"Schema 24 orchard preserved")
+	# The historical format with neither field is still accepted.
+	previous.state.erase("orchard_level")
+	previous.state.erase("orchard_plants")
+	file=FileAccess.open(path,FileAccess.WRITE)
+	file.store_var(previous,false)
+	file.close()
+	var old:Dictionary=f.read_single_save(path)
+	check(not old.is_empty() and old.orchard_level==0 and old.orchard_plants.is_empty(),"Pre-orchard schema 24 defaults to locked orchard")
+	# A missing single field is corruption even in schema 24.
+	previous.state.orchard_level=original.orchard_level
+	file=FileAccess.open(path,FileAccess.WRITE)
+	file.store_var(previous,false)
+	file.close()
+	check(f.read_single_save(path).is_empty(),"Reject incomplete schema 24 orchard")
+	file=FileAccess.open(path+".bak",FileAccess.WRITE)
+	file.store_var(payload,false)
+	file.close()
+	var backup_bytes:=FileAccess.get_file_as_bytes(path+".bak")
+	for missing in [["orchard_level"],["orchard_plants"],["orchard_level","orchard_plants"]]:
+		var broken:Dictionary=payload.duplicate(true)
+		for field in missing: broken.state.erase(field)
+		file=FileAccess.open(path,FileAccess.WRITE)
+		file.store_var(broken,false)
+		file.close()
+		var damaged_bytes:=FileAccess.get_file_as_bytes(path)
+		check(f.read_single_save(path).is_empty(),"Reject missing current orchard fields "+str(missing))
+		check(f.read_save(path)==original,"Recover intact orchard from backup")
+		check(FileAccess.get_file_as_bytes(path)==damaged_bytes and FileAccess.get_file_as_bytes(path+".bak")==backup_bytes,"Read recovery preserves both files")
+	check(f.snapshot_state()==original,"Read validation does not change live progress")
+	check(f.write_save(path) and f.read_single_save(path)==original,"Rewrite recovered current save")
+	check(FileAccess.get_file_as_bytes(path+".bak")==backup_bytes,"Corrupt primary does not replace valid backup")
+	for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
+		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 
 # A full three-year economy exercise on the real Hills farm and merchant.
 # Initial supplies are an isolated sandbox fixture, never a normal game grant.
@@ -983,12 +1021,68 @@ func check_livestock_models(world) -> void:
 	check(Vector3i(world.chickens.size(),world.chicks.size(),world.rooster_models.size())==counts,"Model fixture leaves live poultry lists unchanged")
 	check(farm.snapshot_state()==saved,"Geometry creation does not mutate saved progress")
 
+func check_animal_animation(world) -> void:
+	var farm=world.farm
+	var saved:Dictionary=farm.snapshot_state()
+	for pig in [false,true]:
+		var cached:AStarGrid2D=world.animal_nav(pig)
+		var fresh:AStarGrid2D=world.build_animal_nav(pig)
+		check(cached.region==fresh.region and cached.cell_size==fresh.cell_size,"Animal navigation grid retained")
+		for y in range(fresh.region.position.y,fresh.region.end.y):
+			for x in range(fresh.region.position.x,fresh.region.end.x):
+				var cell:=Vector2i(x,y)
+				check(cached.is_point_solid(cell)==fresh.is_point_solid(cell),"Animal navigation blockers retained")
+		check(world.animal_nav(pig)==cached,"Navigation cache reused")
+	var bird:Node3D=world.build_chick()
+	world.set_bird_state(bird,"walk",2.5,Vector3(8,0,10))
+	check(bird.get_meta("state")=="walk" and is_equal_approx(float(bird.get_meta("state_end")),float(farm.clock)+2.5),"Bird state transition clock retained")
+	bird.rotation=Vector3(.4,.6,.2)
+	world.reset_bird_pose(bird)
+	check(bird.rotation.is_equal_approx(Vector3(0,.6,0)),"Bird pose reset keeps heading")
+	bird.free()
+	for leg in 4:
+		for cycle in [0.0,.25,.5,.75,1.0]:
+			var pose:Vector2=world.herd_foot_pose(cycle,leg,.26,.065)
+			check(pose.is_finite() and absf(pose.x)<=.261 and pose.y>=-.00001 and pose.y<=.0651,"Herd gait bounds")
+			check(pose.is_equal_approx(world.herd_foot_pose(cycle+1.0,leg,.26,.065)),"Herd gait periodicity")
+	check(farm.snapshot_state()==saved,"Navigation and pose fixture does not alter progress")
+
+func check_camera_modes(world) -> void:
+	var f=world.farm
+	var saved:Dictionary=f.snapshot_state()
+	var old_mode:int=f.camera_mode
+	var old_initialized:bool=world.camera_initialized
+	var old_offset:Vector3=world.active_camera_offset
+	var old_transform:Transform3D=world.camera.transform
+	var old_size:float=world.camera.size
+	for view in range(world.CAMERA_OFFSETS.size()):
+		f.camera_mode=view
+		world.camera_initialized=false
+		world.update_scene(0.0)
+		check(world.active_camera_offset==world.CAMERA_OFFSETS[view] and world.camera.size>0,"Camera mode initialization "+str(view))
+		for direction in [Vector2.RIGHT,Vector2.DOWN,Vector2(1,1)]:
+			var movement:Vector2=world.screen_move_direction(direction)
+			check(is_equal_approx(movement.length(),1.0),"Screen movement normalized")
+			check(movement.is_equal_approx(-world.screen_move_direction(-direction)),"Opposite screen movement remains symmetric")
+		var point:=Vector2(4.5,6.6)
+		var screen:Vector2=world.grid_to_screen(point)
+		var hit:Vector2=world.screen_to_grid(screen)
+		check(hit.distance_to(point)<.25,"Camera projection round trip on level ground")
+	f.camera_mode=old_mode
+	world.camera_initialized=old_initialized
+	world.active_camera_offset=old_offset
+	world.camera.transform=old_transform
+	world.camera.size=old_size
+	check(f.snapshot_state()==saved,"Camera fixture leaves save state unchanged")
+
 func check_landscape(farm) -> void:
 	var world=farm.scene_3d
 	check_painterly(world)
 	check_landscape_module(world)
 	check_building_modules(world)
 	check_livestock_models(world)
+	check_animal_animation(world)
+	check_camera_modes(world)
 	var stall=world.get_node("ShippingStation")
 	var front=stall.get_node("CanvasFront")
 	check(front.material_override==stall.get_node("CanvasBack").material_override and front.material_override.albedo_texture.get_size()==Vector2(144,32),"Shared striped canvas")
