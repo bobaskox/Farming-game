@@ -1,8 +1,7 @@
-extends Node3D
+extends "res://Art/WorldFrameState.gd"
 const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 const WeatherSystem = preload("res://Systems/WeatherSystem.gd")
 const GroundMotion = preload("res://Systems/GroundMotion.gd")
-const NatureVisuals = preload("res://Art/NatureVisuals.gd")
 const FarmLandscape = preload("res://Art/FarmLandscape.gd")
 const FarmBuildings = preload("res://Art/FarmBuildings.gd")
 const ConstructionVisuals = preload("res://Art/ConstructionVisuals.gd")
@@ -12,40 +11,20 @@ const BirdBehavior = preload("res://Art/BirdBehavior.gd")
 const HerdAnimation = preload("res://Art/HerdAnimation.gd")
 const WorldLighting = preload("res://Art/WorldLighting.gd")
 const FarmCamera = preload("res://Art/FarmCamera.gd")
-var nature := NatureVisuals.new()
 var field_wood:=preload("res://Art/FieldWood.gd").new()
-const Terrain=preload("res://Art/HillsTerrain.gd")
-var terrain: Terrain
-
-func ground_height(p: Vector2) -> float:
-	return terrain.height(p) if terrain!=null and p.y< -3.5 else 0.0
 
 # Low-poly storybook assets built from reusable Godot meshes and materials.
-var materials: Dictionary = {}
 var grass_texture: ImageTexture
 var wood_texture: ImageTexture
 var earth_texture: ImageTexture
 var roof_texture: ImageTexture
-var window_material: StandardMaterial3D
 const Reactions=preload("res://Systems/HerdReactions.gd")
 const PondGuests=preload("res://Art/PondGuests.gd")
-var outing:=preload("res://Systems/DuckOuting.gd").new()
 var winter_pond=preload("res://Systems/WinterPond.gd").new()
 var pond_guests:PondGuests
 var hills_stock:=preload("res://Art/HillsStock.gd").new()
 var next_pond_frame:=-1.0
 var pond_ripples: Array[Node3D]=[]
-const COZY_PALETTE := {
-	"#789f59":"#7ba64c","#91b963":"#94bd52","#719648":"#729a43","#a3c16b":"#9dc95b",
-	"#598a43":"#467a39","#72a14c":"#77ad44","#9bbf65":"#a8cd5d",
-	"#e3bf89":"#efd3a1","#b38758":"#b77c48","#557d4b":"#417439",
-	"#41623e":"#294932","#805637":"#86532e","#b48a58":"#c89a64",
-	"#a45d40":"#bd6346","#854830":"#a94e37","#c79a65":"#e0ad70",
-	"#b9a17c":"#cbb088","#c8bea5":"#d6c9aa","#69b2b5":"#64bbc9",
-	"#e7aaa5":"#efa6a8","#efbbb3":"#f8c3b9","#d78d91":"#e98d98",
-	"#f0e2cc":"#fff0d6","#f6ead1":"#fff4dd","#f4ca64":"#ffcf68",
-	"#ffe18a":"#ffe898","#54764a":"#68924e","#527748":"#6c9854","#42643d":"#537b44"
-}
 const WOOD_COLORS := ["#805637","#916943","#b38758","#795136","#b48a58","#815b3b","#997348","#785135","#c79a65","#af8050","#a48153","#bd9b68","#a88857","#c1a06d","#94683e","#b18c60","#b47749","#925734","#ae8556","#795435","#b88754","#a27447","#8c603c","#b88d5a","#8a603e","#b48a58"]
 const ROOF_COLORS := ["#a45d40","#854830","#9c6443","#b47a4c","#97613d"]
 # Explicit natural surfaces only: keep fruits, animal coats and faces unchanged.
@@ -53,29 +32,6 @@ const PAINTED_LEAVES := ["tree_dark","tree_mid","tree_light","tree_tip","tree_br
 const PAINTED_EARTH := ["#9c7350","#c69b69","#daaa6b","#a37349","#8b5e3a"]
 
 # Seasonal materials are shared and recolored in place, not rebuilt each frame.
-const SEASON_PALETTES := {
-	"#789f59": ["#95bb69","#7ba64c","#b2a065","#dce7e9"],
-	"#91b963": ["#a4c85e","#94bd52","#bba66b","#f1f5f4"],
-	"#719648": ["#789b42","#729a43","#a99358","#d7e5e9"],
-	"#a3c16b": ["#adca4f","#9dc95b","#cfb26b","#f5f8f6"],
-	"#86ae69": ["#a0c17b","#86ae69","#b0a378","#d0dfe4"],
-	"#8eb473": ["#a8c987","#8eb473","#b9aa81","#dce6e9"],
-	"#80aa56": ["#a0c96d","#80aa56","#ba9e56","#d9e5e4"],
-	"#759e4f": ["#9cbe65","#759e4f","#af9253","#d6e3e3"],
-	"tree_dark": ["#699945","#467a39","#a06532","#a5b8b8"],
-	"tree_mid": ["#8bb947","#77ad44","#cf8439","#c5d5d7"],
-	"tree_light": ["#b3d45a","#a8cd5d","#e9b64d","#eff5f5"],
-	"tree_tip": ["#95bf47","#77ad44","#d79a40","#d7e4e6"],
-	"tree_bright": ["#c4da6a","#a8cd5d","#e9c363","#f3f7f7"],
-	"#81b64f": ["#a6d274","#81b64f","#bb9b51","#e1ebeb"],
-	"#a6cf63": ["#c0de85","#a6cf63","#d3b369","#f0f5f4"],
-	"#6c9f43": ["#96bf63","#6c9f43","#a9904d","#d3e2e4"]
-}
-const SEASON_LIGHT := [Color("#fff1d2"),Color("#ffe6b4"),Color("#ffddb7"),Color("#e2efff")]
-const SEASON_SKY := [Color("#b4dce7"),Color("#a8d9f2"),Color("#c4d6db"),Color("#dce8f1")]
-var visual_season := -1
-var snow_caps: Array[Node3D] = []
-var seasonal_flowers: Array[Node3D] = []
 
 func seasonal_color(key: String, season: int) -> Color:
 	return WorldLighting.seasonal_color(self,key,season)
@@ -92,47 +48,32 @@ const HomeInterior = preload("res://Art/HalflingHome.gd")
 const Care=preload("res://Systems/WaterCare.gd")
 var care_scene:=Care.new()
 var gestures:=preload("res://Art/FarmGestures.gd").new()
-var lodgings:=preload("res://Art/Lodgings.gd").new()
 var home: Node3D
-var farmer: Node3D
 var torso: Node3D
 var legs: Array[Node3D] = []
 var arms: Array[Node3D] = []
-var chickens: Array[Node3D] = []
 var beds: Array[Node3D] = []
 var plants: Array[Node3D] = []
 var soil_materials: Array[StandardMaterial3D] = []
 var bed_state: Array[int] = []
 var trade_display_state: Array[int]=[]
-var cosmetic_frame := 0
 var last_trade_revision:=-1
 var last_packed_eggs:=-1
 var previous_egg_count:=0
 var egg_visual_state: Array[int]=[]
 var poultry_trough_state: Array[int]=[]
-var pig_trough_state: Array[int]=[]
 var tree_crowns: Array[Node3D] = []
 var crown_origins:=PackedVector3Array()
 var tools: Array[Node3D] = []
 var droplets: Array[Node3D] = []
 var seeds_fx: Array[Node3D] = []
-var camera: Camera3D
 var pond_surface: MeshInstance3D
-var farm: Node
 var heading := 0.0
 var rng := RandomNumberGenerator.new()
 var sphere_mesh: SphereMesh
 var box_mesh: BoxMesh
 var cylinder_mesh: CylinderMesh
 var cone_mesh: CylinderMesh
-var camera_initialized := false
-const CAMERA_OFFSETS := [Vector3(13,15,13),Vector3(0,15,18.384776),Vector3(14,7.5,14),Vector3(5,22,5)]
-const CAMERA_ZOOMS := [1.0,.90,.76,1.18]
-var active_camera_offset := Vector3(13,15,13)
-var daylight: DirectionalLight3D
-var farm_environment: Environment
-var nest_visitor: Node3D
-var behavior_rng := RandomNumberGenerator.new()
 # Ground-plane collision footprints; birds intentionally never register here.
 const PLAYER_RADIUS := .23
 var obstacles: Array[Dictionary] = []
@@ -174,35 +115,13 @@ func can_step(from: Vector2,to: Vector2) -> bool:
 func move_on_ground(from: Vector2,motion: Vector2) -> Vector2:
 	return GroundMotion.move_on_ground(motion_candidates(from,motion),from,motion,PLAYER_RADIUS,float(farm.MAP_MIN),float(farm.MAP_MAX),Callable(farm,"delivery_item_count"))
 
-var rooster_models: Array[Dictionary] = []
-var chicks: Array[Node3D] = []
 # One visitor at a time; each visit approaches, consumes and clears the station.
-var care_kind := -1
-var care_index := -1
-var care_task := -1
-var care_phase := 0
-var care_elapsed := 0.0
 var eggs_display: Array[Node3D] = []
 var water_surface: Node3D
 var grain_display: Node3D
-var pigs: Array[Dictionary] = []
-var pig_feed_mesh: Node3D
-var pig_water_mesh: Node3D
-var pig_visitor := -1
-var pig_eat_elapsed := 0.0
 var pig_pen_root: Node3D
 var pig_pen_obstacles: Array[Dictionary]=[]
-var pig_hopper_fill: Node3D
 var manure_piles:Dictionary={}
-var pig_product_display: Node3D
-var pig_truffle_display: Node3D
-var pig_pen_depth := 2.8
-var pig_pen_width := 3.2
-var pig_feed_at := Vector3.ZERO
-var pig_water_at := Vector3.ZERO
-var pig_pen_center := Vector3(-3.8,0,10.5)
-var pig_mud_at := Vector3(-2.15,0,12.05)
-var pig_search_at := Vector3(-5.65,0,12.2)
 # All pig pen geometry, collisions and animation targets share one origin.
 const PIG_PEN_ORIGIN := Vector3(-3.8,0,10.5)
 const PIG_PEN_HALF_WIDTH := 3.2
@@ -216,11 +135,6 @@ var feeder_root: Node3D
 var reserve_grain: Node3D
 var coop_obstacles: Array[Dictionary] = []
 var coop_fence_obstacles: Array[Dictionary]=[]
-var chicken_nav: AStarGrid2D
-var pig_nav: AStarGrid2D
-var pig_wall_blocks: Array[Rect2]=[]
-var chicken_nav_dirty := true
-var pig_nav_dirty := true
 const NAV_STEP := .25
 var feeder_obstacles: Array[Dictionary] = []
 var delivery_display: Node3D
@@ -229,9 +143,6 @@ var delivery_flag: Node3D
 var delivery_groups: Array[Node3D]=[]
 var shipment_groups: Array[Node3D]=[]
 var construction_sites: Dictionary={}
-var cow_models: Dictionary={}
-var sheep_models: Dictionary={}
-const MARKET_ROAD_Z := 6.68
 var gift_party:Node3D
 var gift_foal
 var gift_lead:Node3D
@@ -1412,8 +1323,6 @@ func update_construction_crews() -> void:
 			old.queue_free()
 			construction_sites.erase(kind)
 
-const DAWN_DURATION:=55.0
-var lighting_state := Vector4(-1,-1,-1,-1)
 
 func update_lighting() -> void:
 	WorldLighting.update_lighting(self)

@@ -1043,6 +1043,7 @@ func check_landscape(farm) -> void:
 	check_livestock_models(world)
 	check_animal_animation_modules(world)
 	check_camera_module(world)
+	check(world is preload("res://Art/WorldFrameState.gd"),"Typed world owns a single frame state")
 	var stall=world.get_node("ShippingStation")
 	var front=stall.get_node("CanvasFront")
 	check(front.material_override==stall.get_node("CanvasBack").material_override and front.material_override.albedo_texture.get_size()==Vector2(144,32),"Shared striped canvas")

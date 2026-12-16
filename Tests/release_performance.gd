@@ -405,6 +405,7 @@ func run() -> void:
 		quit(1)
 		return
 	# The camera and daylight must remain valid during the measured dawn ascent.
+	# Both releases execute the same route; the candidate only changes state access.
 	if not f.scene_3d.camera.position.is_finite() or f.scene_3d.camera.size<=0 or f.scene_3d.daylight.light_energy<=0:
 		push_error("Dawn camera or lighting invalid")
 		quit(1)

@@ -1,22 +1,23 @@
 extends RefCounted
+const WorldFrameState=preload("res://Art/WorldFrameState.gd")
 # Season palettes, snow and daylight; the scene retains all mutable resources.
 # Retain the same shared material references and cached lighting state.
 
 const SeasonSystem=preload("res://Systems/SeasonSystem.gd")
 const WeatherSystem=preload("res://Systems/WeatherSystem.gd")
 
-static func seasonal_color(world: Node3D, key: String, season: int) -> Color:
-	if world.SEASON_PALETTES.has(key):
-		return Color(world.SEASON_PALETTES[key][clampi(season,0,3)])
-	return Color(str(world.COZY_PALETTE.get(key,key)))
+static func seasonal_color(world: WorldFrameState, key: String, season: int) -> Color:
+	if WorldFrameState.SEASON_PALETTES.has(key):
+		return Color(WorldFrameState.SEASON_PALETTES[key][clampi(season,0,3)])
+	return Color(str(WorldFrameState.COZY_PALETTE.get(key,key)))
 
-static func update_season_visuals(world: Node3D) -> void:
+static func update_season_visuals(world: WorldFrameState) -> void:
 	var farm:Node=world.farm
 	var season: int = SeasonSystem.season(farm.day)
 	if season==world.visual_season: return
 	world.visual_season=season
 	world.nature.season(season)
-	for key in world.SEASON_PALETTES:
+	for key in WorldFrameState.SEASON_PALETTES:
 		if world.materials.has(key):
 			world.materials[key].albedo_color=seasonal_color(world,key,season)
 	for i in range(world.snow_caps.size()-1,-1,-1):
@@ -26,20 +27,21 @@ static func update_season_visuals(world: Node3D) -> void:
 		if not is_instance_valid(world.seasonal_flowers[i]): world.seasonal_flowers.remove_at(i)
 		else: world.seasonal_flowers[i].visible=season<2
 
-static func add_snow_cap(world: Node3D, roof: MeshInstance3D, height: float=.64) -> void:
+static func add_snow_cap(world: WorldFrameState, roof: MeshInstance3D, height: float=.64) -> void:
+	var scene:Node3D=world
 	var farm:Node=world.farm
 	# Local dimensions follow the roof slope and scale, without collision.
-	var cap:MeshInstance3D=world.box(roof,Vector3(0,height,0),Vector3(.96,.24,.96),"#f3f7f7")
+	var cap:MeshInstance3D=scene.box(roof,Vector3(0,height,0),Vector3(.96,.24,.96),"#f3f7f7")
 	cap.name="SeasonalSnowCap"
 	cap.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cap.visible=SeasonSystem.season(farm.day)==3
 	world.snow_caps.append(cap)
 
-static func update_lighting(world: Node3D) -> void:
+static func update_lighting(world: WorldFrameState) -> void:
 	var farm:Node=world.farm
 	var elapsed: float=farm.day_elapsed
 	# Between morning and dusk there is no need to re-submit identical light uniforms.
-	var state := Vector4(world.visual_season,farm.weather,minf(elapsed,world.DAWN_DURATION),clampf(elapsed-farm.EVENING_AT,0,farm.NIGHT_AT-farm.EVENING_AT))
+	var state := Vector4(world.visual_season,farm.weather,minf(elapsed,WorldFrameState.DAWN_DURATION),clampf(elapsed-farm.EVENING_AT,0,farm.NIGHT_AT-farm.EVENING_AT))
 	if farm.inside_home: state=Vector4(-2,0,0,0)
 	if state==world.lighting_state: return
 	world.lighting_state=state
@@ -50,13 +52,13 @@ static func update_lighting(world: Node3D) -> void:
 		world.farm_environment.ambient_light_color=Color("#fff0d6")
 		world.farm_environment.ambient_light_energy=.82
 		return
-	var morning := smoothstep(0.0,world.DAWN_DURATION,elapsed)
+	var morning := smoothstep(0.0,WorldFrameState.DAWN_DURATION,elapsed)
 	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/(farm.NIGHT_AT-farm.EVENING_AT),0.0,1.0)
 	var weather: int=int(farm.weather)
 	var overcast: bool=weather not in [WeatherSystem.SUNNY,WeatherSystem.HOT]
 	var light_factor: float=1.0 if not overcast else (.66 if weather==WeatherSystem.RAINY else .80)
-	var light_color: Color=world.SEASON_LIGHT[world.visual_season]
-	var sky_color: Color=world.SEASON_SKY[world.visual_season]
+	var light_color: Color=WorldFrameState.SEASON_LIGHT[world.visual_season]
+	var sky_color: Color=WorldFrameState.SEASON_SKY[world.visual_season]
 	if overcast:
 		light_color=light_color.lerp(Color("#c5d4e5"),.50)
 		sky_color=sky_color.lerp(Color("#899eaf" if weather==WeatherSystem.RAINY else "#b8c5d1"),.65)
@@ -68,7 +70,7 @@ static func update_lighting(world: Node3D) -> void:
 	if is_instance_valid(world.window_material):
 		world.window_material.emission_energy_multiplier=lerpf(.12,.85,dusk)
 
-static func setup(world: Node3D) -> void:
+static func setup(world: WorldFrameState) -> void:
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode=Environment.BG_COLOR

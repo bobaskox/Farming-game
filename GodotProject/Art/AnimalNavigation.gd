@@ -1,9 +1,10 @@
 extends RefCounted
+const WorldFrameState=preload("res://Art/WorldFrameState.gd")
 # AStar grids and animal paths; caches and collision state stay in the scene.
 
 const NAV_STEP:=.25
 
-static func build_animal_nav(world: Node3D, pig: bool) -> AStarGrid2D:
+static func build_animal_nav(world: WorldFrameState, pig: bool) -> AStarGrid2D:
 	var farm:Node=world.farm
 	var nav := AStarGrid2D.new()
 	var lower: Vector2
@@ -38,7 +39,7 @@ static func build_animal_nav(world: Node3D, pig: bool) -> AStarGrid2D:
 					break
 	return nav
 
-static func nearest_nav_cell(world: Node3D, nav: AStarGrid2D,at: Vector2) -> Vector2i:
+static func nearest_nav_cell(world: WorldFrameState, nav: AStarGrid2D,at: Vector2) -> Vector2i:
 	var rounded := Vector2i(roundi(at.x/NAV_STEP),roundi(at.y/NAV_STEP))
 	var first := nav.region.position
 	var last := nav.region.end-Vector2i.ONE
@@ -56,7 +57,7 @@ static func nearest_nav_cell(world: Node3D, nav: AStarGrid2D,at: Vector2) -> Vec
 				best=id
 	return best
 
-static func animal_nav(world: Node3D, pig: bool) -> AStarGrid2D:
+static func animal_nav(world: WorldFrameState, pig: bool) -> AStarGrid2D:
 	if pig:
 		if world.pig_nav_dirty or world.pig_nav==null:
 			world.pig_nav=build_animal_nav(world,true)
@@ -67,7 +68,7 @@ static func animal_nav(world: Node3D, pig: bool) -> AStarGrid2D:
 		world.chicken_nav_dirty=false
 	return world.chicken_nav
 
-static func animal_step(world: Node3D, root: Node3D,target: Vector3,speed: float,delta: float,pig: bool) -> Vector3:
+static func animal_step(world: WorldFrameState, root: Node3D,target: Vector3,speed: float,delta: float,pig: bool) -> Vector3:
 	var planar := Vector3(root.position.x,0,root.position.z)
 	var nav: AStarGrid2D = animal_nav(world,pig)
 	var start: Vector2i = nearest_nav_cell(world,nav,Vector2(planar.x,planar.z))
@@ -95,7 +96,7 @@ static func animal_step(world: Node3D, root: Node3D,target: Vector3,speed: float
 	var dest := target if target.distance_to(end_pos)<.23 else end_pos
 	return planar.move_toward(dest,speed*delta)
 
-static func call_destination(world: Node3D, kind: int) -> Vector3:
+static func call_destination(world: WorldFrameState, kind: int) -> Vector3:
 	var farm:Node=world.farm
 	var at: Vector2=farm.player
 	if kind==3:
@@ -115,7 +116,7 @@ static func call_destination(world: Node3D, kind: int) -> Vector3:
 	var id: Vector2i = nearest_nav_cell(world,nav,at)
 	return Vector3(float(id.x)*NAV_STEP,0,float(id.y)*NAV_STEP)
 
-static func is_called(world: Node3D, kind: int,index: int) -> bool:
+static func is_called(world: WorldFrameState, kind: int,index: int) -> bool:
 	var farm:Node=world.farm
 	if int(farm.called_id)<0 or int(farm.call_kind)!=kind or float(farm.clock)>float(farm.call_until): return false
 	var record: Dictionary=farm.bird_record(kind,index)

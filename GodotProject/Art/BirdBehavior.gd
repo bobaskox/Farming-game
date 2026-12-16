@@ -1,4 +1,5 @@
 extends RefCounted
+const WorldFrameState=preload("res://Art/WorldFrameState.gd")
 # Poultry poses, state transitions and care animation.
 # Retains the existing seeded behavior stream and simulation callbacks.
 
@@ -6,7 +7,7 @@ const Care=preload("res://Systems/WaterCare.gd")
 const Reactions=preload("res://Systems/HerdReactions.gd")
 const AnimalNavigation=preload("res://Art/AnimalNavigation.gd")
 
-static func reset_bird_pose(world: Node3D, bird: Node3D) -> void:
+static func reset_bird_pose(world: WorldFrameState, bird: Node3D) -> void:
 	var rot:=bird.rotation
 	if rot.x!=0.0 or rot.z!=0.0: bird.rotation=Vector3(0,rot.y,0)
 	var rig: Dictionary=bird.get_meta("rig",{})
@@ -23,18 +24,18 @@ static func reset_bird_pose(world: Node3D, bird: Node3D) -> void:
 	if rig.has("beak"):
 		rig.beak.rotation.x=0
 
-static func set_bird_state(world: Node3D, bird: Node3D,state: String,duration: float,target: Vector3=Vector3.ZERO) -> void:
+static func set_bird_state(world: WorldFrameState, bird: Node3D,state: String,duration: float,target: Vector3=Vector3.ZERO) -> void:
 	var farm:Node=world.farm
 	bird.set_meta("state",state)
 	bird.set_meta("state_start",float(farm.clock))
 	bird.set_meta("state_end",float(farm.clock)+duration)
 	bird.set_meta("state_target",target)
 
-static func release_nest(world: Node3D, bird: Node3D) -> void:
+static func release_nest(world: WorldFrameState, bird: Node3D) -> void:
 	if world.nest_visitor==bird:
 		world.nest_visitor=null
 
-static func walk_bird(world: Node3D, bird: Node3D,target: Vector3,speed: float,delta: float) -> bool:
+static func walk_bird(world: WorldFrameState, bird: Node3D,target: Vector3,speed: float,delta: float) -> bool:
 	var farm:Node=world.farm
 	var planar := Vector3(bird.position.x,0,bird.position.z)
 	var difference := target-planar
@@ -50,14 +51,14 @@ static func walk_bird(world: Node3D, bird: Node3D,target: Vector3,speed: float,d
 		rig.legs[j].rotation.x=sin(float(farm.clock)*19+float(j)*PI)*.38
 	return step.distance_to(target)<.06
 
-static func yard_target(world: Node3D, kind: int,index: int) -> Vector3:
+static func yard_target(world: WorldFrameState, kind: int,index: int) -> Vector3:
 	var farm:Node=world.farm
 	var level: int=farm.coop_level
 	var x: float = world.behavior_rng.randf_range(6.7,10.05+float(level-1)*1.12)
 	var z: float = world.behavior_rng.randf_range(9.55,10.95+float(level-1)*1.55)
 	return Vector3(x,0,z)
 
-static func select_behavior(world: Node3D, bird: Node3D,kind: int,index: int) -> void:
+static func select_behavior(world: WorldFrameState, bird: Node3D,kind: int,index: int) -> void:
 	var choice: float = world.behavior_rng.randf()
 	if kind==1 and not world.chickens.is_empty() and choice<.52:
 		set_bird_state(world,bird,"follow",world.behavior_rng.randf_range(3.0,7.0))
@@ -79,7 +80,8 @@ static func select_behavior(world: Node3D, bird: Node3D,kind: int,index: int) ->
 	else:
 		set_bird_state(world,bird,"idle",world.behavior_rng.randf_range(1.4,4.5))
 
-static func update_natural_bird(world: Node3D, bird: Node3D,kind: int,index: int,delta: float) -> void:
+static func update_natural_bird(world: WorldFrameState, bird: Node3D,kind: int,index: int,delta: float) -> void:
+	var scene:Node3D=world
 	var farm:Node=world.farm
 	var now: float=farm.clock
 	var state: String=bird.get_meta("state","idle")
@@ -94,7 +96,7 @@ static func update_natural_bird(world: Node3D, bird: Node3D,kind: int,index: int
 		if slot>=0:
 			release_nest(world,bird)
 			bird.show()
-			bird.position=world.brooding_position(slot)
+			bird.position=scene.brooding_position(slot)
 			body.position.y=-.065
 			head.rotation.x=.18
 			return
@@ -230,10 +232,10 @@ static func update_natural_bird(world: Node3D, bird: Node3D,kind: int,index: int
 	if kind!=2 and state!="rest" and world.behavior_rng.randf()<delta*.24:
 		if farm.profile!=farm.HILLS: farm.play_flock_voice(bird.position,kind==1)
 
-static func care_owns(world: Node3D, kind: int,index: int) -> bool:
+static func care_owns(world: WorldFrameState, kind: int,index: int) -> bool:
 	return world.care_kind==kind and world.care_index==index
 
-static func care_bird(world: Node3D) -> Node3D:
+static func care_bird(world: WorldFrameState) -> Node3D:
 	match world.care_kind:
 		0:
 			if world.care_index>=0 and world.care_index<world.chickens.size():
@@ -246,14 +248,14 @@ static func care_bird(world: Node3D) -> Node3D:
 				return world.rooster_models[world.care_index].root
 	return null
 
-static func clear_care_visit(world: Node3D) -> void:
+static func clear_care_visit(world: WorldFrameState) -> void:
 	world.care_kind=-1
 	world.care_index=-1
 	world.care_task=-1
 	world.care_phase=0
 	world.care_elapsed=0.0
 
-static func update_bird_care(world: Node3D, delta: float) -> void:
+static func update_bird_care(world: WorldFrameState, delta: float) -> void:
 	var farm:Node=world.farm
 	if delta<=0:
 		return

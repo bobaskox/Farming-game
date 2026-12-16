@@ -1,4 +1,5 @@
 extends RefCounted
+const WorldFrameState=preload("res://Art/WorldFrameState.gd")
 # Pig, cattle and sheep behavior and animation; visual state belongs to the world.
 # Retain distance throttling, motion, care callbacks and stable animal identity.
 
@@ -7,7 +8,7 @@ const Reactions=preload("res://Systems/HerdReactions.gd")
 const WeatherSystem=preload("res://Systems/WeatherSystem.gd")
 const AnimalNavigation=preload("res://Art/AnimalNavigation.gd")
 
-static func remove_pig(world: Node3D, index: int) -> void:
+static func remove_pig(world: WorldFrameState, index: int) -> void:
 	if index<0 or index>=world.pigs.size(): return
 	clear_pig_feed_visit(world)
 	var model: Dictionary=world.pigs[index]
@@ -16,11 +17,11 @@ static func remove_pig(world: Node3D, index: int) -> void:
 	root.hide()
 	root.queue_free()
 
-static func clear_pig_feed_visit(world: Node3D) -> void:
+static func clear_pig_feed_visit(world: WorldFrameState) -> void:
 	world.pig_visitor=-1
 	world.pig_eat_elapsed=0.0
 
-static func pig_walk(world: Node3D, model: Dictionary,target: Vector3,speed: float,delta: float) -> bool:
+static func pig_walk(world: WorldFrameState, model: Dictionary,target: Vector3,speed: float,delta: float) -> bool:
 	var farm:Node=world.farm
 	var root: Node3D=model.root
 	var planar := Vector3(root.position.x,0,root.position.z)
@@ -36,7 +37,7 @@ static func pig_walk(world: Node3D, model: Dictionary,target: Vector3,speed: flo
 		model.feet[j].rotation.x=sin(float(farm.clock)*12.0+float(j%2)*PI+float(j/2)*PI)*.43
 	return root.position.distance_to(target)<.05
 
-static func pig_sleep_position(world: Node3D, index: int) -> Vector3:
+static func pig_sleep_position(world: WorldFrameState, index: int) -> Vector3:
 	var farm:Node=world.farm
 	if not farm.pen_built: return world.pig_pen_center+Vector3(0,0,-world.pig_pen_depth+.90)
 	# Positions use the same dimensions as the shelters, with room for adult bodies.
@@ -46,7 +47,8 @@ static func pig_sleep_position(world: Node3D, index: int) -> Vector3:
 	var slot := (index-4)%6
 	return Vector3(world.pig_pen_center.x-2.0+(-.52 if slot%2==0 else .52),0,14.1+float(maxi(0,shelter_index))*3.2+(-.50+float(slot/2)*.85))
 
-static func update_pigs(world: Node3D, elapsed: float) -> void:
+static func update_pigs(world: WorldFrameState, elapsed: float) -> void:
+	var scene:Node3D=world
 	var farm:Node=world.farm
 	var frozen: bool = world.visual_season==3
 	if farm.pen_built and is_instance_valid(world.lodgings.mud):
@@ -55,7 +57,7 @@ static func update_pigs(world: Node3D, elapsed: float) -> void:
 		var size:=1.22 if world.visual_season==2 and farm.weather==WeatherSystem.RAINY else (1.09 if world.visual_season==0 else 1.0)
 		world.lodgings.mud.scale=Vector3(size,1,size)
 	while world.pigs.size()<farm.pig_data.size():
-		world.pigs.append(world.build_pig(world.pigs.size()))
+		world.pigs.append(scene.build_pig(world.pigs.size()))
 	while world.pigs.size()>farm.pig_data.size():
 		remove_pig(world,world.pigs.size()-1)
 	var trough_state: Array[int]=[int(farm.pig_feed_reserve),int(farm.pig_watered),int(farm.manure_ready>0),int(farm.truffles_ready>0),int(farm.pig_feeder_capacity()),int(farm.pig_feeder_level)]
@@ -197,9 +199,9 @@ static func update_pigs(world: Node3D, elapsed: float) -> void:
 			"mud":
 				if pig_walk(world,model,world.pig_mud_at,.95,delta):
 					if not model.has("dirt"):
-						model.dirt=world.group(body,Vector3(0,-.055,0))
+						model.dirt=scene.group(body,Vector3(0,-.055,0))
 						for s in [-1,1]:
-							world.ball(model.dirt,Vector3(.24*s,0,.03),Vector3(.16,.18,.32),"#79513c")
+							scene.ball(model.dirt,Vector3(.24*s,0,.03),Vector3(.16,.18,.32),"#79513c")
 					model.clean_at=now+14
 					body.position.y=.19
 					root.rotation.z=.52*sin(now*4)
@@ -209,7 +211,7 @@ static func update_pigs(world: Node3D, elapsed: float) -> void:
 				head.rotation.y=.10*sin(now*2)
 				if farm.profile!=farm.LEGACY and not record.sick: Reactions.glance(root,head,world.farmer.position)
 
-static func herd_wander_target(world: Node3D, center: Vector3,index: int,count: int,half_width: float,phase: float,max_columns: int) -> Vector3:
+static func herd_wander_target(world: WorldFrameState, center: Vector3,index: int,count: int,half_width: float,phase: float,max_columns: int) -> Vector3:
 	# Spread animals across the available yard instead of a common circular route.
 	var columns := mini(max_columns,maxi(1,count))
 	var rows := maxi(1,ceili(float(count)/float(columns)))
@@ -225,7 +227,7 @@ static func herd_foot_pose(cycle: float,leg: int,amplitude: float,lift: float) -
 	var u: float=(phase-STANCE)/(1.0-STANCE)
 	return Vector2(lerpf(amplitude,-amplitude,smoothstep(0.0,1.0,u)),sin(u*PI)*lift)
 
-static func herd_animate(world: Node3D, model: Dictionary,target: Vector3,speed: float,delta: float,allowed: bool,called: bool,id: int,is_cow: bool,sick:=false,need:=-1) -> void:
+static func herd_animate(world: WorldFrameState, model: Dictionary,target: Vector3,speed: float,delta: float,allowed: bool,called: bool,id: int,is_cow: bool,sick:=false,need:=-1) -> void:
 	var farm:Node=world.farm
 	var clock:float=farm.clock
 	var profile:int=farm.profile
@@ -291,7 +293,7 @@ static func herd_animate(world: Node3D, model: Dictionary,target: Vector3,speed:
 	var tail: Node3D=model.tail
 	tail.rotation.z=sin(clock*1.8+id)*(.10+.07*blend)
 
-static func pasture_step(world: Node3D, model:Dictionary,id:int,elapsed:float) -> float:
+static func pasture_step(world: WorldFrameState, model:Dictionary,id:int,elapsed:float) -> float:
 	var farm:Node=world.farm
 	var pending:float=model.get("pending_step",0.0)
 	if elapsed>0 and elapsed<.05 and world.cosmetic_frame!=id%4 and farm.called_id!=id and not world.lodgings.active and model.has("pending_step"):
@@ -302,7 +304,8 @@ static func pasture_step(world: Node3D, model:Dictionary,id:int,elapsed:float) -
 	model.pending_step=0.0
 	return pending+elapsed if elapsed>0 else 0.0
 
-static func update_cow_models(world: Node3D, elapsed: float) -> void:
+static func update_cow_models(world: WorldFrameState, elapsed: float) -> void:
+	var scene:Node3D=world
 	var farm:Node=world.farm
 	if farm.cow_data.is_empty() and world.cow_models.is_empty(): return
 	var days:int=farm.LivestockRules.SPECIES[farm.dairy_species].growth
@@ -322,7 +325,7 @@ static func update_cow_models(world: Node3D, elapsed: float) -> void:
 		var id: int=record.id
 		active[id]=true
 		if not world.cow_models.has(id):
-			world.cow_models[id]=world.build_cow_model(record)
+			world.cow_models[id]=scene.build_cow_model(record)
 			var new_root: Node3D=world.cow_models[id].root
 			new_root.position=center+Vector3(-1.5+float(i%4),0,-.3+float(i/4)*1.0)
 		var model: Dictionary=world.cow_models[id]
@@ -372,7 +375,8 @@ static func update_cow_models(world: Node3D, elapsed: float) -> void:
 			root.queue_free()
 			world.cow_models.erase(id)
 
-static func update_sheep_models(world: Node3D, elapsed: float) -> void:
+static func update_sheep_models(world: WorldFrameState, elapsed: float) -> void:
+	var scene:Node3D=world
 	var farm:Node=world.farm
 	if farm.sheep_data.is_empty() and world.sheep_models.is_empty(): return
 	var records: Array=farm.sheep_data
@@ -391,7 +395,7 @@ static func update_sheep_models(world: Node3D, elapsed: float) -> void:
 		var id: int=record.id
 		active[id]=true
 		if not world.sheep_models.has(id):
-			world.sheep_models[id]=world.build_sheep_model(record)
+			world.sheep_models[id]=scene.build_sheep_model(record)
 			var new_root: Node3D=world.sheep_models[id].root
 			new_root.position=center+Vector3(-1.9+float(i%5)*.8,0,-.2+float(i/5)*.65)
 		var model: Dictionary=world.sheep_models[id]
