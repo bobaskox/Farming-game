@@ -1473,8 +1473,9 @@ func open_menu(index: int) -> void:
 			var slot:=OrchardState.near(self)
 			if slot.is_empty() or (index==OrchardState.REMOVE_MENU and not OrchardState.can_remove(self,slot)): return
 			orchard_selected=slot.id
-		elif not orchard_selected.is_empty(): orchard_selected=""
-	elif not orchard_selected.is_empty(): orchard_selected=""
+		else: orchard_selected=""
+	elif menu==OrchardState.MENU or menu==OrchardState.REMOVE_MENU:
+		orchard_selected=""
 	menu_keys.reset()
 	if index==FARMS_MENU:
 		for id in range(3): occupied_slots[id]=slot_exists(id)
@@ -1487,10 +1488,10 @@ func open_menu(index: int) -> void:
 	livestock_return_parent=-1
 	notice_left=0.0
 	menu_scroll_drag=false
-	if is_instance_valid(shop_panel): shop_panel.reset()
+	if is_instance_valid(shop_panel) and shop_panel.visible: shop_panel.reset()
 	menu_touch_id=-99
 	menu_touch_has_action=false
-	if LivestockPanel.is_ledger(self,index):
+	if index==3 or index==PIG_PEN_MENU or index==COW_LEDGER or index==SHEEP_LEDGER:
 		husbandry_tab=0
 		livestock_filter=0
 	menu_content_page=0
@@ -1515,7 +1516,7 @@ func open_menu(index: int) -> void:
 
 func close_menu(persist: bool=true) -> void:
 	menu_keys.reset()
-	if is_instance_valid(shop_panel): shop_panel.reset()
+	if is_instance_valid(shop_panel) and shop_panel.visible: shop_panel.reset()
 	menu_scroll_drag=false
 	menu_touch_id=-99
 	menu_touch_has_action=false

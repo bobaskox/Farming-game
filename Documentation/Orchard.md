@@ -10,3 +10,5 @@ Source: Greenhill_Farm_Sadownictwo.md; 28-day seasons from Alpha 0.35 override t
 - Keep this branch off main until complete playable orchard and regression checks.
 
 - Audit: fix typed journal task assignment, keep recovery aid consistent with saleable fruit, test three complete calendar years using real purchases, care, harvest, shared cellar, merchant settlement, daily state validation and annual disk reloads. Full orchard gross revenue checks retain approved figures. Add fully planted orchard book/task benchmarks. Release remains gated on CI and browser checks.
+
+- CI run 291: functional and 336-day economy audit passed (426 fruits, 4299 G gross, 57 manure); release gate rejected two newly introduced metric names rather than their measured durations. Integrate mandatory new-feature budgets (3000 us book, 1000 us tasks), paired comparison whenever reference has the book, and unchanged 10% regression threshold on existing scenarios. Skip redundant hidden shop reset and inline ledger menu checks. No publication before green CI.

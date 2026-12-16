@@ -687,6 +687,11 @@ func run() -> void:
 		f.rebuild_world()
 		measure("orchard_book",func(_i): f.OrchardState.book_lines(f),100)
 		measure("orchard_tasks",func(_i): f.OrchardState.tasks(f),100)
+		# Both new timings are mandatory for candidates with an Orchard Book.
+		if f.OrchardState.book_lines(f).size()!=37 or f.OrchardState.tasks(f).y<=0:
+			push_error("Missing mature orchard workload")
+			quit(1)
+			return
 	print("RELEASE BENCH PASS")
 	f.queue_free()
 	await process_frame

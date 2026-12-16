@@ -97,7 +97,7 @@ func setup(owner_farm: Node) -> void:
 func reset() -> void:
 	offset=0.0
 	max_offset=0.0
-	hide()
+	if visible: hide()
 
 func scroll_to(value: float) -> void:
 	offset=clampf(value,0.0,max_offset)

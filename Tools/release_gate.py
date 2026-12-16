@@ -15,6 +15,7 @@ BENCH = "Tests/release_performance.gd"
 # Microseconds. These are CPU timings, not render times.
 BUDGET = dict(orchard_access=6000, root_dawn=1000, normal_walk=3000, full_walk=6000, normal_menu=100000, full_menu=100000,
               normal_save=10000, full_save=10000, rain=12000, snow=12000, pet=5000, human_tick=6000, hills_tick=6000, ridge_dawn=6000, ridge_crossing=6000, human_stride=6000, market_human=6000, market_hills=6000, halfling_stride=6000, mangalitsa_walk=6000, pond_walk=6000, hills_herds=6000, pig_litters=1000, goat_pair=1000, shelter_rain=6000, duck_swim=6000, duck_pickup=6000, family_dawn=15000, well_round=6000, thirsty_herd=6000, stock_pickup=6000, journal=3000, winter_pond=6000, herd_response=6000, feed_gesture=6000, pen_icons=2000, menu_navigation=6000, normal_milling=6000, full_milling=6000, stable_visit=6000)
+NEW_FEATURE_BUDGET = dict(orchard_book=3000, orchard_tasks=1000)
 LIMIT = 1.10
 
 
@@ -24,7 +25,7 @@ def coverage(files):
             raise ValueError("Gameplay changes require updated runnable regression AND release performance tests")
 
 
-def parse(log):
+def parse(log, orchard=False):
     metrics = {}
     if "ERROR:" in log or "RELEASE BENCH PASS" not in log:
         raise ValueError("Incomplete benchmark or engine error")
@@ -35,28 +36,34 @@ def parse(log):
             if name in metrics or not math.isfinite(number) or number <= 0:
                 raise ValueError("Invalid metric " + name)
             metrics[name] = number
-    if metrics.keys() != BUDGET.keys():
-        raise ValueError("Missing or unexpected metrics " + str(metrics.keys() ^ BUDGET.keys()))
+    expected = BUDGET.keys() | (NEW_FEATURE_BUDGET.keys() if orchard else set())
+    if metrics.keys() != expected:
+        raise ValueError("Missing or unexpected metrics " + str(metrics.keys() ^ expected))
     return metrics
 
 
-def measure(project):
+def measure(project, orchard=False):
     result = subprocess.run(["godot", "--headless", "--path", str(project), "--script",
                              str(Path(BENCH).resolve())], stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, timeout=150)
     print(result.stdout, flush=True)
     result.check_returncode()
-    return parse(result.stdout)
+    return parse(result.stdout, orchard)
 
 
 def compare(pairs):
     rows = {}
-    for key, budget in BUDGET.items():
-        ref = statistics.median(a[key] for a, b in pairs)
+    for key, budget in (BUDGET | NEW_FEATURE_BUDGET).items():
+        if key not in BUDGET and not any(key in b for a, b in pairs):
+            continue  # Unit tests for a pre-orchard pair.
         new = statistics.median(b[key] for a, b in pairs)
-        ratio = statistics.median(b[key] / a[key] for a, b in pairs)
+        has_ref = all(key in a for a, b in pairs)
+        if not has_ref and (key in BUDGET or any(key in a for a, b in pairs)):
+            raise ValueError("Incomplete paired metric " + key)
+        ref = statistics.median(a[key] for a, b in pairs) if has_ref else None
+        ratio = statistics.median(b[key] / a[key] for a, b in pairs) if has_ref else None
         rows[key] = dict(base_us=ref, current_us=new, ratio=ratio, budget_us=budget,
-                         passed=new <= budget and ratio <= LIMIT)
+                         passed=new <= budget and (ratio is None or ratio <= LIMIT))
     return rows
 
 
@@ -75,11 +82,15 @@ def gate(base, report):
         shutil.copytree(current / "Art/Kenney", ref / "Art/Kenney", dirs_exist_ok=True)
         subprocess.run(["godot", "--headless", "--path", str(ref), "--editor", "--import"],
                        check=True, timeout=180, stdout=subprocess.DEVNULL)
+        # The candidate must always measure the two new workloads. The old
+        # release can omit them only when it predates the Orchard Book.
+        orchard_source = ref / "Systems/OrchardState.gd"
+        ref_orchard = orchard_source.is_file() and "static func book_lines(" in orchard_source.read_text()
         for i in range(5):
             if i % 2:
-                new, old = measure(current), measure(ref)
+                new, old = measure(current, True), measure(ref, ref_orchard)
             else:
-                old, new = measure(ref), measure(current)
+                old, new = measure(ref, ref_orchard), measure(current, True)
             report["pairs"].append([old, new])
             rows = compare(report["pairs"])
             report["metrics"] = rows
@@ -103,6 +114,8 @@ if __name__ == "__main__":
             print("## Performance against", base[:12], file=out)
             print("|Scenario|Base µs|Candidate µs|Paired change|Budget µs|Result|\n|---|---:|---:|---:|---:|---|", file=out)
             for name, row in report["metrics"].items():
-                print(f"|{name}|{row['base_us']:.2f}|{row['current_us']:.2f}|{row['ratio']-1:+.1%}|{row['budget_us']}|{'PASS' if row['passed'] else 'FAIL'}|", file=out)
+                reference = "New feature" if row["base_us"] is None else f"{row['base_us']:.2f}"
+                change = "n/a" if row["ratio"] is None else f"{row['ratio']-1:+.1%}"
+                print(f"|{name}|{reference}|{row['current_us']:.2f}|{change}|{row['budget_us']}|{'PASS' if row['passed'] else 'FAIL'}|", file=out)
             if "error" in report:
                 print(report["error"], file=out)

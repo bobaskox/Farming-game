@@ -1,5 +1,5 @@
 import unittest
-from release_gate import BENCH, BUDGET, compare, coverage, parse
+from release_gate import BENCH, BUDGET, NEW_FEATURE_BUDGET, compare, coverage, parse
 
 
 class Gate(unittest.TestCase):
@@ -16,6 +16,22 @@ class Gate(unittest.TestCase):
                     valid.replace(" 10", " nan"), valid.replace(" 10", " 0")]:
             with self.assertRaises(ValueError):
                 parse(log)
+
+    def test_new_feature_metrics(self):
+        old = dict.fromkeys(BUDGET, 100)
+        new = dict(old, orchard_book=500, orchard_tasks=200)
+        log = "RELEASE BENCH PASS\n" + "".join(f"METRIC {k} {v}\n" for k,v in new.items())
+        self.assertEqual(parse(log, True), new)
+        with self.assertRaises(ValueError):
+            parse(log.replace("METRIC orchard_tasks 200\n", ""), True)
+        with self.assertRaises(ValueError):
+            parse(log)
+        self.assertTrue(compare([(old,new)]*3)["orchard_book"]["passed"])
+        self.assertIsNone(compare([(old,new)]*3)["orchard_book"]["base_us"])
+        slow = dict(new, orchard_tasks=NEW_FEATURE_BUDGET["orchard_tasks"]+1)
+        self.assertFalse(compare([(old,slow)]*3)["orchard_tasks"]["passed"])
+        slower = dict(new, orchard_book=551)
+        self.assertFalse(compare([(new,slower)]*3)["orchard_book"]["passed"])
 
     def test_limits_and_outlier(self):
         old = dict.fromkeys(BUDGET, 100)
