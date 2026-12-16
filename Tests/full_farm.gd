@@ -65,6 +65,7 @@ func run() -> void:
 		check(farm.profile==farm.HUMAN and farm.session_active,"Open human farm")
 		check(farm.scene_3d.has_node("HumanCottage") and farm.scene_3d.farmer.name=="HumanFarmer","Human home and avatar")
 		check_human(farm)
+		check_session_guards(farm)
 		check_modular_actions(farm)
 		check(farm.orchard_level==0 and farm.build_quote(farm.Orchard.KIND)==Vector2i.ZERO,"Orchard is Hills only")
 		check_natural(farm,full)
@@ -93,6 +94,7 @@ func run() -> void:
 			check_pony_visit(farm)
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check_halfling(farm)
+		check_session_guards(farm)
 		check_modular_actions(farm)
 		await check_orchard(farm,full)
 		if full: check_mangalitsa(farm)
@@ -145,6 +147,32 @@ func run() -> void:
 	await process_frame
 	print("FULL_FARM ", "PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
+
+func check_session_guards(f) -> void:
+	var before:Dictionary=f.snapshot_state()
+	var profile:int=f.profile
+	var path:String=f.save_path
+	var full:bool=f.sandbox_mode
+	var world:Node=f.scene_3d
+	var target:int=f.HILLS if profile==f.HUMAN else f.HUMAN
+	check(path==f.FarmSession.slot_path(f,profile),"Session path facade")
+	check(f.preference_path()==f.FarmSession.preference_path(f),"Selection preference facade")
+	f.sandbox_mode=not full
+	check(f.slot_path(profile)!=path,"Normal and sandbox slots isolated")
+	f.sandbox_mode=full
+	f.close_menu(false)
+	f.select_farm(target)
+	check(f.profile==profile and f.save_path==path,"Switch requires farm selection menu")
+	f.open_menu(f.FARMS_MENU)
+	f.work_index=0
+	f.select_farm(target)
+	check(f.profile==profile and f.save_path==path,"Switch blocked during work")
+	f.work_index=-1
+	f.select_farm(profile)
+	check(f.menu<0 and f.scene_3d==world,"Selecting current farm does not rebuild or reset")
+	f.start_new_session()
+	check(f.snapshot_state()==before,"Existing save requires explicit new game confirmation")
+	check(f.profile==profile and f.session_active,"Session remains active after rejected reset")
 
 func check_modular_actions(f) -> void:
 	var before:Dictionary=f.snapshot_state()

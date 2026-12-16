@@ -556,6 +556,7 @@ const MENU_ICONS := ["mail","crate","home","coop","feeder","trough","bag"]
 const ACTION_ICONS := {140:"carrot_seed",141:"feed_sack",142:"parcel",143:"mail",144:"coin",145:"crate",146:"bag",147:"egg",180:"carrot",181:"wheat",182:"truffle",183:"egg",184:"egg",185:"egg",186:"egg",130:"pig",131:"coin",132:"feed_sack",133:"coin",134:"carrot",135:"bag",136:"manure",137:"truffle",138:"truffle",120:"pig",121:"pig",122:"pig",123:"pig",98:"pig",99:"feed_sack",100:"water",101:"coin",110:"pig",111:"pig",112:"pig",113:"pig",10:"carrot_seed",11:"feed_sack",12:"parcel",13:"wheat_seed",20:"carrot",23:"wheat",95:"wheat",MILL_SERVICE:"wheat",96:"carrot_seed",97:"wheat_seed",21:"egg",22:"coin",30:"moon",40:"egg",41:"hatch",42:"coin",43:"hen",44:"hen",45:"chick",46:"hen",47:"hen",48:"chick",49:"hen",80:"coin",81:"coin",82:"coin",83:"coin",50:"grain",51:"coin",52:"coin",60:"water",70:"heart",73:"hen",90:"egg",91:"egg",92:"egg",93:"egg"}
 const FarmWorldScript = preload("res://FarmWorld3D.gd")
 const SaveSystem = preload("res://Systems/SaveSystem.gd")
+const FarmSession = preload("res://Systems/FarmSession.gd")
 const CropSystem = preload("res://Systems/CropSystem.gd")
 const TradeSystem = preload("res://Systems/TradeSystem.gd")
 const InventorySystem = preload("res://Systems/InventorySystem.gd")
@@ -654,28 +655,7 @@ func _ready() -> void:
 		plots.append({"uv":uv,"age":-1,"wet":false,"crop":"","fertilized":false})
 	initial_state=snapshot_state()
 	save_enabled=DisplayServer.get_name()!="headless"
-	if save_enabled:
-		var last:=ConfigFile.new()
-		var selected:=LEGACY if slot_exists(LEGACY) else HUMAN
-		if last.load(preference_path())==OK:
-			var last_id: Variant=last.get_value("farm","last",selected)
-			if last_id is int and last_id in [LEGACY,HUMAN,HILLS] and slot_exists(last_id): selected=last_id
-		set_profile(selected)
-		if selected==HILLS:
-			plots.assign(initial_state.plots.duplicate(true))
-			pig_data.clear()
-			hen_data.clear()
-			rooster_data.clear()
-			chick_ages.clear()
-			chick_data.clear()
-			hens=0
-			rooster_count=0
-			coop_built=false
-	save_available=not read_save(save_path).is_empty()
-	if save_enabled and not save_available and slot_exists(profile) and save_blocked.is_empty():
-		save_blocked="Unreadable save preserved. Choose My Farms."
-	if sandbox_mode: print("SANDBOX LOAD exists=",FileAccess.file_exists(save_path)," backup=",FileAccess.file_exists(save_path+".bak")," valid=",save_available)
-	session_active=not save_enabled
+	FarmSession.initialize_selection(self)
 	rebuild_world()
 	if save_enabled: open_menu(TITLE_MENU)
 	queue_redraw()
@@ -758,166 +738,28 @@ func apply_settings() -> void:
 	if is_instance_valid(scene_3d): scene_3d.set_quality(graphics_quality)
 
 func preference_path() -> String:
-	return slot_prefix+("-sandbox" if sandbox_mode else "")+"-selection.cfg"
+	return FarmSession.preference_path(self)
 
 func slot_path(id: int) -> String:
-	var base:=slot_prefix+("-full-farm" if sandbox_mode else "")
-	return base+[".save","-human.save","-hills.save"][id]
+	return FarmSession.slot_path(self,id)
 
 func slot_exists(id: int) -> bool:
-	for suffix in [""]+SaveSystem.BACKUPS:
-		if FileAccess.file_exists(slot_path(id)+suffix): return true
-	return false
+	return FarmSession.slot_exists(self,id)
 
 func set_profile(id: int) -> void:
-	profile=id
-	ACTIVE_MAP=MAP_IDS[id]
-	ACTIVE_RACE=RACE_IDS[id]
-	save_path=slot_path(id)
-	var positions:=GreenhillMap.plot_positions()
-	for i in range(positions.size()):
-		# The hills have a separate northern kitchen garden, preserving plot indices.
-		initial_state.plots[i].uv=positions[i]+(Vector2(-11,-6) if id==HILLS else Vector2.ZERO)
+	FarmSession.set_profile(self,id)
 
 func remember_profile() -> void:
-	if not save_enabled or save_path!=slot_path(profile): return
-	var cfg:=ConfigFile.new()
-	cfg.set_value("farm","last",profile)
-	if cfg.save(preference_path())!=OK: notice="Farm open. Could not remember selection."
+	FarmSession.remember_profile(self)
 
 func select_farm(id: int) -> void:
-	if menu!=FARMS_MENU or id not in [LEGACY,HUMAN,HILLS]: return
-	if id==LEGACY and not slot_exists(id): return
-	if work_index>=0: return
-	if session_active and profile==id:
-		close_menu(false)
-		return
-	if session_active and save_enabled and not write_save(save_path):
-		farm_error="Could not save this farm. Switch cancelled."
-		return
-	var previous:=profile
-	var previous_block:=save_blocked
-	var previous_status:=save_status
-	var previous_available:=save_available
-	var previous_session:=session_active
-	set_profile(id)
-	var exists:=slot_exists(id)
-	var loaded:=read_save(save_path)
-	if exists and loaded.is_empty():
-		set_profile(previous)
-		save_blocked=previous_block
-		farm_error="Cannot read this farm. Its save is preserved."
-		return
-	session_active=false
-	save_available=exists
-	save_status=""
-	if exists:
-		if restore_state(loaded):
-			session_active=true
-			reset_save_history=false
-			close_menu(false)
-			if read_single_save(save_path).is_empty(): save_progress()
-			notice="Welcome back!"
-	else: start_new_session()
-	if not session_active:
-		set_profile(previous)
-		save_blocked=previous_block
-		save_status=previous_status
-		save_available=previous_available
-		session_active=previous_session
-		farm_error="Farm unavailable. Previous farm retained."
-		return
-	invalidate_care_counts()
-	farm_error=""
-	if exists: remember_profile()
+	FarmSession.select_farm(self,id)
 
 func start_new_session() -> void:
-	if save_enabled and save_path==slot_path(profile):
-		if profile==LEGACY or not save_blocked.is_empty(): return
-		if slot_exists(profile) and menu!=NEW_GAME_MENU: return
-	if not SaveSystem.refresh_block(self,save_path).is_empty():
-		notice=save_blocked
-		return
-	var fresh := initial_state.duplicate(true)
-	fresh.progression=true
-	fresh.coop_built=false
-	fresh.pen_built=false
-	fresh.mill_built=false
-	fresh.land_level=0
-	fresh.seeds=6
-	fresh.wheat_seeds=6
-	fresh.feed=10*PIG_RATION
-	fresh.hens=0
-	fresh.rooster_count=0
-	for key in ["hen_data","rooster_data","chick_data","chick_ages","chick_male"]: fresh[key].clear()
-	fresh.pig_data.resize(1)
-	if profile==HILLS:
-		fresh.player=Vector2(2.3,5.25)
-		if sandbox_mode:
-			# Preserve the existing full-farm population and performance fixture.
-			var starter: Dictionary=fresh.pig_data[0]
-			starter.special_ania=false
-			starter.protected=false
-			starter.custom_name=false
-			starter.name="Mangalitsa %d" % int(starter.id)
-		else:
-			# Only new Hills games: a mature breeding pair with a ready duck house.
-			fresh.welcome_step=Welcome.ARRIVING
-			fresh.merchant_day=1
-			for key in STARTER_GIFT: fresh[key]=0
-			fresh.pig_data.clear()
-			fresh.coop_built=true
-			var previous_id: int=next_bird_id
-			next_bird_id=fresh.next_bird_id
-			fresh.hen_data.append(new_bird("Hen",LivestockRules.POULTRY.growth))
-			fresh.rooster_data.append(new_bird("Rooster",LivestockRules.POULTRY.growth))
-			fresh.next_bird_id=next_bird_id
-			next_bird_id=previous_id
-			fresh.hens=1
-			fresh.rooster_count=1
-	if not fresh.pig_data.is_empty():
-		fresh.pig_data[0].growth=3
-		fresh.pig_data[0].age=3
-	fresh.mode=HOE_MODE
-	for i in range(fresh.plots.size()):
-		fresh.plots[i].prepared=false
-		fresh.plots[i].debris=(0 if i<6 else 1+(i%3)) if i<STARTER_PLOTS else 2+i%2
-		fresh.plots[i].hardness=1 if i<STARTER_PLOTS else (2 if i<18 else 3)
-		fresh.plots[i].vacant_days=0
-	fresh.graphics_quality=graphics_quality
-	fresh.sound_level=sound_level
-	if sandbox_mode and profile==HILLS: fresh.pony_state=PonyCare.new_pony()
-	if sandbox_mode and not FullFarm.populate(self,fresh):
-		notice="Sandbox setup failed. Existing save preserved."
-		return
-	if not restore_state(fresh): return
-	invalidate_care_counts()
-	reset_save_history=save_enabled
-	session_active=true
-	close_menu()
-	# Bootstrap a verified backup after the initial browser write, even on pause.
-	if save_enabled and save_available and OS.has_feature("web"): first_backup_left=2.0
-	notice="Full Farm Sandbox - all upgrades unlocked" if sandbox_mode else "Welcome to Greenhill Farm!"
-	if sandbox_mode:
-		print("FULL_FARM_READY gold=",gold," home=",house_level," bag=",bag_level," animals=",flock_size()+pig_data.size()+cow_data.size()+sheep_data.size())
-		print("FULL_FARM_SAVE status=",save_status," available=",save_available," path=",save_path)
-	remember_profile()
-	print("FARM_SESSION_READY NEW")
+	FarmSession.start_new_session(self)
 
 func continue_session() -> void:
-	var data := read_save(save_path)
-	if data.is_empty():
-		notice=save_blocked if not save_blocked.is_empty() else "No valid save found."
-		save_available=false
-		return
-	if restore_state(data):
-		reset_save_history=false
-		session_active=true
-		var recovered := read_single_save(save_path).is_empty()
-		close_menu(false)
-		if recovered: save_progress()
-		notice="Recovered day %d from backup." % day if recovered else "Welcome back!"
-		print("FARM_SESSION_READY CONTINUE")
+	FarmSession.continue_session(self)
 
 func recovery_available() -> bool:
 	return InventorySystem.recovery_available(self)

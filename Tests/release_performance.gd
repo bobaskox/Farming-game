@@ -46,6 +46,11 @@ func run() -> void:
 		var path: String="user://ci-%s-%d-%d.save" % [tag,OS.get_process_id(),Time.get_ticks_usec()]
 		f.save_path=path
 		f.start_new_session()
+		# Preserve the explicitly isolated benchmark path across new-session setup.
+		if f.save_path!=path or f.profile!=f.HUMAN:
+			push_error("Session changed isolated benchmark save path")
+			quit(1)
+			return
 		if not f.session_active or (full and f.gold!=f.FullFarm.Gold):
 			push_error("Missing benchmark fixture")
 			quit(1)

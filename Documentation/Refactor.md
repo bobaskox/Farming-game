@@ -11,3 +11,8 @@ Punkt odniesienia: Alpha 0.37.0, e483af9.
 - Przygotowany na osobnej gałęzi zależnej od etapu 1, aby nie anulować jego CI. Nie publikować przed zaliczeniem obu etapów.
 - Systems/DayCycle.gd przejmuje pełną sekwencję następnego dnia, zachowując kolejność operacji, wywołania losowe, blokady, zapis przed i po zmianie oraz publiczne Farm.next_day(). Stan trwały pozostaje w Farm.gd; brak migracji.
 - check_day_cycle_guards sprawdza blokadę podczas jazdy, powitania, oczekiwania na kupca i aktywnej pracy; porównuje migawkę stanu. Dotychczasowy audyt 336 dni i family_dawn mierzą faktyczne przejście. Dodano sprawdzenie końca fazy produkcji i porannego zegara po family_dawn (bez zmian limitów). Walidacja zapisów pozostaje w funkcjonalnym audycie rzeczywistych danych gospodarstwa.
+
+## Etap 3 — FarmSession
+- Etapy 1 i 2: pełne CI 297/298 zaliczone, w tym porównanie wydajności i Chromium.
+- Systems/FarmSession.gd przejmuje ścieżki zapisów, preferencje, profil, wybór gospodarstwa, inicjalizację wyboru, nową grę i kontynuację. Farm zachowuje stan, publiczne metody i konfigurację sceny. Brak zmian schematu, nazw plików i danych startowych.
+- check_session_guards w full_farm sprawdza oba profile i tryby, izolację ścieżek, blokady zmiany gospodarstwa, powtórny wybór aktywnego gospodarstwa i ochronę przed resetem bez potwierdzenia. Dotychczasowe testy odczytu, uszkodzonego celu, kopii, przełączania i Chromium pozostają obowiązkowe. Benchmark zachowuje ścieżkę izolowanego pliku i profil.
