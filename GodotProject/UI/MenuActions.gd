@@ -18,7 +18,7 @@ static func menu_action(farm: Node, action: int) -> void:
 			farm.withdraw_shipment(farm.TradeSystem.SHIPMENT_KEYS.find(key),farm.quantity)
 		elif action>=farm.OrchardState.STORE_BASE and farm.menu==farm.CELLAR_MENU:
 			farm.OrchardState.fruit_cellar(farm,key,action<farm.OrchardState.TAKE_BASE)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action==farm.OrchardState.HARVEST:
 		if farm.menu==farm.OrchardState.MENU: farm.OrchardState.start_harvest(farm,farm.OrchardState.selected(farm))
@@ -40,7 +40,7 @@ static func menu_action(farm: Node, action: int) -> void:
 		return
 	if action in [95,797] and farm.menu!=farm.MILL_MENU: return
 	if farm.profile!=farm.LEGACY and action in [50,60,99,100,134,1330,1331,1430,1431,135,136,137,1332,1432,1334,1434]: return
-	queue_redraw()
+	farm.queue_redraw()
 	if action==farm.FARMS_MENU and farm.menu==farm.TITLE_MENU:
 		farm.farm_error=""
 		farm.open_menu(farm.FARMS_MENU)
@@ -56,14 +56,14 @@ static func menu_action(farm: Node, action: int) -> void:
 			farm.husbandry_tab=farm.LivestockPanel.UPGRADE_TAB
 			farm.menu_content_page=0
 			farm.menu_buttons.clear()
-			queue_redraw()
+			farm.queue_redraw()
 		return
 	if action<=farm.LivestockPanel.FILTER_BASE and action>farm.LivestockPanel.FILTER_BASE-4:
 		if farm.LivestockPanel.is_ledger(farm,farm.menu) and farm.husbandry_tab==1:
 			farm.livestock_filter=farm.LivestockPanel.FILTER_BASE-action
 			farm.menu_content_page=0
 			farm.menu_buttons.clear()
-			queue_redraw()
+			farm.queue_redraw()
 		return
 	if farm.LivestockPanel.is_select(action):
 		if not farm.LivestockPanel.is_ledger(farm,farm.menu) or farm.husbandry_tab!=1: return
@@ -97,7 +97,7 @@ static func menu_action(farm: Node, action: int) -> void:
 		if farm.menu==farm.CELLAR_MENU:
 			var deposit: bool=action<farm.CELLAR_TAKE_BASE
 			farm.cellar_move(action-(farm.CELLAR_STORE_BASE if deposit else farm.CELLAR_TAKE_BASE),deposit)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action>=1630 and action<=1634:
 		if action in [1630,1631] and farm.menu==farm.SOW_MENU:
@@ -119,7 +119,7 @@ static func menu_action(farm: Node, action: int) -> void:
 		elif action==1634 and farm.menu==farm.SHIP_REMOVE_MENU:
 			farm.withdraw_shipment(15,farm.quantity)
 		farm.save_progress()
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if (action>=1600 and action<=1607) or (action>=1610 and action<=1621) or (action>=1660 and action<=1667):
 		var group_size: int = 3 if action>=1610 and action<=1621 else 2
@@ -148,7 +148,7 @@ static func menu_action(farm: Node, action: int) -> void:
 		elif operation==3 and farm.menu==farm.SHIP_REMOVE_MENU:
 			farm.withdraw_shipment(farm.TradeSystem.SHIPMENT_KEYS.find(product),farm.quantity)
 		farm.save_progress()
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if farm.menu==farm.DAILY_CARE_MENU and action not in [-1,-4,-5]: return
 	if action==1500 and farm.menu==2:
@@ -156,7 +156,7 @@ static func menu_action(farm: Node, action: int) -> void:
 		return
 	if action>=1510 and action<1526:
 		if farm.menu==farm.RESOURCE_CHEST_MENU: farm.resource_chest_move((action-1510)%8,action<1518)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action>=1540 and action<1578:
 		var kind: int = farm.COW_KIND if action<1560 else farm.SHEEP_KIND
@@ -178,15 +178,15 @@ static func menu_action(farm: Node, action: int) -> void:
 			farm.order_animal_group=action-1530 if action<1534 else -1
 			farm.menu_content_page=0
 			farm.menu_buttons.clear()
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action>=1400 and action<1500:
 		farm.sheep_menu_action(action)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action>=1300 and action<1400:
 		farm.cow_menu_action(action)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action>=farm.CANCEL_ANIMAL_SALE_BASE and action<farm.CANCEL_ANIMAL_SALE_BASE+384:
 		if farm.menu==farm.SHIP_SUMMARY_MENU and not farm.merchant_pending:
@@ -196,7 +196,7 @@ static func menu_action(farm: Node, action: int) -> void:
 			if not record.is_empty() and bool(record.get("for_sale",false)):
 				farm.toggle_animal_sale(kind,index)
 				farm.save_progress()
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if farm.merchant_pending and (action in [10,11,13,20,23,43,44,45,98,138,804,805,806,807,809,810,813,814,817,818] or action in [90,91,92,93] or (farm.menu==farm.ORDER_CANCEL_MENU and action>=170 and action<170+farm.ORDER_NAMES.size()) or (farm.menu in [farm.SHIP_REMOVE_MENU,farm.SHIP_REMOVE_EGGS_MENU] and action>=180 and action<=186)):
 		farm.notice="Wait for the merchant to arrive."
@@ -217,7 +217,7 @@ static func menu_action(farm: Node, action: int) -> void:
 		if farm.menu==farm.SHIP_ADD_MENU:
 			farm.TradeSystem.pack_product(farm,"flour",farm.sale_amount(farm.bag_count("flour")))
 			farm.save_progress()
-			queue_redraw()
+			farm.queue_redraw()
 		return
 	if action==818:
 		if farm.menu==farm.SHIP_REMOVE_MENU: farm.withdraw_shipment(7,farm.quantity)
@@ -228,27 +228,27 @@ static func menu_action(farm: Node, action: int) -> void:
 	if farm.menu==farm.DAILY_CARE_MENU and action not in [-1,-4,-5]: return
 	if action==808:
 		if farm.menu==2: farm.buy_daily_care()
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action in [809,810]:
 		if farm.menu==farm.ORDER_SUPPLIES_MENU: farm.order_medicine(3 if action==809 else 0)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action==811:
 		if farm.bird_kind()>=0: farm.treat_animal(farm.bird_kind(),farm.bird_index())
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action==farm.BUCKET_UPGRADE:
 		if farm.menu==farm.SMITH_MENU and farm.profile!=farm.LEGACY: farm.upgrade_tool(5)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action>=farm.TOOL_UPGRADE_BASE and action<farm.TOOL_UPGRADE_BASE+5:
 		if farm.menu==farm.TOOLS_MENU: farm.upgrade_tool(action-farm.TOOL_UPGRADE_BASE)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action==farm.Orchard.ACTION:
 		if farm.menu==farm.BUILD_MENU and farm.profile==farm.HILLS: farm.begin_build(farm.Orchard.KIND)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action==789:
 		farm.begin_build(9)
@@ -279,11 +279,11 @@ static func menu_action(farm: Node, action: int) -> void:
 		farm.husbandry_tab=action-241
 		farm.menu_content_page=0
 		farm.menu_buttons.clear()
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action==-4 or action==-5:
 		farm.menu_content_page=clampi(farm.menu_content_page+(-1 if action==-4 else 1),0,maxi(0,farm.menu_content_pages-1))
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action>=190 and action<=193 and farm.menu==farm.ANIMAL_LIST_MENU:
 		var index: int = farm.sale_page*4+action-190
@@ -292,23 +292,23 @@ static func menu_action(farm: Node, action: int) -> void:
 	if action>=170 and action<170+farm.ORDER_NAMES.size() and farm.menu==farm.ORDER_CANCEL_MENU:
 		farm.cancel_order(action-170,farm.quantity)
 		farm.save_progress()
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action>=180 and action<=186 and farm.menu in [farm.SHIP_REMOVE_MENU,farm.SHIP_REMOVE_EGGS_MENU]:
 		farm.withdraw_shipment(action-180,farm.quantity)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action>=110 and action<=113 and farm.menu==farm.SELL_PIGS_MENU:
 		farm.sell_pig(farm.sale_page*4+action-110)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action>=80 and action<=83 and farm.menu>=farm.SELL_HENS and farm.menu<=farm.SELL_ROOSTERS:
 		farm.sell_bird(farm.sale_page*4+action-80)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	if action>=120 and action<=123 and farm.menu==farm.PIG_BREED_MENU:
 		if farm.profile==farm.LEGACY: farm.breed_pig(farm.sale_page*4+action-120)
-		queue_redraw()
+		farm.queue_redraw()
 		return
 	match action:
 		-1:
@@ -504,5 +504,5 @@ static func menu_action(farm: Node, action: int) -> void:
 		73: farm.open_rename()
 
 	if action in [10,11,13,20,22,23,50,60,90,91,92,93,99,100,134,136,137,138]: farm.save_progress()
-	queue_redraw()
+	farm.queue_redraw()
 
