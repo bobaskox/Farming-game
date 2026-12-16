@@ -9,6 +9,13 @@ const BUY:=1947
 const WATER:=1948
 const FERTILIZE:=1949
 const HARVEST:=1950
+const REMOVE_MENU:=1951
+const REMOVE_CONFIRM:=1952
+const SHIP_BASE:=1953
+const RETURN_BASE:=1960
+const STORE_BASE:=1967
+const TAKE_BASE:=1974
+const FRUITS:=Catalog.TREES+Catalog.BUSHES
 const HARVEST_DURATION:=.65
 const Weather=preload("res://Systems/WeatherSystem.gd")
 const USE_RANGE:=1.05
@@ -176,6 +183,29 @@ static func finish_harvest(farm:Node,slot:Dictionary) -> int:
 	farm.stock.put(farm,"bag",slot.species,farm.bag_count(slot.species)+count)
 	farm.notice="Picked %d %s."%[count,slot.species.capitalize()]
 	if is_instance_valid(farm.scene_3d): Ground.refresh_plants(farm.scene_3d)
+	farm.queue_redraw()
+	return count
+
+static func can_remove(farm:Node,slot:Dictionary) -> bool:
+	if slot.is_empty() or farm.work_index>=0 or farm.riding: return false
+	var plant:Dictionary=farm.orchard_plants.get(slot.id,{})
+	return not plant.is_empty() and plant.delivered_day>0 and farm.mode==(farm.AXE_MODE if slot.species in Catalog.TREES else farm.HOE_MODE)
+
+static func remove_confirmed(farm:Node) -> bool:
+	if farm.menu!=REMOVE_MENU: return false
+	var slot:=selected(farm)
+	if not can_remove(farm,slot): return false
+	farm.orchard_plants.erase(slot.id)
+	farm.notice="Plant removed. The planting place is empty."
+	farm.close_menu(false)
+	commit_care(farm)
+	return true
+
+static func fruit_cellar(farm:Node,key:String,deposit:bool) -> int:
+	if farm.profile!=farm.HILLS or not farm.cellar_built or key not in FRUITS: return 0
+	var count:int=farm.stock.transfer(farm,"bag" if deposit else "cellar","cellar" if deposit else "bag",key,farm.quantity)
+	farm.notice=("Stored %d safely." if deposit else "Returned %d to backpack.")%count if count>0 else "No room or no items to move."
+	farm.save_progress()
 	farm.queue_redraw()
 	return count
 

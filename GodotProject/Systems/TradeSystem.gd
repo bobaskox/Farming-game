@@ -7,7 +7,7 @@ const SeasonSystem = preload("res://Systems/SeasonSystem.gd")
 
 # Legacy menu indices remain stable; item IDs and prices come from the registry.
 const ITEM_ORDER_KEYS := {0:"seeds",1:"wheat_seeds",2:"feed",11:"pig_medicine",12:"poultry_medicine",13:"carrots",14:"wheat",19:"cow_medicine",24:"sheep_medicine",25:"potato_seeds",26:"cabbage_seeds",27:"cucumber_seeds",28:"strawberry_seeds",29:"tomato_seeds",30:"pumpkin_seeds",31:"onion_seeds",32:"radish_seeds"}
-const SHIPMENT_KEYS := ["carrots","wheat","truffles","egg_0","egg_1","egg_2","egg_3","flour","milk","wool","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins","onions","radishes"]
+const SHIPMENT_KEYS := ["carrots","wheat","truffles","egg_0","egg_1","egg_2","egg_3","flour","milk","wool","potatoes","cabbages","cucumbers","strawberries","tomatoes","pumpkins","onions","radishes","apple","pear","cherry","plum","raspberry","blueberry","currant"]
 # Stable menu action IDs and display order, separate from prices.
 const SEED_MENU := [["seeds",10],["wheat_seeds",13],["potato_seeds",1602],["cabbage_seeds",1603],["cucumber_seeds",1613],["strawberry_seeds",1614],["tomato_seeds",1615],["pumpkin_seeds",1632],["onion_seeds",1662],["radish_seeds",1663]]
 const SUPPLY_MENU := [["feed",11],["pig_medicine",809],["poultry_medicine",810],["cow_medicine",1324],["sheep_medicine",1424]]

@@ -32,6 +32,10 @@ static func entries(f: Node) -> Array[Dictionary]:
 		f.ORDER_PRODUCE_MENU: list=[["carrots",813],["wheat",814]]
 		f.SHIP_ADD_MENU: list=f.TradeSystem.SHIP_ADD_MENU
 		f.SHIP_REMOVE_MENU: list=f.TradeSystem.SHIP_REMOVE_MENU
+	if f.profile==f.HILLS and f.menu in [f.SHIP_ADD_MENU,f.SHIP_REMOVE_MENU]:
+		list=list.duplicate()
+		var base:int=f.OrchardState.SHIP_BASE if f.menu==f.SHIP_ADD_MENU else f.OrchardState.RETURN_BASE
+		for k in f.OrchardState.FRUITS.size(): list.append([f.OrchardState.FRUITS[k],base+k])
 	for entry in list:
 		var key: String=entry[0]
 		var action: int=entry[1]

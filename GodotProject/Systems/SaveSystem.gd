@@ -36,6 +36,7 @@ static func validate_state(farm: Node, data: Dictionary) -> bool:
 		for key in extra[place]:
 			if not key is String or not farm.stock.is_extra(farm,place,key): return false
 			if not extra[place][key] is int or extra[place][key] < 0: return false
+			if farm.profile!=farm.HILLS and key in farm.OrchardState.FRUITS and extra[place][key]>0: return false
 	for key in farm.SAVE_FIELDS:
 		if not data.has(key): return false
 		if typeof(data[key])!=typeof(farm.initial_state[key]): return false

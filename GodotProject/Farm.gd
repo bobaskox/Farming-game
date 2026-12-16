@@ -1440,6 +1440,9 @@ func use_nearby() -> void:
 	if chosen.x==OrchardState.MENU:
 		var slot:=OrchardState.near(self)
 		var plant:Dictionary=orchard_plants.get(slot.get("id",""),{})
+		if OrchardState.can_remove(self,slot):
+			open_menu(OrchardState.REMOVE_MENU)
+			return
 		if not plant.is_empty() and plant.delivered_day>0 and mode==HARVEST_MODE:
 			OrchardState.start_harvest(self,slot)
 			return
@@ -1459,9 +1462,9 @@ func use_nearby() -> void:
 		notice="This crop cannot be planted in "+SeasonSystem.season_name(day)+"." if mode==0 and not CropCatalog.in_season(selected_crop,SeasonSystem.season(day)) else ("Backpack is full. Store or sell items first." if bag_used()>=bag_capacity() and mode in [2,HARVEST_MODE] else "No suitable plot or object nearby.")
 
 func open_menu(index: int) -> void:
-	if index==OrchardState.MENU:
+	if index in [OrchardState.MENU,OrchardState.REMOVE_MENU]:
 		var slot:=OrchardState.near(self)
-		if slot.is_empty(): return
+		if slot.is_empty() or (index==OrchardState.REMOVE_MENU and not OrchardState.can_remove(self,slot)): return
 		orchard_selected=slot.id
 	else: orchard_selected=""
 	menu_keys.reset()
@@ -2308,6 +2311,22 @@ func buy_furniture(id: String) -> bool:
 	return true
 
 func menu_action(action: int) -> void:
+	if action==OrchardState.REMOVE_CONFIRM:
+		OrchardState.remove_confirmed(self)
+		return
+	if action>=OrchardState.SHIP_BASE and action<OrchardState.TAKE_BASE+OrchardState.FRUITS.size():
+		if profile!=HILLS: return
+		var key:String=OrchardState.FRUITS[(action-OrchardState.SHIP_BASE)%OrchardState.FRUITS.size()]
+		if action<OrchardState.RETURN_BASE and menu==SHIP_ADD_MENU and not merchant_pending:
+			var count:int=TradeSystem.pack_product(self,key,sale_amount(bag_count(key)))
+			notice="Packed %d products."%count
+			save_progress()
+		elif action>=OrchardState.RETURN_BASE and action<OrchardState.STORE_BASE and menu==SHIP_REMOVE_MENU:
+			withdraw_shipment(TradeSystem.SHIPMENT_KEYS.find(key),quantity)
+		elif action>=OrchardState.STORE_BASE and menu==CELLAR_MENU:
+			OrchardState.fruit_cellar(self,key,action<OrchardState.TAKE_BASE)
+		queue_redraw()
+		return
 	if action==OrchardState.HARVEST:
 		if menu==OrchardState.MENU: OrchardState.start_harvest(self,OrchardState.selected(self))
 		return

@@ -139,6 +139,9 @@ static func menu_action_icon(farm: Node, action: int) -> String:
 	if Livestock.is_select(action): return Livestock.icon_for(action)
 	if action==Livestock.UPGRADES_ACTION: return "upgrade"
 	if action<=Livestock.FILTER_BASE and action>Livestock.FILTER_BASE-4: return ""
+	if action>=farm.OrchardState.SHIP_BASE and action<farm.OrchardState.TAKE_BASE+farm.OrchardState.FRUITS.size():
+		return farm.OrchardState.FRUITS[(action-farm.OrchardState.SHIP_BASE)%farm.OrchardState.FRUITS.size()]
+	if action==farm.OrchardState.REMOVE_CONFIRM: return "axe"
 	if action>=farm.CELLAR_STORE_BASE and action<farm.CELLAR_TAKE_BASE+farm.CELLAR_KEYS.size():
 		return farm.CELLAR_ICONS[(action-farm.CELLAR_STORE_BASE)%farm.CELLAR_KEYS.size()]
 	if action>=1660 and action<=1667:
@@ -344,8 +347,8 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
 		title=["Order poultry","Order pigs","Order cattle","Order sheep"][farm.order_animal_group]
 		if farm.profile==farm.HILLS and farm.order_animal_group==1: title="Order Mangalitsas"
 		title_icon=["hen","pig","cow","sheep"][farm.order_animal_group]
-	if farm.menu==farm.OrchardState.MENU:
-		title="Orchard"
+	if farm.menu in [farm.OrchardState.MENU,farm.OrchardState.REMOVE_MENU]:
+		title="Remove plant?" if farm.menu==farm.OrchardState.REMOVE_MENU else "Orchard"
 		title_icon="seed"
 	if farm.menu==farm.CARPENTER_MENU:
 		title="Carpenter"
@@ -410,6 +413,11 @@ static func draw_menu(farm: Node) -> void:
 	var rows: Array[Dictionary]=[]
 	var qty_needed = farm.menu in [farm.ORDER_CANCEL_MENU,farm.SHIP_REMOVE_EGGS_MENU,farm.SHIP_EGGS_MENU,farm.MILL_MENU,farm.PANTRY_MENU,farm.CELLAR_MENU,farm.RESOURCE_CHEST_MENU]
 	match farm.menu:
+		farm.OrchardState.REMOVE_MENU:
+			var slot:Dictionary=farm.OrchardState.selected(farm)
+			if not slot.is_empty():
+				details=["Remove %s #%s?"%[farm.Orchard.rules(slot.species).name,str(slot.id).get_slice(":",1)],"This destroys the plant and any fruit. No refund or materials."]
+				rows=[{"text":"Confirm removal","id":farm.OrchardState.REMOVE_CONFIRM,"ok":farm.OrchardState.can_remove(farm,slot)},{"text":"Back","id":-1,"ok":true}]
 		farm.OrchardState.MENU:
 			var slot:Dictionary=farm.OrchardState.selected(farm)
 			if slot.is_empty():
@@ -662,6 +670,13 @@ static func draw_menu(farm: Node) -> void:
 					rows.append({"text":"Store %s (%d in bag)" % [key,int(farm.get(key))],"id":farm.CELLAR_STORE_BASE+k,"ok":int(farm.get(key))>0 and farm.cellar_total()<farm.CELLAR_CAP})
 				if int(farm.get("cellar_"+key))>0:
 					rows.append({"text":"Take %s (%d stored) | %d G each" % [key,int(farm.get("cellar_"+key)),farm.crop_sale_price(key)],"id":farm.CELLAR_TAKE_BASE+k,"ok":int(farm.get("cellar_"+key))>0 and farm.bag_room(key)>0})
+			if farm.profile==farm.HILLS:
+				for k in farm.OrchardState.FRUITS.size():
+					var key:String=farm.OrchardState.FRUITS[k]
+					var owned:int=farm.bag_count(key)
+					var stored:int=farm.stock.amount(farm,"cellar",key)
+					if owned>0: rows.append({"text":"Store %s (%d in bag)"%[key,owned],"id":farm.OrchardState.STORE_BASE+k,"ok":farm.cellar_total()<farm.CELLAR_CAP})
+					if stored>0: rows.append({"text":"Take %s (%d stored) | %d G each"%[key,stored,farm.crop_sale_price(key)],"id":farm.OrchardState.TAKE_BASE+k,"ok":farm.bag_room(key)>0})
 			rows.append({"text":"Back home","id":778,"ok":true})
 		farm.BAG_UPGRADE_MENU:
 			details=["Backpack: %d / %d slots" % [farm.bag_used(),farm.bag_capacity()],"%d items per stack. Tools do not use slots." % farm.STACK_SIZE]

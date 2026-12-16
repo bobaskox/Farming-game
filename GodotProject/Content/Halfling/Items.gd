@@ -60,7 +60,7 @@ static func definitions() -> Array:
 		else:
 			item.sell = crop.sale_price
 			item.season_prices = crop.season_prices
-	# Trade and cellar routing are integrated in the next stage; use stable keys now.
 	for species in Orchard.TREES+Orchard.BUSHES:
-		result.append({"key":species,"name":str(species).capitalize(),"icon":species,"category":"fruit","stack":20,"stores":["bag"]})
+		var prices:Array=Orchard.rules(species).season_prices
+		result.append({"key":species,"name":str(species).capitalize(),"icon":species,"category":"fruit","stack":20,"stores":["bag","cellar","shipment"],"sell":prices[0],"season_prices":prices})
 	return result

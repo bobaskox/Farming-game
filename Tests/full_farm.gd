@@ -301,6 +301,7 @@ func check_orchard(f,full:bool) -> void:
 	check(f.restore_state(care_before),"Restore clean purchase fixture")
 	# Mature apple fixture: harvest through the physical hand-work path.
 	var fruit_before:Dictionary=f.snapshot_state()
+	var clock_before:float=f.clock
 	f.day=70
 	f.day_elapsed=0.0
 	f.player=slot.position
@@ -334,6 +335,62 @@ func check_orchard(f,full:bool) -> void:
 	for suffix in ["",".bak",".bak2",".bak3",".tmp"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(fruit_path+suffix))
 	check(f.restore_state(fruit_before),"Restore original inventory")
+	f.clock=clock_before
+	# All seven seasonal prices come from the approved orchard table.
+	for species in state.FRUITS:
+		var prices:Array=o.rules(species).season_prices
+		for season in 4:
+			check(f.item_registry.price(species,season)==prices[season],"Fruit seasonal price "+species)
+	var trade_before:Dictionary=f.snapshot_state()
+	f.merchant_pending=false
+	f.cellar_built=true
+	for key in f.stock.locations.cellar: f.stock.put(f,"cellar",key,0)
+	for key in f.item_registry.bag_keys: f.stock.put(f,"bag",key,0)
+	f.stock.put(f,"cellar","carrots",195)
+	f.stock.put(f,"bag","apple",15)
+	f.open_menu(f.CELLAR_MENU)
+	f.quantity=15
+	f.menu_action(state.STORE_BASE)
+	check(f.cellar_total()==200 and f.bag_count("apple")==10,"Shared cellar capacity and partial deposit")
+	f.menu_action(state.STORE_BASE)
+	check(f.bag_count("apple")==10,"Full cellar blocks further deposit")
+	f.quantity=2
+	f.menu_action(state.TAKE_BASE)
+	check(f.cellar_total()==198 and f.bag_count("apple")==12,"Fruit cellar withdrawal")
+	f.day=84
+	f.open_menu(f.SHIP_ADD_MENU)
+	f.quantity=4
+	var before_quote:int=f.shipment_value()
+	f.menu_action(state.SHIP_BASE)
+	check(f.bag_count("apple")==8 and f.shipment_value()==before_quote+24,"Pack autumn apples")
+	f.open_menu(f.SHIP_REMOVE_MENU)
+	f.quantity=1
+	f.menu_action(state.RETURN_BASE)
+	check(f.bag_count("apple")==9 and f.stock.amount(f,"shipment","apple")==3,"Return fruit to backpack")
+	var quoted:int=f.shipment_value()
+	f.day=85
+	f.merchant_pending=true
+	f.legacy_shipment_quote=false
+	check(f.shipment_value()==quoted,"Fruit shipment quote locked across season")
+	f.menu_action(state.RETURN_BASE)
+	check(f.stock.amount(f,"shipment","apple")==3,"Confirmed shipment cannot be withdrawn")
+	check(f.stock.amount(f,"cellar","apple")==3,"Cellar protected from packing")
+	check(f.restore_state(trade_before),"Restore trade fixture")
+	f.player=slot.position
+	f.mode=f.AXE_MODE
+	f.close_menu(false)
+	var money:int=f.gold
+	var old_wood:int=f.bag_count("wood")
+	f.use_nearby()
+	check(f.menu==state.REMOVE_MENU and f.orchard_plants.has(slot.id),"Axe opens confirmation without removal")
+	f.close_menu(false)
+	check(f.orchard_plants.has(slot.id),"Cancel removal keeps plant")
+	f.use_nearby()
+	f.menu_action(state.REMOVE_CONFIRM)
+	check(not f.orchard_plants.has(slot.id) and f.gold==money and f.bag_count("wood")==old_wood,"Confirmed removal no refund or materials")
+	f.menu_action(state.REMOVE_CONFIRM)
+	check(f.gold==money,"Repeat removal cannot refund")
+	check(f.restore_state(trade_before),"Restore removed plant fixture")
 	var invalid:Dictionary=f.snapshot_state()
 	invalid.orchard_level=4
 	check(not f.validate_state(invalid),"Reject invalid orchard level")
@@ -728,6 +785,7 @@ func check_guests(world):
 		var center:=Vector2(p.x,p.z)
 		check(not world.can_step(center+Vector2(.6,0),center),"Cannot walk through Curlyling")
 	check(world.can_step(Vector2(3.61,10.6),Vector2(3.61,9.7)),"Pass east of Curlylings")
+	guests.animate(0.0)
 	var start:Vector3=guests.birds[0].position
 	for i in 65:
 		guests.animate(TAU*i/(64*.52))
