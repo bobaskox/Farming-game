@@ -27,6 +27,12 @@ static func build(w,level:int) -> void:
 	fence(w,root,Vector2(lo.x,hi.y),entry-Vector2(1.0,0))
 	fence(w,root,entry+Vector2(1.0,0),hi)
 	w.box(root,Vector3(entry.x,.018,entry.y+.82),Vector3(1.34,.025,1.64),"#daaa6b")
+	# The book stands beside the entry rather than blocking its walking lane.
+	var book_at:=Vector3(22.0,0,4.35)
+	w.box(root,book_at+Vector3(0,.35,0),Vector3(.14,.70,.14),"#805637")
+	w.box(root,book_at+Vector3(0,.72,0),Vector3(.52,.09,.38),"#795a3c")
+	w.box(root,book_at+Vector3(0,.79,0),Vector3(.43,.055,.30),"#f3e5b9")
+	w.box(root,book_at+Vector3(0,.83,0),Vector3(.024,.012,.27),"#997e51")
 	for slot in Orchard.slots(level):
 		var p:Vector2=slot.position
 		var disk:Node3D=w.group(root,Vector3(p.x,0,p.y))

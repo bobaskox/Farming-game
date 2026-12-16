@@ -347,6 +347,9 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
 		title=["Order poultry","Order pigs","Order cattle","Order sheep"][farm.order_animal_group]
 		if farm.profile==farm.HILLS and farm.order_animal_group==1: title="Order Mangalitsas"
 		title_icon=["hen","pig","cow","sheep"][farm.order_animal_group]
+	if farm.menu==farm.OrchardState.BOOK:
+		title="Orchard Book"
+		title_icon="book"
 	if farm.menu in [farm.OrchardState.MENU,farm.OrchardState.REMOVE_MENU]:
 		title="Remove plant?" if farm.menu==farm.OrchardState.REMOVE_MENU else "Orchard"
 		title_icon="seed"
@@ -386,10 +389,12 @@ static func journal_lines(f:Node) -> Array[String]:
 			if ill and int(animal.get("treatment_days",0))<=0: urgent.append(line)
 			elif f.fully_cared(kind,i): done.append(line)
 			else: pending.append(line)
-	var left:=urgent.size()+pending.size()
+	var orchard:Array[String]=f.OrchardState.task_lines(f) if f.profile==f.HILLS and f.orchard_level>0 else []
+	var left:=urgent.size()+pending.size()+orchard.size()
 	lines.append("Sick animals: %d  |  To do: %d  |  Done: %d"%[sick,left,done.size()])
 	lines.append_array(urgent)
 	lines.append_array(pending)
+	lines.append_array(orchard)
 	lines.append_array(done)
 	return lines
 
@@ -413,6 +418,8 @@ static func draw_menu(farm: Node) -> void:
 	var rows: Array[Dictionary]=[]
 	var qty_needed = farm.menu in [farm.ORDER_CANCEL_MENU,farm.SHIP_REMOVE_EGGS_MENU,farm.SHIP_EGGS_MENU,farm.MILL_MENU,farm.PANTRY_MENU,farm.CELLAR_MENU,farm.RESOURCE_CHEST_MENU]
 	match farm.menu:
+		farm.OrchardState.BOOK:
+			details=farm.OrchardState.book_lines(farm)
 		farm.OrchardState.REMOVE_MENU:
 			var slot:Dictionary=farm.OrchardState.selected(farm)
 			if not slot.is_empty():

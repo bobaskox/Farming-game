@@ -725,6 +725,9 @@ func hud_care_left() -> int:
 			for index in records.size():
 				if not records[index].petted or not fully_cared(kind,index):
 					hud_care_count+=1
+		if profile==HILLS and orchard_level>0:
+			var orchard_tasks:=OrchardState.tasks(self)
+			hud_care_count+=orchard_tasks.x+orchard_tasks.y
 	return hud_care_count
 
 func save_progress() -> void:
@@ -1238,7 +1241,9 @@ func nearest_work_plot() -> int:
 
 func resolve_use_target() -> Vector2i:
 	if inside_home: return Vector2i(-1,-1)
-	if not OrchardState.near(self).is_empty(): return Vector2i(OrchardState.MENU,-1)
+	if profile==HILLS and orchard_level>0:
+		if OrchardState.near_book(self): return Vector2i(OrchardState.BOOK,-1)
+		if not OrchardState.near(self).is_empty(): return Vector2i(OrchardState.MENU,-1)
 	if player.distance_to(CARPENTER_POSITION)<1.10: return Vector2i(CARPENTER_MENU,-1)
 	# Use the nearest eligible crop, while keeping existing object interaction radii.
 	var nearest_station := -1
@@ -1462,11 +1467,12 @@ func use_nearby() -> void:
 		notice="This crop cannot be planted in "+SeasonSystem.season_name(day)+"." if mode==0 and not CropCatalog.in_season(selected_crop,SeasonSystem.season(day)) else ("Backpack is full. Store or sell items first." if bag_used()>=bag_capacity() and mode in [2,HARVEST_MODE] else "No suitable plot or object nearby.")
 
 func open_menu(index: int) -> void:
-	if index in [OrchardState.MENU,OrchardState.REMOVE_MENU]:
+	if index==OrchardState.BOOK and not OrchardState.near_book(self): return
+	if index==OrchardState.MENU or index==OrchardState.REMOVE_MENU:
 		var slot:=OrchardState.near(self)
 		if slot.is_empty() or (index==OrchardState.REMOVE_MENU and not OrchardState.can_remove(self,slot)): return
 		orchard_selected=slot.id
-	else: orchard_selected=""
+	elif not orchard_selected.is_empty(): orchard_selected=""
 	menu_keys.reset()
 	if index==FARMS_MENU:
 		for id in range(3): occupied_slots[id]=slot_exists(id)
@@ -2311,6 +2317,7 @@ func buy_furniture(id: String) -> bool:
 	return true
 
 func menu_action(action: int) -> void:
+	if menu==OrchardState.BOOK and action!=-1 and action!=-4 and action!=-5: return
 	if action==OrchardState.REMOVE_CONFIRM:
 		OrchardState.remove_confirmed(self)
 		return

@@ -419,6 +419,38 @@ func check_orchard(f,full:bool) -> void:
 	for place in o.slots(3):
 		check(models.fruit_stage(o.rules(place.species),f.orchard_plants[place.id],3)==0,"No winter fruit")
 	check(f.restore_state(visual_before),"Restore visual fixture")
+	# Read-only book and journal agree with the actual care predicates.
+	var book_before:Dictionary=f.snapshot_state()
+	f.player=state.BOOK_AT
+	f.close_menu(false)
+	f.use_nearby()
+	check(f.menu==state.BOOK,"Physical orchard book interaction")
+	var lines:Array[String]=state.book_lines(f)
+	check(lines.size()==37 and lines[0].contains("34 places"),"Book includes every fixed slot")
+	f.menu_action(state.BUY)
+	f.menu_action(state.REMOVE_CONFIRM)
+	check(f.snapshot_state()==book_before or f.orchard_plants==book_before.orchard_plants,"Book does not mutate plants")
+	f.close_menu(false)
+	f.day=70
+	var book_plant:Dictionary=f.orchard_plants[slot.id]
+	book_plant.ordered_day=1
+	book_plant.delivered_day=2
+	book_plant.age=45
+	book_plant.fruit_progress=10
+	book_plant.wet=false
+	var young:Dictionary=state.Lifecycle.perennial_state()
+	young.ordered_day=1
+	young.delivered_day=2
+	f.orchard_plants[other.id]=young
+	check(state.tasks(f)==Vector2i(1,1),"Orchard counts thirsty and ready plants")
+	check(state.task_lines(f).size()==2,"Daily check lists actual orchard tasks")
+	f.daily_care_unlocked=true
+	f.invalidate_care_counts()
+	var journal:Array[String]=f.FarmMenus.journal_lines(f)
+	check(journal[0].contains("To do: %d "%f.hud_care_left()),"Orchard journal and HUD agree")
+	f.day=85
+	check(state.tasks(f)==Vector2i.ZERO and state.task_lines(f).is_empty(),"No winter orchard tasks")
+	check(f.restore_state(book_before),"Restore book fixture")
 	var invalid:Dictionary=f.snapshot_state()
 	invalid.orchard_level=4
 	check(not f.validate_state(invalid),"Reject invalid orchard level")

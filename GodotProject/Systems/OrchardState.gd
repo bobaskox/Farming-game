@@ -16,9 +16,74 @@ const RETURN_BASE:=1960
 const STORE_BASE:=1967
 const TAKE_BASE:=1974
 const FRUITS:=Catalog.TREES+Catalog.BUSHES
+const BOOK:=1981
+const BOOK_AT:=Vector2(22.0,4.35)
 const HARVEST_DURATION:=.65
 const Weather=preload("res://Systems/WeatherSystem.gd")
 const USE_RANGE:=1.05
+
+static func near_book(farm:Node) -> bool:
+	return farm.profile==farm.HILLS and farm.orchard_level>0 and not farm.inside_home and farm.player.distance_to(BOOK_AT)<.85
+
+# Counts are derived, not persisted; each ready plant counts as one job.
+static func tasks(farm:Node) -> Vector2i:
+	if farm.profile!=farm.HILLS or farm.orchard_level<1 or farm.orchard_plants.is_empty(): return Vector2i.ZERO
+	var counts:=Vector2i.ZERO
+	var season:=Seasons.season(farm.day)
+	for id in farm.orchard_plants:
+		var record:Dictionary=farm.orchard_plants[id]
+		if record.delivered_day==0: continue
+		var spec:=Catalog.rules(str(id).get_slice(":",0))
+		if needs_water(spec,record,season): counts.x+=1
+		if Lifecycle.perennial_yield(spec,record,season)>0: counts.y+=1
+	return counts
+
+static func task_lines(farm:Node) -> Array[String]:
+	var lines:Array[String]=[]
+	if farm.profile!=farm.HILLS or farm.orchard_level<1: return lines
+	var season:=Seasons.season(farm.day)
+	for slot in Catalog.slots(farm.orchard_level):
+		var record:Dictionary=farm.orchard_plants.get(slot.id,{})
+		if record.is_empty() or record.delivered_day==0: continue
+		var spec:=Catalog.rules(slot.species)
+		var label:String="%s #%s"%[spec.name,str(slot.id).get_slice(":",1)]
+		if needs_water(spec,record,season): lines.append(label+" | Needs water")
+		var count:=Lifecycle.perennial_yield(spec,record,season)
+		if count>0: lines.append(label+" | Ready to harvest: %d"%count)
+	return lines
+
+static func book_lines(farm:Node) -> Array[String]:
+	var lines:Array[String]=[]
+	if farm.profile!=farm.HILLS or farm.orchard_level<1: return lines
+	var slots:=Catalog.slots(farm.orchard_level)
+	var ordered:=0
+	var planted:=0
+	for record in farm.orchard_plants.values():
+		if record.delivered_day==0: ordered+=1
+		else: planted+=1
+	var season:=Seasons.season(farm.day)
+	var work:=tasks(farm)
+	lines.append("Level %d | %d places"%[farm.orchard_level,slots.size()])
+	lines.append("Empty: %d | Ordered: %d | Planted: %d"%[slots.size()-ordered-planted,ordered,planted])
+	lines.append("Need water: %d | Ready to harvest: %d"%[work.x,work.y])
+	for slot in slots:
+		var spec:=Catalog.rules(slot.species)
+		var record:Dictionary=farm.orchard_plants.get(slot.id,{})
+		var label:String="%s #%s"%[spec.name,str(slot.id).get_slice(":",1)]
+		if record.is_empty():
+			lines.append(label+" | Empty")
+			continue
+		if record.delivered_day==0:
+			lines.append(label+" | Ordered - arrives tomorrow")
+			continue
+		var mature:bool=record.age>=spec.growth_days
+		var count:=Lifecycle.perennial_yield(spec,record,season)
+		var fruiting:bool=mature and season in spec.fruit_seasons and record.harvest_count<spec.max_harvests
+		var status:String="Dormant" if season==3 else ("Ready to harvest" if count>0 else ("Fruit growing" if fruiting else ("Mature" if mature else "Growing")))
+		var care:String="Needs water" if needs_water(spec,record,season) else ("Watered today" if record.wet else "No water needed")
+		var days:int=spec.fruit_days if record.harvest_count==0 else spec.regrowth_days
+		lines.append("%s | %s\nGrowth %d/%d days | %s\n%s | Fruit %d/%d days\nHarvests %d/%d | Ready fruit: %d"%[label,status,record.age,spec.growth_days,care,"Fertilized" if record.fertilized else "Not fertilized",record.fruit_progress,days,record.harvest_count,spec.max_harvests,count])
+	return lines
 
 static func near(farm:Node) -> Dictionary:
 	if farm.profile!=farm.HILLS or farm.orchard_level<1 or farm.inside_home or not Catalog.BOUNDS.has_point(farm.player): return {}
