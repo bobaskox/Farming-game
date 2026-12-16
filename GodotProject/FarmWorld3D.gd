@@ -1648,6 +1648,9 @@ func update_trade_displays() -> void:
 	var outgoing: Dictionary=farm.stock.locations.shipment
 	var deliveries := [int(incoming.seeds)+int(incoming.carrots)+int(incoming.potato_seeds)+int(incoming.cabbage_seeds)+int(incoming.cucumber_seeds)+int(incoming.strawberry_seeds)+int(incoming.tomato_seeds)+int(incoming.pumpkin_seeds)+int(incoming.onion_seeds)+int(incoming.radish_seeds),int(incoming.wheat_seeds)+int(incoming.wheat),int(incoming.feed)+int(incoming.pig_medicine)+int(incoming.poultry_medicine)+int(incoming.cow_medicine)+int(incoming.sheep_medicine)]
 	var shipments := [int(outgoing.carrots)+int(outgoing.potatoes)+int(outgoing.cabbages)+int(outgoing.cucumbers)+int(outgoing.strawberries)+int(outgoing.tomatoes)+int(outgoing.pumpkins)+int(outgoing.onions)+int(outgoing.radishes),int(farm.shipping_eggs),int(outgoing.wheat)+int(outgoing.flour)+int(outgoing.milk)+int(outgoing.wool),int(outgoing.truffles)]
+	# Fruit uses the existing produce crate, not a separate shipment.
+	if farm.profile==farm.HILLS:
+		for fruit in farm.OrchardState.FRUITS: shipments[0]+=int(outgoing[fruit])
 	var visual_state: Array[int]=[]
 	for amount in deliveries+shipments: visual_state.append(mini(3,ceili(float(amount)/6.0)))
 	if visual_state!=trade_display_state:
@@ -3529,6 +3532,7 @@ func pasture_step(model:Dictionary,id:int,elapsed:float) -> float:
 	return pending+elapsed if elapsed>0 else 0.0
 
 func update_cow_models(elapsed: float) -> void:
+	if farm.cow_data.is_empty() and cow_models.is_empty(): return
 	var days:int=farm.LivestockRules.SPECIES[farm.dairy_species].growth
 	var active := {}
 	for i in range(farm.cow_data.size()):
@@ -3665,6 +3669,7 @@ func build_sheep_model(record: Dictionary) -> Dictionary:
 	return {"root":root,"body":body,"legs":legs,"head":head,"fleece":fleece,"tail":tail,"gait":0.0,"gait_blend":0.0,"grazing":0.0,"head_pitch":0.0}
 
 func update_sheep_models(elapsed: float) -> void:
+	if farm.sheep_data.is_empty() and sheep_models.is_empty(): return
 	var active := {}
 	for i in range(farm.sheep_data.size()):
 		var record: Dictionary=farm.sheep_data[i]

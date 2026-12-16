@@ -364,6 +364,8 @@ func check_orchard(f,full:bool) -> void:
 	var before_quote:int=f.shipment_value()
 	f.menu_action(state.SHIP_BASE)
 	check(f.bag_count("apple")==8 and f.shipment_value()==before_quote+24,"Pack autumn apples")
+	f.scene_3d.update_trade_displays()
+	check(f.scene_3d.shipment_display.visible and f.scene_3d.shipment_groups[0].get_child(0).visible,"Fruit-only shipment appears in produce crate")
 	f.open_menu(f.SHIP_REMOVE_MENU)
 	f.quantity=1
 	f.menu_action(state.RETURN_BASE)

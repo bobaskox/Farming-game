@@ -2320,6 +2320,10 @@ func buy_furniture(id: String) -> bool:
 	return true
 
 func menu_action(action: int) -> void:
+	# Common service action does not need the orchard action dispatcher.
+	if action==MILL_SERVICE:
+		if menu==0 and mill_built: open_menu(MILL_MENU)
+		return
 	if menu==OrchardState.BOOK and action!=-1 and action!=-4 and action!=-5: return
 	if action==OrchardState.REMOVE_CONFIRM:
 		OrchardState.remove_confirmed(self)
@@ -2354,9 +2358,6 @@ func menu_action(action: int) -> void:
 		return
 	if action==Riding.BUY:
 		Riding.purchase(self)
-		return
-	if action==MILL_SERVICE:
-		if menu==0 and mill_built: open_menu(MILL_MENU)
 		return
 	if action in [95,797] and menu!=MILL_MENU: return
 	if profile!=LEGACY and action in [50,60,99,100,134,1330,1331,1430,1431,135,136,137,1332,1432,1334,1434]: return

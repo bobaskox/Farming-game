@@ -68,6 +68,11 @@ func run() -> void:
 				f.menu_action(service)
 			else: f.open_menu(f.MILL_MENU)
 			f.scene_3d.update_scene(.016),40)
+		# Opening the service must still work with empty cattle/sheep pens.
+		if not full and (not f.scene_3d.cow_models.is_empty() or not f.scene_3d.sheep_models.is_empty()):
+			push_error("Unexpected animal models in unbuilt pens")
+			quit(1)
+			return
 		if f.menu!=f.MILL_MENU or f.scene_3d.has_node("HandQuern") and service>=0:
 			push_error("Milling service unavailable or obsolete model present")
 			quit(1)
