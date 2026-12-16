@@ -16,3 +16,7 @@ Punkt odniesienia: Alpha 0.37.0, e483af9.
 - Etapy 1 i 2: pełne CI 297/298 zaliczone, w tym porównanie wydajności i Chromium.
 - Systems/FarmSession.gd przejmuje ścieżki zapisów, preferencje, profil, wybór gospodarstwa, inicjalizację wyboru, nową grę i kontynuację. Farm zachowuje stan, publiczne metody i konfigurację sceny. Brak zmian schematu, nazw plików i danych startowych.
 - check_session_guards w full_farm sprawdza oba profile i tryby, izolację ścieżek, blokady zmiany gospodarstwa, powtórny wybór aktywnego gospodarstwa i ochronę przed resetem bez potwierdzenia. Dotychczasowe testy odczytu, uszkodzonego celu, kopii, przełączania i Chromium pozostają obowiązkowe. Benchmark zachowuje ścieżkę izolowanego pliku i profil.
+
+## Etap 4 — FarmAudio
+- Systems/FarmAudio.gd przejmuje generowanie dźwięków, inicjalizację i zwalnianie odtwarzaczy, głośność, odtwarzanie i poranny śpiew koguta. Stan i publiczne API pozostają w Farm, wczesne blokady dźwięku pozostają w gorącej ścieżce Farm.play_* (wywoływanej przez renderer dla każdego zwierzęcia). Nie zmieniono próbek, kolejności RNG, głośności, dystansu ani czasu przerw.
+- check_audio w full_farm sprawdza długość, format, deterministyczność, poziom szczytowy i brak wpływu na zapis. Benchmark zachowuje identyczny tryb headless i wszystkie dotychczasowe progi; odsłuch na fizycznym urządzeniu pozostaje do wykonania. Osobna gałąź pozwala dokończyć CI etapu 3.

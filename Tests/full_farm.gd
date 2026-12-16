@@ -18,6 +18,7 @@ func run() -> void:
 	for path in [normal,sandbox]:
 		for suffix in ["",".tmp",".bak",".bak2",".bak3"]:
 			if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+	check_audio(farm)
 	check(farm.SAVE_PATH!=farm.SANDBOX_SAVE_PATH,"Separate production save paths")
 	farm.save_path=normal
 	farm.start_new_session()
@@ -147,6 +148,28 @@ func run() -> void:
 	await process_frame
 	print("FULL_FARM ", "PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
+
+func check_audio(f) -> void:
+	var before:Dictionary=f.snapshot_state()
+	check(not is_instance_valid(f.crow_audio) and not is_instance_valid(f.flock_audio) and not is_instance_valid(f.pig_audio),"Headless farm does not allocate audio players")
+	for young in [false,true]:
+		var bird:AudioStreamWAV=f.make_bird_voice(young)
+		var pig:AudioStreamWAV=f.make_pig_voice(young)
+		check(bird.mix_rate==22050 and pig.mix_rate==22050 and bird.format==AudioStreamWAV.FORMAT_16_BITS and pig.format==AudioStreamWAV.FORMAT_16_BITS,"Voice format retained")
+		check(not bird.stereo and not pig.stereo,"Mono animal voices")
+		check(bird.data.size()==int(22050.0*(.38 if young else .52))*2 and pig.data.size()==int(22050.0*.62)*2,"Voice duration retained")
+		check(bird.data==f.FarmAudio.make_bird_voice(young).data and pig.data==f.FarmAudio.make_pig_voice(young).data,"Deterministic voice synthesis through facade")
+		for wav in [bird,pig]:
+			var peak:=0
+			for i in range(0,wav.data.size(),2):
+				peak=maxi(peak,absi(wav.data.decode_s16(i)))
+			check(peak>0 and peak<32767,"Voice audible without clipping")
+	var old_pig:float=f.next_pig_sound
+	var old_flock:float=f.next_flock_sound
+	f.play_pig_voice(Vector3.ZERO,false)
+	f.play_flock_voice(Vector3.ZERO,false)
+	check(f.next_pig_sound==old_pig and f.next_flock_sound==old_flock,"No playback or cooldown change without audio players")
+	check(f.snapshot_state()==before,"Audio does not mutate saved progress")
 
 func check_session_guards(f) -> void:
 	var before:Dictionary=f.snapshot_state()

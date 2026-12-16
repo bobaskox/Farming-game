@@ -19,6 +19,7 @@ const Buildings = preload("res://Content/Halfling/Buildings.gd")
 const Recipes = preload("res://Content/Halfling/Recipes.gd")
 const Production = preload("res://Systems/ProductionSystem.gd")
 const DayCycle = preload("res://Systems/DayCycle.gd")
+const FarmAudio = preload("res://Systems/FarmAudio.gd")
 const FarmMenus = preload("res://UI/FarmMenus.gd")
 const FarmHud = preload("res://UI/FarmHud.gd")
 const FarmInput = preload("res://UI/FarmInput.gd")
@@ -733,8 +734,7 @@ func rebuild_world() -> void:
 	update_camera()
 
 func apply_settings() -> void:
-	var volume := -80.0 if sound_level==0 else linear_to_db(float(sound_level)/100.0)
-	AudioServer.set_bus_volume_db(0,volume)
+	FarmAudio.apply_volume(sound_level)
 	if is_instance_valid(scene_3d): scene_3d.set_quality(graphics_quality)
 
 func preference_path() -> String:
@@ -1857,112 +1857,28 @@ func menu_action(action: int) -> void:
 	MenuActions.menu_action(self,action)
 
 func setup_crow_audio() -> void:
-	# Short, stylized synthesized crow, no external audio assets.
-	var sample_rate := 22050
-	var frames := int(float(sample_rate)*1.75)
-	var pcm := PackedByteArray()
-	pcm.resize(frames*2)
-	var phase := 0.0
-	for i in range(frames):
-		var t := float(i)/float(sample_rate)
-		var pulse := 0.0
-		var freq := 620.0
-		if t<.24:
-			pulse=sin(PI*t/.24)
-			freq=590.0+t*450.0
-		elif t>.31 and t<.55:
-			pulse=sin(PI*(t-.31)/.24)
-			freq=730.0
-		elif t>.62:
-			var u := clampf((t-.62)/1.08,0,1)
-			pulse=sin(PI*u)*.94
-			freq=850.0-320.0*u
-		phase+=TAU*freq/float(sample_rate)
-		var tone := sin(phase)+.36*sin(phase*2.0)+.18*sin(phase*3.0)
-		var sample := int(clampf(tone*pulse*.31,-1,1)*32767.0)
-		pcm.encode_s16(i*2,sample)
-	var wav := AudioStreamWAV.new()
-	wav.format=AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate=sample_rate
-	wav.stereo=false
-	wav.data=pcm
-	crow_audio=AudioStreamPlayer.new()
-	crow_audio.stream=wav
-	crow_audio.volume_db=-12.0
-	add_child(crow_audio)
+	FarmAudio.setup_crow_audio(self)
 
 func make_bird_voice(chick: bool) -> AudioStreamWAV:
-	var rate := 22050
-	var frames := int(float(rate)*(.38 if chick else .52))
-	var pcm := PackedByteArray()
-	pcm.resize(frames*2)
-	var phase := 0.0
-	for i in range(frames):
-		var t := float(i)/float(rate)
-		var pulse_time := fmod(t,.13 if chick else .18)
-		var pulse_length := .095 if chick else .125
-		var envelope := sin(PI*pulse_time/pulse_length) if pulse_time<pulse_length else 0.0
-		var frequency := (1900.0+350.0*sin(t*19.0)) if chick else (340.0+160.0*sin(t*31.0))
-		phase+=TAU*frequency/float(rate)
-		var tone := sin(phase)+(.25 if chick else .48)*sin(phase*2.0)
-		pcm.encode_s16(i*2,int(clampf(tone*envelope*.26,-1,1)*32767.0))
-	var wav := AudioStreamWAV.new()
-	wav.format=AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate=rate
-	wav.data=pcm
-	return wav
+	return FarmAudio.make_bird_voice(chick)
 
 func make_pig_voice(young: bool) -> AudioStreamWAV:
-	var rate := 22050
-	var frames := int(float(rate)*.62)
-	var pcm := PackedByteArray()
-	pcm.resize(frames*2)
-	var phase := 0.0
-	for i in range(frames):
-		var t := float(i)/float(rate)
-		var pulse := fmod(t,.23)
-		var envelope := sin(PI*pulse/.18) if pulse<.18 else 0.0
-		var freq := (570.0+200.0*sin(t*25)) if young else (100.0+35.0*sin(t*34))
-		phase+=TAU*freq/float(rate)
-		var tone := sin(phase)+.45*sin(phase*2)+.18*sin(phase*3)
-		pcm.encode_s16(i*2,int(clampf(tone*envelope*.26,-1,1)*32767.0))
-	var wav := AudioStreamWAV.new()
-	wav.format=AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate=rate
-	wav.data=pcm
-	return wav
+	return FarmAudio.make_pig_voice(young)
 
 func setup_pig_audio() -> void:
-	pig_grunt=make_pig_voice(false)
-	pig_squeal=make_pig_voice(true)
-	pig_audio=AudioStreamPlayer.new()
-	add_child(pig_audio)
+	FarmAudio.setup_pig_audio(self)
 
 func play_pig_voice(at: Vector3,young: bool) -> void:
 	if clock<next_pig_sound or day_phase()=="Night" or not is_instance_valid(pig_audio) or pig_audio.playing: return
-	var distance := player.distance_to(Vector2(at.x,at.z))
-	if distance>7.5: return
-	next_pig_sound=clock+randf_range(6,12)
-	pig_audio.stream=pig_squeal if young else pig_grunt
-	pig_audio.volume_db=-16-distance*2
-	pig_audio.play()
+	FarmAudio.play_pig_voice_ready(self,at,young)
 
 func setup_flock_audio() -> void:
-	cluck_sound=make_bird_voice(false)
-	chick_sound=make_bird_voice(true)
-	flock_audio=AudioStreamPlayer.new()
-	flock_audio.volume_db=-17.0
-	add_child(flock_audio)
+	FarmAudio.setup_flock_audio(self)
 
 func play_flock_voice(at: Vector3,chick: bool) -> void:
 	if clock<next_flock_sound or day_phase()=="Night" or clock<crow_until: return
 	if not is_instance_valid(flock_audio) or flock_audio.playing: return
-	if player.distance_to(Vector2(at.x,at.z))>7.5: return
-	next_flock_sound=clock+randf_range(5.5,11.0)
-	flock_audio.volume_db=-17.0-player.distance_to(Vector2(at.x,at.z))*2.0
-	flock_audio.stream=chick_sound if chick else cluck_sound
-	flock_audio.pitch_scale=randf_range(.9,1.1)
-	flock_audio.play()
+	FarmAudio.play_flock_voice_ready(self,at,chick)
 
 func load_menu_icons() -> void:
 	FarmMenus.load_menu_icons(self)
@@ -2191,7 +2107,5 @@ func resource_chest_move(index: int,deposit: bool) -> void:
 	InventorySystem.resource_chest_move(self, index, deposit)
 
 func _exit_tree() -> void:
-	for voice in [crow_audio,flock_audio,pig_audio]:
-		if is_instance_valid(voice):
-			voice.stop()
-			voice.stream=null
+	FarmAudio.shutdown(self)
+

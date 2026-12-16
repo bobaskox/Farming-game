@@ -18,6 +18,11 @@ func run() -> void:
 	root.add_child(f)
 	f.set_process(false)
 	f.save_enabled=false
+	# The same headless workloads must not allocate actual audio playback devices.
+	if is_instance_valid(f.crow_audio) or is_instance_valid(f.pig_audio) or is_instance_valid(f.flock_audio):
+		push_error("Unexpected audio player in headless benchmark")
+		quit(1)
+		return
 	# Identical quantiles for the old and new pig distributions on both maps.
 	# Confirm that increasing twin frequency does not change housing requirements.
 	if f.LivestockRules.SPECIES.pig.birth_reserve!=2:

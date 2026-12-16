@@ -127,10 +127,7 @@ static func next_day(farm: Node) -> void:
 		farm.notice="Rainy morning! Your crops are watered."
 	# New arrivals are counted before the daily automatic feeder queue starts.
 	farm.feeding_requested=farm.stored_feed>0 and farm.flock_size()>0
-	if farm.rooster_count>0 and farm.profile!=farm.HILLS:
-		farm.crow_until=farm.clock+2.2
-		if is_instance_valid(farm.crow_audio):
-			farm.crow_audio.play()
+	farm.FarmAudio.dawn_crow(farm)
 	if farm.welcome_step!=0: farm.update_camera()
 	if completed_build: farm.rebuild_world()
 	elif is_instance_valid(farm.scene_3d):
