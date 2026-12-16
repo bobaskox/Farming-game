@@ -404,6 +404,11 @@ func run() -> void:
 		push_error("Dawn ascent incomplete")
 		quit(1)
 		return
+	# The camera and daylight must remain valid during the measured dawn ascent.
+	if not f.scene_3d.camera.position.is_finite() or f.scene_3d.camera.size<=0 or f.scene_3d.daylight.light_energy<=0:
+		push_error("Dawn camera or lighting invalid")
+		quit(1)
+		return
 	# Traverse all three slopes at the same coordinates on both versions.
 	measure("ridge_crossing",func(i):
 		f.player=Vector2(-7.5+i*.25,-6.0)

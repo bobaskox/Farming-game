@@ -1007,6 +1007,34 @@ func check_animal_animation_modules(world) -> void:
 			check(world.herd_foot_pose(cycle,leg,.26,.065)==world.HerdAnimation.herd_foot_pose(cycle,leg,.26,.065),"Herd gait facade")
 	check(farm.snapshot_state()==saved,"Navigation and pose fixture does not alter progress")
 
+func check_camera_module(world) -> void:
+	var f=world.farm
+	var saved:Dictionary=f.snapshot_state()
+	var old_mode:int=f.camera_mode
+	var old_initialized:bool=world.camera_initialized
+	var old_offset:Vector3=world.active_camera_offset
+	var old_transform:Transform3D=world.camera.transform
+	var old_size:float=world.camera.size
+	for view in range(world.CAMERA_OFFSETS.size()):
+		f.camera_mode=view
+		world.camera_initialized=false
+		world.FarmCamera.update_tracking(world,f.player,0.0)
+		check(world.active_camera_offset==world.CAMERA_OFFSETS[view] and world.camera.size>0,"Camera mode initialization "+str(view))
+		for direction in [Vector2.RIGHT,Vector2.DOWN,Vector2(1,1)]:
+			var movement:Vector2=world.screen_move_direction(direction)
+			check(is_equal_approx(movement.length(),1.0),"Screen movement normalized")
+			check(movement.is_equal_approx(world.FarmCamera.screen_move_direction(world,direction)),"Camera movement facade")
+		var point:=Vector2(4.5,6.6)
+		var screen:Vector2=world.grid_to_screen(point)
+		var hit:Vector2=world.screen_to_grid(screen)
+		check(hit.distance_to(point)<.25,"Camera projection round trip on level ground")
+	f.camera_mode=old_mode
+	world.camera_initialized=old_initialized
+	world.active_camera_offset=old_offset
+	world.camera.transform=old_transform
+	world.camera.size=old_size
+	check(f.snapshot_state()==saved,"Camera fixture leaves save state unchanged")
+
 func check_landscape(farm) -> void:
 	var world=farm.scene_3d
 	check_painterly(world)
@@ -1014,6 +1042,7 @@ func check_landscape(farm) -> void:
 	check_building_modules(world)
 	check_livestock_models(world)
 	check_animal_animation_modules(world)
+	check_camera_module(world)
 	var stall=world.get_node("ShippingStation")
 	var front=stall.get_node("CanvasFront")
 	check(front.material_override==stall.get_node("CanvasBack").material_override and front.material_override.albedo_texture.get_size()==Vector2(144,32),"Shared striped canvas")

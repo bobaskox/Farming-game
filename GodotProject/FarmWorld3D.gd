@@ -10,6 +10,8 @@ const LivestockModels = preload("res://Art/LivestockModels.gd")
 const AnimalNavigation = preload("res://Art/AnimalNavigation.gd")
 const BirdBehavior = preload("res://Art/BirdBehavior.gd")
 const HerdAnimation = preload("res://Art/HerdAnimation.gd")
+const WorldLighting = preload("res://Art/WorldLighting.gd")
+const FarmCamera = preload("res://Art/FarmCamera.gd")
 var nature := NatureVisuals.new()
 var field_wood:=preload("res://Art/FieldWood.gd").new()
 const Terrain=preload("res://Art/HillsTerrain.gd")
@@ -76,32 +78,13 @@ var snow_caps: Array[Node3D] = []
 var seasonal_flowers: Array[Node3D] = []
 
 func seasonal_color(key: String, season: int) -> Color:
-	if SEASON_PALETTES.has(key):
-		return Color(SEASON_PALETTES[key][clampi(season,0,3)])
-	return Color(str(COZY_PALETTE.get(key,key)))
+	return WorldLighting.seasonal_color(self,key,season)
 
 func update_season_visuals() -> void:
-	var season: int = SeasonSystem.season(farm.day)
-	if season==visual_season: return
-	visual_season=season
-	nature.season(season)
-	for key in SEASON_PALETTES:
-		if materials.has(key):
-			materials[key].albedo_color=seasonal_color(key,season)
-	for i in range(snow_caps.size()-1,-1,-1):
-		if not is_instance_valid(snow_caps[i]): snow_caps.remove_at(i)
-		else: snow_caps[i].visible=season==3
-	for i in range(seasonal_flowers.size()-1,-1,-1):
-		if not is_instance_valid(seasonal_flowers[i]): seasonal_flowers.remove_at(i)
-		else: seasonal_flowers[i].visible=season<2
+	WorldLighting.update_season_visuals(self)
 
 func add_snow_cap(roof: MeshInstance3D, height: float=.64) -> void:
-	# Local dimensions follow the roof slope and scale, without collision.
-	var cap := box(roof,Vector3(0,height,0),Vector3(.96,.24,.96),"#f3f7f7")
-	cap.name="SeasonalSnowCap"
-	cap.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cap.visible=SeasonSystem.season(farm.day)==3
-	snow_caps.append(cap)
+	WorldLighting.add_snow_cap(self,roof,height)
 
 const Storybook=preload("res://Art/Storybook.gd")
 const HillsGarden = preload("res://Art/HillsGarden.gd")
@@ -425,33 +408,8 @@ func setup(owner_node: Node,assets: Dictionary={}) -> void:
 		box_mesh=assets.box
 		cylinder_mesh=assets.cylinder
 		cone_mesh=assets.cone
-	var env := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode=Environment.BG_COLOR
-	environment.background_color=Color("#b4dce7")
-	environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color=Color("#fff1df")
-	environment.ambient_light_energy=.50
-	env.environment=environment
-	farm_environment=environment
-	add_child(env)
-	var sun := DirectionalLight3D.new()
-	daylight=sun
-	add_child(sun)
-	sun.rotation_degrees=Vector3(-52,-42,0)
-	sun.light_color=Color("#fff1d2")
-	sun.light_energy=.72
-	sun.shadow_enabled=true
-	sun.directional_shadow_max_distance=36
-	sun.shadow_bias=.065
-	sun.shadow_normal_bias=.55
-	camera=Camera3D.new()
-	add_child(camera)
-	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-	camera.size=12.8
-	camera.current=true
-	camera.near=.1
-	camera.far=80
+	WorldLighting.setup(self)
+	FarmCamera.setup(self)
 	var ground_start := get_child_count()
 	build_ground()
 	var decorations := get_children().slice(ground_start)
@@ -1458,36 +1416,7 @@ const DAWN_DURATION:=55.0
 var lighting_state := Vector4(-1,-1,-1,-1)
 
 func update_lighting() -> void:
-	var elapsed: float=farm.day_elapsed
-	# Between morning and dusk there is no need to re-submit identical light uniforms.
-	var state := Vector4(visual_season,farm.weather,minf(elapsed,DAWN_DURATION),clampf(elapsed-farm.EVENING_AT,0,farm.NIGHT_AT-farm.EVENING_AT))
-	if farm.inside_home: state=Vector4(-2,0,0,0)
-	if state==lighting_state: return
-	lighting_state=state
-	if farm.inside_home:
-		daylight.light_energy=.72
-		daylight.light_color=Color("#ffe5bd")
-		farm_environment.background_color=Color("#493a2d")
-		farm_environment.ambient_light_color=Color("#fff0d6")
-		farm_environment.ambient_light_energy=.82
-		return
-	var morning := smoothstep(0.0,DAWN_DURATION,elapsed)
-	var dusk := clampf((float(farm.day_elapsed)-float(farm.EVENING_AT))/(farm.NIGHT_AT-farm.EVENING_AT),0.0,1.0)
-	var weather: int=int(farm.weather)
-	var overcast: bool=weather not in [WeatherSystem.SUNNY,WeatherSystem.HOT]
-	var light_factor: float=1.0 if not overcast else (.66 if weather==WeatherSystem.RAINY else .80)
-	var light_color: Color=SEASON_LIGHT[visual_season]
-	var sky_color: Color=SEASON_SKY[visual_season]
-	if overcast:
-		light_color=light_color.lerp(Color("#c5d4e5"),.50)
-		sky_color=sky_color.lerp(Color("#899eaf" if weather==WeatherSystem.RAINY else "#b8c5d1"),.65)
-	daylight.light_energy=lerpf(lerpf(.66,1.12,morning)*light_factor,.16,dusk)
-	daylight.light_color=Color("#e2b693").lerp(light_color,morning).lerp(Color("#9eb6e9"),dusk)
-	farm_environment.ambient_light_energy=lerpf(lerpf(.34,.78,morning)*(.90 if overcast else 1.0),.44,dusk)
-	farm_environment.ambient_light_color=Color("#c1cee4").lerp(Color("#fff1df"),morning).lerp(Color("#c3d5eb"),.35 if overcast else 0.0).lerp(Color("#abc2ee"),dusk)
-	farm_environment.background_color=Color("#8d9daf").lerp(sky_color,morning).lerp(Color("#354d75"),dusk)
-	if is_instance_valid(window_material):
-		window_material.emission_energy_multiplier=lerpf(.12,.85,dusk)
+	WorldLighting.update_lighting(self)
 
 var previous_work_active := true
 
@@ -1707,60 +1636,17 @@ func update_scene(delta: float) -> void:
 				tree_crowns[i].rotation.z=sin(clock_phase+i)*.012
 	# Tool actions sync affected beds, dawn and explicit world refreshes sync all.
 	if delta<=0.0: refresh_all_beds()
-	var viewport_size := get_viewport().get_visible_rect().size
-	var aspect := viewport_size.x/maxf(viewport_size.y,1.0)
-	var base_size := 13.0 if aspect<1.0 else 12.6
-	if aspect<.68:
-		base_size=12.0
-	var view := clampi(int(farm.camera_mode),0,CAMERA_OFFSETS.size()-1)
-	var desired_offset: Vector3=CAMERA_OFFSETS[view]
-	var desired_size := base_size*float(CAMERA_ZOOMS[view])
-	var focus := Vector3(uv.x,.4+farmer.position.y,uv.y)
-	if farm.welcome_step!=0 and farm.day==farm.PonyCare.ARRIVAL:
-		focus=Vector3(2.3,.45,MARKET_ROAD_Z)
-	if farm.inside_home:
-		desired_offset=Vector3(0,12,10)
-		desired_size=8.3 if aspect<1.0 else 8.7
-		focus=farmer.position+Vector3(0,.35,0)
-		if farm.home_edit:
-			var rect: Rect2=farm.HomeLayout.rect_of(farm.home_selected,farm.home_candidate)
-			var center:=rect.get_center()
-			focus=HomeInterior.ORIGIN+Vector3(center.x,.15,center.y+.55)
-			desired_offset=Vector3(0,15,7)
-			desired_size=7.6 if aspect<1.0 else 8.3
-	var blend := 1-exp(-7*maxf(delta,.016))
-	# Smoothly change camera orientation, pitch and zoom.
-	if not camera_initialized:
-		active_camera_offset=desired_offset
-		camera.size=desired_size
-		camera.position=focus+active_camera_offset
-		camera_initialized=true
-	else:
-		active_camera_offset=active_camera_offset.lerp(desired_offset,blend)
-		camera.size=lerpf(camera.size,desired_size,blend)
-		camera.position=camera.position.lerp(focus+active_camera_offset,blend)
-	camera.look_at(camera.position-active_camera_offset,Vector3.UP)
+	FarmCamera.update_tracking(self,uv,delta)
+
 
 func screen_move_direction(move: Vector2) -> Vector2:
-	# Compensate for foreshortening when moving diagonally with a low or high camera.
-	# At the original pitch this retains the original steering exactly.
-	var classic_sine := 15.0/Vector3(13,15,13).length()
-	var pitch_sine := active_camera_offset.y/maxf(.001,active_camera_offset.length())
-	var slope := maxf(.18,(24.0/39.0)*pitch_sine/classic_sine)
-	var down := Vector2(active_camera_offset.x,active_camera_offset.z).normalized()
-	var right := Vector2(down.y,-down.x)
-	return (right*move.x+down*(move.y/slope)).normalized()
+	return FarmCamera.screen_move_direction(self,move)
 
 func screen_to_grid(pt: Vector2) -> Vector2:
-	var origin := camera.project_ray_origin(pt)
-	var ray := camera.project_ray_normal(pt)
-	if absf(ray.y)<.00001:
-		return Vector2(-1,-1)
-	var hit := origin+ray*((.10-origin.y)/ray.y)
-	return Vector2(hit.x,hit.z)
+	return FarmCamera.screen_to_grid(self,pt)
 
 func grid_to_screen(uv: Vector2) -> Vector2:
-	return camera.unproject_position(Vector3(uv.x,ground_height(uv)+.15,uv.y))
+	return FarmCamera.grid_to_screen(self,uv)
 
 func build_cowshed() -> void:
 	FarmBuildings.build_cowshed(self)
