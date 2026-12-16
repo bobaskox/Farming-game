@@ -40,39 +40,25 @@ static func build(w,level:int) -> void:
 
 # Only rebuild the small plant layer when care, growth or season changes, never per frame.
 const Seasons=preload("res://Systems/SeasonSystem.gd")
-const Lifecycle=preload("res://Systems/PlantLifecycle.gd")
+const Models=preload("res://Art/OrchardModels.gd")
 static func refresh_plants(w) -> void:
 	var previous:Node3D=w.get_node_or_null("OrchardPlants")
+	var season:=Seasons.season(w.farm.day)
+	var slots:=Orchard.slots(w.farm.orchard_level)
+	var keys:=PackedStringArray()
+	for slot in slots:
+		var record:Dictionary=w.farm.orchard_plants.get(slot.id,{})
+		if not record.is_empty(): keys.append(Models.visual_key(slot,record,season))
+	var signature:String="|".join(keys)
 	if is_instance_valid(previous):
+		if previous.get_meta("visual_signature","")==signature: return
 		w.remove_child(previous)
 		previous.queue_free()
-	if w.farm.orchard_level<1 or w.farm.orchard_plants.is_empty(): return
+	if keys.is_empty(): return
 	var root:Node3D=w.group(w)
 	root.name="OrchardPlants"
-	for slot in Orchard.slots(w.farm.orchard_level):
+	root.set_meta("visual_signature",signature)
+	for slot in slots:
 		var record:Dictionary=w.farm.orchard_plants.get(slot.id,{})
-		if record.is_empty(): continue
-		var at:=Vector3(slot.position.x,0,slot.position.y)
-		if record.delivered_day==0:
-			w.box(root,at+Vector3(0,.35,0),Vector3(.09,.70,.09),"#805637")
-			w.box(root,at+Vector3(0,.60,0),Vector3(.32,.23,.12),"#d9b469")
-		else:
-			var spec:=Orchard.rules(slot.species)
-			var progress:=clampf(float(record.age)/float(spec.growth_days),0.0,1.0)
-			var tree:bool=slot.species in Orchard.TREES
-			var scale:float=1.0+progress*(1.9 if tree else .6)
-			var season:=Seasons.season(w.farm.day)
-			w.cylinder(root,at+Vector3(0,.29,0)*scale,Vector3(.09,.56,.09)*scale,"#805637")
-			if season==3:
-				w.box(root,at+Vector3(-.08,.44,0)*scale,Vector3(.19,.035,.035)*scale,"#805637")
-				w.box(root,at+Vector3(.10,.51,0)*scale,Vector3(.21,.035,.035)*scale,"#805637")
-			else:
-				w.ball(root,at+Vector3(-.12,.42,0)*scale,Vector3(.30,.16,.20)*scale,"#c7a05c" if season==2 else "#88a85b")
-				w.ball(root,at+Vector3(.12,.56,0)*scale,Vector3(.30,.17,.22)*scale,"#b58a4d" if season==2 else "#719548")
-			if Lifecycle.perennial_yield(spec,record,season)>0:
-				var fruit_color:String={"apple":"#cf4f42","pear":"#c5c94e","cherry":"#9d283e","plum":"#7552a6","raspberry":"#d34b70","blueberry":"#506fb4","currant":"#a82f48"}[slot.species]
-				for offset in [Vector3(-.18,.44,.10),Vector3(-.05,.41,-.09),Vector3(.18,.58,.10),Vector3(.07,.55,-.10)]:
-					w.ball(root,at+offset*scale,Vector3(.115,.12,.115)*scale,fruit_color)
-			if record.wet: w.cylinder(root,at+Vector3(0,.071,0),Vector3(.85,.024,.85),"#795c40")
-			if record.fertilized: w.box(root,at+Vector3(.58,.50,.38),Vector3(.17,.14,.08),"#63884f")
-	w.batch_static(root,root.get_children())
+		if not record.is_empty(): Models.draw(w,root,slot,record,season)
+	w.batch_static(root,root.get_children(),true)

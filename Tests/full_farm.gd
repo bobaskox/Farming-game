@@ -38,6 +38,7 @@ func run() -> void:
 	check(farm.pig_data.size()==5 and farm.cow_data.size()==4 and farm.sheep_data.size()==4 and farm.flock_size()==8,"All types represented")
 	check(farm.pig_data[0].protected and farm.pig_data[0].name=="Ania","Ania remains protected")
 	check(farm.bag_used()<=farm.bag_capacity(),"Inventory fits")
+	for key in farm.OrchardState.FRUITS: check(farm.bag_count(key)==0,"Non-Hills sandbox has no fruit")
 	check(farm.validate_state(farm.snapshot_state()),"Sandbox snapshot valid")
 	check(farm.write_save(sandbox),"Save sandbox")
 	var saved: Dictionary=farm.read_single_save(sandbox)
@@ -391,6 +392,33 @@ func check_orchard(f,full:bool) -> void:
 	f.menu_action(state.REMOVE_CONFIRM)
 	check(f.gold==money,"Repeat removal cannot refund")
 	check(f.restore_state(trade_before),"Restore removed plant fixture")
+	# All 34 mature plants exercise the real renderer and season-specific states.
+	var visual_before:Dictionary=f.snapshot_state()
+	var models=preload("res://Art/OrchardModels.gd")
+	var ground=preload("res://Art/OrchardGround.gd")
+	f.day=155
+	f.orchard_plants.clear()
+	for place in o.slots(3):
+		var rules:Dictionary=o.rules(place.species)
+		var record:Dictionary=state.Lifecycle.perennial_state()
+		record.ordered_day=1
+		record.delivered_day=2
+		record.age=rules.growth_days
+		record.fruit_progress=rules.fruit_days if 1 in rules.fruit_seasons else 0
+		f.orchard_plants[place.id]=record
+		check(models.growth_stage(rules,record)==3,"Mature model "+place.id)
+		check(models.fruit_stage(rules,record,1)==(3 if 1 in rules.fruit_seasons else 0),"Summer fruit model "+place.id)
+	ground.refresh_plants(f.scene_3d)
+	var visual:Node3D=f.scene_3d.get_node("OrchardPlants")
+	check(visual.get_child_count()>0 and visual.get_child_count()<100,"Full orchard batched")
+	ground.refresh_plants(f.scene_3d)
+	check(f.scene_3d.get_node("OrchardPlants")==visual,"No redundant orchard redraw")
+	f.day=197
+	ground.refresh_plants(f.scene_3d)
+	check(f.scene_3d.get_node("OrchardPlants")!=visual,"Winter rebuilds models")
+	for place in o.slots(3):
+		check(models.fruit_stage(o.rules(place.species),f.orchard_plants[place.id],3)==0,"No winter fruit")
+	check(f.restore_state(visual_before),"Restore visual fixture")
 	var invalid:Dictionary=f.snapshot_state()
 	invalid.orchard_level=4
 	check(not f.validate_state(invalid),"Reject invalid orchard level")

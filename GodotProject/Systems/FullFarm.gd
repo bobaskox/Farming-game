@@ -79,6 +79,7 @@ static func populate(farm: Node, fresh: Dictionary) -> bool:
 	# saved aliases and the same egg-grade representation as the normal save.
 	for key in farm.item_registry.bag_keys:
 		var item: Dictionary=farm.item_registry.by_key[key]
+		if item.category=="fruit" and farm.profile!=farm.HILLS: continue
 		var count: int=80 if key=="feed" else (10 if item.category=="seed" else 5)
 		if item.has("egg_grade"):
 			fresh.egg_stock[item.egg_grade]=count
