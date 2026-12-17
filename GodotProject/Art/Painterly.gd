@@ -4,7 +4,7 @@ const SIZE:=64
 const LOW:=.80
 const HIGH:=1.0
 
-static func image(kind:int) -> Image:
+static func image(kind:int, watercolor:bool=true) -> Image:
 	var random:=RandomNumberGenerator.new()
 	random.seed=17411+kind*211
 	var shades:=PackedFloat32Array()
@@ -58,6 +58,23 @@ static func image(kind:int) -> Image:
 	for y in SIZE:
 		for x in SIZE:
 			var shade:=clampf(shades[y*SIZE+x],LOW,HIGH)
-			result.set_pixel(x,y,Color(shade,shade,shade,1.0))
+			# Transparent-looking pigment washes baked into opaque albedo.
+			# Periodic warped fields keep both colour and grain tileable.
+			# No shader, additional texture, transparency or per-frame work.
+			var pigment:=Color(shade,shade,shade,1.0)
+			if watercolor:
+				var u:=float(x)/SIZE*TAU
+				var v:=float(y)/SIZE*TAU
+				var drift:=sin(u*2.0+.65*sin(v*3.0)+float(kind))*.58+cos(v*2.0+.75*cos(u*3.0))*.42
+				var wash:=smoothstep(-.8,.8,drift)*2.0-1.0
+				# Slight pigment accumulation on the edges of overlapping washes.
+				var pooling:=1.0-smoothstep(.035,.24,absf(drift-.22))
+				var grain:=sin(u*23.0+sin(v*19.0))*cos(v*21.0+sin(u*17.0))
+				var strength:=1.0 if kind==0 or kind==2 else .72
+				var value:=shade+strength*(.018*wash-.012*pooling+.005*grain)
+				# Warm and cool colour drift, subtle enough to preserve seasonal tint.
+				var tint:=strength*.016*wash
+				pigment=Color(clampf(value+tint,LOW,HIGH),clampf(value+.003*strength*grain,LOW,HIGH),clampf(value-tint,LOW,HIGH),1.0)
+			result.set_pixel(x,y,pigment)
 	result.generate_mipmaps()
 	return result
