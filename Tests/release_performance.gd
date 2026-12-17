@@ -235,26 +235,26 @@ func run() -> void:
 		# The market route traverses the painted paths on both releases. Keep
 		# its timed workload identical; verify that no meshes or textures are
 		# regenerated during movement, outside the measurement.
-		var paths:Node3D=f.scene_3d.get_node("FarmPaths")
-		var path_assets:Dictionary=f.scene_3d.shared_assets()
-		var ribbons:Dictionary={}
-		for part in paths.get_children():
-			if part is MeshInstance3D and part.material_override.albedo_texture==path_assets.earth:
-				ribbons[part]=part.mesh
-		if ribbons.is_empty():
+		var market_path_root:Node3D=f.scene_3d.get_node("FarmPaths")
+		var market_path_assets:Dictionary=f.scene_3d.shared_assets()
+		var market_path_ribbons:Dictionary={}
+		for market_path_part in market_path_root.get_children():
+			if market_path_part is MeshInstance3D and market_path_part.material_override.albedo_texture==market_path_assets.earth:
+				market_path_ribbons[market_path_part]=market_path_part.mesh
+		if market_path_ribbons.is_empty():
 			push_error("Market route missing painted paths")
 			quit(1)
 			return
-		var path_count:int=paths.get_child_count()
+		var market_path_count:int=market_path_root.get_child_count()
 		measure("market_human" if profile_id==1 else "market_hills",func(i):
 			f.player=Vector2(4.5,6.6+i*.05)
 			f._process(.016),60)
-		if not is_instance_valid(paths) or paths.get_child_count()!=path_count or f.scene_3d.shared_assets().grass!=path_assets.grass or f.scene_3d.shared_assets().earth!=path_assets.earth:
+		if not is_instance_valid(market_path_root) or market_path_root.get_child_count()!=market_path_count or f.scene_3d.shared_assets().grass!=market_path_assets.grass or f.scene_3d.shared_assets().earth!=market_path_assets.earth:
 			push_error("Landscape rebuilt during market movement")
 			quit(1)
 			return
-		for part in ribbons:
-			if not is_instance_valid(part) or part.mesh!=ribbons[part] or part.material_override.albedo_texture!=path_assets.earth:
+		for market_path_part in market_path_ribbons:
+			if not is_instance_valid(market_path_part) or market_path_part.mesh!=market_path_ribbons[market_path_part] or market_path_part.material_override.albedo_texture!=market_path_assets.earth:
 				push_error("Painted path mesh or texture not reused")
 				quit(1)
 				return
