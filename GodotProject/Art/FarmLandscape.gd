@@ -58,7 +58,8 @@ static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2A
 		for j in range(5):
 			var across := float(j-2)*.5
 			row.append(center+lateral*half_width*across)
-			var color := verge if j==0 or j==4 else soil.lightened(.045+tone) if j==2 else soil.darkened(.08-tone)
+			# Soft mossy shoulders, warm worn center, gently shaded transitions.
+			var color := verge.lerp(soil,.16).lightened(tone+.035) if j==0 or j==4 else soil.lightened(.07+tone) if j==2 else soil.darkened(.035-tone)
 			colors.append(color)
 		if i>0:
 			for j in range(4):
@@ -75,18 +76,22 @@ static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2A
 			var at := center+lateral*half_width*random.randf_range(-.78,.78)
 			var radius := random.randf_range(.022,.069)
 			if i%6==0 and width>.8:
-				# Broken stone edges and a shallow shaded bevel in the existing scatter mesh.
-				var stone:=center+lateral*.09*sin(i)
+				# Irregular warm-grey flagstones, oriented along the trail. Same mesh budget.
+				var stone:=center+lateral*half_width*.28*sin(float(i)*1.7)
+				var phase:=float(i)*.73
+				var size:=minf(width*.25,.27)
+				var stone_color:=Color("#b9a58b").lerp(Color("#d6c6a9"),.5+.5*sin(phase))
+				var border_color:=stone_color.darkened(.14)
 				for k in 7:
-					var a:=TAU*k/7.0
-					var b:=TAU*(k+1)/7.0
-					var p:=Vector2(.188*cos(a),.129*sin(a))
-					var q:=Vector2(.188*cos(b),.129*sin(b))
-					path_vertex(world,scatter,stone,height+.030,Color("#d3af83"))
-					path_vertex(world,scatter,stone+p,height+.018,Color("#c79c71"))
-					path_vertex(world,scatter,stone+q,height+.018,Color("#c79c71"))
+					var a:=TAU*k/7.0+phase
+					var b:=TAU*(k+1)/7.0+phase
+					var p:Vector2=(tangent*cos(a)*size+lateral*sin(a)*size*.68)*(1.0+.11*sin(float(k)*2.4+phase))
+					var q:Vector2=(tangent*cos(b)*size+lateral*sin(b)*size*.68)*(1.0+.11*sin(float((k+1)%7)*2.4+phase))
+					path_vertex(world,scatter,stone,height+.030,stone_color.lightened(.12))
+					path_vertex(world,scatter,stone+p,height+.018,stone_color)
+					path_vertex(world,scatter,stone+q,height+.018,stone_color)
 					for edge in [p,q,q*1.15,p,q*1.15,p*1.15]:
-						path_vertex(world,scatter,stone+edge,height+(.018 if edge==p or edge==q else .001),Color("#a87c55"))
+						path_vertex(world,scatter,stone+edge,height+(.018 if edge==p or edge==q else .002),border_color)
 			var tint := soil.darkened(random.randf_range(.12,.25)) if i%4==0 else soil.lightened(random.randf_range(.12,.28))
 			for j in range(5):
 				var angle := float(j)*TAU/5.0
@@ -110,8 +115,8 @@ static func build_ground(world: Node3D) -> void:
 	world.box(world,Vector3(center,-.12,center),Vector3(extent,.22,extent),"#91b963")
 	var paths: Node3D = world.group(world)
 	paths.name="FarmPaths"
-	var soil := Color("#daaa6b")
-	var verge := Color("#a6bb58")
+	var soil := Color("#d1b18a")
+	var verge := Color("#9eb46c")
 	# A through road keeps the full team parallel to the narrow coop fence.
 	var road := PackedVector2Array()
 	for x in [-10,-7,-4,-1,2,5,8,11,14,17,20,23,26,29,32]:
