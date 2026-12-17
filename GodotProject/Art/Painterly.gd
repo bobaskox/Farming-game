@@ -16,7 +16,10 @@ static func image(kind:int) -> Image:
 			var u:=float(x)/SIZE*TAU
 			var base:=.95
 			match kind:
-				0: base+=.025*sin(u*2.0+cos(v*3.0))+.019*cos(v*3.0+sin(u*2.0))
+				0:
+					# Broad, overlapping meadow tones and fine irregular blade marks.
+					base+=.033*sin(u*2.0+cos(v*3.0))+.025*cos(v*3.0+sin(u*2.0))
+					base+=.012*sin(u*13.0+sin(v*5.0)*1.5)*cos(v*9.0+sin(u*4.0))
 				1: base+=.038*sin(u*7.0+sin(v*2.0)*.8)+.018*sin(u*14.0+sin(v*2.0)*1.3)
 				2: base+=.026*sin(u*3.0+cos(v*4.0))+.018*cos(v*5.0+u)
 				3: base+=.029*cos(v*4.0+sin(u*2.0)*.4)
@@ -29,7 +32,11 @@ static func image(kind:int) -> Image:
 		var length:=random.randf_range(4.0,12.0)
 		var width:=random.randf_range(1.3,3.8)
 		var angle:=random.randf_range(-.55,.55)
-		if kind==1: angle=PI*.5+angle*.22
+		if kind==0:
+			length*=.72
+			width*=.76
+			angle+=.55*sin(float(i)*2.39996)
+		elif kind==1: angle=PI*.5+angle*.22
 		elif kind==2: angle-=.3
 		elif kind==3: angle*=.20
 		var axis:=Vector2.from_angle(angle)
