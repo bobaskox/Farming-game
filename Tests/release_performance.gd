@@ -237,6 +237,14 @@ func run() -> void:
 		# regenerated during movement, outside the measurement.
 		var market_path_root:Node3D=f.scene_3d.get_node("FarmPaths")
 		var market_path_assets:Dictionary=f.scene_3d.shared_assets()
+		# Both releases must retain the four small, shared baked materials.
+		# The watercolor wash must not allocate larger or animated textures.
+		for wash_key in ["grass","wood","earth","roof"]:
+			var wash_texture:ImageTexture=market_path_assets[wash_key]
+			if wash_texture.get_size()!=Vector2(64,64):
+				push_error("Unexpected baked material texture dimensions")
+				quit(1)
+				return
 		var market_path_ribbons:Dictionary={}
 		for market_path_part in market_path_root.get_children():
 			if market_path_part is MeshInstance3D and market_path_part.material_override.albedo_texture==market_path_assets.earth:
@@ -253,6 +261,11 @@ func run() -> void:
 			push_error("Landscape rebuilt during market movement")
 			quit(1)
 			return
+		for wash_key in ["grass","wood","earth","roof"]:
+			if f.scene_3d.shared_assets()[wash_key]!=market_path_assets[wash_key]:
+				push_error("Baked material texture replaced during movement")
+				quit(1)
+				return
 		for market_path_part in market_path_ribbons:
 			if not is_instance_valid(market_path_part) or market_path_part.mesh!=market_path_ribbons[market_path_part] or market_path_part.material_override.albedo_texture!=market_path_assets.earth:
 				push_error("Painted path mesh or texture not reused")
