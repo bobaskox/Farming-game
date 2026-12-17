@@ -50,7 +50,7 @@ const PAINTED_EARTH := ["#9c7350","#c69b69","#daaa6b","#a37349","#8b5e3a"]
 # Seasonal materials are shared and recolored in place, not rebuilt each frame.
 const SEASON_PALETTES := {
 	"#789f59": ["#95bb69","#7ba64c","#b2a065","#dce7e9"],
-	"#91b963": ["#a4c85e","#94bd52","#bba66b","#f1f5f4"],
+	"#91b963": ["#9ec66c","#8fba60","#bba66b","#f1f5f4"],
 	"#719648": ["#789b42","#729a43","#a99358","#d7e5e9"],
 	"#a3c16b": ["#adca4f","#9dc95b","#cfb26b","#f5f8f6"],
 	"#86ae69": ["#a0c17b","#86ae69","#b0a378","#d0dfe4"],
