@@ -964,6 +964,7 @@ func check_painterly(world) -> void:
 func check_landscape_module(world) -> void:
 	var facade:=Node3D.new()
 	var direct:=Node3D.new()
+	var original_obstacles:int=world.obstacles.size()
 	var points:=PackedVector2Array([Vector2(0,0),Vector2(1,.2),Vector2(2,1)])
 	var soil:=Color("#daaa6b")
 	var verge:=Color("#a6bb58")
@@ -975,6 +976,10 @@ func check_landscape_module(world) -> void:
 		var second:MeshInstance3D=direct.get_child(i)
 		check(first.name==second.name and first.mesh.surface_get_arrays(0)==second.mesh.surface_get_arrays(0),"Deterministic path geometry and UVs")
 		check(first.material_override.albedo_texture==second.material_override.albedo_texture,"Path shared paint retained")
+		var arrays:Array=first.mesh.surface_get_arrays(0)
+		for vertex in arrays[Mesh.ARRAY_VERTEX]: check(vertex.is_finite(),"Decorative path geometry is finite")
+		check(arrays[Mesh.ARRAY_COLOR].size()==arrays[Mesh.ARRAY_VERTEX].size(),"Every path vertex has a paint color")
+	check(world.obstacles.size()==original_obstacles,"Path styling does not create collision obstacles")
 	facade.free()
 	direct.free()
 
