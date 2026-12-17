@@ -16,6 +16,11 @@ To wzorzec artystyczny całej gry. Układ budynków, liczba zwierząt i plony na
 
 ## Wariant A — subtelny styl malarski (zatwierdzony 16.12.2026)
 
-- Zachowujemy geometrię low poly, istniejące palety sezonowe, sylwetki i czytelność obiektów interaktywnych. Nie stosujemy rozmycia, pełnoekranowego filtra ani akwareli.
+- Zachowujemy geometrię low poly, istniejące palety sezonowe, sylwetki i czytelność obiektów interaktywnych. Nie stosujemy rozmycia ani pełnoekranowego filtra. Subtelna akwarela na materiałach jest rozwinięciem wariantu A.
 - Cztery współdzielone, deterministyczne tekstury 64 × 64 z mipmapami: trawa/liście, ziemia, drewno, dach. Ślady pędzla mają miękkie brzegi, są miejscami nieregularne i zgodne z kierunkiem materiału. Ścieżki mają ciągłe UV, drzewa proceduralne i sad korzystają z tekstury trawy/liści. Importowane modele Kenney pozostają bez przeróbek; owoce, zwierzęta i HUD bez nowej faktury.
 - Parametry intensywności i rozmiar śladów są odwracalnym wyborem technicznym na podstawie zaakceptowanego wariantu A. Brak zmian zapisów, ekonomii, sterowania i kolizji. Testy: check_painterly w full_farm, istniejący orchard_access i pozostałe scenariusze release_performance; testy Chromium oraz porównanie obrazów na rzeczywistym telefonie przed akceptacją artystyczną. Headless mierzy CPU, nie GPU.
+
+## Rozwinięcie A — lekka akwarela na materiałach
+
+- W czterech istniejących teksturach wypalamy łagodne plamy pigmentu, delikatne ciepło/chłód, ślady rozprowadzenia wodą i drobną ziarnistość. Tekstury zachowują 64 × 64, mipmapy i pełną nieprzezroczystość. Nie dodajemy shaderów, przebiegów renderowania, węzłów ani tekstur. Palety sezonowe, sylwetki low poly, modele importowane, zwierzęta, owoce i HUD pozostają bez zmian. Efekt współdzielony przez oba gospodarstwa i sandbox.
+- check_painterly sprawdza deterministyczność, różnicę względem samego pędzla, subtelność chromatyczną, nieprzezroczystość i ciągłość. market_human i market_hills zachowują identyczny pomiar i sprawdzają rozmiar oraz ponowne używanie wszystkich czterech tekstur. Testy CI wymagane przed publikacją; ocena artystyczna i GPU na fizycznym telefonie nadal konieczne.
