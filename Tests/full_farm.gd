@@ -935,6 +935,8 @@ func check_painterly(world) -> void:
 		var image:Image=painter.image(kind)
 		check(image.has_mipmaps() and image.get_format()==Image.FORMAT_RGBA8,"Opaque mipmapped paint")
 		check(image.get_data()==painter.image(kind).get_data(),"Deterministic baked paint")
+		check(image.get_data()!=painter.image(kind,false).get_data(),"Watercolor wash changes the baked surface")
+		var pigment_pixels:=0
 		var lo:=1.0
 		var hi:=0.0
 		var seam:=0.0
@@ -944,6 +946,10 @@ func check_painterly(world) -> void:
 				var c:Color=image.get_pixel(i,j)
 				lo=minf(lo,c.r)
 				hi=maxf(hi,c.r)
+				var chroma:=maxf(c.r,maxf(c.g,c.b))-minf(c.r,minf(c.g,c.b))
+				if chroma>.005: pigment_pixels+=1
+				check(c.a==1.0 and chroma<=.045 and minf(c.r,minf(c.g,c.b))>=.79,"Opaque and restrained watercolor pigment")
+		check(pigment_pixels>512,"Watercolor has visible warm-cool variation")
 		check(lo>=.79 and hi<=1.0 and hi-lo>=.05 and seam/128.0<.08,"Subtle tileable paint variation")
 	check(world.material("#91b963").albedo_texture==assets.grass,"Ground paint shared")
 	check(world.material("#805637").albedo_texture==assets.wood,"Wood paint shared")
