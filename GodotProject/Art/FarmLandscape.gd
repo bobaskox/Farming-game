@@ -60,6 +60,11 @@ static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2A
 			row.append(center+lateral*half_width*across)
 			# Soft mossy shoulders, warm worn center, gently shaded transitions.
 			var color := verge.lerp(soil,.16).lightened(tone+.035) if j==0 or j==4 else soil.lightened(.07+tone) if j==2 else soil.darkened(.035-tone)
+			# Larger ochre and terracotta washes, following the path instead of a repeating tile.
+			var pool:=sin(center.x*.91+sin(center.y*.77))+cos(center.y*1.14+across*1.2)
+			if j>0 and j<4:
+				color=color.lerp(Color("#b98050"),smoothstep(.0,1.45,pool)*.42)
+				color=color.lerp(Color("#f7e1b5"),smoothstep(.0,1.45,-pool)*.48)
 			colors.append(color)
 		if i>0:
 			for j in range(4):
@@ -103,6 +108,43 @@ static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2A
 	path_mesh(world,parent,surface,"DirtRibbon")
 	if flecks>0: path_mesh(world,parent,scatter,"PathFlecks")
 
+const Paint=preload("res://Art/Painterly.gd")
+static var meadow_meshes: Dictionary={}
+const MEADOW_CELLS:=32
+
+static func painted_meadow(extent:float,center:float) -> ArrayMesh:
+	# The old flat box top becomes one indexed colour-washed surface.
+	# Same footprint and height; no physics, new draw calls or screen filter.
+	var key:=Vector2(extent,center)
+	if meadow_meshes.has(key): return meadow_meshes[key]
+	var vertices:=PackedVector3Array()
+	var colors:=PackedColorArray()
+	var normals:=PackedVector3Array()
+	var uv:=PackedVector2Array()
+	var indices:=PackedInt32Array()
+	var side:=MEADOW_CELLS+1
+	for z in side:
+		for x in side:
+			var p:=Vector2.ONE*(center-extent*.5)+Vector2(x,z)*extent/MEADOW_CELLS
+			vertices.append(Vector3(p.x,-.01,p.y))
+			normals.append(Vector3.UP)
+			colors.append(Paint.meadow_tint(p))
+			uv.append(p/38.0)
+			if x<MEADOW_CELLS and z<MEADOW_CELLS:
+				var i:=z*side+x
+				indices.append_array(PackedInt32Array([i,i+1,i+side,i+side+1,i+side,i+1]))
+	var arrays: Array=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_NORMAL]=normals
+	arrays[Mesh.ARRAY_COLOR]=colors
+	arrays[Mesh.ARRAY_TEX_UV]=uv
+	arrays[Mesh.ARRAY_INDEX]=indices
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	meadow_meshes[key]=mesh
+	return mesh
+
 static func build_ground(world: Node3D) -> void:
 	var flowers: Node3D = world.group(world)
 	flowers.name="SeasonalMeadowFlowers"
@@ -112,7 +154,9 @@ static func build_ground(world: Node3D) -> void:
 	var extent: float=world.farm.MAP_SIZE
 	var center: float=(float(world.farm.MAP_MIN)+float(world.farm.MAP_MAX))*.5
 	world.box(world,Vector3(center,-.32,center),Vector3(extent+18,.55,extent+18),"#789f59")
-	world.box(world,Vector3(center,-.12,center),Vector3(extent,.22,extent),"#91b963")
+	var meadow:MeshInstance3D=world.mesh(world,painted_meadow(extent,center),Vector3.ZERO,Vector3.ONE,"#91b963")
+	meadow.name="PaintedMeadow"
+	meadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var paths: Node3D = world.group(world)
 	paths.name="FarmPaths"
 	var soil := Color("#dec19b")
