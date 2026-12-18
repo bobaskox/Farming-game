@@ -50,7 +50,7 @@ const PAINTED_EARTH := ["#9c7350","#c69b69","#daaa6b","#a37349","#8b5e3a"]
 # Seasonal materials are shared and recolored in place, not rebuilt each frame.
 const SEASON_PALETTES := {
 	"#789f59": ["#95bb69","#7ba64c","#b2a065","#dce7e9"],
-	"#91b963": ["#a9cc79","#9dc371","#c1ad77","#f1f5f4"],
+	"#91b963": ["#c3da8b","#afd47f","#d4b989","#f1f5f4"],
 	"#719648": ["#789b42","#729a43","#a99358","#d7e5e9"],
 	"#a3c16b": ["#adca4f","#9dc95b","#cfb26b","#f5f8f6"],
 	"#86ae69": ["#a0c17b","#86ae69","#b0a378","#d0dfe4"],
@@ -275,6 +275,7 @@ func material(hex: String) -> StandardMaterial3D:
 	if hex in ["#91b963","#789f59"]:
 		mat.albedo_texture=grass_texture
 		mat.uv1_scale=Vector3(8,8,1)
+		mat.vertex_color_use_as_albedo=hex=="#91b963"
 	elif hex in WOOD_COLORS or hex in ["#557d4b","#69492e"]:
 		mat.albedo_texture=wood_texture
 		mat.uv1_scale=Vector3(1.5,1,1)
@@ -287,6 +288,7 @@ func material(hex: String) -> StandardMaterial3D:
 	elif hex in PAINTED_LEAVES:
 		mat.albedo_texture=grass_texture
 		mat.uv1_scale=Vector3(1,1,1)
+		mat.vertex_color_use_as_albedo=true
 	elif hex=="wall_plaster":
 		mat.albedo_texture=earth_texture
 		mat.uv1_scale=Vector3(1,1,1)
