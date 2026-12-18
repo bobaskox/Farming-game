@@ -245,6 +245,9 @@ func run() -> void:
 				push_error("Unexpected baked material texture dimensions")
 				quit(1)
 				return
+		# Both versions use the same material objects throughout the timed walk.
+		var wash_ground_material:StandardMaterial3D=f.scene_3d.material("#91b963")
+		var wash_ground_uv:Vector3=wash_ground_material.uv1_scale
 		var market_path_ribbons:Dictionary={}
 		for market_path_part in market_path_root.get_children():
 			if market_path_part is MeshInstance3D and market_path_part.material_override.albedo_texture==market_path_assets.earth:
@@ -266,6 +269,10 @@ func run() -> void:
 				push_error("Baked material texture replaced during movement")
 				quit(1)
 				return
+		if f.scene_3d.material("#91b963")!=wash_ground_material or wash_ground_material.uv1_scale!=wash_ground_uv or wash_ground_material.albedo_texture!=market_path_assets.grass:
+			push_error("Ground paint material changed during movement")
+			quit(1)
+			return
 		for market_path_part in market_path_ribbons:
 			if not is_instance_valid(market_path_part) or market_path_part.mesh!=market_path_ribbons[market_path_part] or market_path_part.material_override.albedo_texture!=market_path_assets.earth:
 				push_error("Painted path mesh or texture not reused")
