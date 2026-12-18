@@ -88,7 +88,7 @@ static func build_cottage(world: Node3D) -> void:
 		var height: float=2.04 if i==0 else 1.66
 		var depth: float=3.18 if i==0 else 2.66
 		world.obstacle_box(Vector2(2.3+x,2.2),Vector2(width*.5,depth*.5))
-		world.box(house,Vector3(x,height*.5,0),Vector3(width,height,depth),"#e3bf89")
+		world.box(house,Vector3(x,height*.5,0),Vector3(width,height,depth),"wall_plaster")
 		for side in [-1,1]:
 			var k:=float(side)
 			var roof: MeshInstance3D = world.box(house,Vector3(x,height+.37,k*depth*.25),Vector3(width+.24,.14,depth*.64),"#a45d40" if side==1 else "#854830")
@@ -121,7 +121,7 @@ static func build_house(world: Node3D) -> void:
 	world.ball(home,Vector3(0,.80,-.08),Vector3(3.7,2.25,3.35),"#a3c16b")
 	# The front wall and round timber door face the camera.
 	world.ball(home,Vector3(0,.75,1.16),Vector3(3.0,1.65,.86),"#b38758")
-	world.ball(home,Vector3(0,.75,1.43),Vector3(2.81,1.49,.48),"#e3bf89")
+	world.ball(home,Vector3(0,.75,1.43),Vector3(2.81,1.49,.48),"wall_plaster")
 	var door: MeshInstance3D = world.cylinder(home,Vector3(0,.58,1.70),Vector3(1.05,.14,1.05),"#69492e")
 	door.rotation_degrees.x=90
 	var green: MeshInstance3D = world.cylinder(home,Vector3(0,.58,1.79),Vector3(.88,.09,.88),"#557d4b")
@@ -175,7 +175,7 @@ static func build_house(world: Node3D) -> void:
 		world.ball(wing,Vector3(.38,.63,-.17),Vector3(3.0,2.35,3.55),"#719648")
 		world.ball(wing,Vector3(.38,.83,-.25),Vector3(2.94,2.11,3.45),"#a3c16b")
 		world.ball(wing,Vector3(.24,.74,1.17),Vector3(1.89,1.46,.65),"#b38758")
-		world.ball(wing,Vector3(.24,.74,1.40),Vector3(1.73,1.31,.32),"#e3bf89")
+		world.ball(wing,Vector3(.24,.74,1.40),Vector3(1.73,1.31,.32),"wall_plaster")
 		var rim: MeshInstance3D = world.cylinder(wing,Vector3(.24,.79,1.57),Vector3(.75,.13,.75),"#795136")
 		rim.rotation_degrees.x=90
 		var pane: MeshInstance3D = world.cylinder(wing,Vector3(.24,.79,1.65),Vector3(.60,.07,.60),"#ffd58c")
