@@ -937,6 +937,8 @@ func check_painterly(world) -> void:
 		check(image.get_data()==painter.image(kind).get_data(),"Deterministic baked paint")
 		check(image.get_data()!=painter.image(kind,false).get_data(),"Watercolor wash changes the baked surface")
 		var pigment_pixels:=0
+		var coarse_wash:=PackedFloat32Array()
+		coarse_wash.resize(64)
 		var lo:=1.0
 		var hi:=0.0
 		var seam:=0.0
@@ -947,11 +949,17 @@ func check_painterly(world) -> void:
 				lo=minf(lo,c.r)
 				hi=maxf(hi,c.r)
 				var chroma:=maxf(c.r,maxf(c.g,c.b))-minf(c.r,minf(c.g,c.b))
-				if chroma>.005: pigment_pixels+=1
-				check(c.a==1.0 and chroma<=.045 and minf(c.r,minf(c.g,c.b))>=.79,"Opaque and restrained watercolor pigment")
+				if chroma>.025: pigment_pixels+=1
+				coarse_wash[(i>>3)*8+(j>>3)]+=(c.r+c.g+c.b)/192.0
+				check(c.a==1.0 and chroma<=.10 and minf(c.r,minf(c.g,c.b))>=.64,"Opaque bounded watercolor pigment")
 		check(pigment_pixels>512,"Watercolor has visible warm-cool variation")
-		check(lo>=.79 and hi<=1.0 and hi-lo>=.05 and seam/128.0<.08,"Subtle tileable paint variation")
-	check(world.material("#91b963").albedo_texture==assets.grass,"Ground paint shared")
+		check(lo>=.64 and hi<=1.0 and hi-lo>=.14 and seam/128.0<.08,"Stronger tileable paint variation")
+		# Average 8x8 blocks to test the large-scale wash rather than fine grain.
+		check(coarse_wash.max()-coarse_wash.min()>=.09,"Broad watercolor contrast survives distant viewing")
+	check(world.material("#91b963").albedo_texture==assets.grass and world.material("#789f59").albedo_texture==assets.grass,"Ground paint shared")
+	check(world.material("#91b963").uv1_scale==Vector3(8,8,1),"Ground wash has larger patches")
+	check(world.material("wall_plaster").albedo_texture==assets.earth,"Exterior wall plaster shares paint")
+	check(world.material("#e3bf89").albedo_texture==null,"Unrelated pale accents keep original material")
 	check(world.material("#805637").albedo_texture==assets.wood,"Wood paint shared")
 	check(world.material("#a45d40").albedo_texture==assets.roof,"Roof paint shared")
 	check(world.material("tree_mid").albedo_texture==assets.grass and world.material("#719747").albedo_texture==assets.grass,"Tree and orchard foliage share paint")
