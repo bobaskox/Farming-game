@@ -5,6 +5,22 @@ const LOW:=.80
 const HIGH:=1.0
 const WASH_LOW:=.65
 
+# World-space washes, independent of the tiny repeating grain texture.
+# These are evaluated only while baking static mesh vertices.
+static func meadow_tint(p:Vector2) -> Color:
+	var pool:=sin(p.x*.62+1.15*sin(p.y*.38))*.52+cos(p.y*.53+.9*sin(p.x*.28))*.48
+	var bloom:=sin(p.x*.27-p.y*.31+1.2*sin(p.y*.21))*.5+.5
+	var wash:=smoothstep(-.52,.62,pool)
+	var cool:=Color(.60,.82,.96)
+	var warm:=Color(1.0,1.0,.62)
+	var pigment:=cool.lerp(warm,wash).lerp(Color(.84,.94,.75),bloom*.24)
+	var edge:=1.0-smoothstep(.04,.31,absf(pool+.17))
+	return pigment.darkened(edge*.10)
+
+static func crown_tint(p:Vector3) -> Color:
+	var wash:=smoothstep(-.7,.7,sin(p.x*7.0+p.z*4.0+sin(p.y*8.0))*.58+p.y*.85)
+	return Color(.60,.82,.91).lerp(Color(1.0,1.0,.65),wash)
+
 static func image(kind:int, watercolor:bool=true) -> Image:
 	var random:=RandomNumberGenerator.new()
 	random.seed=17411+kind*211
