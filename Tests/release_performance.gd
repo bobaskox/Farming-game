@@ -248,10 +248,24 @@ func run() -> void:
 		# Both versions use the same material objects throughout the timed walk.
 		var wash_ground_material:StandardMaterial3D=f.scene_3d.material("#91b963")
 		var wash_ground_uv:Vector3=wash_ground_material.uv1_scale
-		var painted_meadow:MeshInstance3D=f.scene_3d.get_node("PaintedMeadow")
-		var meadow_mesh:Mesh=painted_meadow.mesh
-		if meadow_mesh.get_surface_count()!=1 or meadow_mesh.surface_get_array_len(0)>1089 or not wash_ground_material.vertex_color_use_as_albedo:
-			push_error("Painted meadow geometry budget or material exceeded")
+		# The candidate benchmark is also run against the previous released project.
+		# Only that older implementation lacks the baked meadow; both still walk
+		# precisely the same route with identical timing and performance limits.
+		var expects_meadow:bool=f.scene_3d.FarmLandscape.get_script_constant_map().has("MEADOW_CELLS")
+		var painted_meadow:MeshInstance3D=f.scene_3d.get_node_or_null("PaintedMeadow")
+		var meadow_mesh:Mesh=null
+		if expects_meadow:
+			if not is_instance_valid(painted_meadow):
+				push_error("Painted meadow missing from new landscape")
+				quit(1)
+				return
+			meadow_mesh=painted_meadow.mesh
+			if meadow_mesh==null or meadow_mesh.get_surface_count()!=1 or meadow_mesh.surface_get_array_len(0)>1089 or not wash_ground_material.vertex_color_use_as_albedo:
+				push_error("Painted meadow geometry budget or material exceeded")
+				quit(1)
+				return
+		elif painted_meadow!=null:
+			push_error("Unexpected painted meadow in legacy landscape")
 			quit(1)
 			return
 		var market_path_ribbons:Dictionary={}
@@ -279,7 +293,7 @@ func run() -> void:
 			push_error("Ground paint material changed during movement")
 			quit(1)
 			return
-		if not is_instance_valid(painted_meadow) or painted_meadow.mesh!=meadow_mesh or painted_meadow.material_override!=wash_ground_material:
+		if expects_meadow and (not is_instance_valid(painted_meadow) or painted_meadow.mesh!=meadow_mesh or painted_meadow.material_override!=wash_ground_material):
 			push_error("Painted meadow rebuilt during market walk")
 			quit(1)
 			return
