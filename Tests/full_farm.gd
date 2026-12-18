@@ -955,7 +955,12 @@ func check_painterly(world) -> void:
 		check(pigment_pixels>512,"Watercolor has visible warm-cool variation")
 		check(lo>=.64 and hi<=1.0 and hi-lo>=.14 and seam/128.0<.08,"Stronger tileable paint variation")
 		# Average 8x8 blocks to test the large-scale wash rather than fine grain.
-		check(coarse_wash.max()-coarse_wash.min()>=.09,"Broad watercolor contrast survives distant viewing")
+		var patch_lo:=1.0
+		var patch_hi:=0.0
+		for patch in coarse_wash:
+			patch_lo=minf(patch_lo,patch)
+			patch_hi=maxf(patch_hi,patch)
+		check(patch_hi-patch_lo>=.09,"Broad watercolor contrast survives distant viewing")
 	check(world.material("#91b963").albedo_texture==assets.grass and world.material("#789f59").albedo_texture==assets.grass,"Ground paint shared")
 	check(world.material("#91b963").uv1_scale==Vector3(8,8,1),"Ground wash has larger patches")
 	check(world.material("wall_plaster").albedo_texture==assets.earth,"Exterior wall plaster shares paint")
