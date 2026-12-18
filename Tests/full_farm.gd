@@ -979,6 +979,32 @@ func check_painterly(world) -> void:
 	check(painted_paths>0,"Painted walking paths")
 	var canopy:Mesh=preload("res://Art/Storybook.gd").canopy()
 	check(canopy.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]!=null,"Canopy UVs")
+	var crown_colors:PackedColorArray=canopy.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	check(crown_colors.size()==canopy.surface_get_array_len(0) and world.material("tree_mid").vertex_color_use_as_albedo,"Canopies use baked pigment colours")
+	var meadow:MeshInstance3D=world.get_node("PaintedMeadow")
+	var arrays:Array=meadow.mesh.surface_get_arrays(0)
+	var positions:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var meadow_colors:PackedColorArray=arrays[Mesh.ARRAY_COLOR]
+	check(meadow.material_override==world.material("#91b963") and meadow.material_override.vertex_color_use_as_albedo,"Main visible ground uses macro washes")
+	check(positions.size()==1089 and meadow_colors.size()==positions.size(),"Bounded single-surface painted terrain")
+	var min_red:=1.0
+	var max_red:=0.0
+	for i in positions.size():
+		var p:Vector3=positions[i]
+		var expected:Color=painter.meadow_tint(Vector2(p.x,p.z))
+		check(is_equal_approx(p.y,-.01) and absf(meadow_colors[i].r-expected.r)<.01,"Meadow pigment matches world coordinates and original height")
+		min_red=minf(min_red,meadow_colors[i].r)
+		max_red=maxf(max_red,meadow_colors[i].r)
+	check(max_red-min_red>.25,"Large meadow colour variation")
+	var ridge:MeshInstance3D=world.get_node_or_null("WalkableRidge")
+	if ridge:
+		var ridge_arrays:Array=ridge.mesh.surface_get_arrays(0)
+		var ridge_positions:PackedVector3Array=ridge_arrays[Mesh.ARRAY_VERTEX]
+		var ridge_colors:PackedColorArray=ridge_arrays[Mesh.ARRAY_COLOR]
+		check(ridge_colors.size()==ridge_positions.size(),"Hills share meadow paint")
+		for i in ridge_positions.size():
+			var p:Vector3=ridge_positions[i]
+			check(absf(ridge_colors[i].r-painter.meadow_tint(Vector2(p.x,p.z)).r)<.01,"Continuous paint across slope")
 
 func check_landscape_module(world) -> void:
 	var facade:=Node3D.new()
