@@ -33,7 +33,7 @@ var pond_ripples: Array[Node3D]=[]
 const COZY_PALETTE := {
 	"#789f59":"#7ba64c","#91b963":"#94bd52","#719648":"#729a43","#a3c16b":"#9dc95b",
 	"#598a43":"#467a39","#72a14c":"#77ad44","#9bbf65":"#a8cd5d",
-	"#e3bf89":"#efd3a1","#b38758":"#b77c48","#557d4b":"#417439",
+	"#e3bf89":"#efd3a1","wall_plaster":"#f2dfb6","#b38758":"#b77c48","#557d4b":"#417439",
 	"#41623e":"#294932","#805637":"#86532e","#b48a58":"#c89a64",
 	"#a45d40":"#bd6346","#854830":"#a94e37","#c79a65":"#e0ad70",
 	"#b9a17c":"#cbb088","#c8bea5":"#d6c9aa","#69b2b5":"#64bbc9",
@@ -50,7 +50,7 @@ const PAINTED_EARTH := ["#9c7350","#c69b69","#daaa6b","#a37349","#8b5e3a"]
 # Seasonal materials are shared and recolored in place, not rebuilt each frame.
 const SEASON_PALETTES := {
 	"#789f59": ["#95bb69","#7ba64c","#b2a065","#dce7e9"],
-	"#91b963": ["#9ec66c","#8fba60","#bba66b","#f1f5f4"],
+	"#91b963": ["#a9cc79","#9dc371","#c1ad77","#f1f5f4"],
 	"#719648": ["#789b42","#729a43","#a99358","#d7e5e9"],
 	"#a3c16b": ["#adca4f","#9dc95b","#cfb26b","#f5f8f6"],
 	"#86ae69": ["#a0c17b","#86ae69","#b0a378","#d0dfe4"],
@@ -272,21 +272,24 @@ func material(hex: String) -> StandardMaterial3D:
 	mat.roughness=.92
 	mat.specular_mode=BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	mat.metallic_specular=.20
-	if hex=="#91b963":
+	if hex in ["#91b963","#789f59"]:
 		mat.albedo_texture=grass_texture
-		mat.uv1_scale=Vector3(22,22,22)
+		mat.uv1_scale=Vector3(8,8,1)
 	elif hex in WOOD_COLORS or hex in ["#557d4b","#69492e"]:
 		mat.albedo_texture=wood_texture
-		mat.uv1_scale=Vector3(2,1,1)
+		mat.uv1_scale=Vector3(1.5,1,1)
 	elif hex in ROOF_COLORS:
 		mat.albedo_texture=roof_texture
-		mat.uv1_scale=Vector3(2,3,1)
+		mat.uv1_scale=Vector3(1.5,2,1)
 	elif hex in ["#719648","#a3c16b"]:
 		mat.albedo_texture=grass_texture
-		mat.uv1_scale=Vector3(6,4,1)
+		mat.uv1_scale=Vector3(3,2,1)
 	elif hex in PAINTED_LEAVES:
 		mat.albedo_texture=grass_texture
-		mat.uv1_scale=Vector3(1.5,1.5,1)
+		mat.uv1_scale=Vector3(1,1,1)
+	elif hex=="wall_plaster":
+		mat.albedo_texture=earth_texture
+		mat.uv1_scale=Vector3(1,1,1)
 	elif hex in PAINTED_EARTH:
 		mat.albedo_texture=earth_texture
 		mat.uv1_scale=Vector3(1.5,1.5,1)
@@ -2034,7 +2037,7 @@ func update_lighting() -> void:
 		sky_color=sky_color.lerp(Color("#899eaf" if weather==WeatherSystem.RAINY else "#b8c5d1"),.65)
 	daylight.light_energy=lerpf(lerpf(.66,1.12,morning)*light_factor,.16,dusk)
 	daylight.light_color=Color("#e2b693").lerp(light_color,morning).lerp(Color("#9eb6e9"),dusk)
-	farm_environment.ambient_light_energy=lerpf(lerpf(.34,.78,morning)*(.90 if overcast else 1.0),.44,dusk)
+	farm_environment.ambient_light_energy=lerpf(lerpf(.34,.87,morning)*(.90 if overcast else 1.0),.44,dusk)
 	farm_environment.ambient_light_color=Color("#c1cee4").lerp(Color("#fff1df"),morning).lerp(Color("#c3d5eb"),.35 if overcast else 0.0).lerp(Color("#abc2ee"),dusk)
 	farm_environment.background_color=Color("#8d9daf").lerp(sky_color,morning).lerp(Color("#354d75"),dusk)
 	if is_instance_valid(window_material):
