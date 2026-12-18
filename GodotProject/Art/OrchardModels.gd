@@ -68,8 +68,8 @@ static func draw(w,root:Node3D,slot:Dictionary,record:Dictionary,season:int) -> 
 			if tree: w.ball(root,at+p+Vector3(0,.03,0)*scale,Vector3(.20,.07,.17)*scale,"#e2edf0")
 			continue
 		var leaf:String=style.fall if season==2 else (style.light if i%2==0 else style.leaf)
-		w.ball(root,at+p,crown*scale,leaf)
-		if season==0: w.ball(root,at+p+Vector3(0,.14,.08)*scale,crown*.48*scale,style.light)
+		w.mesh(root,w.Storybook.canopy(),at+p,crown*scale,leaf)
+		if season==0: w.mesh(root,w.Storybook.canopy(),at+p+Vector3(0,.14,.08)*scale,crown*.48*scale,style.light)
 		if fruit==0: continue
 		var front:=at+p+Vector3(0,-crown.y*.13,crown.z*.46)*scale
 		var color:String=style.bloom if fruit==1 else ("#a5b66c" if fruit==2 else style.fruit)
