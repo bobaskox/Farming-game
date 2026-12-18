@@ -2,6 +2,7 @@ extends RefCounted
 
 # Cozy Low Poly × Stylized Fantasy. Static colour and silhouette detail, no
 # screen-space effects, time uniforms, exported textures or extra lights.
+const Paint=preload("res://Art/Painterly.gd")
 static var foliage: ArrayMesh
 static var water: ArrayMesh
 static var canvas: ImageTexture
@@ -21,6 +22,7 @@ static func canopy() -> ArrayMesh:
 		v*=1.0+.077*sin(v.x*12+v.z*7)*cos(v.y*9)
 		# Continuous local projection for the soft brush texture on faceted crowns.
 		st.set_uv(Vector2(v.x+v.z*.35,v.y+v.z*.27)+Vector2(.5,.5))
+		st.set_color(Paint.crown_tint(v))
 		st.add_vertex(v)
 	st.generate_normals()
 	foliage=st.commit()
