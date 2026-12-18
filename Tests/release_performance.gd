@@ -248,6 +248,12 @@ func run() -> void:
 		# Both versions use the same material objects throughout the timed walk.
 		var wash_ground_material:StandardMaterial3D=f.scene_3d.material("#91b963")
 		var wash_ground_uv:Vector3=wash_ground_material.uv1_scale
+		var painted_meadow:MeshInstance3D=f.scene_3d.get_node("PaintedMeadow")
+		var meadow_mesh:Mesh=painted_meadow.mesh
+		if meadow_mesh.get_surface_count()!=1 or meadow_mesh.surface_get_array_len(0)>1089 or not wash_ground_material.vertex_color_use_as_albedo:
+			push_error("Painted meadow geometry budget or material exceeded")
+			quit(1)
+			return
 		var market_path_ribbons:Dictionary={}
 		for market_path_part in market_path_root.get_children():
 			if market_path_part is MeshInstance3D and market_path_part.material_override.albedo_texture==market_path_assets.earth:
@@ -271,6 +277,10 @@ func run() -> void:
 				return
 		if f.scene_3d.material("#91b963")!=wash_ground_material or wash_ground_material.uv1_scale!=wash_ground_uv or wash_ground_material.albedo_texture!=market_path_assets.grass:
 			push_error("Ground paint material changed during movement")
+			quit(1)
+			return
+		if not is_instance_valid(painted_meadow) or painted_meadow.mesh!=meadow_mesh or painted_meadow.material_override!=wash_ground_material:
+			push_error("Painted meadow rebuilt during market walk")
 			quit(1)
 			return
 		for market_path_part in market_path_ribbons:
