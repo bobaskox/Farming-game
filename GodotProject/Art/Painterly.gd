@@ -3,6 +3,7 @@ extends RefCounted
 const SIZE:=64
 const LOW:=.80
 const HIGH:=1.0
+const WASH_LOW:=.65
 
 static func image(kind:int, watercolor:bool=true) -> Image:
 	var random:=RandomNumberGenerator.new()
@@ -65,16 +66,17 @@ static func image(kind:int, watercolor:bool=true) -> Image:
 			if watercolor:
 				var u:=float(x)/SIZE*TAU
 				var v:=float(y)/SIZE*TAU
-				var drift:=sin(u*2.0+.65*sin(v*3.0)+float(kind))*.58+cos(v*2.0+.75*cos(u*3.0))*.42
+				# Large wet-on-wet areas survive the distant game camera and mipmaps.
+				var drift:=sin(u+.75*sin(v*2.0)+float(kind)*.8)*.58+cos(v+.65*cos(u*2.0))*.42
 				var wash:=smoothstep(-.8,.8,drift)*2.0-1.0
 				# Slight pigment accumulation on the edges of overlapping washes.
-				var pooling:=1.0-smoothstep(.035,.24,absf(drift-.22))
+				var pooling:=1.0-smoothstep(.045,.32,absf(drift-.22))
 				var grain:=sin(u*23.0+sin(v*19.0))*cos(v*21.0+sin(u*17.0))
-				var strength:=1.0 if kind==0 or kind==2 else .72
-				var value:=shade+strength*(.018*wash-.012*pooling+.005*grain)
-				# Warm and cool colour drift, subtle enough to preserve seasonal tint.
-				var tint:=strength*.016*wash
-				pigment=Color(clampf(value+tint,LOW,HIGH),clampf(value+.003*strength*grain,LOW,HIGH),clampf(value-tint,LOW,HIGH),1.0)
+				var strength:=1.0 if kind==0 or kind==2 else .82
+				var value:=shade+strength*(.115*wash-.028*pooling+.009*grain)-.018
+				# Broad warm/cool washes remain legible even when fine grain disappears.
+				var tint:=strength*.045*wash
+				pigment=Color(clampf(value+tint,WASH_LOW,HIGH),clampf(value+.012*strength*wash,WASH_LOW,HIGH),clampf(value-tint,WASH_LOW,HIGH),1.0)
 			result.set_pixel(x,y,pigment)
 	result.generate_mipmaps()
 	return result
