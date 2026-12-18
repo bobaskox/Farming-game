@@ -2,6 +2,7 @@ extends RefCounted
 
 # A half-unit grid shared by rendering and walking. The south edge ends
 # before the approach to the fields. No physics objects or per-frame raycasts.
+const Paint=preload("res://Art/Painterly.gd")
 const ORIGIN:=Vector2(-10,-9.5)
 const STEP:=.5
 const COLS:=45
@@ -25,6 +26,7 @@ static func landscape(p:Vector2) -> float:
 func build() -> ArrayMesh:
 	var points:=PackedVector3Array()
 	var coords:=PackedVector2Array()
+	var colors:=PackedColorArray()
 	var indices:=PackedInt32Array()
 	heights.clear()
 	for z in ROWS:
@@ -34,6 +36,7 @@ func build() -> ArrayMesh:
 			heights.append(h)
 			points.append(Vector3(p.x,h,p.y))
 			coords.append(p/38.0)
+			colors.append(Paint.meadow_tint(p))
 			if x<COLS-1 and z<ROWS-1:
 				var i:=z*COLS+x
 				indices.append_array(PackedInt32Array([i,i+1,i+COLS,i+COLS+1,i+COLS,i+1]))
@@ -47,6 +50,7 @@ func build() -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX]=points
 	arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_TEX_UV]=coords
+	arrays[Mesh.ARRAY_COLOR]=colors
 	arrays[Mesh.ARRAY_INDEX]=indices
 	var result:=ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
