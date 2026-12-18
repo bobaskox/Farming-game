@@ -6,7 +6,7 @@ static func path_vertex(world: Node3D, surface: SurfaceTool,point: Vector2,heigh
 	surface.set_normal(Vector3.UP)
 	surface.set_color(color)
 	# Continuous world-space UVs, no seams at path segment joins.
-	surface.set_uv(point/1.7)
+	surface.set_uv(point/2.8)
 	surface.add_vertex(Vector3(point.x,height,point.y))
 
 static func path_mesh(world: Node3D, parent: Node3D,surface: SurfaceTool,node_name: String) -> void:
@@ -115,8 +115,8 @@ static func build_ground(world: Node3D) -> void:
 	world.box(world,Vector3(center,-.12,center),Vector3(extent,.22,extent),"#91b963")
 	var paths: Node3D = world.group(world)
 	paths.name="FarmPaths"
-	var soil := Color("#d1b18a")
-	var verge := Color("#9eb46c")
+	var soil := Color("#dec19b")
+	var verge := Color("#a7bc7c")
 	# A through road keeps the full team parallel to the narrow coop fence.
 	var road := PackedVector2Array()
 	for x in [-10,-7,-4,-1,2,5,8,11,14,17,20,23,26,29,32]:
