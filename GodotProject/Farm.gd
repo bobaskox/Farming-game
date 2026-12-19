@@ -21,7 +21,8 @@ const Production = preload("res://Systems/ProductionSystem.gd")
 const DayCycle = preload("res://Systems/DayCycle.gd")
 const FarmAudio = preload("res://Systems/FarmAudio.gd")
 const FarmSoundscape = preload("res://Systems/FarmSoundscape.gd")
-var soundscape: RefCounted
+var soundscape: FarmSoundscape
+var soundscape_elapsed := 0.0
 const FarmMenus = preload("res://UI/FarmMenus.gd")
 const FarmHud = preload("res://UI/FarmHud.gd")
 const FarmInput = preload("res://UI/FarmInput.gd")
@@ -911,7 +912,11 @@ func visible_notice() -> String:
 	return stock_label(notice) if notice_left>0.0 else ""
 
 func _process(delta: float) -> void:
-	if soundscape!=null: soundscape.tick(self,delta)
+	if soundscape!=null:
+		soundscape_elapsed+=delta
+		if soundscape_elapsed>=FarmSoundscape.UPDATE_INTERVAL:
+			soundscape.tick(self,soundscape_elapsed)
+			soundscape_elapsed=0.0
 	if first_backup_left>0.0 and session_active and work_index<0:
 		first_backup_left=maxf(0.0,first_backup_left-delta)
 		if first_backup_left==0.0 and not FileAccess.file_exists(save_path+".bak"):

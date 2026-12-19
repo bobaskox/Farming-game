@@ -46,7 +46,7 @@ func run() -> void:
 		return
 	# The candidate enables the real fixed playback pool on the dummy driver
 	# during the same headless paths that were silent in the released version.
-	# Normal/full walk, rain/snow and pet thus include soundscape tick/effects.
+	# Normal/full walk, rain/snow and pet thus include scheduled soundscape mix/effects.
 	var has_soundscape:bool=f.get_script().get_script_constant_map().has("FarmSoundscape")
 	if has_soundscape:
 		f.soundscape=f.FarmSoundscape.new()

@@ -192,6 +192,7 @@ func check_soundscape(f) -> void:
 	var count:int=f.get_child_count()
 	sc.setup(f)
 	check(f.get_child_count()==count,"Soundscape setup is idempotent, only three players")
+	check(sc.UPDATE_INTERVAL>=.1 and sc.UPDATE_INTERVAL<=.15,"Audio mix cadence independent of render FPS")
 	f.sound_level=100
 	f.menu=-1
 	f.day=1

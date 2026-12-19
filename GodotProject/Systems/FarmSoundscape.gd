@@ -15,6 +15,7 @@ const NIGHT := 2
 const WINTER := 3
 const SILENT_DB := -60.0
 const FADE_RATE := 45.0
+const UPDATE_INTERVAL := 0.12
 var music: AudioStreamPlayer
 var ambience: AudioStreamPlayer
 var effect: AudioStreamPlayer
@@ -51,15 +52,18 @@ func setup(farm: Node) -> void:
 		stream.loop=true
 
 func tick(farm: Node, delta: float) -> void:
+	# A weather/mix decision need not happen every render frame. Fades keep
+	# their speed using elapsed time and avoid redundant audio-server writes.
+	var step:=minf(delta,.25)*FADE_RATE
 	if not active(farm):
 		if current_kind>=0 or music.playing or effect.playing: stop()
 		return
-	var step:=minf(delta,.25)*FADE_RATE
 	if not music.playing:
 		music.volume_db=SILENT_DB
 		music.play()
 	var quiet: bool=farm.day_phase()=="Night" or farm.inside_home or farm.menu>=0
-	music.volume_db=move_toward(music.volume_db,-23.0 if quiet else -17.0,step)
+	var music_db:float=-23.0 if quiet else -17.0
+	if music.volume_db!=music_db: music.volume_db=move_toward(music.volume_db,music_db,step)
 	var desired:=ambience_kind(farm)
 	if current_kind!=desired:
 		# Fade one fixed player down before replacing the stream; no stacks,
@@ -73,7 +77,7 @@ func tick(farm: Node, delta: float) -> void:
 			current_kind=desired
 	else:
 		var target_db: float= -35.0 if farm.inside_home else (-23.0 if desired==RAIN else -26.0)
-		ambience.volume_db=move_toward(ambience.volume_db,target_db,step)
+		if ambience.volume_db!=target_db: ambience.volume_db=move_toward(ambience.volume_db,target_db,step)
 
 func play_effect(farm: Node, key: String) -> void:
 	# Several beds may be worked in one batch; only one audible impact.

@@ -7,7 +7,8 @@ using `python3 Tools/compose_farm_audio.py` (NumPy, SciPy, ffmpeg). The waltz is
 meadow birds, rain, nocturnal insects and winter wind. Rain takes precedence;
 winter suppresses insect chirps. A fixed music/ambience/effect player pool is
 created only on audible game clients, with no runtime waveform synthesis.
-Weather transitions fade before switching streams, nighttime and interiors are
+The mix is updated every 120 ms (not every frame), skipping unchanged audio-server
+volume writes. Weather transitions fade before switching streams, nighttime and interiors are
 quieter, and the existing saved sound level controls everything. Main title,
 farm selection, new-game menu, inactive session and mute stop the new layers.
 Music begins only after entering a farm, respecting browser audio activation.
