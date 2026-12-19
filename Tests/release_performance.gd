@@ -294,11 +294,17 @@ func run() -> void:
 			quit(1)
 			return
 		var market_path_ribbons:Dictionary={}
+		var market_path_vertices:=0
 		for market_path_part in market_path_root.get_children():
-			if market_path_part is MeshInstance3D and market_path_part.material_override.albedo_texture==market_path_assets.earth:
+			if not market_path_part is MeshInstance3D or market_path_part.mesh.get_surface_count()!=1:
+				push_error("Market path must be a single static mesh per ribbon or detail layer")
+				quit(1)
+				return
+			market_path_vertices+=market_path_part.mesh.surface_get_array_len(0)
+			if market_path_part.material_override.albedo_texture==market_path_assets.earth:
 				market_path_ribbons[market_path_part]=market_path_part.mesh
-		if market_path_ribbons.is_empty():
-			push_error("Market route missing painted paths")
+		if market_path_ribbons.is_empty() or market_path_root.get_child_count()>16 or market_path_vertices>26000:
+			push_error("Market route missing painted paths or exceeding its mesh budget")
 			quit(1)
 			return
 		var market_path_count:int=market_path_root.get_child_count()

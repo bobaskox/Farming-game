@@ -1115,6 +1115,41 @@ func check_landscape_module(world) -> void:
 	facade.free()
 	direct.free()
 
+func check_regional_paths(farm) -> void:
+	var world=farm.scene_3d
+	var hills: bool=farm.profile==farm.HILLS
+	var paths: Node3D=world.get_node("FarmPaths")
+	var road: MeshInstance3D=paths.get_node("MarketRoad")
+	var road_bounds:=road.mesh.get_aabb()
+	check(is_equal_approx(road_bounds.get_center().z,world.MARKET_ROAD_Z),"Road stays centered under the cart")
+	check(road_bounds.position.x<=-10 and road_bounds.end.x>=32,"Cart road reaches both map entrances")
+	check(road_bounds.size.z>(1.9 if not hills else 1.6) and road_bounds.size.z<(2.1 if not hills else 1.8),"Regional cart road width")
+	var arrays:=road.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray=arrays[Mesh.ARRAY_COLOR]
+	var middle_sum:=0.0
+	var middle_count:=0
+	var tracks_sum:=0.0
+	var tracks_count:=0
+	for i in vertices.size():
+		var offset:=absf(vertices[i].z-world.MARKET_ROAD_Z)
+		if offset<.001:
+			middle_sum+=colors[i].r
+			middle_count+=1
+		elif offset>.28 and offset<.52:
+			tracks_sum+=colors[i].r
+			tracks_count+=1
+	check(middle_count>0 and tracks_count>0,"Road has a visible center and inner bands")
+	if middle_count>0 and tracks_count>0:
+		var middle:=middle_sum/middle_count
+		var tracks:=tracks_sum/tracks_count
+		check((middle>.88 and middle-tracks<.12) if hills else (middle<.84 and middle-tracks>.12),"Light Hills sand and dark human wheel tracks")
+	var meadow: MeshInstance3D=paths.get_node("MeadowWalk")
+	var meadow_bounds:=meadow.mesh.get_aabb()
+	check(meadow_bounds.position.z<6.55 and meadow_bounds.end.z>29.7,"Meadow walk joins the road to the far field")
+	check((meadow_bounds.size.x>1.8) if hills else (meadow_bounds.size.x<1.5),"Winding Hills path and straight human field path")
+	check(paths.has_node("KitchenGardenWalk")==hills,"Hills garden keeps its own approach")
+
 func check_building_modules(world) -> void:
 	var f=world.farm
 	check(world.has_node("HumanCottage" if f.profile==f.HUMAN else "HalflingBurrow"),"Correct exterior home after extraction")
@@ -1216,6 +1251,7 @@ func check_landscape(farm) -> void:
 	var world=farm.scene_3d
 	check_painterly(world)
 	check_landscape_module(world)
+	check_regional_paths(farm)
 	check_building_modules(world)
 	check_livestock_models(world)
 	check_animal_animation(world)

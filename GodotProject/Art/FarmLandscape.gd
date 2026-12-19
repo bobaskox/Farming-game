@@ -9,7 +9,7 @@ static func path_vertex(world: Node3D, surface: SurfaceTool,point: Vector2,heigh
 	surface.set_uv(point/2.8)
 	surface.add_vertex(Vector3(point.x,height,point.y))
 
-static func path_mesh(world: Node3D, parent: Node3D,surface: SurfaceTool,node_name: String) -> void:
+static func path_mesh(world: Node3D, parent: Node3D,surface: SurfaceTool,node_name: String) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.name=node_name
 	instance.mesh=surface.commit()
@@ -21,9 +21,10 @@ static func path_mesh(world: Node3D, parent: Node3D,surface: SurfaceTool,node_na
 	instance.material_override=mat
 	instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)
+	return instance
 
-static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2Array,width: float,height: float,seed_value: int,soil: Color,verge: Color) -> void:
-	if points.size()<2: return
+static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2Array,width: float,height: float,seed_value: int,soil: Color,verge: Color,wheel_ruts: bool=false) -> MeshInstance3D:
+	if points.size()<2: return null
 	var random := RandomNumberGenerator.new()
 	random.seed=seed_value
 	var samples := PackedVector2Array()
@@ -43,6 +44,8 @@ static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2A
 	scatter.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var previous := PackedVector2Array()
 	var previous_colors := PackedColorArray()
+	var ochre := soil.lerp(Color("#b98050"),.65)
+	var dust := soil.lightened(.23)
 	var flecks := 0
 	for i in range(samples.size()):
 		var center: Vector2=samples[i]
@@ -63,8 +66,9 @@ static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2A
 			# Larger ochre and terracotta washes, following the path instead of a repeating tile.
 			var pool:=sin(center.x*.91+sin(center.y*.77))+cos(center.y*1.14+across*1.2)
 			if j>0 and j<4:
-				color=color.lerp(Color("#b98050"),smoothstep(.0,1.45,pool)*.42)
-				color=color.lerp(Color("#f7e1b5"),smoothstep(.0,1.45,-pool)*.48)
+				color=color.lerp(ochre,smoothstep(.0,1.45,pool)*.42)
+				color=color.lerp(dust,smoothstep(.0,1.45,-pool)*.48)
+				if wheel_ruts and j!=2: color=color.darkened(.21)
 			colors.append(color)
 		if i>0:
 			for j in range(4):
@@ -80,7 +84,7 @@ static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2A
 			# Small irregular ochre and stone-colored flecks, all in one mesh.
 			var at := center+lateral*half_width*random.randf_range(-.78,.78)
 			var radius := random.randf_range(.022,.069)
-			if i%6==0 and width>.8:
+			if i%6==0 and width>.8 and not wheel_ruts:
 				# Irregular warm-grey flagstones, oriented along the trail. Same mesh budget.
 				var stone:=center+lateral*half_width*.28*sin(float(i)*1.7)
 				var phase:=float(i)*.73
@@ -105,8 +109,9 @@ static func build_dirt_path(world: Node3D, parent: Node3D,points: PackedVector2A
 				path_vertex(world,scatter,at+Vector2(cos(angle),sin(angle)*.65)*radius,height+.001,tint)
 				path_vertex(world,scatter,at+Vector2(cos(next_angle),sin(next_angle)*.65)*radius,height+.001,tint)
 			flecks+=1
-	path_mesh(world,parent,surface,"DirtRibbon")
+	var ribbon := path_mesh(world,parent,surface,"DirtRibbon")
 	if flecks>0: path_mesh(world,parent,scatter,"PathFlecks")
+	return ribbon
 
 const Paint=preload("res://Art/Painterly.gd")
 static var meadow_meshes: Dictionary={}
@@ -145,42 +150,62 @@ static func painted_meadow(extent:float,center:float) -> ArrayMesh:
 	meadow_meshes[key]=mesh
 	return mesh
 
+static func build_farm_paths(world: Node3D, hills: bool) -> void:
+	var paths: Node3D = world.group(world)
+	paths.name="FarmPaths"
+	var soil := Color("#efd2a3") if hills else Color("#c59b72")
+	var verge := Color("#a7bc7c") if hills else Color("#abb17c")
+	# Both cart roads retain the same centerline as the merchant and crews.
+	var road := PackedVector2Array()
+	for x in [-10,-7,-4,-1,2,5,8,11,14,17,20,23,26,29,32]:
+		road.append(Vector2(x,world.MARKET_ROAD_Z))
+	build_dirt_path(world,paths,road,1.56 if hills else 1.82,.012,210,soil,verge,not hills).name="MarketRoad"
+	# A worn apron joins the cellar steps and both counters.
+	build_dirt_path(world,paths,PackedVector2Array([Vector2(-5.65,5.42),Vector2(-3.32,5.5),Vector2(-1.32,5.46),Vector2(.58,5.45),Vector2(2.45,5.16)]),1.52,.014,216,soil,verge)
+	var farm_walk := PackedVector2Array([
+		Vector2(4.5,.1),Vector2(4.5,2.4),Vector2(4.5,5.05),Vector2(4.5,6.68),
+		Vector2(4.5,9),Vector2(4.5,12),Vector2(4.5,13.6),Vector2(4.1,14.4),Vector2(.15,14.4)])
+	var meadow_walk := PackedVector2Array([
+		Vector2(14.55,6.5),Vector2(14.55,10),Vector2(14.55,13.8),Vector2(14.55,17.5),
+		Vector2(14.55,22),Vector2(14.55,26),Vector2(14.55,29.8)])
+	if hills:
+		farm_walk=PackedVector2Array([
+			Vector2(4.5,.1),Vector2(4.72,2.4),Vector2(4.35,5.05),Vector2(4.5,6.68),
+			Vector2(4.76,8.6),Vector2(4.2,11.2),Vector2(4.48,13.55),Vector2(4,14.4),
+			Vector2(2.05,14.55),Vector2(.15,14.4)])
+		meadow_walk=PackedVector2Array([
+			Vector2(14.55,6.5),Vector2(14.85,10),Vector2(14.2,13.8),Vector2(14.55,17.5),
+			Vector2(14.12,22),Vector2(14.92,26),Vector2(14.55,29.8)])
+		var kitchen_garden := PackedVector2Array([
+			Vector2(-1.5,-3.3),Vector2(-1.3,-1.9),Vector2(-2.27,.1),Vector2(-3.68,.7),
+			Vector2(-4.48,2.4),Vector2(-4.18,4.0),Vector2(-4.45,5.55)])
+		build_dirt_path(world,paths,kitchen_garden,.89,.025,492,soil,verge).name="KitchenGardenWalk"
+	build_dirt_path(world,paths,farm_walk,1.16 if hills else 1.38,.016,211,soil,verge)
+	# Short branch to the front door and an approach to the model showcase.
+	var house_walk := PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.45,5.05)])
+	build_dirt_path(world,paths,house_walk,1.08 if hills else 1.18,.019,212,soil,verge)
+	build_dirt_path(world,paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(12.5,17.9),Vector2(10.0,18.75),Vector2(9.85,21.75)]),1.20,.023,215,soil,verge)
+	build_dirt_path(world,paths,meadow_walk,1.12 if hills else 1.32,.022,213,soil,verge).name="MeadowWalk"
+	build_dirt_path(world,paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),1.18,.025,214,soil,verge)
+
 static func build_ground(world: Node3D) -> void:
+	var hills: bool=world.farm.profile==world.farm.HILLS
 	var flowers: Node3D = world.group(world)
 	flowers.name="SeasonalMeadowFlowers"
 	flowers.visible=world.SeasonSystem.season(world.farm.day)<2
 	world.seasonal_flowers.append(flowers)
-	if world.farm.profile==world.farm.HILLS: world.HillsGarden.new().meadow(flowers)
+	if hills: world.HillsGarden.new().meadow(flowers)
 	var extent: float=world.farm.MAP_SIZE
 	var center: float=(float(world.farm.MAP_MIN)+float(world.farm.MAP_MAX))*.5
 	world.box(world,Vector3(center,-.32,center),Vector3(extent+18,.55,extent+18),"#789f59")
 	var meadow:MeshInstance3D=world.mesh(world,painted_meadow(extent,center),Vector3.ZERO,Vector3.ONE,"#91b963")
 	meadow.name="PaintedMeadow"
 	meadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var paths: Node3D = world.group(world)
-	paths.name="FarmPaths"
-	var soil := Color("#dec19b")
-	var verge := Color("#a7bc7c")
-	# A through road keeps the full team parallel to the narrow coop fence.
-	var road := PackedVector2Array()
-	for x in [-10,-7,-4,-1,2,5,8,11,14,17,20,23,26,29,32]:
-		road.append(Vector2(x,world.MARKET_ROAD_Z))
-	build_dirt_path(world,paths,road,1.56,.012,210,soil,verge)
-	# A worn apron joins the cellar steps and both counters.
-	build_dirt_path(world,paths,PackedVector2Array([Vector2(-5.65,5.42),Vector2(-3.32,5.5),Vector2(-1.32,5.46),Vector2(.58,5.45),Vector2(2.45,5.16)]),1.52,.014,216,soil,verge)
-	build_dirt_path(world,paths,PackedVector2Array([Vector2(4.5,.1),Vector2(4.35,2.3),Vector2(4.35,4.0),Vector2(4.35,5.6),Vector2(4.5,6.5),Vector2(4.5,8.5),Vector2(4.35,11.4),Vector2(4.5,13.7),Vector2(4.1,14.4),Vector2(2.1,14.4),Vector2(.15,14.4)]),1.30,.016,211,soil,verge)
-	if world.farm.profile==world.farm.HILLS:
-		build_dirt_path(world,paths,PackedVector2Array([Vector2(-1.5,-3.3),Vector2(-1.5,-1.7),Vector2(-2,.12),Vector2(-4.1,.64),Vector2(-4.33,2.6),Vector2(-4.45,5.55)]),.89,.025,492,soil,verge)
+	build_farm_paths(world,hills)
+	if hills:
 		world.terrain=world.Terrain.new()
 		var ridge: MeshInstance3D =world.mesh(world,world.terrain.build(),Vector3.ZERO,Vector3.ONE,"#91b963")
 		ridge.name="WalkableRidge"
-	# Short branch to the round front door.
-	build_dirt_path(world,paths,PackedVector2Array([Vector2(2.3,4.05),Vector2(2.45,4.65),Vector2(3.35,5.05),Vector2(4.35,5.05)]),1.14,.019,212,soil,verge)
-	# Temporary comparison plaza, connected to the existing meadow walk.
-	build_dirt_path(world,paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(12.5,17.9),Vector2(10.0,18.75),Vector2(9.85,21.75)]),1.20,.023,215,soil,verge)
-	# Meadow walks remain narrow and softly winding.
-	build_dirt_path(world,paths,PackedVector2Array([Vector2(14.55,6.5),Vector2(14.5,10),Vector2(14.7,13.8),Vector2(14.55,17.5),Vector2(14.4,22),Vector2(14.6,26),Vector2(14.55,29.8)]),1.32,.022,213,soil,verge)
-	build_dirt_path(world,paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),1.18,.025,214,soil,verge)
 	for i in range(60):
 		var x: float = world.rng.randf_range(-7.6,29.6)
 		var z: float = world.rng.randf_range(-7.6,29.6)
