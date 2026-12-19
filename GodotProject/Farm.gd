@@ -854,14 +854,7 @@ func advance_welcome(skip:bool=false) -> void:
 			queue_redraw()
 			name_pony()
 			return
-		var overflow:=false
-		for key in STARTER_GIFT:
-			var count:int=STARTER_GIFT[key]
-			var carried:=mini(count,bag_room(key))
-			stock.put(self,"bag",key,stock.amount(self,"bag",key)+carried)
-			if carried<count:
-				overflow=true
-				stock.put(self,"deliveries",key,stock.amount(self,"deliveries",key)+count-carried)
+		var overflow:bool=stock.receive_gift(self,STARTER_GIFT)
 		welcome_step=Welcome.COMPLETE
 		notice="Extra supplies at the delivery point." if overflow else "Received feed and carrot, radish and wheat seeds."
 		notice_left=4.0

@@ -60,17 +60,37 @@ func used_slots(farm) -> int:
 		if count > 0: used += ceili(float(count) / float(registry.by_key[key].stack))
 	return used
 
+static func bag_space(count: int, stack: int, free_slots: int) -> int:
+	return maxi(0,(free_slots+ceili(float(count)/stack))*stack-count)
+
 func room(farm, place: String, key: String) -> int:
 	if not locations.has(place) or not locations[place].has(key): return 0
 	match place:
 		"bag":
 			var count := amount(farm, place, key)
 			var stack: int = registry.by_key[key].stack
-			var used_by_item := ceili(float(count) / float(stack))
-			return maxi(0, (farm.bag_capacity() - used_slots(farm) + used_by_item) * stack - count)
+			return bag_space(count,stack,farm.bag_capacity()-used_slots(farm))
 		"pantry": return maxi(0, int(farm.PANTRY_CAPS[farm.house_level-1]) - total(farm, place))
 		"cellar": return maxi(0, int(farm.CELLAR_CAP) - total(farm, place)) if farm.cellar_built else 0
 	return 9223372036854775807 - amount(farm, place, key)
+
+# A welcome gift can share partly filled stacks even when the bag has no
+# free slots. Count slots once, then track the ones each gift item takes.
+func receive_gift(farm, items: Dictionary) -> bool:
+	var free_slots:int=farm.bag_capacity()-used_slots(farm)
+	var overflow:=false
+	for key in items:
+		var count:int=items[key]
+		var held:=amount(farm,"bag",key)
+		var stack:int=registry.by_key[key].stack
+		var carried:=mini(count,bag_space(held,stack,free_slots))
+		if carried>0:
+			put(farm,"bag",key,held+carried)
+			free_slots-=ceili(float(held+carried)/stack)-ceili(float(held)/stack)
+		if carried<count:
+			put(farm,"deliveries",key,amount(farm,"deliveries",key)+count-carried)
+			overflow=true
+	return overflow
 
 # A transfer reserves stock by moving it into its destination (e.g. shipment).
 # Both endpoints are checked before either changes. No signals, await or save between writes.

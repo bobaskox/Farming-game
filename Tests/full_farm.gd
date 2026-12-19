@@ -1014,6 +1014,12 @@ func check_hills_start(f) -> void:
 	f.collect_delivery()
 	f.collect_delivery()
 	check(f.radish_seeds==3 and f.delivered_radish_seeds==0,"Collect overflow exactly once")
+	check(f.restore_state(empty_start),"Restore introduction for partial-stack gift")
+	f.carrots=(f.bag_capacity()-1)*int(f.item_registry.by_key.carrots.stack)
+	var wheat_stack:int=f.item_registry.by_key.wheat_seeds.stack
+	f.wheat_seeds=wheat_stack-2
+	f.advance_welcome(true)
+	check(f.wheat_seeds==wheat_stack and f.delivered_wheat_seeds==4 and f.delivered_radish_seeds==3,"Fill existing stack and reserve the rest without exceeding capacity")
 	check(f.restore_state(before),"Restore starter")
 	# Preserve the earlier Hills starter in saves without converting it into birds.
 	var old:Dictionary=before.duplicate(true)
