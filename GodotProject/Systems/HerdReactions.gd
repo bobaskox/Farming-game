@@ -1,6 +1,20 @@
 extends RefCounted
 
 # Only pose existing joints. Hunger, thirst and affection remain simulation state.
+const WATER_RESPONSE:=.8
+
+static func duck_water(w,remaining:float) -> void:
+	if w.farm.inside_home: return
+	var bird:Node3D
+	if not w.chickens.is_empty(): bird=w.chickens[0]
+	elif not w.rooster_models.is_empty(): bird=w.rooster_models[0].root
+	elif not w.chicks.is_empty(): bird=w.chicks[0]
+	if not is_instance_valid(bird) or not bird.visible: return
+	var rig:Dictionary=bird.get_meta("rig",{})
+	if rig.is_empty(): return
+	var amount:=sin(PI*clampf(remaining/WATER_RESPONSE,0.0,1.0))
+	rig.head.rotation.x=lerpf(rig.head.rotation.x,.68,amount)
+
 static func request_pitch(need:int,t:float) -> float:
 	if need==0:
 		# Two short nudges, followed by a pause.

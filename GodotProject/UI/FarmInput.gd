@@ -35,7 +35,7 @@ static func press(farm: Node, pt: Vector2,id: int) -> void:
 		farm.Riding.toggle(farm)
 		return
 	if farm.riding and pt.distance_to(farm.use_center())<43*farm.ui:
-		farm.Riding.toggle(farm)
+		farm.interact_or_pet()
 		return
 	if Layout.landscape(farm.screen) and Layout.bag_rect(farm.screen,farm.ui).has_point(pt) and farm.work_index<0:
 		farm.open_menu(6)
@@ -66,7 +66,7 @@ static func press(farm: Node, pt: Vector2,id: int) -> void:
 	if pt.distance_to(farm.use_center()) < 43*farm.ui:
 		if farm.work_index<0:
 			var chosen = farm.resolve_use_target()
-			if chosen.x in [2,farm.CARPENTER_MENU]:
+			if chosen.x in [2,farm.CARPENTER_MENU] or not farm.Interactions.hills_action(farm,chosen.x).is_empty():
 				farm.interact_or_pet()
 				return
 			if chosen.y>=0 and (farm.mode<3 or farm.mode>=farm.HOE_MODE):

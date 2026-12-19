@@ -15,6 +15,7 @@ BENCH = "Tests/release_performance.gd"
 # Microseconds. These are CPU timings, not render times.
 BUDGET = dict(orchard_access=6000, root_dawn=1000, normal_walk=3000, full_walk=6000, normal_menu=100000, full_menu=100000,
               normal_save=10000, full_save=10000, rain=12000, snow=12000, pet=5000, human_tick=6000, hills_tick=6000, ridge_dawn=6000, ridge_crossing=6000, human_stride=6000, market_human=6000, market_hills=6000, halfling_stride=6000, mangalitsa_walk=6000, pond_walk=6000, hills_herds=6000, pig_litters=1000, goat_pair=1000, shelter_rain=6000, duck_swim=6000, duck_pickup=6000, family_dawn=15000, well_round=6000, thirsty_herd=6000, stock_pickup=6000, journal=3000, winter_pond=6000, herd_response=6000, feed_gesture=6000, pen_icons=2000, menu_navigation=6000, normal_milling=6000, full_milling=6000, stable_visit=6000)
+BUDGET.update(starter_welcome=10000, hills_shipping_visit=3000)
 NEW_FEATURE_BUDGET = dict(orchard_book=3000, orchard_tasks=1000)
 LIMIT = 1.10
 

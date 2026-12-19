@@ -94,6 +94,7 @@ func run() -> void:
 		check((farm.scene_3d.find_child("MangalitsaCoat",true,false)!=null)==full,"Mangalitsa models only for owned pigs")
 		if not full:
 			check_hills_start(farm)
+			check_first_radish_sale(farm)
 			check_pony_visit(farm)
 		check(farm.plots[0].uv.x<0 and farm.scene_3d.has_node("HalflingBurrow"),"Hills field and home")
 		check_halfling(farm)
@@ -937,6 +938,27 @@ func check_riding(f,path:String) -> void:
 	check(f.write_save(path) and f.restore_state(f.read_single_save(path)) and f.riding and f.saddle and f.player==position and f.scene_3d.seated,"Mounted save roundtrip")
 	f.enter_home()
 	check(not f.inside_home,"Cannot enter on horseback")
+	check(not r.at_shipping(f),"No shipping action away from the stall")
+	var shipping_pos:Vector2=f.station_position(1)+Vector2(0,1.05)
+	f.player=shipping_pos
+	check(r.at_shipping(f) and f.Interactions.hills_action(f,1)=="Ship produce","Mounted prompt at the stall")
+	f.interact_or_pet()
+	check(f.menu==1 and f.riding and f.player==shipping_pos,"Keyboard action opens the stall while mounted")
+	f.close_menu(false)
+	var old_screen:Vector2=f.screen
+	f.screen=Vector2(430,800)
+	f.press(f.use_center(),3)
+	f.release(3)
+	check(f.menu==1 and f.riding and f.player==shipping_pos,"Touch action opens the same stall while mounted")
+	f.radishes=2
+	f.menu_action(145)
+	f.quantity=2
+	f.quantity_all=false
+	f.menu_action(1665)
+	check(f.riding and f.radishes==0 and f.shipment_value()==8,"Pack produce without dismounting or changing the price")
+	f.screen=old_screen
+	f.close_menu(false)
+	f.player=position
 	var w=f.scene_3d
 	var barrier:int=w.obstacles.size()
 	w.obstacle_box(f.player,Vector2(2,2))
@@ -953,7 +975,7 @@ func check_riding(f,path:String) -> void:
 
 func check_hills_start(f) -> void:
 	var empty_start:Dictionary=f.snapshot_state()
-	check(f.in_welcome() and f.feed==0 and f.seeds==0 and f.wheat_seeds==0,"No supplies before greeting")
+	check(f.in_welcome() and f.feed==0 and f.seeds==0 and f.wheat_seeds==0 and f.radish_seeds==0,"No supplies before greeting")
 	f.day_elapsed=f.MERCHANT_ARRIVAL-.01
 	f._process(.02)
 	check(f.welcome_step==2 and f.scene_3d.merchant_cart.visible,"Merchant arrived")
@@ -971,7 +993,7 @@ func check_hills_start(f) -> void:
 	var before:Dictionary=f.snapshot_state()
 	var enabled:bool=f.save_enabled
 	f.save_enabled=false
-	check(f.day==1 and f.gold==20 and f.feed==14 and f.seeds==6 and f.wheat_seeds==6,"Seven days of feed for two ducks and both seed packs")
+	check(f.day==1 and f.gold==20 and f.feed==14 and f.seeds==3 and f.wheat_seeds==6 and f.radish_seeds==3 and f.selected_crop=="radish","Seven days of feed and a first radish crop")
 	check(f.hens==1 and f.rooster_count==1 and f.chick_data.is_empty(),"One duck and one drake, no ducklings")
 	check(f.hen_data[0].age==f.LivestockRules.POULTRY.growth and f.rooster_data[0].age==f.LivestockRules.POULTRY.growth,"Adult starter pair")
 	check(f.hen_data[0].name.begins_with("Duck ") and f.rooster_data[0].name.begins_with("Drake "),"Regional starter names")
@@ -985,7 +1007,13 @@ func check_hills_start(f) -> void:
 	check(f.restore_state(empty_start),"Restore introduction for skip test")
 	f.carrots=f.bag_capacity()*int(f.item_registry.by_key.carrots.stack)
 	f.advance_welcome(true)
-	check(not f.in_welcome() and f.delivered_feed==14 and f.delivered_seeds==6 and f.delivered_wheat_seeds==6 and f.feed==0,"Full bag gift remains at delivery point")
+	check(not f.in_welcome() and f.delivered_feed==14 and f.delivered_seeds==3 and f.delivered_wheat_seeds==6 and f.delivered_radish_seeds==3 and f.feed==0,"Full bag gift remains at delivery point")
+	var overflow:Dictionary=f.snapshot_state()
+	check(f.restore_state(overflow) and f.delivered_radish_seeds==3,"Starter radish overflow survives reload")
+	f.carrots=0
+	f.collect_delivery()
+	f.collect_delivery()
+	check(f.radish_seeds==3 and f.delivered_radish_seeds==0,"Collect overflow exactly once")
 	check(f.restore_state(before),"Restore starter")
 	# Preserve the earlier Hills starter in saves without converting it into birds.
 	var old:Dictionary=before.duplicate(true)
@@ -1011,6 +1039,40 @@ func check_hills_start(f) -> void:
 	for suffix in ["",".tmp",".bak",".bak2",".bak3"]:
 		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
 	check(f.restore_state(before),"Return to duck starter")
+	f.save_enabled=enabled
+
+func check_first_radish_sale(f) -> void:
+	var before:Dictionary=f.snapshot_state()
+	var enabled:bool=f.save_enabled
+	var screen_size:Vector2=f.screen
+	f.save_enabled=false
+	f.apply_tool(0,f.HOE_MODE)
+	f.apply_tool(0,0)
+	check(f.radish_seeds==2 and f.plots[0].crop=="radish","Sow a radish from the starter gift")
+	for i in 4:
+		check(not f.plot_can_use(0,f.HARVEST_MODE),"Radish cannot be harvested before four watered days")
+		f.apply_tool(0,1)
+		f.next_day()
+	check(f.day==5 and f.plot_can_use(0,f.HARVEST_MODE),"First radish is ready before the starter carrots and wheat")
+	f.apply_tool(0,f.HARVEST_MODE)
+	check(f.radishes==2,"Collect the first radish harvest")
+	f.screen=Vector2(430,800)
+	f.player=f.station_position(1)+Vector2(0,1.05)
+	f.press(f.use_center(),3)
+	f.release(3)
+	check(f.menu==1,"Reach the shipping stall by touch")
+	f.menu_action(145)
+	f.quantity=2
+	f.menu_action(1665)
+	check(f.radishes==0 and f.shipment_value()==8,"Pack the starter crop at its spring price")
+	f.close_menu(false)
+	f.next_day()
+	f.day_elapsed=f.MERCHANT_ARRIVAL
+	f.settle_merchant_arrival()
+	f.settle_merchant_arrival()
+	check(f.cash_due==8 and f.shipment_value()==0,"First sale pays exactly once")
+	f.screen=screen_size
+	check(f.restore_state(before),"Return from first radish sale")
 	f.save_enabled=enabled
 
 func check_painterly(world) -> void:
@@ -1252,6 +1314,12 @@ func check_landscape(farm) -> void:
 	check_painterly(world)
 	check_landscape_module(world)
 	check_regional_paths(farm)
+	var sign:Node3D=world.get_node_or_null("HillsWaypost")
+	check(is_instance_valid(sign)==(farm.profile==farm.HILLS),"Waypost belongs to Halfling Hills")
+	if is_instance_valid(sign):
+		var destinations:Array[String]=[]
+		for label in sign.find_children("*","Label3D",false,false): destinations.append(label.text)
+		check(destinations==["← Shipping","Well ↘","Duck house →"],"Waypost shows three working destinations")
 	check_building_modules(world)
 	check_livestock_models(world)
 	check_animal_animation(world)
@@ -1929,8 +1997,15 @@ func check_water(f,full:bool):
 		f.watered=false
 		f.player=c.point(f,0,true)+Vector2(0,.76)
 		f.bucket_water=3
-		f.interact_or_pet()
+		var old_screen:Vector2=f.screen
+		f.screen=Vector2(430,800)
+		check(f.Interactions.hills_action(f,5)=="Fill water","Trough action is clear on touch")
+		f.press(f.use_center(),3)
+		f.release(3)
+		f.screen=old_screen
 		check(f.poured[0]==3 and not f.watered and f.bucket_water==0,"Hot day needs four for two ducks")
+		check(c.duck_status(f,true)=="3/4 water" and w.duck_water_until<=f.clock,"No completion signal on partial watering")
+		check(c.daily_demand(f)==4,"The upgrade preview counts both ducks and the hot weather ration")
 		f.update_camera()
 		var meter=f.LivestockPanel.supply(f,0,true)
 		check(meter.amount==3 and meter.limit==4 and w.water_surface.visible,"Partial hot trough visible before herd drinks")
@@ -1952,7 +2027,16 @@ func check_water(f,full:bool):
 		f.bucket_water=12
 		f.interact_or_pet()
 		check(f.watered and f.bucket_water==11,"Finish without wasting water")
+		var water_response:float=f.scene_3d.duck_water_until
+		check(c.duck_status(f,true)=="Fresh water" and water_response>f.clock,"One reaction for a full trough")
+		f.interact_or_pet()
+		check(f.bucket_water==11 and f.scene_3d.duck_water_until==water_response,"A full trough does not waste water or repeat the reaction")
 		check(f.LivestockPanel.supply(f,0,true).amount==4 and f.LivestockPanel.supply(f,6,true).amount==11,"Full water and bucket meters")
+		f.player=c.point(f,0,false)+Vector2(0,.76)
+		check(c.duck_status(f,false)=="Needs feed" and f.Interactions.hills_action(f,4)=="Add feed","Empty feeder and its touch action are visible")
+		f.press(f.use_center(),3)
+		f.release(3)
+		check(f.stored_feed==2 and f.feed==12 and c.duck_status(f,false)=="Feed in trough","One touch fills the starter feeder")
 		check(f.restore_state(before),"Restore after heat")
 		w=f.scene_3d
 		f.close_menu()

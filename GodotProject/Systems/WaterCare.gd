@@ -2,6 +2,7 @@ extends RefCounted
 
 const POND:=7
 const WELL:=Vector2(4.85,8.15)
+const UNITS_PER_LEVEL:=4
 const WATER:=["watered","","","pig_watered","cow_watered","sheep_watered"]
 const FEED:=["stored_feed","","","pig_feed_reserve","cow_feed_reserve","sheep_feed_reserve"]
 const KINDS:=[0,3,4,5]
@@ -15,7 +16,7 @@ var last_room:=-2
 var last_grain:=-1
 
 static func capacity(f) -> int:
-	return 4*f.bucket_level
+	return UNITS_PER_LEVEL*f.bucket_level
 
 static func ration(f) -> int:
 	return 2 if f.weather==f.WeatherSystem.HOT else 1
@@ -23,6 +24,21 @@ static func ration(f) -> int:
 static func demand(f,k:int) -> int:
 	var count:int=f.flock_size() if k==0 else f.animal_records(k).size()
 	return count*ration(f)
+
+static func daily_demand(f) -> int:
+	var units:=0 if f.pony_state.is_empty() else ration(f)
+	for k in KINDS:
+		if available(f,k): units+=demand(f,k)
+	return units
+
+static func duck_status(f,drink:bool) -> String:
+	if f.flock_size()==0: return "Empty duck house"
+	if drink:
+		if f.watered: return "Fresh water"
+		if f.poured[0]>0: return "%d/%d water"%[f.poured[0],demand(f,0)]
+		return "Change water" if f.water_times[0]==-1.0 else "Needs water"
+	if f.total_fed()>=f.flock_size(): return "Fed today"
+	return "Feed in trough" if f.stored_feed>0 else "Needs feed"
 
 static func available(f,k:int) -> bool:
 	match k:
@@ -103,6 +119,8 @@ static func use(f,carrots:=false) -> bool:
 				f.drunk_hens=f.hens
 				f.drunk_chicks=f.chick_ages.size()
 				f.drunk_roosters=f.rooster_count
+				if f.profile==f.HILLS:
+					f.scene_3d.duck_water_until=f.clock+f.scene_3d.Reactions.WATER_RESPONSE
 	else:
 		match at.x:
 			0: f.refill_feeder()

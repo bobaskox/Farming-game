@@ -308,11 +308,16 @@ func run() -> void:
 			quit(1)
 			return
 		var market_path_count:int=market_path_root.get_child_count()
+		var waypost:Node3D=f.scene_3d.get_node_or_null("HillsWaypost")
 		measure("market_human" if profile_id==1 else "market_hills",func(i):
 			f.player=Vector2(4.5,6.6+i*.05)
 			f._process(.016),60)
 		if not is_instance_valid(market_path_root) or market_path_root.get_child_count()!=market_path_count or f.scene_3d.shared_assets().grass!=market_path_assets.grass or f.scene_3d.shared_assets().earth!=market_path_assets.earth:
 			push_error("Landscape rebuilt during market movement")
+			quit(1)
+			return
+		if waypost!=f.scene_3d.get_node_or_null("HillsWaypost"):
+			push_error("Waypost rebuilt during market movement")
 			quit(1)
 			return
 		for wash_key in ["grass","wood","earth","roof"]:
@@ -349,6 +354,29 @@ func run() -> void:
 			push_error("Market route incomplete")
 			quit(1)
 			return
+		if profile_id==2:
+			# Open the same shipping stall through the ordinary interaction. The old
+			# game requires the player on foot; the new game allows a saddled rider.
+			var mounted:bool=f.Riding.get_script_constant_map().has("SHIPPING_REACH")
+			var previous_pony:Dictionary=f.pony_state
+			var previous_saddle:bool=f.saddle
+			if mounted:
+				f.pony_state=f.PonyCare.new_pony()
+				f.pony_state.growth=f.PonyCare.GROWTH
+				f.saddle=true
+			f.player=f.station_position(1)+Vector2(0,1.05)
+			measure("hills_shipping_visit",func(_i):
+				f.close_menu(false)
+				f.riding=mounted
+				f.interact_or_pet(),70)
+			if f.menu!=1 or f.riding!=mounted:
+				push_error("Shipping visit did not open the stall")
+				quit(1)
+				return
+			f.riding=false
+			f.pony_state=previous_pony
+			f.saddle=previous_saddle
+			f.close_menu(false)
 		f.player=spawn
 		if profile_id==2:
 			# Walk along the pond on both revisions, including visible guest animation.
@@ -793,8 +821,17 @@ func run() -> void:
 		push_error("Invalid normal Hills starter")
 		quit(1)
 		return
-	if f.has_method("advance_welcome"):
-		f.advance_welcome(true)
+	# Repeatedly accept the same welcome using isolated inventory and the real
+	# cart/camera updates. Both releases grant feed and twelve starting seeds.
+	measure("starter_welcome",func(_i):
+		f.welcome_step=f.Welcome.ARRIVING
+		f.day_elapsed=0
+		for key in ["seeds","radish_seeds","wheat_seeds","feed"]: f.stock.put(f,"bag",key,0)
+		for step in 3: f.advance_welcome(),20)
+	if f.in_welcome() or f.seeds+f.radish_seeds+f.wheat_seeds!=12:
+		push_error("Welcome did not grant the seed pack once")
+		quit(1)
+		return
 	if f.SeasonSystem.DAYS_PER_SEASON==28 and (f.feed!=14 or f.NIGHT_AT!=300.0 or f.SeasonSystem.year(113)!=2):
 		push_error("Unexpected Hills supplies or calendar")
 		quit(1)

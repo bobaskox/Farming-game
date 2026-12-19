@@ -188,6 +188,25 @@ static func build_farm_paths(world: Node3D, hills: bool) -> void:
 	build_dirt_path(world,paths,meadow_walk,1.12 if hills else 1.32,.022,213,soil,verge).name="MeadowWalk"
 	build_dirt_path(world,paths,PackedVector2Array([Vector2(14.55,17.5),Vector2(16.5,17.7),Vector2(20.3,17.32),Vector2(25,17.6),Vector2(29.8,17.5)]),1.18,.025,214,soil,verge)
 
+static func build_hills_waypost(world: Node3D) -> void:
+	var post:Node3D=world.group(world,Vector3(3.43,0,5.52))
+	post.name="HillsWaypost"
+	var planks:Array=[world.box(post,Vector3(0,.82,0),Vector3(.13,1.64,.13),"#795136")]
+	var destinations:=["← Shipping","Well ↘","Duck house →"]
+	for i in destinations.size():
+		var height:=1.52-float(i)*.27
+		planks.append(world.box(post,Vector3(0,height,0),Vector3(1.63,.24,.10),"#936b42"))
+		var label:=Label3D.new()
+		label.text=destinations[i]
+		label.position=Vector3(0,height,.065)
+		label.font_size=40
+		label.pixel_size=.0047
+		label.modulate=Color("#fff2cf")
+		label.outline_modulate=Color("#513a28")
+		label.outline_size=5
+		post.add_child(label)
+	world.batch_static(post,planks)
+
 static func build_ground(world: Node3D) -> void:
 	var hills: bool=world.farm.profile==world.farm.HILLS
 	var flowers: Node3D = world.group(world)
@@ -203,6 +222,7 @@ static func build_ground(world: Node3D) -> void:
 	meadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	build_farm_paths(world,hills)
 	if hills:
+		build_hills_waypost(world)
 		world.terrain=world.Terrain.new()
 		var ridge: MeshInstance3D =world.mesh(world,world.terrain.build(),Vector3.ZERO,Vector3.ONE,"#91b963")
 		ridge.name="WalkableRidge"

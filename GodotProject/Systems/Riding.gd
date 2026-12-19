@@ -7,6 +7,7 @@ const PRICE:=300
 const SPEED:=6.4
 const RADIUS:=.48
 const REACH:=1.52
+const SHIPPING_REACH:=1.10
 
 static func adult(f) -> bool:
 	return f.profile==f.HILLS and not f.pony_state.is_empty() and f.pony_state.growth==Care.GROWTH
@@ -42,6 +43,9 @@ static func ride_step(f,motion:Vector2) -> Vector2:
 	var w=f.scene_3d
 	return w.GroundMotion.move_on_ground(w.obstacles,f.player,motion,RADIUS,f.MAP_MIN,f.MAP_MAX,Callable(f,"delivery_item_count"))
 
+static func at_shipping(f) -> bool:
+	return f.riding and f.menu<0 and not f.inside_home and f.player.distance_squared_to(f.station_position(1))<SHIPPING_REACH*SHIPPING_REACH
+
 static func toggle(f) -> void:
 	if not adult(f) or f.inside_home or f.menu>=0 or f.work_index>=0 or f.in_welcome(): return
 	if f.riding:
@@ -60,7 +64,7 @@ static func toggle(f) -> void:
 		f.player=f.pony_at
 		f.pony_at=Vector2.INF
 		f.riding=true
-		f.notice="Riding with "+f.pony_state.name
+		f.notice="Riding with %s. Follow the lane to ship produce."%f.pony_state.name
 	else:
 		var spot:=beside(f,false)
 		if not spot.is_finite():

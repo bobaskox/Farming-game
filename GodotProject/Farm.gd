@@ -192,7 +192,7 @@ var saddle:=false
 var riding:=false
 var pony_at:=Vector2.INF
 var naming_pony:=false
-const STARTER_GIFT := {"seeds":6,"wheat_seeds":6,"feed":14}
+const STARTER_GIFT := {"seeds":3,"radish_seeds":3,"wheat_seeds":6,"feed":14}
 var merchant_day := 0
 var merchant_pending := false
 const MERCHANT_ARRIVAL := 8.0
@@ -863,7 +863,7 @@ func advance_welcome(skip:bool=false) -> void:
 				overflow=true
 				stock.put(self,"deliveries",key,stock.amount(self,"deliveries",key)+count-carried)
 		welcome_step=Welcome.COMPLETE
-		notice="Extra supplies at the delivery point." if overflow else "Received 14 feed and 12 seeds."
+		notice="Extra supplies at the delivery point." if overflow else "Received feed and carrot, radish and wheat seeds."
 		notice_left=4.0
 	save_progress()
 	queue_redraw()

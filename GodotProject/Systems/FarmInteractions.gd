@@ -138,9 +138,24 @@ static func use_nearby(farm: Node) -> void:
 		farm.use_finger=farm.NO_USE_FINGER
 		farm.notice="This crop cannot be planted in "+farm.SeasonSystem.season_name(farm.day)+"." if farm.mode==0 and not farm.CropCatalog.in_season(farm.selected_crop,farm.SeasonSystem.season(farm.day)) else ("Backpack is full. Store or sell items first." if farm.bag_used()>=farm.bag_capacity() and farm.mode in [2,farm.HARVEST_MODE] else "No suitable plot or object nearby.")
 
+static func hills_action(farm: Node,station_id: int) -> String:
+	if farm.profile!=farm.HILLS or farm.inside_home or farm.menu>=0 or farm.work_index>=0: return ""
+	if farm.riding: return "Ship produce" if farm.Riding.at_shipping(farm) else "Dismount"
+	var care:Vector2i=farm.Care.nearby(farm)
+	if care.x==farm.Care.POND and farm.scene_3d.winter_pond.frozen(farm): return "Break ice"
+	if farm.mode==farm.PET_MODE and (care.x>=0 or station_id in [0,1,3]) and farm.nearest_pet_target().x>=0: return "Pet"
+	if care.x in [6,farm.Care.POND]: return "Refill bucket"
+	if care.x>=0: return "Fill water" if care.y==1 else "Add feed"
+	match station_id:
+		0: return "Trading post"
+		1: return "Ship produce"
+		3: return "Duck ledger"
+	return ""
+
 static func interact_or_pet(farm: Node) -> void:
 	if farm.riding:
-		farm.Riding.toggle(farm)
+		if farm.Riding.at_shipping(farm): farm.open_menu(1)
+		else: farm.Riding.toggle(farm)
 		return
 	if farm.menu>=0 or farm.work_index>=0 or farm.home_edit: return
 	if farm.animal_room>=0:

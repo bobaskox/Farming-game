@@ -110,6 +110,7 @@ static func start_new_session(farm: Node) -> void:
 			fresh.welcome_step=farm.Welcome.ARRIVING
 			fresh.merchant_day=1
 			for key in farm.STARTER_GIFT: fresh[key]=0
+			fresh.selected_crop="radish"
 			fresh.pig_data.clear()
 			fresh.coop_built=true
 			var previous_id: int=farm.next_bird_id

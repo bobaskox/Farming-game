@@ -51,10 +51,11 @@ const ACTION_SYMBOLS={
 	"Leave home":"back","Leave":"back","Sleep":"bed","Pantry":"pantry",
 	"Add feed":"feed_sack","Fill water":"water","Pet":"heart","Milk":"milk_pail",
 	"Brush":"brush","Shear":"shears","Pick up egg":"egg","Incubate":"hatch",
-	"Empty nest":"egg","Brooding":"hatch"
+	"Empty nest":"egg","Brooding":"hatch","Refill bucket":"water","Break ice":"snowy",
+	"Ship produce":"crate","Trading post":"mail","Duck ledger":"coop","Dismount":"back"
 }
 
-static func draw_use(farm:Node,symbol:String,disabled:bool) -> void:
+static func draw_use(farm:Node,symbol:String,disabled:bool,action:String="") -> void:
 	var center:Vector2=farm.use_center()
 	var s:float=farm.ui
 	farm.draw_circle(center+Vector2(0,3*s),38*s,Color(.31,.18,.09,.38))
@@ -62,6 +63,12 @@ static func draw_use(farm:Node,symbol:String,disabled:bool) -> void:
 	farm.draw_circle(center,35*s,Style.CARD)
 	farm.icon_at(symbol,center-Vector2(0,7*s),32*s,disabled)
 	farm.draw_string(farm.font,center+Vector2(-30,24)*s,"E",HORIZONTAL_ALIGNMENT_CENTER,60*s,int(14*s),Style.INK)
+	if not action.is_empty():
+		var size:=maxi(12,int(14*s))
+		var width:float=minf(farm.screen.x-8*s,farm.font.get_string_size(action,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x+18*s)
+		var box:=Rect2(Vector2(clampf(center.x-width*.5,4*s,farm.screen.x-width-4*s),center.y-65*s),Vector2(width,22*s))
+		farm.rounded_panel(box,Style.CARD,Style.EDGE,int(6*s),1)
+		farm.draw_string(farm.font,box.position+Vector2(0,16*s),action,HORIZONTAL_ALIGNMENT_CENTER,width,size,Style.INK)
 
 static func draw_pause(farm:Node) -> void:
 	var rect:Rect2=Layout.pause_rect(farm.screen,farm.ui)
@@ -74,21 +81,21 @@ static func call_caption(farm:Node,count:int) -> String:
 static func marker_in_range(player:Vector2,point:Vector2) -> bool:
 	return player.distance_squared_to(point)<=4.5*4.5
 
-static func nearby_marker(farm:Node,point:Vector2,key:String) -> void:
+static func nearby_marker(farm:Node,point:Vector2,key:String,label:String="") -> void:
 	if not marker_in_range(farm.player,point): return
 	var at:Vector2=farm.scene_3d.grid_to_screen(point)
 	if at.x>0 and at.x<farm.screen.x and at.y>75*farm.ui and at.y<farm.screen.y-100*farm.ui:
-		farm.draw_station_tag("",at,key)
+		farm.draw_station_tag(label,at,key)
 
 const PONY_LINES := [
 	"", "The merchant has a surprise for you.",
 	"This little pony needs a home. I thought of you when I saw your empty stable.",
-	"Feed and water your pony for 12 days to help it grow. You can give it a name now or later in the stable."
+	"Feed and water your pony for 12 days. When it grows up, saddle it and ride to the shipping stall."
 ]
 const WELCOME_LINES := [
 	"", "A visitor is coming up the lane.",
-	"Welcome to Halfling Hills! Your ducks are settling in. Give them fresh water from the well or pond each day.",
-	"I brought 14 portions of feed for your first week, plus 6 carrot seeds and 6 wheat seeds. Happy planting!"
+	"Welcome! Give the ducks fresh water each day. I also know a young pony that might need a home soon.",
+	"Here are 14 portions of feed, 3 carrot seeds, 3 radish seeds and 6 wheat seeds. Radishes grow after four watered days."
 ]
 
 static func welcome_rect(f) -> Rect2:
@@ -145,8 +152,10 @@ static func draw_hud(farm: Node) -> void:
 	if dusk>0.0:
 		farm.draw_rect(Rect2(Vector2.ZERO,farm.screen),Color(.08,.14,.30,.24*dusk))
 	# Native 3D world is rendered by Camera3D. Canvas only draws the HUD.
+	var target:=Vector2i(-1,-1)
 	if farm.menu<0 and is_instance_valid(farm.scene_3d):
-		var highlighted: int=farm.work_index if farm.work_index>=0 else farm.resolve_use_target().y
+		if farm.work_index<0: target=farm.resolve_use_target()
+		var highlighted: int=farm.work_index if farm.work_index>=0 else target.y
 		farm.draw_plot_target(highlighted)
 		if highlighted>=0 and highlighted<farm.plots.size():
 			var second: int = int(farm.plots[highlighted].get("crop_partner",-1))
@@ -202,11 +211,13 @@ static func draw_hud(farm: Node) -> void:
 		farm.draw_arc(farm.stick_center(),55*farm.ui,0,TAU,48,farm.COZY_LIGHT,2,true)
 		farm.draw_circle(farm.stick_center()+farm.joy*37*farm.ui,24*farm.ui,Color("#efd6a4"))
 	var symbol:="heart" if farm.mode==farm.PET_MODE or farm.called_pet_index()>=0 else "hand"
-	if farm.profile!=farm.LEGACY and symbol=="hand":
+	var action: String=farm.Interactions.hills_action(farm,target.x)
+	if not action.is_empty(): symbol=ACTION_SYMBOLS.get(action,symbol)
+	elif farm.profile!=farm.LEGACY and symbol=="hand":
 		var station:Vector2i=farm.Care.nearby(farm)
 		if station.x==farm.Care.POND and farm.scene_3d.winter_pond.frozen(farm): symbol="hand"
 		elif station.x>=0: symbol="water" if station.y==1 else "feed_sack"
-	draw_use(farm,symbol,farm.work_index>=0)
+	draw_use(farm,symbol,farm.work_index>=0,action)
 	for i in range(farm.toolbar_slots()):
 		var width = Layout.toolbar_width(farm.screen)/farm.toolbar_slots()
 		var rect = Rect2(i*width+2,farm.screen.y-53*farm.ui,width-4,50*farm.ui)
@@ -222,7 +233,10 @@ static func draw_hud(farm: Node) -> void:
 	if is_instance_valid(farm.scene_3d):
 		for i in range(farm.STATIONS.size()):
 			if i>=3 and not farm.coop_built: continue
-			nearby_marker(farm,farm.station_position(i),farm.MENU_ICONS[i])
+			var point:Vector2=farm.station_position(i)
+			if farm.profile==farm.HILLS and i in [4,5] and marker_in_range(farm.player,point):
+				nearby_marker(farm,point,farm.MENU_ICONS[i],farm.Care.duck_status(farm,i==5))
+			else: nearby_marker(farm,point,farm.MENU_ICONS[i])
 		nearby_marker(farm,farm.CARPENTER_POSITION,"hammer")
 		if farm.cellar_built: nearby_marker(farm,farm.CELLAR_POSITION,"cellar")
 		nearby_marker(farm,farm.pig_pen_position(),"pen" if farm.pen_built else "starter_pen")
@@ -324,7 +338,8 @@ static func draw_home(farm: Node) -> void:
 			farm.draw_circle(farm.stick_center(),55*s,Color(.39,.27,.15,.48))
 			farm.draw_arc(farm.stick_center(),55*s,0,TAU,48,farm.COZY_LIGHT,2,true)
 			farm.draw_circle(farm.stick_center()+farm.joy*37*s,24*s,Color("#efd6a4"))
-		draw_use(farm,ACTION_SYMBOLS.get(action,"hand"),action in ["","Empty nest","Brooding"])
+		var caption:=action if barn and farm.profile==farm.HILLS else ""
+		draw_use(farm,ACTION_SYMBOLS.get(action,"hand"),action in ["","Empty nest","Brooding"],caption)
 		draw_notice(farm)
 
 static func draw_notice(farm: Node) -> void:

@@ -192,6 +192,7 @@ var rooster_models: Array[Dictionary] = []
 var chicks: Array[Node3D] = []
 # One visitor at a time; each visit approaches, consumes and clears the station.
 var care_kind := -1
+var duck_water_until := 0.0
 var care_index := -1
 var care_task := -1
 var care_phase := 0
@@ -2211,6 +2212,7 @@ func update_scene(delta: float) -> void:
 	update_sheep_models(delta)
 	if farm.profile==farm.HILLS: lodgings.display(self)
 	if farm.profile!=farm.LEGACY and farm.clock<farm.pet_until: Reactions.affection(self)
+	if farm.clock<duck_water_until: Reactions.duck_water(self,duck_water_until-farm.clock)
 	# Gentle morning light, then normal daylight and cosmetic dusk.
 	update_lighting()
 	for i in range(pond_ripples.size()):

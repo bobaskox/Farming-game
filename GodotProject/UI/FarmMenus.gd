@@ -653,7 +653,11 @@ static func draw_menu(farm: Node) -> void:
 			details=["Water bucket | %d units | %d G"%[size,farm.gold],"One unit per animal, two on hot days. Refill at the well or pond." if farm.profile==farm.HILLS else "One unit per animal, two on hot days. Refill at the well."]
 			if farm.bucket_level<3:
 				var cost:int=farm.TOOL_PRICES[5][farm.bucket_level-1]
-				rows.append({"text":"Upgrade to %d units | %d G"%[size+4,cost],"id":farm.BUCKET_UPGRADE,"ok":farm.gold>=cost})
+				var next_size:int=size+farm.Care.UNITS_PER_LEVEL
+				if farm.profile==farm.HILLS:
+					var water:int=farm.Care.daily_demand(farm)
+					details.append("Daily bucket fills: %d → %d"%[ceili(float(water)/size),ceili(float(water)/next_size)])
+				rows.append({"text":"Upgrade to %d units | %d G"%[next_size,cost],"id":farm.BUCKET_UPGRADE,"ok":farm.gold>=cost})
 			else: details.append("Your bucket is fully upgraded.")
 			rows.append({"text":"Back home","id":778,"ok":true})
 		farm.TOOLS_MENU:
@@ -711,7 +715,11 @@ static func draw_menu(farm: Node) -> void:
 			details=[farm.SeasonSystem.label(farm.day)+" | "+farm.WeatherSystem.weather_name(farm.weather),"Seasons: Sp = Spring, Su = Summer, Au = Autumn.","Choose what to plant on empty beds.","Carrots: 6 watered days, yield 3 (5 fertilized)","Wheat: 8 days, yield 8, no water or fertilizer","Potatoes: 10 watered days, yield 4 (6 fertilized)","Cabbages: 12 watered days, yield 1 (2 fertilized)","Cucumber: 10 days + 3 regrowth, 5 harvests, yield 4 (6 fertilized)","Strawberry: 12 days + 4 regrowth, 4 harvests, yield 4 (6 fertilized)","Tomato: 9 days + 3 regrowth, 4 harvests, yield 3 (5 fertilized)","Pumpkin: 14 watered days, 2 adjacent prepared plots, yield 1 (2 fertilized)"]
 			rows=[{"text":"Carrot seeds (%d) | Sp/Su/Au" % farm.stock.locations.bag.seeds,"id":96,"ok":true},{"text":"Wheat seeds (%d) | Sp/Su" % farm.stock.locations.bag.wheat_seeds,"id":97,"ok":true},{"text":"Potato seeds (%d) | Sp/Su/Au" % farm.stock.locations.bag.potato_seeds,"id":1600,"ok":true},{"text":"Cabbage seeds (%d) | Sp/Au" % farm.stock.locations.bag.cabbage_seeds,"id":1601,"ok":true},{"text":"Cucumber seeds (%d) | Su" % farm.stock.locations.bag.cucumber_seeds,"id":1610,"ok":true},{"text":"Strawberry seeds (%d) | Sp/Su" % farm.stock.locations.bag.strawberry_seeds,"id":1611,"ok":true},{"text":"Tomato seeds (%d) | Su" % farm.stock.locations.bag.tomato_seeds,"id":1612,"ok":true},{"text":"Pumpkin (%d) | H | Su/Au" % farm.stock.locations.bag.pumpkin_seeds,"id":1630,"ok":true},{"text":"Pumpkin (%d) | V | Su/Au" % farm.stock.locations.bag.pumpkin_seeds,"id":1631,"ok":true}]
 			rows.append({"text":"Onion seeds (%d) | Sp/Su" % farm.stock.locations.bag.onion_seeds,"id":1660,"ok":true})
-			rows.append({"text":"Radish seeds (%d) | Sp/Au" % farm.stock.locations.bag.radish_seeds,"id":1661,"ok":true})
+			var radishes:int=farm.stock.locations.bag.radish_seeds
+			var radish_row:Dictionary={"text":"Radish seeds (%d) | Sp/Au | 4 days"%radishes,"id":1661,"ok":true}
+			if farm.profile==farm.HILLS and radishes>0 and farm.CropCatalog.in_season("radish",farm.SeasonSystem.season(farm.day)):
+				rows.push_front(radish_row)
+			else: rows.append(radish_row)
 		farm.SHIP_EGGS_MENU:
 			details=["Packed eggs value: %d gold" % farm.egg_value(farm.egg_shipping)]
 			for i in range(4):
