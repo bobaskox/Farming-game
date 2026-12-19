@@ -44,6 +44,13 @@ func run() -> void:
 		push_error("Pig litter distribution does not match configured weights")
 		quit(1)
 		return
+	# The candidate enables the real fixed playback pool on the dummy driver
+	# during the same headless paths that were silent in the released version.
+	# Normal/full walk, rain/snow and pet thus include soundscape tick/effects.
+	var has_soundscape:bool=f.get_script().get_script_constant_map().has("FarmSoundscape")
+	if has_soundscape:
+		f.soundscape=f.FarmSoundscape.new()
+		f.soundscape.setup(f)
 	for full in [false,true]:
 		var tag: String="full" if full else "normal"
 		f.sandbox_mode=full
@@ -64,6 +71,10 @@ func run() -> void:
 		measure(tag+"_walk",func(i):
 			if i%50==0: f.player=Vector2(4,6.65)
 			f._process(1.0/60.0),100)
+		if has_soundscape and (not f.soundscape.music.playing or not f.soundscape.ambience.playing):
+			push_error("Soundscape missing during walking benchmark")
+			quit(1)
+			return
 		f.joy=Vector2.ZERO
 		measure(tag+"_menu",func(_i):
 			f.open_menu(f.PIG_PEN_MENU)
@@ -160,6 +171,10 @@ func run() -> void:
 	for weather in [f.WeatherSystem.RAINY,f.WeatherSystem.SNOWY]:
 		f.weather=weather
 		measure("rain" if weather==f.WeatherSystem.RAINY else "snow",func(_i): f._process(.016),80)
+		if has_soundscape and f.soundscape.current_kind!=(f.soundscape.RAIN if weather==f.WeatherSystem.RAINY else f.soundscape.WINTER):
+			push_error("Soundscape weather transition did not complete")
+			quit(1)
+			return
 	measure("pet",func(_i):
 		f.hen_data[0].petted=false
 		f.call_next_animal(3)
@@ -177,6 +192,16 @@ func run() -> void:
 		push_error("Pet benchmark did not complete")
 		quit(1)
 		return
+	if has_soundscape:
+		if f.soundscape.effect.stream!=f.soundscape.Effects.care:
+			push_error("Pet effect missing from benchmark")
+			quit(1)
+			return
+		f.soundscape.shutdown()
+		for player in [f.soundscape.music,f.soundscape.ambience,f.soundscape.effect]:
+			f.remove_child(player)
+			player.queue_free()
+		f.soundscape=null
 	# Time both map starts separately from scene updates. The previous release
 	# uses its original farm when multiple profiles are not yet available.
 	var herd_fixture:Dictionary={}

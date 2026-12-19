@@ -274,6 +274,7 @@ static func apply_tool(farm: Node, index: int,tool: int) -> void:
 			farm.harvest_feedback_plot=index
 			farm.harvest_feedback_until=farm.clock+1.6
 	farm.plots[index]=bed
+	if farm.soundscape!=null: farm.soundscape.play_effect(farm,farm.FarmSoundscape.effect_key(farm,tool))
 	if is_instance_valid(farm.scene_3d): farm.scene_3d.sync_bed(index)
 
 static func plot_can_use(farm: Node, index: int,tool: int) -> bool:

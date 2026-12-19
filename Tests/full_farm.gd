@@ -23,12 +23,14 @@ func run() -> void:
 	farm.save_path=normal
 	farm.start_new_session()
 	check(farm.gold==20 and not farm.coop_built and farm.pig_data.size()==1,"Normal starting game unchanged")
+	check_soundscape(farm)
 	check(farm.write_save(normal),"Write normal test save")
 	var original: Dictionary=farm.read_single_save(normal)
 	farm.sandbox_mode=true
 	farm.save_path=sandbox
 	farm.start_new_session()
 	check(farm.gold==farm.FullFarm.Gold,"Sandbox starting gold")
+	check_soundscape(farm)
 	for operation in farm.Buildings.OPERATIONS.values():
 		var expected= true if bool(operation.boolean) else int(operation.min_level)+operation.prices.size()
 		if operation.field=="orchard_level": expected=0
@@ -180,6 +182,90 @@ func check_audio(f) -> void:
 	check(f.next_pig_sound==old_pig and f.next_flock_sound==old_flock,"Absent players short-circuit daytime playback")
 	f.clock=old_clock
 	f.day_elapsed=old_elapsed
+
+func check_soundscape(f) -> void:
+	var before:Dictionary=f.snapshot_state()
+	check(f.soundscape==null,"Production headless path allocates no soundscape")
+	var sc=f.FarmSoundscape.new()
+	f.soundscape=sc
+	sc.setup(f)
+	var count:int=f.get_child_count()
+	sc.setup(f)
+	check(f.get_child_count()==count,"Soundscape setup is idempotent, only three players")
+	f.sound_level=100
+	f.menu=-1
+	f.day=1
+	f.day_elapsed=0
+	f.weather=f.WeatherSystem.SUNNY
+	sc.tick(f,.25)
+	check(sc.music.playing and sc.ambience.playing and sc.current_kind==sc.MEADOW,"Day music and birds begin")
+	for i in 8: sc.tick(f,.25)
+	check(sc.music.stream==sc.Music and sc.music.stream.loop and sc.ambience.stream.loop,"Both background tracks loop")
+	check(sc.music.volume_db==-17.0 and sc.ambience.volume_db==-26.0,"Quiet background levels")
+	var first_stream:AudioStream=sc.ambience.stream
+	sc.tick(f,.25)
+	check(sc.ambience.stream==first_stream and f.get_child_count()==count,"Stable daytime reuses audio resources")
+	f.weather=f.WeatherSystem.RAINY
+	for i in 8: sc.tick(f,.25)
+	check(sc.current_kind==sc.RAIN and sc.ambience.stream==sc.Ambiences[sc.RAIN],"Rain replaces daytime birds")
+	f.weather=f.WeatherSystem.SUNNY
+	f.day_elapsed=f.NIGHT_AT
+	for i in 8: sc.tick(f,.25)
+	check(sc.current_kind==sc.NIGHT and sc.music.volume_db==-23.0,"Night ambience and softer music")
+	f.day=85
+	for i in 8: sc.tick(f,.25)
+	check(sc.current_kind==sc.WINTER,"Winter suppresses cricket loop")
+	f.inside_home=true
+	for i in 8: sc.tick(f,.25)
+	check(sc.ambience.volume_db==-35.0,"Indoor ambience is muffled")
+	f.inside_home=false
+	for stream in sc.Ambiences:
+		check(stream.get_length()>=20.0,"Full length environmental loop")
+	check(sc.Music.get_length()>=30.0,"Full length original music")
+	for key in sc.Effects:
+		check(sc.Effects[key].get_length()>=.15 and not sc.Effects[key].loop,"Finite one-shot effect")
+	for tool in [0,1,2,f.HOE_MODE,f.AXE_MODE,f.PICK_MODE,f.HARVEST_MODE]:
+		check(sc.Effects.has(sc.effect_key(f,tool)),"Valid tool has unique effect family")
+	sc.play_effect(f,"invalid")
+	check(not sc.effect.playing,"Invalid action never starts audio")
+	# Actual dry crop watering produces a sound, a second invalid watering does not.
+	f.day=1
+	f.day_elapsed=0
+	f.plots[0].crop="carrot"
+	f.plots[0].age=0
+	f.plots[0].wet=false
+	f.plots[0].debris=0
+	f.plots[0].prepared=true
+	f.apply_tool(0,1)
+	check(f.plots[0].wet and sc.effect.playing and sc.effect.stream==sc.Effects.water,"Watering emits the water effect")
+	sc.effect.stop()
+	f.apply_tool(0,1)
+	check(not sc.effect.playing,"Already watered bed does not emit a second effect")
+	sc.play_effect(f,"care")
+	var care_stream:AudioStream=sc.effect.stream
+	sc.play_effect(f,"wood")
+	check(sc.effect.playing and sc.effect.stream==care_stream,"Batched effects cannot stack")
+	f.sound_level=0
+	sc.tick(f,.25)
+	sc.play_effect(f,"care")
+	check(not sc.music.playing and not sc.ambience.playing and not sc.effect.playing,"Mute stops all soundscape players")
+	f.sound_level=100
+	f.menu=f.TITLE_MENU
+	sc.tick(f,.25)
+	check(not sc.music.playing and not sc.ambience.playing,"No title autoplay")
+	f.menu=-1
+	f.session_active=false
+	sc.tick(f,.25)
+	check(not sc.music.playing and not sc.ambience.playing,"Inactive session has no audio")
+	f.session_active=true
+	sc.shutdown()
+	for player in [sc.music,sc.ambience,sc.effect]:
+		check(player.stream==null and not player.playing,"Shutdown releases streams")
+		f.remove_child(player)
+		player.queue_free()
+	f.soundscape=null
+	check(f.restore_state(before) and f.snapshot_state()==before,"Audio introduces no saved fields")
+	f.menu=-1
 
 func check_session_guards(f) -> void:
 	var before:Dictionary=f.snapshot_state()

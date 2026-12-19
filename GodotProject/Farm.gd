@@ -20,6 +20,8 @@ const Recipes = preload("res://Content/Halfling/Recipes.gd")
 const Production = preload("res://Systems/ProductionSystem.gd")
 const DayCycle = preload("res://Systems/DayCycle.gd")
 const FarmAudio = preload("res://Systems/FarmAudio.gd")
+const FarmSoundscape = preload("res://Systems/FarmSoundscape.gd")
+var soundscape: RefCounted
 const FarmMenus = preload("res://UI/FarmMenus.gd")
 const FarmHud = preload("res://UI/FarmHud.gd")
 const FarmInput = preload("res://UI/FarmInput.gd")
@@ -647,6 +649,8 @@ func _ready() -> void:
 		setup_crow_audio()
 		setup_flock_audio()
 		setup_pig_audio()
+		soundscape=FarmSoundscape.new()
+		soundscape.setup(self)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 123
 	for i in range(650):
@@ -907,6 +911,7 @@ func visible_notice() -> String:
 	return stock_label(notice) if notice_left>0.0 else ""
 
 func _process(delta: float) -> void:
+	if soundscape!=null: soundscape.tick(self,delta)
 	if first_backup_left>0.0 and session_active and work_index<0:
 		first_backup_left=maxf(0.0,first_backup_left-delta)
 		if first_backup_left==0.0 and not FileAccess.file_exists(save_path+".bak"):
@@ -1560,6 +1565,7 @@ func pet_animal(kind: int,index: int) -> void:
 		call_animal(kind,index)
 		return
 	LivestockRules.pet(record)
+	if soundscape!=null: soundscape.play_effect(self,"care")
 	gesture_at_animal("pet",kind,index)
 	pet_kind=kind
 	pet_call_parent=SHEEP_LEDGER if kind==SHEEP_KIND else (COW_LEDGER if kind==COW_KIND else (PIG_PEN_MENU if kind==3 else 3))
@@ -2107,5 +2113,6 @@ func resource_chest_move(index: int,deposit: bool) -> void:
 	InventorySystem.resource_chest_move(self, index, deposit)
 
 func _exit_tree() -> void:
+	if soundscape!=null: soundscape.shutdown()
 	FarmAudio.shutdown(self)
 
