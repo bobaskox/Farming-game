@@ -1,12 +1,13 @@
 name: Godot Web build and Pages
 on:
   push:
-    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'feature/halfling-home-stage1', 'feature/halfling-home-stage2', 'feature/halfling-home-stage3', 'feature/halfling-home-stage4', 'feature/halfling-home-stage5', 'feature/race-showcase', 'feature/ui-modernization', 'feature/alpha-025-calendar', 'feature/orchard', 'feature/painterly-a', 'refactor/farm-modules', 'refactor/day-cycle', 'refactor/farm-session', 'refactor/farm-audio', 'refactor/world-landscape', 'refactor/world-buildings', 'refactor/world-livestock', 'refactor/world-animal-animation', 'refactor/world-camera-lighting', 'refactor/stabilization', 'refactor/save-integrity', 'refactor/release-candidate']
+    branches: [main, 'architecture/greenhill', 'graphics/kenney-test', 'assets/characters-stage3', 'assets/composition-stage4', 'feature/halfling-home-stage1', 'feature/halfling-home-stage2', 'feature/halfling-home-stage3', 'feature/halfling-home-stage4', 'feature/halfling-home-stage5', 'feature/race-showcase', 'feature/ui-modernization', 'feature/alpha-025-calendar', 'feature/orchard', 'feature/windows-installer', 'feature/painterly-a', 'refactor/farm-modules', 'refactor/day-cycle', 'refactor/farm-session', 'refactor/farm-audio', 'refactor/world-landscape', 'refactor/world-buildings', 'refactor/world-livestock', 'refactor/world-animal-animation', 'refactor/world-camera-lighting', 'refactor/stabilization', 'refactor/save-integrity', 'refactor/release-candidate']
     paths:
       - 'GodotProject/**'
       - '.github/workflows/godot-web.yml'
       - 'index.html'
       - 'Tests/**'
+      - 'Packaging/**'
       - 'Tools/release_gate.py'
       - 'Tools/test_release_gate.py'
       - 'AGENTS.md'
@@ -367,3 +368,93 @@ jobs:
               sleep 5
             done
           done
+
+  windows-installer:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/windows-installer'
+    needs: build
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore Godot Windows toolchain
+        id: godot-windows-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/greenhill-godot
+          key: godot-windows-4.4.1-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: Install Godot 4.4.1 and Windows x64 export template
+        if: steps.godot-windows-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $base = 'https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable'
+          $editorZip = Join-Path $env:RUNNER_TEMP 'godot.zip'
+          $templatesZip = Join-Path $env:RUNNER_TEMP 'templates.tpz'
+          curl.exe --fail --location --retry 3 "$base/Godot_v4.4.1-stable_win64.exe.zip" --output $editorZip
+          if ($LASTEXITCODE -ne 0) { throw 'Godot download failed.' }
+          Expand-Archive -LiteralPath $editorZip -DestinationPath "$env:RUNNER_TEMP/greenhill-godot" -Force
+          curl.exe --fail --location --retry 3 "$base/Godot_v4.4.1-stable_export_templates.tpz" --output $templatesZip
+          if ($LASTEXITCODE -ne 0) { throw 'Godot template download failed.' }
+          $cachedTemplate = Join-Path $env:RUNNER_TEMP 'greenhill-godot/windows_release_x86_64.exe'
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($templatesZip)
+          try {
+            $entry = $archive.GetEntry('templates/windows_release_x86_64.exe')
+            if (-not $entry) { throw 'Windows x64 template missing.' }
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $cachedTemplate, $true)
+          }
+          finally {
+            $archive.Dispose()
+          }
+      - name: Prepare verified Kenney nature assets
+        run: python Tools/prepare_kenney.py
+      - name: Export Windows game and assemble installer
+        shell: pwsh
+        run: |
+          $toolchain = Join-Path $env:RUNNER_TEMP 'greenhill-godot'
+          $godot = Join-Path $toolchain 'Godot_v4.4.1-stable_win64_console.exe'
+          $templates = Join-Path $env:APPDATA 'Godot/export_templates/4.4.1.stable'
+          New-Item -ItemType Directory -Force $templates | Out-Null
+          Copy-Item "$toolchain/windows_release_x86_64.exe" $templates
+          & $godot --version
+          if ($LASTEXITCODE -ne 0) { throw 'Godot could not run.' }
+
+          & $godot --headless --path GodotProject --editor --import 2>&1 | Tee-Object -Variable importLog
+          if ($LASTEXITCODE -ne 0 -or ($importLog -match 'SCRIPT ERROR|Parse Error|Failed to load script')) { throw 'Godot import failed.' }
+
+          & $godot --headless --path GodotProject --script "$PWD/Tests/architecture.gd" 2>&1 | Tee-Object -Variable regressionLog
+          if ($LASTEXITCODE -ne 0 -or ($regressionLog -match 'SCRIPT ERROR|Parse Error|Failed to load script') -or -not ($regressionLog -match 'ARCHITECTURE PASS')) {
+            throw 'Windows save and menu regression failed.'
+          }
+
+          $payload = Join-Path $PWD 'build/windows/game'
+          $licenses = Join-Path $payload 'Licenses'
+          New-Item -ItemType Directory -Force $licenses | Out-Null
+          & $godot --headless --path GodotProject --export-release 'Windows Desktop' "$payload/GreenhillFarm.exe"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$payload/GreenhillFarm.pck")) { throw 'Windows export failed.' }
+
+          $licenseBase = 'https://raw.githubusercontent.com/godotengine/godot/4.4.1-stable'
+          Invoke-WebRequest "$licenseBase/LICENSE.txt" -OutFile "$licenses/Godot-MIT.txt"
+          Invoke-WebRequest "$licenseBase/COPYRIGHT.txt" -OutFile "$licenses/Godot-Third-Party.txt"
+          Copy-Item 'GodotProject/Art/Kenney/nature/LICENSE.txt' "$licenses/Kenney-CC0.txt"
+
+          $versionLine = Select-String -Path 'GodotProject/project.godot' -Pattern '^config/version="([0-9]+\.[0-9]+\.[0-9]+)"$'
+          if (-not $versionLine) { throw 'Could not determine game version.' }
+          $version = $versionLine.Matches.Groups[1].Value
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          & $iscc "/DGameVersion=$version" 'Packaging/GreenhillFarm.iss'
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup build failed.' }
+          $installer = Get-Item "build/windows/dist/GreenhillFarm-$version-Windows-x64-Setup.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 $installer.FullName).Hash.ToLowerInvariant()
+          Set-Content -Encoding ascii "$($installer.FullName).sha256" "$hash  $($installer.Name)"
+      - name: Test Windows install, launch, reinstall and uninstall
+        shell: pwsh
+        run: |
+          $installer = Get-Item 'build/windows/dist/*.exe'
+          ./Tests/windows_installer.ps1 -Installer $installer.FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GreenhillFarm-Windows-x64
+          path: build/windows/dist/
+          if-no-files-found: error
+          retention-days: 90
