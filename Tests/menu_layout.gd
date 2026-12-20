@@ -40,9 +40,11 @@ static func run(test) -> void:
 	f.player=f.CARPENTER_POSITION
 	if f.MILL_MENU not in menus: menus.append(f.MILL_MENU)
 	var pages := 0
-	for screen in [Vector2(640,320),Vector2(844,390),Vector2(390,844),Vector2(1366,768)]:
+	for screen in [Vector2(320,568),Vector2(640,320),Vector2(844,390),Vector2(390,844),Vector2(1366,768)]:
 		f.screen=screen
 		test.check(f.toolbar_slots()==(5 if screen.x>screen.y else 6),"Single backpack shortcut per orientation")
+		var close_anchor := Rect2()
+		var back_anchor := Rect2()
 		for panel in menus:
 			f.open_menu(panel)
 			test.check(f.menu==panel,"Open panel %d" % panel)
@@ -58,16 +60,27 @@ static func run(test) -> void:
 					var context := "%s panel %d tab %d page %d" % [screen,panel,tab,page]
 					var seen: Array[Rect2]=[]
 					var close_count := 0
+					var back_count := 0
 					for button in f.menu_buttons:
 						if panel==0 and button.action==f.MILL_SERVICE: service_found=true
 						if panel==f.MILL_MENU and button.get("back",false) and button.action==87: service_found=true
 						var area: Rect2=button.rect
-						if button.action==-1: close_count+=1
+						if button.action==-1:
+							close_count+=1
+							if not close_anchor.has_area(): close_anchor=area
+							test.check(close_anchor==area,context+" fixed close position")
+						if button.get("back",false):
+							back_count+=1
+							if not back_anchor.has_area(): back_anchor=area
+							test.check(back_anchor==area,context+" fixed back position")
+							test.check(area.position.x<screen.x*.5,context+" back at left")
 						test.check(Rect2(Vector2.ZERO,screen).encloses(area),context+" button outside screen "+str(area))
 						for other in seen:
 							test.check(not area.intersects(other),context+" overlapping controls "+str(area)+" "+str(other))
 						seen.append(area)
-					test.check(close_count==1,context+" single close control")
+					var has_close: bool=f.session_active or panel not in [f.TITLE_MENU,f.FARMS_MENU,f.SETTINGS_MENU,f.HELP_MENU,f.NEW_GAME_MENU]
+					test.check(close_count==int(has_close),context+" single close control when available")
+					test.check(back_count<=1,context+" single back control")
 					page+=1
 					pages+=1
 				if panel in [0,f.MILL_MENU]: test.check(service_found,"Milling service navigation "+str(screen)+" panel "+str(panel))
@@ -89,6 +102,7 @@ static func run(test) -> void:
 				for button in f.menu_buttons:
 					test.check(Rect2(Vector2.ZERO,screen).encloses(button.rect),"Hills controls in bounds")
 	await keyboard_tests(test,f)
+	await navigation_tests(test,f)
 	print("MENU_LAYOUT panels=",menus.size()," pages=",pages)
 	f.queue_free()
 	await test.process_frame
@@ -166,3 +180,66 @@ static func keyboard_tests(test,f):
 	await test.process_frame
 	key(f,KEY_PAGEUP)
 	test.check(f.menu_content_page==0,"Bag previous page")
+
+static func navigation_tests(test,f) -> void:
+	f.screen=Vector2(844,390)
+	f.open_menu(1)
+	f.open_menu(f.SHIP_SUMMARY_MENU)
+	f.menu_action(146)
+	f.menu_action(147)
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_ESCAPE)
+	test.check(f.menu==f.SHIP_REMOVE_MENU,"Back from eggs restores removal")
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_BACKSPACE)
+	test.check(f.menu==f.SHIP_SUMMARY_MENU,"Back from removal restores shipment summary")
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_ESCAPE)
+	test.check(f.menu==1,"Back from summary restores shipping")
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_BACKSPACE)
+	test.check(f.menu<0,"Backspace closes a root panel")
+	f.open_menu(1)
+	f.menu_action(146)
+	await test.process_frame
+	await test.process_frame
+	var back := Vector2.ZERO
+	var close := Vector2.ZERO
+	for button in f.menu_buttons:
+		if button.get("back",false): back=button.rect.get_center()
+		if button.action==-1: close=button.rect.get_center()
+	test.check(back!=Vector2.ZERO and close!=Vector2.ZERO,"Shipping child exposes distinct touch controls")
+	f.FarmInput.modal_begin(f,back,1)
+	f.FarmInput.modal_end(f,close,1)
+	test.check(f.menu==f.SHIP_REMOVE_MENU,"Dragging from Back onto Close leaves the panel open")
+	f.FarmInput.modal_begin(f,back,1)
+	f.FarmInput.modal_end(f,back,1)
+	test.check(f.menu==1,"Touch Back restores the shipping panel")
+	f.open_menu(f.FARMS_MENU)
+	await test.process_frame
+	await test.process_frame
+	close=Vector2.ZERO
+	for button in f.menu_buttons:
+		if button.action==-1: close=button.rect.get_center()
+	test.check(close!=Vector2.ZERO,"My Farms has Close during play")
+	f.FarmInput.modal_begin(f,close,1)
+	f.FarmInput.modal_end(f,close,1)
+	test.check(f.menu<0 and f.menu_touch_id==-99,"Touch Close releases the farm")
+
+	f.orchard_level=1
+	var slot: Dictionary=f.Orchard.slots(1)[0]
+	var plant: Dictionary=f.OrchardState.Lifecycle.perennial_state()
+	plant.ordered_day=1
+	plant.delivered_day=2
+	f.orchard_plants[slot.id]=plant
+	f.player=slot.position
+	f.mode=f.AXE_MODE if slot.species in f.Orchard.TREES else f.HOE_MODE
+	f.open_menu(f.OrchardState.REMOVE_MENU)
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_ESCAPE)
+	test.check(f.menu==f.OrchardState.MENU and f.orchard_plants.has(slot.id),"Back cancels removal and shows the plant")

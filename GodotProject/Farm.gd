@@ -234,6 +234,7 @@ var drunk_chicks := 0
 var drunk_roosters := 0
 var pending_station := -1
 var menu := -1
+var shipment_parent := 1
 var menu_animal_id := -1
 var ledger_back_tab := 0
 var quantity := 1
@@ -1186,6 +1187,8 @@ func use_nearby() -> void:
 	Interactions.use_nearby(self)
 
 func open_menu(index: int) -> void:
+	if index==SHIP_REMOVE_MENU and menu not in [SHIP_REMOVE_MENU,SHIP_REMOVE_EGGS_MENU]:
+		shipment_parent=SHIP_SUMMARY_MENU if menu==SHIP_SUMMARY_MENU else 1
 	if index>=OrchardState.MENU:
 		if index==OrchardState.BOOK and not OrchardState.near_book(self): return
 		if index==OrchardState.MENU or index==OrchardState.REMOVE_MENU:

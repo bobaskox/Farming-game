@@ -17,6 +17,7 @@ const STORE_BASE:=1967
 const TAKE_BASE:=1974
 const FRUITS:=Catalog.TREES+Catalog.BUSHES
 const BOOK:=1981
+const REMOVE_BACK:=1982
 const BOOK_AT:=Vector2(22.0,4.35)
 const HARVEST_DURATION:=.65
 const Weather=preload("res://Systems/WeatherSystem.gd")

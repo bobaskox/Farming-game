@@ -1,9 +1,11 @@
 extends RefCounted
 # Stateless action router. Farm retains the public entry point and the hot mill action.
-# Numeric IDs, guard ordering, mutation order and persistence calls are unchanged.
 
 static func menu_action(farm: Node, action: int) -> void:
 	if farm.menu==farm.OrchardState.BOOK and action!=-1 and action!=-4 and action!=-5: return
+	if action==farm.OrchardState.REMOVE_BACK:
+		if farm.menu==farm.OrchardState.REMOVE_MENU: farm.open_menu(farm.OrchardState.MENU)
+		return
 	if action==farm.OrchardState.REMOVE_CONFIRM:
 		farm.OrchardState.remove_confirmed(farm)
 		return
@@ -47,9 +49,6 @@ static func menu_action(farm: Node, action: int) -> void:
 		return
 	if action>=farm.SELECT_FARM and action<farm.SELECT_FARM+3:
 		farm.select_farm(action-farm.SELECT_FARM)
-		return
-	if farm.menu==farm.FARMS_MENU and action==-1:
-		farm.open_menu(farm.TITLE_MENU)
 		return
 	if action==farm.LivestockPanel.UPGRADES_ACTION:
 		if farm.LivestockPanel.is_ledger(farm,farm.menu):
@@ -412,7 +411,7 @@ static func menu_action(farm: Node, action: int) -> void:
 		145: farm.open_menu(farm.SHIP_ADD_MENU)
 		146: farm.open_menu(farm.SHIP_REMOVE_MENU)
 		147: farm.open_menu(farm.SHIP_REMOVE_EGGS_MENU)
-		148: farm.open_menu(1)
+		148: farm.open_menu(farm.shipment_parent if farm.menu==farm.SHIP_REMOVE_MENU else 1)
 		149: farm.open_menu(farm.ORDER_SUMMARY_MENU)
 		21:
 			if farm.quantity_all and farm.menu==farm.SHIP_ADD_MENU: farm.pack_all_eggs()

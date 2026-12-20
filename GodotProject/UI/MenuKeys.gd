@@ -73,11 +73,15 @@ func focus(f,button:Dictionary) -> void:
 func handle(f,event:InputEventKey) -> bool:
 	var key:=event.physical_keycode
 	if key==KEY_ESCAPE or key==KEY_BACKSPACE:
+		if f.menu_touch_id!=-99: return true
 		for button in f.menu_buttons:
 			if button.get("back",false):
 				f.menu_action(button.action)
 				return true
-		if f.menu==f.NEW_GAME_MENU:
+		if find_item(f.menu_buttons,-1)>=0:
+			f.menu_action(-1)
+			return true
+		if f.menu in [f.NEW_GAME_MENU,f.FARMS_MENU,f.SETTINGS_MENU,f.HELP_MENU]:
 			f.open_menu(f.TITLE_MENU)
 			return true
 		return false

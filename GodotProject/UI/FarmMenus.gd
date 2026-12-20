@@ -2,6 +2,10 @@ extends RefCounted
 const Style = preload("res://UI/CozyStyle.gd")
 const ShopCards = preload("res://UI/ShopCards.gd")
 const Livestock = preload("res://UI/LivestockPanel.gd")
+const CONTENT_TOP := 56.0
+const CONTROL_HEIGHT := 44.0
+const QUANTITY_AREA := 50.0
+const PAGER_AREA := 52.0
 # Presentation/input adapter. All draw calls target the existing Farm CanvasItem.
 # Gameplay operations remain in the Farm facade and domain systems.
 
@@ -218,33 +222,27 @@ static func menu_button(farm: Node, rect: Rect2,label: String,action: int,enable
 	farm.rounded_panel(Rect2(rect.position+Vector2(0,2*farm.menu_ui),rect.size),Color(0.35,.20,.10,.18),Color.TRANSPARENT,int(9*farm.menu_ui),0)
 	farm.rounded_panel(rect,fill,edge,int(9*farm.menu_ui),1)
 	var color: Color=Style.ink(enabled,primary,danger)
-	var button_icon = "" if label.is_empty() and rect.size.x<=38*farm.menu_ui else farm.menu_action_icon(action)
+	var button_icon = farm.menu_action_icon(action)
 	var inset = 9*farm.menu_ui
-	if not button_icon.is_empty():
+	if not button_icon.is_empty() and action not in [-4,-5]:
 		var icon_size = minf(29*farm.menu_ui,rect.size.y-6*farm.menu_ui)
 		farm.icon_at(button_icon,rect.position+Vector2(7*farm.menu_ui+icon_size*.5,rect.size.y*.5),icon_size,not enabled)
 		inset=12*farm.menu_ui+icon_size
 	var text_size = maxi(15,int(19*farm.menu_ui))
-	if label.is_empty() and rect.size.x<=38*farm.menu_ui and action>=0:
-		var mid := rect.get_center()
-		for sign_y in [-1,1]:
-			farm.draw_line(mid-Vector2(4,0)*farm.menu_ui,mid+Vector2(4,sign_y*7)*farm.menu_ui,color,2.4*farm.menu_ui,true)
-	elif action in [-1,-2,-3]:
-		var center = rect.get_center()
-		var radius = 6*farm.menu_ui
-		if action==-1:
-			farm.draw_line(center-Vector2.ONE*radius,center+Vector2.ONE*radius,color,2*farm.menu_ui,true)
-			farm.draw_line(center+Vector2(-radius,radius),center+Vector2(radius,-radius),color,2*farm.menu_ui,true)
+	if action in [-2,-3,-4,-5]:
+		var center := rect.get_center()
+		var radius: float=6*farm.menu_ui
+		if action in [-4,-5]:
+			farm.icon_at(button_icon,center,26*farm.menu_ui,not enabled)
 		else:
 			farm.draw_line(center-Vector2(radius,0),center+Vector2(radius,0),color,2*farm.menu_ui,true)
 			if action==-3:
 				farm.draw_line(center-Vector2(0,radius),center+Vector2(0,radius),color,2*farm.menu_ui,true)
 	else:
 		var available = rect.size.x-inset-5*farm.menu_ui
-		farm.draw_string(farm.font,rect.position+Vector2(inset,rect.size.y*.5+text_size*.34),label,HORIZONTAL_ALIGNMENT_CENTER if action in [-4,-5,-6] else HORIZONTAL_ALIGNMENT_LEFT,available,text_size,color)
+		farm.draw_string(farm.font,rect.position+Vector2(inset,rect.size.y*.5+text_size*.34),label,HORIZONTAL_ALIGNMENT_CENTER if action==-6 else HORIZONTAL_ALIGNMENT_LEFT,available,text_size,color)
 	if enabled:
 		farm.menu_buttons.append({"rect":rect,"action":action})
-		if label.is_empty() and rect.size.x<=38*farm.menu_ui and action>=0: farm.menu_buttons.back().back=true
 
 static func draw_bag_items(farm: Node, origin: Vector2,w: float,h: float) -> void:
 	var keys: Array=[]
@@ -254,10 +252,10 @@ static func draw_bag_items(farm: Node, origin: Vector2,w: float,h: float) -> voi
 	var cols = 2 if w>=438*m else 1
 	var cell_w = (w-24*m-float(cols-1)*8*m)/float(cols)
 	var cell_h = 57*m
-	var rows_per_page = maxi(1,floori((h-154*m)/(cell_h+5*m)))
+	var rows_per_page = maxi(1,floori((h-(122.0+PAGER_AREA)*m)/(cell_h+5*m)))
 	var cap_color = Color("#a45d49") if farm.bag_used()>=farm.bag_capacity() else Color("#52713d")
-	farm.draw_string(farm.font,origin+Vector2(12*m,64*m),"%d / %d slots | %d per stack" % [farm.bag_used(),farm.bag_capacity(),farm.STACK_SIZE],HORIZONTAL_ALIGNMENT_LEFT,w-24*m,int(15*m),cap_color)
-	farm.menu_button(Rect2(origin+Vector2(12*m,73*m),Vector2(w-24*m,32*m)),"Backpack upgrades",795)
+	farm.draw_string(farm.font,origin+Vector2(12*m,70*m),"%d / %d slots | %d per stack" % [farm.bag_used(),farm.bag_capacity(),farm.STACK_SIZE],HORIZONTAL_ALIGNMENT_LEFT,w-24*m,int(15*m),cap_color)
+	farm.menu_button(Rect2(origin+Vector2(12*m,73*m),Vector2(w-24*m,CONTROL_HEIGHT*m)),"Backpack upgrades",795)
 	var per_page = rows_per_page*cols
 	farm.menu_content_pages=maxi(1,ceili(float(keys.size())/float(per_page)))
 	if keys.is_empty(): farm.draw_string(farm.font,origin+Vector2(12*m,148*m),"Your backpack is empty.",HORIZONTAL_ALIGNMENT_CENTER,w-24*m,int(17*m),Style.INK)
@@ -268,7 +266,7 @@ static func draw_bag_items(farm: Node, origin: Vector2,w: float,h: float) -> voi
 		var amount = farm.bag_count(keys[i])
 		var display_name = farm.tr(str(item.name))
 		var local = i-first
-		var pos = origin+Vector2(12*m+float(local%cols)*(cell_w+8*m),110*m+floorf(float(local)/float(cols))*(cell_h+5*m))
+		var pos = origin+Vector2(12*m+float(local%cols)*(cell_w+8*m),122*m+floorf(float(local)/float(cols))*(cell_h+5*m))
 		var rect = Rect2(pos,Vector2(cell_w,cell_h))
 		farm.rounded_panel(rect,Style.CARD,Style.EDGE,int(9*m))
 		var icon_size = 33*m
@@ -283,10 +281,11 @@ static func draw_bag_items(farm: Node, origin: Vector2,w: float,h: float) -> voi
 static func draw_menu_pagination(farm: Node, origin: Vector2,w: float,h: float) -> void:
 	if farm.menu_content_pages<=1: return
 	var m = farm.menu_ui
-	var y = origin.y+h-41*m
-	farm.menu_button(Rect2(Vector2(origin.x+12*m,y),Vector2(93*m,32*m)),"Prev",-4,farm.menu_content_page>0)
-	farm.menu_button(Rect2(Vector2(origin.x+w-105*m,y),Vector2(93*m,32*m)),"Next",-5,farm.menu_content_page+1<farm.menu_content_pages)
-	farm.draw_string(farm.font,Vector2(origin.x+110*m,y+22*m),"%d / %d" % [farm.menu_content_page+1,farm.menu_content_pages],HORIZONTAL_ALIGNMENT_CENTER,w-220*m,int(16*m),farm.COZY_INK)
+	var y: float=origin.y+h-PAGER_AREA*m
+	var size: Vector2=Vector2(64,CONTROL_HEIGHT)*m
+	farm.menu_button(Rect2(Vector2(origin.x+12*m,y),size),"",-4,farm.menu_content_page>0)
+	farm.menu_button(Rect2(Vector2(origin.x+w-12*m-size.x,y),size),"",-5,farm.menu_content_page+1<farm.menu_content_pages)
+	farm.draw_string(farm.font,Vector2(origin.x+80*m,y+28*m),"%d / %d" % [farm.menu_content_page+1,farm.menu_content_pages],HORIZONTAL_ALIGNMENT_CENTER,w-160*m,int(16*m),Style.INK)
 
 static func care_summary(fed: bool, watered: bool, petted: bool) -> String:
 	return "Fed: %s   |   Water: %s   |   Petted: %s" % ["Yes" if fed else "No","Yes" if watered else "No","Yes" if petted else "No"]
@@ -307,11 +306,11 @@ static func menu_wrap(farm: Node, value: String,width: float,size: int) -> Array
 	if not line.is_empty(): lines.append(line)
 	return lines
 
-static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
+static func draw_frame(farm: Node,origin: Vector2,w: float,h: float,back_action: int=-1) -> void:
 	var m: float=farm.menu_ui
 	farm.rounded_panel(Rect2(origin+Vector2(0,4*m),Vector2(w,h)),Color(0,0,0,.24),Color.TRANSPARENT,int(16*m),0)
 	farm.rounded_panel(Rect2(origin,Vector2(w,h)),Style.BACKGROUND,Style.EDGE,int(14*m),1)
-	farm.rounded_panel(Rect2(origin+Vector2(5*m,5*m),Vector2(w-10*m,39*m)),Style.CARD,Style.EDGE,int(10*m),1)
+	farm.rounded_panel(Rect2(origin+Vector2(5*m,5*m),Vector2(w-10*m,46*m)),Style.CARD,Style.EDGE,int(10*m),1)
 	var title = "Backpack"
 	if farm.menu<6:
 		title=farm.STATION_NAMES[farm.menu]
@@ -356,13 +355,39 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float) -> void:
 	if farm.menu==farm.CARPENTER_MENU:
 		title="Carpenter"
 		title_icon="hammer"
-	farm.icon_at(title_icon,origin+Vector2(25,23)*m,34*m)
 	if farm.bird_kind()<0 and farm.menu!=farm.FARMS_MENU: title=farm.stock_label(title)
-	var heading_width = w-145*m
-	var heading_size = mini(int(24*m),maxi(15,int(heading_width/maxf(1.0,farm.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x)*100.0)))
-	farm.draw_string(farm.font,origin+Vector2(49,31)*m,title,HORIZONTAL_ALIGNMENT_LEFT,heading_width,heading_size,Style.INK)
-	if farm.session_active or farm.menu not in [farm.TITLE_MENU,farm.SETTINGS_MENU,farm.HELP_MENU,farm.NEW_GAME_MENU]:
-		farm.menu_button(Rect2(origin+Vector2(w-45*m,7*m),Vector2(37,34)*m),"X",-1)
+	var back_width: float=(78.0 if w>=325*m else CONTROL_HEIGHT)*m
+	var heading_width: float=w-2.0*(12*m+back_width)-30*m
+	var full_width: float=farm.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x
+	var heading_size := clampi(int(heading_width/maxf(1.0,full_width)*100.0),12,int(24*m))
+	var title_width: float=minf(heading_width,farm.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,heading_size).x)
+	var title_x: float=(w-title_width+30*m)*.5
+	farm.icon_at(title_icon,origin+Vector2(title_x-16*m,28*m),29*m)
+	farm.draw_string(farm.font,origin+Vector2(title_x,28*m+heading_size*.35),title,HORIZONTAL_ALIGNMENT_LEFT,heading_width,heading_size,Style.INK)
+	if back_action!=-1:
+		draw_header_control(farm,Rect2(origin+Vector2(6,6)*m,Vector2(back_width,CONTROL_HEIGHT*m)),back_action)
+	if farm.session_active or farm.menu not in [farm.TITLE_MENU,farm.FARMS_MENU,farm.SETTINGS_MENU,farm.HELP_MENU,farm.NEW_GAME_MENU]:
+		draw_header_control(farm,Rect2(origin+Vector2(w-(6+CONTROL_HEIGHT)*m,6*m),Vector2.ONE*CONTROL_HEIGHT*m),-1)
+
+static func draw_header_control(farm: Node, rect: Rect2, action: int) -> void:
+	var m: float=farm.menu_ui
+	var fill := Style.BACKGROUND
+	if farm.menu_touch_has_action and not farm.menu_touch_moved and farm.menu_touch_action==action:
+		fill=fill.darkened(.12)
+	farm.rounded_panel(rect,fill,Style.EDGE,int(8*m))
+	var center := rect.get_center()
+	if action==-1:
+		var d := Vector2.ONE*7*m
+		farm.draw_line(center-d,center+d,Style.INK,2*m,true)
+		farm.draw_line(center+Vector2(-d.x,d.y),center+Vector2(d.x,-d.y),Style.INK,2*m,true)
+	else:
+		var wide: bool=rect.size.x>CONTROL_HEIGHT*m
+		var icon_pos := Vector2(rect.position.x+20*m,center.y) if wide else center
+		farm.icon_at("back",icon_pos,24*m)
+		if wide:
+			farm.draw_string(farm.font,rect.position+Vector2(34,28)*m,"Back",HORIZONTAL_ALIGNMENT_LEFT,40*m,int(15*m),Style.INK)
+	farm.menu_buttons.append({"rect":rect,"action":action,"back":action!=-1})
+
 
 static func journal_lines(f:Node) -> Array[String]:
 	var lines:Array[String]=[]
@@ -407,12 +432,12 @@ static func draw_menu(farm: Node) -> void:
 	var w = minf(farm.screen.x-16*m,620*m)
 	var h = minf(farm.screen.y-16*m,620*m)
 	var origin = (farm.screen-Vector2(w,h))*.5
-	if ShopCards.supports(farm) or farm.menu==6 or Livestock.is_ledger(farm,farm.menu):
-		draw_frame(farm,origin,w,h)
 	if ShopCards.supports(farm):
+		draw_frame(farm,origin,w,h,87 if ShopCards.ordering(farm) else 148)
 		draw_shop(farm,origin,w,h)
 		return
 	if farm.menu==6:
+		draw_frame(farm,origin,w,h)
 		farm.draw_bag_items(origin,w,h)
 		return
 	var details: Array[String]=[]
@@ -425,7 +450,7 @@ static func draw_menu(farm: Node) -> void:
 			var slot:Dictionary=farm.OrchardState.selected(farm)
 			if not slot.is_empty():
 				details=["Remove %s #%s?"%[farm.Orchard.rules(slot.species).name,str(slot.id).get_slice(":",1)],"This destroys the plant and any fruit. No refund or materials."]
-				rows=[{"text":"Confirm removal","id":farm.OrchardState.REMOVE_CONFIRM,"ok":farm.OrchardState.can_remove(farm,slot)},{"text":"Back","id":-1,"ok":true}]
+				rows=[{"text":"Confirm removal","id":farm.OrchardState.REMOVE_CONFIRM,"ok":farm.OrchardState.can_remove(farm,slot)},{"text":"Back","id":farm.OrchardState.REMOVE_BACK,"ok":true}]
 		farm.OrchardState.MENU:
 			var slot:Dictionary=farm.OrchardState.selected(farm)
 			if slot.is_empty():
@@ -528,7 +553,7 @@ static func draw_menu(farm: Node) -> void:
 			if farm.session_active: rows.append({"text":"Save now","id":239,"ok":true})
 		farm.NEW_GAME_MENU:
 			details=["Restart "+farm.FARM_NAMES[farm.profile]+"? Its progress and backups will be replaced."]
-			rows=[{"text":"Start new farm","id":232,"ok":farm.save_blocked.is_empty()},{"text":"Cancel","id":234,"ok":true}]
+			rows=[{"text":"Start new farm","id":232,"ok":farm.save_blocked.is_empty()},{"text":"Back","id":234,"ok":true}]
 		farm.SETTINGS_MENU:
 			details=[]
 			rows=[{"text":"Graphics   |   "+("Standard" if farm.graphics_quality==1 else "Low (lighter models, no shadows)"),"id":235,"ok":true},{"text":"Sound   |   %d%%" % farm.sound_level,"id":236,"ok":true},{"text":"Back","id":234,"ok":true}]
@@ -1006,10 +1031,18 @@ static func draw_menu(farm: Node) -> void:
 	if farm.profile==farm.HILLS and farm.menu!=farm.DAILY_CARE_MENU:
 		for k in details.size(): details[k]=farm.stock_label(details[k])
 		for row in rows: row.text=farm.stock_label(row.text)
-	var livestock_top: float=50*m
+	var back_action := -1
+	# Keep Back in the header on every content page; remove the duplicate bottom row.
+	for k in range(rows.size()-1,-1,-1):
+		if str(rows[k].text)=="Back" or str(rows[k].text).begins_with("Back "):
+			back_action=int(rows[k].id)
+			rows.remove_at(k)
+			break
+	draw_frame(farm,origin,w,h,back_action)
+	var livestock_top: float=CONTENT_TOP*m
 	if Livestock.is_ledger(farm,farm.menu):
 		var count: Vector4i=Livestock.counts(farm,farm.menu)
-		var bar_rect:=Rect2(origin+Vector2(12*m,48*m),Vector2(w-24*m,29*m))
+		var bar_rect:=Rect2(origin+Vector2(12*m,CONTENT_TOP*m),Vector2(w-24*m,29*m))
 		farm.rounded_panel(bar_rect,Style.CARD,Style.EDGE,int(6*m))
 		var summary_text: String="Level %d   |   Animals %d/%d" % [count.w,count.x,count.z]
 		if count.y>count.x: summary_text+="   |   Reserved: %d" % (count.y-count.x)
@@ -1025,28 +1058,21 @@ static func draw_menu(farm: Node) -> void:
 			farm.rounded_panel(meter,Style.PRIMARY,Color.TRANSPARENT,2,0)
 		var tab_w: float=(w-24*m)/5.0
 		for k in range(5):
-			var rect:=Rect2(origin+Vector2(12*m+float(k)*tab_w,81*m),Vector2(tab_w-3*m,35*m))
+			var rect:=Rect2(origin+Vector2(12*m+float(k)*tab_w,89*m),Vector2(tab_w-3*m,35*m))
 			farm.draw_modern_tab(rect,["Supplies","Animals","Products",("Daily Check" if farm.profile==farm.LEGACY else ("Journal" if farm.daily_care_unlocked else "Call")),"Upgrades"][k],Livestock.UPGRADES_ACTION if k==4 else 241+k,k==farm.husbandry_tab)
-		livestock_top=120*m
+		livestock_top=128*m
 		if farm.husbandry_tab==1:
 			var filter_names: Array[String]=Livestock.count_labels(farm,farm.menu)
 			for k in filter_names.size(): filter_names[k]=farm.stock_label(filter_names[k])
 			var filter_w: float=(w-24*m)/4.0
 			for k in range(4):
-				var rect:=Rect2(origin+Vector2(12*m+float(k)*filter_w,120*m),Vector2(filter_w-3*m,35*m))
+				var rect:=Rect2(origin+Vector2(12*m+float(k)*filter_w,128*m),Vector2(filter_w-3*m,35*m))
 				var active: bool=k==farm.livestock_filter
 				farm.rounded_panel(rect,Style.PRIMARY if active else Style.CARD,Style.EDGE,int(6*m))
 				var label_size: int=mini(int(14*m),maxi(10,int(rect.size.x/(float(filter_names[k].length())*.56+1))))
 				farm.draw_string(farm.font,rect.position+Vector2(2*m,22*m),filter_names[k],HORIZONTAL_ALIGNMENT_CENTER,rect.size.x-4*m,label_size,Style.LIGHT if active else Style.INK)
 				farm.menu_buttons.append({"rect":rect,"action":Livestock.FILTER_BASE-k})
-			livestock_top=160*m
-	var back_action := -1
-	# Keep Back in the header on every content page; remove the duplicate bottom row.
-	for k in range(rows.size()-1,-1,-1):
-		if str(rows[k].text)=="Back" or str(rows[k].text).begins_with("Back "):
-			back_action=int(rows[k].id)
-			rows.remove_at(k)
-			break
+			livestock_top=168*m
 	# Build pages of readable blocks. Never compress buttons to fit a crowded menu.
 	var blocks: Array[Dictionary]=[]
 	if farm.profile!=farm.LEGACY and Livestock.is_ledger(farm,farm.menu) and farm.husbandry_tab==0:
@@ -1079,23 +1105,12 @@ static func draw_menu(farm: Node) -> void:
 		var lines = farm.menu_wrap(str(row.text),button_width-inset-8*m,maxi(15,int(19*m)))
 		var section: bool=row.get("section",false)
 		blocks.append({"kind":"section" if section else "button","row":row,"lines":lines,"height":29*m if section else maxf(44*m,float(lines.size())*24*m+12*m)})
-	# Keep tabs fixed when switching categories. Short dialogs use their measured height.
-	var compact := false
-	if not Livestock.is_ledger(farm,farm.menu):
-		var fitted: float=livestock_top+(46*m if qty_needed else 0.0)+46*m
-		for block in blocks: fitted+=float(block.height)
-		compact=fitted<=h
-		h=minf(h,fitted)
-		origin=(farm.screen-Vector2(w,h))*.5
-		draw_frame(farm,origin,w,h)
-	if back_action>=0:
-		farm.menu_button(Rect2(origin+Vector2(w-88*m,7*m),Vector2(37,34)*m),"",back_action)
 	var pages: Array[Array]=[[]]
 	var top: float=livestock_top
 	if farm.menu in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER] and farm.husbandry_tab==farm.PET_LIST_TAB and farm.has_care_records():
 		var total = farm.daily_check_entries(farm.menu,true).size()+farm.daily_check_entries(farm.menu,false).size()
 		var done = farm.daily_check_entries(farm.menu,true).size()
-		var summary = Rect2(origin+Vector2(12*m,120*m),Vector2(w-24*m,42*m))
+		var summary = Rect2(origin+Vector2(12*m,128*m),Vector2(w-24*m,42*m))
 		farm.rounded_panel(summary,Color("#f9e9c5"),farm.COZY_EDGE,int(8*m))
 		farm.draw_string(farm.font,summary.position+Vector2(10*m,17*m),"Fully cared   %d/%d" % [done,total],HORIZONTAL_ALIGNMENT_LEFT,summary.size.x-20*m,int(15*m),farm.COZY_INK)
 		var bar = Rect2(summary.position+Vector2(10*m,25*m),Vector2(summary.size.x-20*m,8*m))
@@ -1103,8 +1118,17 @@ static func draw_menu(farm: Node) -> void:
 		if done>0 and total>0:
 			bar.size.x*=float(done)/float(total)
 			farm.rounded_panel(bar,Color("#7fa75c"),Color.TRANSPARENT,int(4*m),0)
-		top=168*m
-	var capacity = h if compact else maxf(45*m,h-top-82*m-(46*m if qty_needed else 0.0))
+		top=176*m
+	var feedback: String=farm.visible_notice()
+	if feedback in details: feedback=""
+	var footer_area: float=6.0 if feedback.is_empty() else 42.0
+	var quantity_area: float=QUANTITY_AREA if qty_needed else 0.0
+	var capacity: float=h-top-(footer_area+quantity_area)*m
+	var full_height := 0.0
+	for block in blocks:
+		full_height+=float(block.height)
+	if full_height>capacity:
+		capacity=maxf(45*m,capacity-(PAGER_AREA-6.0)*m)
 	var used = 0.0
 	for block in blocks:
 		var block_h: float=block.height
@@ -1117,12 +1141,8 @@ static func draw_menu(farm: Node) -> void:
 	farm.menu_content_page=clampi(farm.menu_content_page,0,farm.menu_content_pages-1)
 	var y = origin.y+top
 	if qty_needed:
-		farm.menu_button(Rect2(Vector2(origin.x+12*m,y+2*m),Vector2(48,39)*m),"-",-2)
-		farm.draw_string(farm.font,Vector2(origin.x+70*m,y+29*m),"Qty: All" if farm.quantity_all else "Qty: %d" % farm.quantity,HORIZONTAL_ALIGNMENT_LEFT,w-200*m if farm.menu in [farm.SHIP_ADD_MENU,farm.SHIP_EGGS_MENU,farm.RESOURCE_CHEST_MENU] else w-135*m,int(20*m),farm.COZY_INK)
-		if farm.menu in [farm.SHIP_EGGS_MENU,farm.RESOURCE_CHEST_MENU]:
-			farm.menu_button(Rect2(Vector2(origin.x+w-125*m,y+2*m),Vector2(58,39)*m),"All",-6)
-		farm.menu_button(Rect2(Vector2(origin.x+w-60*m,y+2*m),Vector2(48,39)*m),"+",-3)
-		y+=46*m
+		draw_quantity(farm,Vector2(origin.x,y),w,farm.menu in [farm.SHIP_EGGS_MENU,farm.RESOURCE_CHEST_MENU])
+		y+=QUANTITY_AREA*m
 	for block in pages[farm.menu_content_page]:
 		var bh: float=block.height
 		match str(block.kind):
@@ -1138,10 +1158,6 @@ static func draw_menu(farm: Node) -> void:
 					var trust: int=farm.bird_record(farm.bird_kind(),farm.bird_index()).get("trust",0)
 					for k in range(10):
 						farm.icon_at("heart",Vector2(origin.x+45*m+float(k)*18*m,y+float(lines.size())*line_h+9*m),16*m,k>=trust)
-			"qty":
-				farm.menu_button(Rect2(Vector2(origin.x+12*m,y+2*m),Vector2(48,39)*m),"-",-2)
-				farm.draw_string(farm.font,Vector2(origin.x+70*m,y+29*m),"Qty: %d" % farm.quantity,HORIZONTAL_ALIGNMENT_LEFT,-1,int(20*m),farm.COZY_INK)
-				farm.menu_button(Rect2(Vector2(origin.x+w-60*m,y+2*m),Vector2(48,39)*m),"+",-3)
 			"section":
 				var row: Dictionary=block.row
 				farm.draw_string(farm.font,Vector2(origin.x+15*m,y+20*m),str(row.text),HORIZONTAL_ALIGNMENT_LEFT,w-30*m,int(16*m),Color("#4e7339") if int(row.id)==-11 else Color("#986638"))
@@ -1158,31 +1174,37 @@ static func draw_menu(farm: Node) -> void:
 					for k in range(lines.size()):
 						farm.draw_string(farm.font,rect.position+Vector2(inset,22*m+float(k)*24*m),str(lines[k]),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-inset-5*m,maxi(15,int(19*m)),color)
 		y+=bh
-	var feedback:String=farm.visible_notice()
-	if not feedback.is_empty() and feedback not in details:
-		draw_footer(farm,origin,w,h,feedback)
+	draw_footer(farm,origin,w,h,feedback)
 	farm.draw_menu_pagination(origin,w,h)
 
+static func draw_quantity(farm: Node, origin: Vector2,w: float,show_all: bool,summary: String="") -> void:
+	var m: float=farm.menu_ui
+	var right: float=origin.x+w-12*m
+	if show_all:
+		farm.menu_button(Rect2(Vector2(right-52*m,origin.y),Vector2(52,CONTROL_HEIGHT)*m),"All",-6)
+		right-=58*m
+	var size := Vector2(CONTROL_HEIGHT,CONTROL_HEIGHT)*m
+	var qty_width: float=(104.0 if summary.is_empty() else 52.0)*m
+	farm.menu_button(Rect2(Vector2(right-size.x,origin.y),size),"+",-3)
+	var qty_x: float=right-size.x-qty_width
+	var amount: String="All" if farm.quantity_all else str(farm.quantity)
+	if summary.is_empty(): amount="Qty: "+amount
+	farm.draw_string(farm.font,Vector2(qty_x,origin.y+28*m),amount,HORIZONTAL_ALIGNMENT_CENTER,qty_width,int(18*m),Style.INK)
+	var minus_x: float=qty_x-size.x
+	farm.menu_button(Rect2(Vector2(minus_x,origin.y),size),"-",-2)
+	if not summary.is_empty():
+		farm.icon_at("coin",origin+Vector2(25,22)*m,24*m)
+		farm.draw_string(farm.font,origin+Vector2(42,28)*m,summary,HORIZONTAL_ALIGNMENT_LEFT,minus_x-origin.x-46*m,int(16*m),Style.INK)
 
 static func draw_shop(farm: Node,origin: Vector2,w: float,h: float) -> void:
 	var m: float=farm.menu_ui
 	var buying: bool=ShopCards.ordering(farm)
-	var back: int=87 if buying else 148
-	farm.menu_button(Rect2(origin+Vector2(w-88*m,7*m),Vector2(37,34)*m),"",back)
 	var summary: String="%d G" % farm.gold if buying else "%d G packed" % farm.shipment_value()
-	farm.icon_at("coin",origin+Vector2(25*m,72*m),25*m)
-	farm.draw_string(farm.font,origin+Vector2(42*m,79*m),summary,HORIZONTAL_ALIGNMENT_LEFT,w-235*m,int(20*m),Style.INK)
-	var show_all: bool=farm.menu==farm.SHIP_ADD_MENU
-	var right: float=origin.x+w-12*m
-	if show_all:
-		farm.menu_button(Rect2(Vector2(right-48*m,origin.y+53*m),Vector2(48,40)*m),"All",-6)
-		right-=54*m
-	farm.menu_button(Rect2(Vector2(right-43*m,origin.y+53*m),Vector2(43,40)*m),"+",-3)
-	farm.draw_string(farm.font,Vector2(right-105*m,origin.y+79*m),"All" if farm.quantity_all else str(farm.quantity),HORIZONTAL_ALIGNMENT_CENTER,62*m,int(20*m),Style.INK)
-	farm.menu_button(Rect2(Vector2(right-148*m,origin.y+53*m),Vector2(43,40)*m),"-",-2)
+	draw_quantity(farm,origin+Vector2(0,CONTENT_TOP*m),w,farm.menu==farm.SHIP_ADD_MENU,summary)
 	farm.menu_content_pages=1
 	farm.menu_content_page=0
-	var list_rect:=Rect2(origin+Vector2(12*m,102*m),Vector2(w-24*m,maxf(30*m,h-146*m)))
+	var list_top: float=(CONTENT_TOP+QUANTITY_AREA)*m
+	var list_rect := Rect2(origin+Vector2(12*m,list_top),Vector2(w-24*m,maxf(30*m,h-list_top-43*m)))
 	farm.shop_panel.sync(list_rect,m)
 	var footer: String=farm.visible_notice()
 	if farm.merchant_pending: footer="Merchant on the way. Trading resumes on arrival."
@@ -1194,7 +1216,7 @@ static func draw_footer(farm: Node,origin: Vector2,w: float,h: float,text: Strin
 	var m: float=farm.menu_ui
 	var size := maxi(12,int(14*m))
 	var lines := menu_wrap(farm,text,w-32*m,size)
-	var bottom: float=h-(44 if farm.menu_content_pages>1 else 5)*m
+	var bottom: float=h-(PAGER_AREA if farm.menu_content_pages>1 else 6.0)*m
 	var count := mini(2,lines.size())
 	for i in range(count):
 		var line: String=lines[i]

@@ -180,8 +180,7 @@ static func handle_input(farm: Node, event: InputEvent) -> void:
 				if not farm.session_active and farm.save_enabled:
 					farm.open_menu(farm.TITLE_MENU)
 					return
-				if farm.menu==farm.FARMS_MENU: farm.open_menu(farm.TITLE_MENU)
-				elif farm.menu>=0: farm.close_menu()
+				if farm.menu>=0: farm.close_menu()
 				elif farm.work_index<0: farm.open_menu(farm.TITLE_MENU)
 				return
 			KEY_E,KEY_SPACE:

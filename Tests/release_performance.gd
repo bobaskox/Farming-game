@@ -795,7 +795,18 @@ func run() -> void:
 	var enter=InputEventKey.new()
 	enter.physical_keycode=KEY_ENTER
 	enter.pressed=true
+	var escape := InputEventKey.new()
+	escape.physical_keycode=KEY_ESCAPE
+	escape.pressed=true
+	var back_ok := [true]
 	measure("menu_navigation",func(_i):
+		f.open_menu(f.ORDER_SEEDS_MENU)
+		f.menu_buttons.append({"action":87,"rect":Rect2(10,6,44,44),"back":true})
+		if nav:
+			f._input(escape)
+		else:
+			f.FarmInput.press(f,Vector2(32,28),0)
+		back_ok[0]=back_ok[0] and f.menu==0
 		f.open_menu(3)
 		for j in 4:
 			f.menu_buttons.append({"action":241+j,"rect":Rect2(j*80,50,78,35)})
@@ -806,8 +817,8 @@ func run() -> void:
 		else:
 			f.FarmInput.press(f,Vector2(110,65),0)
 		f.scene_3d.update_scene(.016),40)
-	if f.husbandry_tab!=1:
-		push_error("Menu navigation did not reach Animals")
+	if not back_ok[0] or f.husbandry_tab!=1:
+		push_error("Menu navigation did not go back to orders or reach Animals")
 		quit(1)
 		return
 	# Validate the actual ordinary Hills start on both revisions without changing
