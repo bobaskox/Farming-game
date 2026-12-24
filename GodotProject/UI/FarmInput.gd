@@ -92,12 +92,6 @@ static func release(farm: Node, id: int) -> void:
 		farm.finger=-99
 		farm.joy=Vector2.ZERO
 
-static func cancel_modal(farm: Node) -> void:
-	farm.menu_touch_id=-99
-	farm.menu_touch_has_action=false
-	farm.menu_touch_moved=false
-	farm.menu_scroll_drag=false
-
 # Capture the modal gesture until release. A swipe turns pages, never buys
 # an item or sends a touch through to the world below.
 static func modal_begin(farm: Node, pt: Vector2,id: int) -> void:
@@ -134,11 +128,13 @@ static func modal_end(farm: Node, pt: Vector2,id: int,canceled: bool=false) -> v
 	if not canceled: modal_move(farm,pt,id)
 	var was_scroll: bool=farm.menu_scroll_drag
 	var moved: bool=farm.menu_touch_moved
+	farm.menu_scroll_drag=false
 	var same: bool=farm.menu_touch_index==farm.menu and farm.menu>=0
 	var motion: Vector2=pt-farm.menu_touch_start
 	var chosen: int=farm.menu_touch_action
 	var has_action: bool=farm.menu_touch_has_action
-	cancel_modal(farm)
+	farm.menu_touch_id=-99
+	farm.menu_touch_has_action=false
 	if not same or canceled: return
 	if was_scroll and moved: return
 	if moved or motion.length()>30*farm.menu_ui:
