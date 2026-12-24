@@ -27,8 +27,27 @@ static func set_profile(farm: Node, id: int) -> void:
 static func remember_profile(farm: Node) -> void:
 	if not farm.save_enabled or farm.save_path!=farm.slot_path(farm.profile): return
 	var cfg:=ConfigFile.new()
+	var path: String=farm.preference_path()
+	cfg.load(path)
 	cfg.set_value("farm","last",farm.profile)
-	if cfg.save(farm.preference_path())!=OK: farm.notice="Farm open. Could not remember selection."
+	if cfg.save(path)!=OK: farm.notice="Farm open. Could not remember selection."
+
+static func remember_settings(farm: Node) -> void:
+	if not farm.save_enabled: return
+	var cfg:=ConfigFile.new()
+	var path: String=farm.preference_path()
+	cfg.load(path)
+	cfg.set_value("settings","graphics_quality",farm.graphics_quality)
+	cfg.set_value("settings","sound_level",farm.sound_level)
+	if cfg.save(path)!=OK: farm.notice="Could not save your settings."
+
+static func restore_profile(farm: Node, data: Dictionary) -> bool:
+	# Presentation settings belong to the current game, across farm profiles.
+	# The original fields stay supported in old saves.
+	if farm.save_enabled:
+		data.graphics_quality=farm.graphics_quality
+		data.sound_level=farm.sound_level
+	return farm.restore_state(data)
 
 static func select_farm(farm: Node, id: int) -> void:
 	if farm.menu!=farm.FARMS_MENU or id not in [farm.LEGACY,farm.HUMAN,farm.HILLS]: return
@@ -57,7 +76,7 @@ static func select_farm(farm: Node, id: int) -> void:
 	farm.save_available=exists
 	farm.save_status=""
 	if exists:
-		if farm.restore_state(loaded):
+		if restore_profile(farm,loaded):
 			farm.session_active=true
 			farm.reset_save_history=false
 			farm.close_menu(false)
@@ -156,7 +175,7 @@ static func continue_session(farm: Node) -> void:
 		farm.notice=farm.save_blocked if not farm.save_blocked.is_empty() else "No valid save found."
 		farm.save_available=false
 		return
-	if farm.restore_state(data):
+	if restore_profile(farm,data):
 		farm.reset_save_history=false
 		farm.session_active=true
 		var recovered: bool = farm.read_single_save(farm.save_path).is_empty()
@@ -166,11 +185,11 @@ static func continue_session(farm: Node) -> void:
 		print("FARM_SESSION_READY CONTINUE")
 
 static func initialize_selection(farm: Node) -> void:
+	var preferences:=ConfigFile.new()
 	if farm.save_enabled:
-		var last:=ConfigFile.new()
 		var selected:int=farm.LEGACY if farm.slot_exists(farm.LEGACY) else farm.HUMAN
-		if last.load(farm.preference_path())==OK:
-			var last_id: Variant=last.get_value("farm","last",selected)
+		if preferences.load(farm.preference_path())==OK:
+			var last_id: Variant=preferences.get_value("farm","last",selected)
 			if last_id is int and last_id in [farm.LEGACY,farm.HUMAN,farm.HILLS] and farm.slot_exists(last_id): selected=last_id
 		farm.set_profile(selected)
 		if selected==farm.HILLS:
@@ -183,7 +202,16 @@ static func initialize_selection(farm: Node) -> void:
 			farm.hens=0
 			farm.rooster_count=0
 			farm.coop_built=false
-	farm.save_available=not farm.read_save(farm.save_path).is_empty()
+	var saved: Dictionary=farm.read_save(farm.save_path)
+	farm.save_available=not saved.is_empty()
+	if farm.save_enabled:
+		# Use the last farm's settings for players who have no preferences yet.
+		var old_quality: int=saved.get("graphics_quality",farm.graphics_quality)
+		var old_volume: int=saved.get("sound_level",farm.sound_level)
+		var quality: Variant=preferences.get_value("settings","graphics_quality",old_quality)
+		var volume: Variant=preferences.get_value("settings","sound_level",old_volume)
+		farm.graphics_quality=quality if quality is int and quality in [0,1] else old_quality
+		farm.sound_level=volume if volume is int and volume>=0 and volume<=100 else old_volume
 	if farm.save_enabled and not farm.save_available and farm.slot_exists(farm.profile) and farm.save_blocked.is_empty():
 		farm.save_blocked="Unreadable save preserved. Choose My Farms."
 	if farm.sandbox_mode: print("SANDBOX LOAD exists=",FileAccess.file_exists(farm.save_path)," backup=",FileAccess.file_exists(farm.save_path+".bak")," valid=",farm.save_available)

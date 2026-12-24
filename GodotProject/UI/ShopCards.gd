@@ -1,6 +1,8 @@
 extends Control
 # Clipped, continuously scrollable cards. Only UI data; existing actions own all transactions.
 const Style = preload("res://UI/CozyStyle.gd")
+const CONTENT_LEFT := 68.0
+const NARROW_WIDTH := 360.0
 var farm: Node
 var content: Node2D
 var rows: Array[Dictionary]=[]
@@ -9,6 +11,7 @@ var scale_ui: float=1.0
 var max_offset: float=0.0
 var row_height: float=78.0
 var row_width: float=0.0
+var narrow := false
 var styles: Dictionary={}
 
 static func supports(f: Node) -> bool:
@@ -111,11 +114,13 @@ func sync(rect: Rect2,m: float) -> void:
 	rows=next_rows
 	scale_ui=m
 	row_width=next_width
-	row_height=78*m
+	narrow=row_width<NARROW_WIDTH*m
+	var previous_height := row_height
+	row_height=(128.0 if narrow else 78.0)*m
 	position=rect.position
 	size=rect.size
 	max_offset=maxf(0.0,float(rows.size())*row_height-size.y)
-	scroll_to(offset)
+	scroll_to(offset*row_height/previous_height)
 	show()
 	if changed: content.queue_redraw()
 	# Only the clipped, visible part of an enabled action can be pressed.
@@ -129,7 +134,14 @@ func sync(rect: Rect2,m: float) -> void:
 
 func button_rect(index: int) -> Rect2:
 	var m: float=scale_ui
-	return Rect2(Vector2(row_width-107*m,float(index)*row_height+10*m),Vector2(98*m,51*m))
+	var y := float(index)*row_height
+	if narrow:
+		return Rect2(Vector2(8*m,y+69*m),Vector2(row_width-16*m,51*m))
+	return Rect2(Vector2(row_width-107*m,y+10*m),Vector2(98*m,51*m))
+
+func text_width() -> float:
+	var right_margin := 8.0 if narrow else 116.0
+	return maxf(10.0,row_width-(CONTENT_LEFT+right_margin)*scale_ui)
 
 func panel(canvas: CanvasItem,rect: Rect2,fill: Color,border: Color,radius: int=8) -> void:
 	var key: String="%s:%s:%d" % [fill.to_html(),border.to_html(),radius]
@@ -144,6 +156,8 @@ func panel(canvas: CanvasItem,rect: Rect2,fill: Color,border: Color,radius: int=
 
 func draw_cards() -> void:
 	var m: float=scale_ui
+	var left := CONTENT_LEFT*m
+	var available := text_width()
 	for i in range(rows.size()):
 		var row: Dictionary=rows[i]
 		var y: float=float(i)*row_height
@@ -152,8 +166,6 @@ func draw_cards() -> void:
 		var symbol:String=farm.FarmMenus.icon_key(farm,row.icon)
 		if farm.icon_textures.has(symbol):
 			content.draw_texture_rect(farm.icon_textures[symbol],Rect2(Vector2(13*m,y+15*m),Vector2(40,40)*m),false)
-		var left: float=68*m
-		var available: float=maxf(10.0,row_width-left-116*m)
 		content.draw_string(farm.font,Vector2(left,y+23*m),str(row.title),HORIZONTAL_ALIGNMENT_LEFT,available,int(18*m),Style.INK)
 		content.draw_string(farm.font,Vector2(left,y+43*m),str(row.info),HORIZONTAL_ALIGNMENT_LEFT,available,int(13*m),Style.INK)
 		content.draw_string(farm.font,Vector2(left,y+61*m),str(row.sub),HORIZONTAL_ALIGNMENT_LEFT,available,int(12*m),Style.INK if bool(row.enabled) else Style.DANGER)

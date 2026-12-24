@@ -103,6 +103,9 @@ static func run(test) -> void:
 					test.check(Rect2(Vector2.ZERO,screen).encloses(button.rect),"Hills controls in bounds")
 	await keyboard_tests(test,f)
 	await navigation_tests(test,f)
+	await interrupted_click_tests(test,f)
+	await narrow_shop_tests(test,f)
+	await settings_tests(test)
 	print("MENU_LAYOUT panels=",menus.size()," pages=",pages)
 	f.queue_free()
 	await test.process_frame
@@ -243,3 +246,145 @@ static func navigation_tests(test,f) -> void:
 	await test.process_frame
 	key(f,KEY_ESCAPE)
 	test.check(f.menu==f.OrchardState.MENU and f.orchard_plants.has(slot.id),"Back cancels removal and shows the plant")
+
+static func interrupted_click_tests(test,f) -> void:
+	f.screen=Vector2(390,844)
+	f.open_menu(6)
+	await test.process_frame
+	await test.process_frame
+	var close := Vector2.ZERO
+	for button in f.menu_buttons:
+		if button.action==-1: close=button.rect.get_center()
+	test.check(close!=Vector2.ZERO,"Backpack has a close button before focus loss")
+	f.FarmInput.modal_begin(f,close,-1)
+	f.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	f.FarmInput.modal_end(f,close,-1)
+	test.check(f.menu==6 and f.menu_touch_id==-99,"Interrupted mouse release cannot close the menu")
+	key(f,KEY_ESCAPE)
+	test.check(f.menu<0,"Escape works after interrupted mouse input")
+
+	f.open_menu(f.ORDER_SEEDS_MENU)
+	f.merchant_pending=false
+	f.gold=500
+	await test.process_frame
+	await test.process_frame
+	var point := Vector2.ZERO
+	var action: int=f.shop_panel.rows[0].action
+	for button in f.menu_buttons:
+		if button.action==action: point=button.rect.get_center()
+	test.check(point!=Vector2.ZERO,"First seed can be ordered by touch")
+	var prior: int=f.pending_order_value()
+	f.FarmInput.modal_begin(f,point,0)
+	f.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	f.FarmInput.modal_end(f,point,0)
+	test.check(f.pending_order_value()==prior and not f.menu_scroll_drag,"Interrupted touch cannot order or keep scrolling")
+	f.FarmInput.modal_begin(f,point,1)
+	f.FarmInput.modal_end(f,point,1)
+	test.check(f.pending_order_value()>prior,"A new touch can order normally")
+
+static func narrow_shop_tests(test,f) -> void:
+	f.screen=Vector2(320,568)
+	for profile in [f.HUMAN,f.HILLS]:
+		f.set_profile(profile)
+		for panel in [f.ORDER_SEEDS_MENU,f.ORDER_SUPPLIES_MENU,f.ORDER_PRODUCE_MENU,f.SHIP_ADD_MENU,f.SHIP_REMOVE_MENU]:
+			f.open_menu(panel)
+			await test.process_frame
+			await test.process_frame
+			var shop=f.shop_panel
+			test.check(shop.narrow and not shop.rows.is_empty(),"Narrow shop has cards")
+			var m: float=shop.scale_ui
+			for i in shop.rows.size():
+				var title: String=shop.rows[i].title
+				var title_width: float=f.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,int(18*m)).x
+				test.check(title_width<=shop.text_width(),"Full narrow title: "+title)
+				var button: Rect2=shop.button_rect(i)
+				test.check(button.position.y>=i*shop.row_height+61*m,"Narrow action lies below text")
+				test.check(button.end.y<=(i+1)*shop.row_height,"Narrow action stays in its card")
+	f.open_menu(f.ORDER_SEEDS_MENU)
+	f.merchant_pending=false
+	f.gold=500
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_END)
+	await test.process_frame
+	await test.process_frame
+	var prior: int=f.pending_order_value()
+	key(f,KEY_ENTER)
+	test.check(f.pending_order_value()>prior,"Last narrow seed card remains reachable by keyboard")
+
+static func settings_tests(test) -> void:
+	var scene=load("res://Farm.tscn")
+	var f=scene.instantiate()
+	test.root.add_child(f)
+	f.set_process(false)
+	f.save_enabled=true
+	var prefix: String="user://settings-test-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()]
+	f.slot_prefix=prefix
+
+	# Two saves with different presentation values, from before device preferences.
+	f.set_profile(f.HILLS)
+	f.start_new_session()
+	f.gold=92
+	f.save_progress()
+	f.set_profile(f.HUMAN)
+	f.sound_level=75
+	f.start_new_session()
+	f.gold=43
+	f.save_progress()
+	var human_path: String=f.save_path
+	var original:=FileAccess.get_file_as_bytes(human_path)
+	test.check(not original.is_empty(),"Existing save fixture for title settings")
+	f.queue_free()
+	await test.process_frame
+
+	f=scene.instantiate()
+	test.root.add_child(f)
+	f.set_process(false)
+	f.save_enabled=true
+	f.slot_prefix=prefix
+	f.FarmSession.initialize_selection(f)
+	test.check(f.profile==f.HUMAN and f.sound_level==75 and not f.session_active,"Old last farm supplies settings on startup")
+	f.open_menu(f.SETTINGS_MENU)
+	f.menu_action(235)
+	f.menu_action(236)
+	f.menu_action(236)
+	test.check(FileAccess.get_file_as_bytes(human_path)==original,"Title settings do not rewrite farm progress")
+	f.open_menu(f.TITLE_MENU)
+	f.continue_session()
+	test.check(f.session_active and f.gold==43 and f.graphics_quality==0 and f.sound_level==0,"Continue keeps title settings and farm progress")
+	f.open_menu(f.FARMS_MENU)
+	f.select_farm(f.HILLS)
+	test.check(f.session_active and f.gold==92 and f.graphics_quality==0 and f.sound_level==0,"Switching farms keeps device settings")
+	f.queue_free()
+	await test.process_frame
+
+	f=scene.instantiate()
+	test.root.add_child(f)
+	f.set_process(false)
+	f.save_enabled=true
+	f.slot_prefix=prefix
+	f.FarmSession.initialize_selection(f)
+	test.check(f.profile==f.HILLS and f.graphics_quality==0 and f.sound_level==0,"Restart loads settings and last farm together")
+	var paths: Array[String]=[f.preference_path()]
+	for profile in [f.HUMAN,f.HILLS]:
+		for suffix in [""]+f.SaveSystem.BACKUPS:
+			paths.append(f.slot_path(profile)+suffix)
+
+	f.sandbox_mode=true
+	f.FarmSession.initialize_selection(f)
+	f.open_menu(f.SETTINGS_MENU)
+	f.menu_action(236)
+	f.open_menu(f.TITLE_MENU)
+	f.start_new_session()
+	test.check(f.session_active and f.sound_level==25,"Sandbox starts with its chosen title setting")
+	paths.append(f.preference_path())
+	for suffix in [""]+f.SaveSystem.BACKUPS:
+		paths.append(f.save_path+suffix)
+	f.sandbox_mode=false
+	f.FarmSession.initialize_selection(f)
+	test.check(f.sound_level==0,"Sandbox settings stay separate from the normal game's preferences")
+
+	f.queue_free()
+	await test.process_frame
+	for path in paths:
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

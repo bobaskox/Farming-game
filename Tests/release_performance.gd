@@ -801,7 +801,15 @@ func run() -> void:
 	var back_ok := [true]
 	measure("menu_navigation",func(_i):
 		f.open_menu(f.ORDER_SEEDS_MENU)
-		f.menu_buttons.append({"action":87,"rect":Rect2(10,6,44,44),"back":true})
+		f.shop_panel.sync(Rect2(18,96,284,430),.9)
+		back_ok[0]=back_ok[0] and not f.shop_panel.rows.is_empty()
+		var back_rect := Rect2(10,6,44,44)
+		f.menu_buttons.append({"action":87,"rect":back_rect,"back":true})
+		f.FarmInput.modal_begin(f,back_rect.get_center(),0)
+		f.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		# Older builds receive a cancellation from the OS. The new build also
+		# handles interruption without that release event.
+		f.FarmInput.modal_end(f,back_rect.get_center(),0,true)
 		if nav:
 			f._input(escape)
 		else:

@@ -350,10 +350,12 @@ static func menu_action(farm: Node, action: int) -> void:
 			farm.graphics_quality=1-farm.graphics_quality
 			farm.apply_settings()
 			farm.save_progress()
+			farm.FarmSession.remember_settings(farm)
 		236:
 			farm.sound_level=(farm.sound_level+25)%125
 			farm.apply_settings()
 			farm.save_progress()
+			farm.FarmSession.remember_settings(farm)
 		237: farm.request_recovery()
 		238: farm.open_menu(farm.HELP_MENU)
 		239:

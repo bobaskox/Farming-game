@@ -832,6 +832,9 @@ func _notification(what: int) -> void:
 		use_finger=NO_USE_FINGER
 		finger=-99
 		joy=Vector2.ZERO
+		if menu_touch_id!=-99:
+			FarmInput.cancel_modal(self)
+			queue_redraw()
 
 func in_welcome() -> bool:
 	return welcome_step!=Welcome.COMPLETE and session_active and menu<0
@@ -1209,10 +1212,8 @@ func open_menu(index: int) -> void:
 	if index==ORDER_BIRDS: order_animal_group=-1
 	livestock_return_parent=-1
 	notice_left=0.0
-	menu_scroll_drag=false
+	FarmInput.cancel_modal(self)
 	if is_instance_valid(shop_panel) and shop_panel.visible: shop_panel.reset()
-	menu_touch_id=-99
-	menu_touch_has_action=false
 	if index==3 or index==PIG_PEN_MENU or index==COW_LEDGER or index==SHEEP_LEDGER:
 		husbandry_tab=0
 		livestock_filter=0
@@ -1239,9 +1240,7 @@ func open_menu(index: int) -> void:
 func close_menu(persist: bool=true) -> void:
 	menu_keys.reset()
 	if is_instance_valid(shop_panel) and shop_panel.visible: shop_panel.reset()
-	menu_scroll_drag=false
-	menu_touch_id=-99
-	menu_touch_has_action=false
+	FarmInput.cancel_modal(self)
 	livestock_return_parent=-1
 	finger=-99
 	joy=Vector2.ZERO
