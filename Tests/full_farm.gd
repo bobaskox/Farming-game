@@ -987,6 +987,12 @@ func check_hills_start(f) -> void:
 	check(f.welcome_step==f.Welcome.ARRIVING and world.merchant_cart.position==on_road,"Early Enter cannot teleport the merchant")
 	f._process(.05)
 	check(world.merchant_cart.position.x<on_road.x and f.clock>driving_clock,"Cart and visual clock keep moving after early input")
+	var time_before_slow_frame: float=f.day_elapsed
+	f._process(.20)
+	check(is_equal_approx(f.day_elapsed-time_before_slow_frame,.20),"Arrival keeps pace through a slow frame")
+	var time_before_hitch: float=f.day_elapsed
+	f._process(2.0)
+	check(is_equal_approx(f.day_elapsed-time_before_hitch,.25),"A long hitch cannot jump the whole arrival")
 
 	# Check the actual final approach and the last moving pose before greeting.
 	f.day_elapsed=f.MERCHANT_ARRIVAL-.52

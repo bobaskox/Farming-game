@@ -930,7 +930,8 @@ func _process(delta: float) -> void:
 			save_progress()
 	if naming_pony and rename_dialog.visible: return
 	if in_welcome():
-		var visual_dt := minf(delta,.05)
+		# Let the first arrival keep time on a slow renderer, with a ceiling for long hitches.
+		var visual_dt := minf(delta,.25 if day==1 else .05)
 		if welcome_step==Welcome.ARRIVING:
 			day_elapsed+=visual_dt
 			if day_elapsed>=MERCHANT_ARRIVAL: advance_welcome()

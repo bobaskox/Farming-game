@@ -327,23 +327,36 @@ jobs:
               for(let i=0;i<30&&!session&&!errors.length;i++) await page.waitForTimeout(500);
               if(!session.includes('CONTINUE')) throw new Error('Normal save lost after sandbox');
 
-              // The first Hills visit must stay on the road after an early Enter.
-              await page.keyboard.press('Escape');
-              await page.waitForTimeout(300);
-              await page.keyboard.press('Home');
-              for (let i=0; i<3; i++) await page.keyboard.press('Tab');
-              await page.keyboard.press('Enter');
-              await page.waitForTimeout(300);
-              await page.keyboard.press('Home');
-              await page.keyboard.press('Tab');
-              session='';
-              await page.keyboard.press('Enter');
-              for(let i=0;i<30&&!session&&!errors.length;i++) await page.waitForTimeout(500);
-              if(!session.includes('NEW')) throw new Error('New Hills farm did not start');
-              await page.keyboard.press('Enter');
-              await page.screenshot({path:'/tmp/farm-browser/cozy-merchant-arriving-portrait.png'});
-              await waitForSave(page, 'greenhill-hills.save');
-              await page.screenshot({path:'/tmp/farm-browser/cozy-merchant-greeting-portrait.png'});
+              // Check a fresh Hills save and its first backup after the arrival.
+              await page.close();
+              const hills = await browser.newPage({viewport:{width:420,height:800}});
+              hills.on('pageerror', e => errors.push(e.message));
+              hills.on('console', m => {
+                const value = m.text();
+                if (/SCRIPT ERROR|Parse Error|Failed to load script/.test(value)) errors.push(value);
+              });
+              await Promise.all([
+                hills.waitForEvent('console', {predicate: m => m.text().includes('FARM_READY'), timeout: 90000}),
+                hills.goto(origin+'/godot/', {waitUntil:'domcontentloaded'})
+              ]);
+              const canvas = hills.locator('canvas');
+              await canvas.focus();
+              await hills.waitForTimeout(900);
+              await hills.keyboard.press('Home');
+              await hills.keyboard.press('Tab');
+              await hills.keyboard.press('Tab');
+              await hills.keyboard.press('Enter');
+              await hills.waitForTimeout(300);
+              await hills.keyboard.press('Home');
+              await hills.keyboard.press('Tab');
+              await Promise.all([
+                hills.waitForEvent('console', {predicate: m => m.text().includes('FARM_SESSION_READY NEW'), timeout: 30000}),
+                hills.keyboard.press('Enter')
+              ]);
+              await hills.keyboard.press('Enter');
+              await hills.screenshot({path:'/tmp/farm-browser/cozy-merchant-arriving-portrait.png'});
+              await waitForSave(hills, 'greenhill-hills.save');
+              await hills.screenshot({path:'/tmp/farm-browser/cozy-merchant-greeting-portrait.png'});
               if(errors.length) throw new Error(errors.join('\n'));
             } finally { await browser.close(); }
           })().catch(e=>{console.error(e);process.exit(1)});
