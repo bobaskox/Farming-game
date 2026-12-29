@@ -976,13 +976,40 @@ func check_riding(f,path:String) -> void:
 func check_hills_start(f) -> void:
 	var empty_start:Dictionary=f.snapshot_state()
 	check(f.in_welcome() and f.feed==0 and f.seeds==0 and f.wheat_seeds==0 and f.radish_seeds==0,"No supplies before greeting")
-	f.day_elapsed=f.MERCHANT_ARRIVAL-.01
-	f._process(.02)
-	check(f.welcome_step==2 and f.scene_3d.merchant_cart.visible,"Merchant arrived")
-	check(absf(f.scene_3d.merchant_cart.position.x-f.player.x)<.1,"Welcome cart stops in front of the player")
-	var paused:float=f.day_elapsed
-	f._process(.04)
-	check(f.day_elapsed==paused,"Conversation pauses the day")
+	var world=f.scene_3d
+	var enter:=InputEventKey.new()
+	enter.physical_keycode=KEY_ENTER
+	enter.pressed=true
+	f._process(.05)
+	var on_road: Vector3=world.merchant_cart.position
+	var driving_clock: float=f.clock
+	f._input(enter)
+	check(f.welcome_step==f.Welcome.ARRIVING and world.merchant_cart.position==on_road,"Early Enter cannot teleport the merchant")
+	f._process(.05)
+	check(world.merchant_cart.position.x<on_road.x and f.clock>driving_clock,"Cart and visual clock keep moving after early input")
+
+	# Check the actual final approach and the last moving pose before greeting.
+	f.day_elapsed=f.MERCHANT_ARRIVAL-.52
+	world.update_merchant()
+	var last_x: float=world.merchant_cart.position.x
+	for i in 12:
+		f._process(.045)
+		var x: float=world.merchant_cart.position.x
+		check(x<=last_x+.001 and last_x-x<.25,"Final approach never jumps or reverses")
+		last_x=x
+	check(f.welcome_step==f.Welcome.GREETING and world.merchant_cart.visible,"Merchant arrived")
+	check(absf(world.merchant_cart.position.x-f.player.x)<.1,"Welcome cart stops in front of the player")
+	var paused: float=f.day_elapsed
+	var parked: Vector3=world.merchant_cart.position
+	var wave_before: float=world.merchant_wave_arm.rotation.z
+	var pose_change := 0.0
+	for i in 10:
+		f._process(.04)
+		pose_change=maxf(pose_change,absf(world.merchant_wave_arm.rotation.z-wave_before))
+	check(f.day_elapsed==paused and world.merchant_cart.position==parked,"Dialogue keeps the cart parked and pauses farm time")
+	check(pose_change>.05,"Merchant keeps animating while the farm clock is paused")
+	for leg in world.pony_legs:
+		check(is_zero_approx(leg.rotation.x),"Pony stops walking smoothly at the greeting")
 	f.FarmHud.welcome_press(f,f.FarmHud.welcome_buttons(f)[1].get_center())
 	f.continue_session()
 	check(f.welcome_step==3 and f.feed==0,"Resume interrupted conversation")
@@ -1006,7 +1033,13 @@ func check_hills_start(f) -> void:
 	check(f.pending_pigs()==0 and f.gold==1000,"Build pig enclosure before purchase")
 	check(f.restore_state(empty_start),"Restore introduction for skip test")
 	f.carrots=f.bag_capacity()*int(f.item_registry.by_key.carrots.stack)
-	f.advance_welcome(true)
+	f._process(.05)
+	var skipped_at: Vector3=f.scene_3d.merchant_cart.position
+	var time_at_skip: float=f.day_elapsed
+	f.FarmHud.welcome_press(f,f.FarmHud.welcome_buttons(f)[1].get_center())
+	check(f.scene_3d.merchant_cart.position==skipped_at and f.day_elapsed==time_at_skip,"Skipping on touch grants supplies without moving the cart")
+	f._process(.05)
+	check(f.scene_3d.merchant_cart.position.x<skipped_at.x,"Merchant continues down the lane after skipping")
 	check(not f.in_welcome() and f.delivered_feed==14 and f.delivered_seeds==3 and f.delivered_wheat_seeds==6 and f.delivered_radish_seeds==3 and f.feed==0,"Full bag gift remains at delivery point")
 	var overflow:Dictionary=f.snapshot_state()
 	check(f.restore_state(overflow) and f.delivered_radish_seeds==3,"Starter radish overflow survives reload")

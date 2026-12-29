@@ -844,13 +844,15 @@ func run() -> void:
 		push_error("Invalid normal Hills starter")
 		quit(1)
 		return
-	# Repeatedly accept the same welcome using isolated inventory and the real
-	# cart/camera updates. Both releases grant feed and twelve starting seeds.
+	# Measure the same approach, dialogue and supply hand-off on both releases.
 	measure("starter_welcome",func(_i):
 		f.welcome_step=f.Welcome.ARRIVING
-		f.day_elapsed=0
+		f.day_elapsed=f.MERCHANT_ARRIVAL-.06
 		for key in ["seeds","radish_seeds","wheat_seeds","feed"]: f.stock.put(f,"bag",key,0)
-		for step in 3: f.advance_welcome(),20)
+		f._process(.04)
+		f._process(.04)
+		f._process(.016)
+		for step in 2: f.advance_welcome(),20)
 	if f.in_welcome() or f.seeds+f.radish_seeds+f.wheat_seeds!=12:
 		push_error("Welcome did not grant the seed pack once")
 		quit(1)

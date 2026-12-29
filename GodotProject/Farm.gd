@@ -845,9 +845,15 @@ func in_welcome() -> bool:
 func advance_welcome(skip:bool=false) -> void:
 	if not in_welcome(): return
 	if welcome_step==Welcome.ARRIVING:
-		day_elapsed=MERCHANT_ARRIVAL
-		if day==PonyCare.ARRIVAL: settle_merchant_arrival()
-		update_camera()
+		if day==1:
+			# Wait for the cart to park. Skipping the greeting leaves it on the road.
+			if not skip:
+				if day_elapsed<MERCHANT_ARRIVAL: return
+				day_elapsed=MERCHANT_ARRIVAL
+		else:
+			day_elapsed=MERCHANT_ARRIVAL
+			if day==PonyCare.ARRIVAL: settle_merchant_arrival()
+			update_camera()
 	if not skip and welcome_step!=Welcome.SUPPLIES:
 		welcome_step+=1
 	else:
@@ -917,18 +923,23 @@ func _process(delta: float) -> void:
 		if soundscape_elapsed>=FarmSoundscape.UPDATE_INTERVAL:
 			soundscape.tick(self,soundscape_elapsed)
 			soundscape_elapsed=0.0
-	if first_backup_left>0.0 and session_active and work_index<0:
+	# Create the initial Web backup when the first cart stops, not during the drive.
+	if first_backup_left>0.0 and session_active and work_index<0 and not (day==1 and welcome_step==Welcome.ARRIVING):
 		first_backup_left=maxf(0.0,first_backup_left-delta)
 		if first_backup_left==0.0 and not FileAccess.file_exists(save_path+".bak"):
 			save_progress()
 	if naming_pony and rename_dialog.visible: return
 	if in_welcome():
+		var visual_dt := minf(delta,.05)
 		if welcome_step==Welcome.ARRIVING:
-			day_elapsed+=minf(delta,.05)
+			day_elapsed+=visual_dt
 			if day_elapsed>=MERCHANT_ARRIVAL: advance_welcome()
-			else: scene_3d.update_merchant()
+			elif day!=1: scene_3d.update_merchant()
+		if day==1:
+			clock+=visual_dt
+			scene_3d.update_welcome_scene()
 		if screen!=get_viewport_rect().size:
-			update_camera()
+			update_camera(visual_dt)
 			queue_redraw()
 		return
 	var had_notice := notice_left>0.0

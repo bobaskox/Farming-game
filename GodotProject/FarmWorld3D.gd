@@ -955,13 +955,18 @@ func update_merchant() -> void:
 	var arrival: float=farm.MERCHANT_ARRIVAL
 	var departure := arrival+3.0
 	var moving := elapsed<arrival or elapsed>departure
+	var first_visit: bool=farm.profile==farm.HILLS and not farm.sandbox_mode and farm.day==1
 	if is_instance_valid(merchant_wave_arm):
-		var waving := elapsed>=4.0 and elapsed<10.0
-		merchant_wave_arm.rotation.x=-1.85 if waving else 0.0
-		merchant_wave_arm.rotation.z=.45+sin(elapsed*8.0)*.35 if waving else 0.0
+		var wave := float(elapsed>=4.0 and elapsed<10.0)
+		var wave_clock := elapsed
+		if first_visit:
+			wave=smoothstep(4.0,4.35,elapsed)*(1.0-smoothstep(9.65,10.0,elapsed))
+			wave_clock=farm.clock
+		merchant_wave_arm.rotation.x=-1.85*wave
+		merchant_wave_arm.rotation.z=(.45+sin(wave_clock*8.0)*.35)*wave
 	var stop: float=(farm.station_position(0).x+farm.station_position(1).x)*.5
 	# The welcome visit stops on the lane in front of the burrow, in portrait view.
-	if farm.profile==farm.HILLS and not farm.sandbox_mode and farm.day==1: stop=2.3
+	if first_visit: stop=2.3
 	var handover:bool=farm.profile==farm.HILLS and not farm.sandbox_mode and farm.day==farm.PonyCare.ARRIVAL
 	if handover: stop=1.2 if farm.pony_cart else 1.65
 	var entry: float=farm.MAP_MAX+2.0
@@ -978,9 +983,14 @@ func update_merchant() -> void:
 	var distance := (entry-x)/merchant_cart.scale.z
 	var walk := distance*7.0
 	if handover: show_gift_party(walk,moving)
+	var gait := float(moving)
+	if first_visit:
+		gait=smoothstep(0.0,.6,maxf(arrival-elapsed,elapsed-departure))
 	for i in range(pony_legs.size()):
-		pony_legs[i].rotation.x=sin(walk+float(i%2)*PI+float(i/2)*PI)*.38 if moving else 0.0
-	pony_head.rotation.x=sin(walk*.5)*.045 if moving else .025
+		pony_legs[i].rotation.x=sin(walk+float(i%2)*PI+float(i/2)*PI)*.38*gait
+	var idle := .025
+	if first_visit: idle+=sin(float(farm.clock)*3.0)*.012
+	pony_head.rotation.x=lerpf(idle,sin(walk*.5)*.045,gait)
 	for wheel in merchant_wheels:
 		wheel.rotation.x=distance/.27
 
@@ -2084,6 +2094,21 @@ func update_mount() -> void:
 		legs[i].rotation=Vector3(-.58,0,.52*side)
 		arms[i].rotation=Vector3(-1.03,0,.1*side)
 
+func update_welcome_scene() -> void:
+	update_merchant()
+	torso.position.y=sin(float(farm.clock)*2.0)*.009
+	update_pond_motion(farm.player)
+
+func update_pond_motion(uv: Vector2) -> void:
+	if pond_guests and farm.clock>=next_pond_frame:
+		# Use absolute time so returning to the pond never replays missed frames.
+		var near_pond:=uv.distance_squared_to(Vector2(2.1,9.3))<121.0
+		if near_pond or camera.is_position_in_frustum(Vector3(2.1,.4,9.3)):
+			pond_guests.animate(farm.clock)
+			next_pond_frame=farm.clock+.032
+		else:
+			next_pond_frame=farm.clock+.15
+
 func update_scene(delta: float) -> void:
 	if not is_instance_valid(farmer):
 		return
@@ -2200,14 +2225,7 @@ func update_scene(delta: float) -> void:
 		if not care_owns(1,i) and not outing.members.has(chicks[i]):
 			update_natural_bird(chicks[i],1,i,delta)
 	update_pigs(delta)
-	if pond_guests and farm.clock>=next_pond_frame:
-		# Use absolute time so returning to the pond never replays missed frames.
-		var near_pond:=uv.distance_squared_to(Vector2(2.1,9.3))<121.0
-		if near_pond or camera.is_position_in_frustum(Vector3(2.1,.4,9.3)):
-			pond_guests.animate(farm.clock)
-			next_pond_frame=farm.clock+.032
-		else:
-			next_pond_frame=farm.clock+.15
+	update_pond_motion(uv)
 	update_cow_models(delta)
 	update_sheep_models(delta)
 	if farm.profile==farm.HILLS: lodgings.display(self)

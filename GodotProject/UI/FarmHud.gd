@@ -113,8 +113,10 @@ static func welcome_buttons(f) -> Array:
 
 static func welcome_press(f,pt:Vector2) -> void:
 	var buttons:=welcome_buttons(f)
-	if buttons[1].has_point(pt): f.advance_welcome()
-	elif f.welcome_step!=1 and buttons[0].has_point(pt): f.advance_welcome(true)
+	if buttons[1].has_point(pt):
+		f.advance_welcome(f.day==1 and f.welcome_step==f.Welcome.ARRIVING)
+	elif f.welcome_step!=f.Welcome.ARRIVING and buttons[0].has_point(pt):
+		f.advance_welcome(true)
 
 static func draw_welcome(f) -> void:
 	var r:=welcome_rect(f)
@@ -134,6 +136,7 @@ static func draw_welcome(f) -> void:
 		var b:Rect2=buttons[i]
 		f.rounded_panel(b,Style.PRIMARY if i else Style.MUTED,Style.EDGE,int(8*s),1)
 		var label:String=["","Meet","Next","Take supplies"][stage] if i else "Skip & collect"
+		if stage==f.Welcome.ARRIVING and f.day==1: label="Skip greeting"
 		if stage==3 and i==1 and f.day==f.PonyCare.ARRIVAL: label="Adopt pony"
 		f.draw_string(f.font,b.position+Vector2(0,27)*s,label,HORIZONTAL_ALIGNMENT_CENTER,b.size.x,int(14*s),Style.LIGHT if i else Style.INK)
 
