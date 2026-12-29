@@ -358,6 +358,7 @@ static func draw_frame(farm: Node,origin: Vector2,w: float,h: float,back_action:
 	if farm.bird_kind()<0 and farm.menu!=farm.FARMS_MENU: title=farm.stock_label(title)
 	var back_width: float=(78.0 if w>=325*m else CONTROL_HEIGHT)*m
 	var heading_width: float=w-2.0*(12*m+back_width)-30*m
+	if farm.menu==farm.TITLE_MENU and farm.session_active: title="Paused"
 	var full_width: float=farm.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,100).x
 	var heading_size := clampi(int(heading_width/maxf(1.0,full_width)*100.0),12,int(24*m))
 	var title_width: float=minf(heading_width,farm.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,heading_size).x)
@@ -388,6 +389,19 @@ static func draw_header_control(farm: Node, rect: Rect2, action: int) -> void:
 			farm.draw_string(farm.font,rect.position+Vector2(34,28)*m,"Back",HORIZONTAL_ALIGNMENT_LEFT,40*m,int(15*m),Style.INK)
 	farm.menu_buttons.append({"rect":rect,"action":action,"back":action!=-1})
 
+
+static func draw_pause_actions(farm: Node,origin: Vector2,w: float) -> float:
+	var m: float=farm.menu_ui
+	var start := origin+Vector2(12*m,CONTENT_TOP*m)
+	var width := w-24*m
+	var height := CONTROL_HEIGHT*m
+	farm.menu_button(Rect2(start,Vector2(width,height)),"Resume farm",240)
+	var gap := 8*m
+	var second_row := start+Vector2(0,height+gap)
+	var half := (width-gap)*.5
+	farm.menu_button(Rect2(second_row,Vector2(half,height)),"Save now",239)
+	farm.menu_button(Rect2(second_row+Vector2(half+gap,0),Vector2(half,height)),"Settings",233)
+	return 2.0*(height+gap)
 
 static func journal_lines(f:Node) -> Array[String]:
 	var lines:Array[String]=[]
@@ -540,17 +554,20 @@ static func draw_menu(farm: Node) -> void:
 		farm.TITLE_MENU:
 			details=[farm.FARM_NAMES[farm.profile]]
 			if not farm.save_blocked.is_empty(): details.append(farm.save_blocked)
-			elif not farm.save_status.is_empty(): details.append(farm.save_status)
+			elif not farm.save_status.is_empty() and farm.save_status!=farm.visible_notice():
+				details.append(farm.save_status)
 			if farm.session_active: details.append(farm.SeasonSystem.label(farm.day))
 			if not farm.save_blocked.is_empty(): details.append("Save preserved. Restore required content before playing.")
-			if farm.session_active: rows.append({"text":"Resume farm","id":240,"ok":true})
-			elif farm.save_available: rows.append({"text":"Continue saved game","id":230,"ok":true})
+			if not farm.session_active:
+				if farm.save_available:
+					rows.append({"text":"Continue saved game","id":230,"ok":true})
+				elif farm.profile!=farm.LEGACY:
+					rows.append({"text":"Start "+farm.FARM_NAMES[farm.profile],"id":231,"ok":farm.save_blocked.is_empty()})
+				rows.append({"text":"Settings","id":233,"ok":true})
 			rows.append({"text":"My Farms","id":farm.FARMS_MENU,"ok":true})
-			if farm.profile!=farm.LEGACY:
-				rows.append({"text":("Restart " if farm.save_available else "Start ")+farm.FARM_NAMES[farm.profile],"id":231,"ok":farm.save_blocked.is_empty()})
-			rows.append({"text":"Settings","id":233,"ok":true})
 			rows.append({"text":"Controls","id":238,"ok":true})
-			if farm.session_active: rows.append({"text":"Save now","id":239,"ok":true})
+			if farm.profile!=farm.LEGACY and (farm.session_active or farm.save_available):
+				rows.append({"text":"Restart "+farm.FARM_NAMES[farm.profile],"id":231,"ok":farm.save_blocked.is_empty()})
 		farm.NEW_GAME_MENU:
 			details=["Restart "+farm.FARM_NAMES[farm.profile]+"? Its progress and backups will be replaced."]
 			rows=[{"text":"Start new farm","id":232,"ok":farm.save_blocked.is_empty()},{"text":"Back","id":234,"ok":true}]
@@ -1107,6 +1124,8 @@ static func draw_menu(farm: Node) -> void:
 		blocks.append({"kind":"section" if section else "button","row":row,"lines":lines,"height":29*m if section else maxf(44*m,float(lines.size())*24*m+12*m)})
 	var pages: Array[Array]=[[]]
 	var top: float=livestock_top
+	if farm.menu==farm.TITLE_MENU and farm.session_active:
+		top+=draw_pause_actions(farm,origin,w)
 	if farm.menu in [3,farm.PIG_PEN_MENU,farm.COW_LEDGER,farm.SHEEP_LEDGER] and farm.husbandry_tab==farm.PET_LIST_TAB and farm.has_care_records():
 		var total = farm.daily_check_entries(farm.menu,true).size()+farm.daily_check_entries(farm.menu,false).size()
 		var done = farm.daily_check_entries(farm.menu,true).size()

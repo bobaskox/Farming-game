@@ -105,6 +105,7 @@ static func run(test) -> void:
 	await navigation_tests(test,f)
 	await interrupted_click_tests(test,f)
 	await narrow_shop_tests(test,f)
+	await pause_menu_tests(test,f)
 	await settings_tests(test)
 	print("MENU_LAYOUT panels=",menus.size()," pages=",pages)
 	f.queue_free()
@@ -312,6 +313,62 @@ static func narrow_shop_tests(test,f) -> void:
 	key(f,KEY_ENTER)
 	test.check(f.pending_order_value()>prior,"Last narrow seed card remains reachable by keyboard")
 
+static func pause_menu_tests(test,f) -> void:
+	f.set_profile(f.HUMAN)
+	var day_before: int=f.day
+	var gold_before: int=f.gold
+	for screen in [Vector2(320,568),Vector2(640,320),Vector2(1366,768)]:
+		f.screen=screen
+		f.open_menu(f.TITLE_MENU)
+		await test.process_frame
+		await test.process_frame
+		var quick: Dictionary={}
+		var page := 0
+		while page<f.menu_content_pages:
+			f.menu_content_page=page
+			f.queue_redraw()
+			await test.process_frame
+			await test.process_frame
+			for action in [240,239,233]:
+				var matching: Array=f.menu_buttons.filter(func(b): return b.action==action)
+				test.check(matching.size()==1,"Pause shortcut is visible once on page %d: %d" % [page,action])
+				if matching.size()!=1: continue
+				var rect: Rect2=matching[0].rect
+				if page==0: quick[action]=rect
+				else: test.check(quick.get(action)==rect,"Pause shortcut stays in place")
+				test.check(Rect2(Vector2.ZERO,screen).encloses(rect),"Pause shortcut is in bounds")
+				for button in f.menu_buttons:
+					if button.action!=action:
+						test.check(not rect.intersects(button.rect),"Pause shortcut does not obscure another action")
+			page+=1
+		key(f,KEY_HOME)
+		test.check(f.menu_keys.selected==240,"Resume is the default pause action")
+		key(f,KEY_TAB)
+		test.check(f.menu_keys.selected==239,"Save follows Resume in keyboard order")
+		key(f,KEY_TAB)
+		test.check(f.menu_keys.selected==233,"Settings are reachable by keyboard")
+		key(f,KEY_ENTER)
+		test.check(f.menu==f.SETTINGS_MENU,"Settings open from pause")
+		await test.process_frame
+		await test.process_frame
+		key(f,KEY_ESCAPE)
+		test.check(f.menu==f.TITLE_MENU,"Settings Back returns to pause")
+		await test.process_frame
+		await test.process_frame
+		key(f,KEY_HOME)
+		key(f,KEY_ENTER)
+		test.check(f.menu<0,"Resume returns to gameplay")
+
+	# A live farm can have no disk save while storage is unavailable.
+	f.save_available=false
+	f.open_menu(f.TITLE_MENU)
+	f.menu_action(231)
+	test.check(f.menu==f.NEW_GAME_MENU and f.day==day_before and f.gold==gold_before,"An unsaved live farm still requires restart confirmation")
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_ESCAPE)
+	test.check(f.menu==f.TITLE_MENU and f.day==day_before and f.gold==gold_before,"Cancelling restart preserves the live farm")
+
 static func settings_tests(test) -> void:
 	var scene=load("res://Farm.tscn")
 	var f=scene.instantiate()
@@ -352,6 +409,15 @@ static func settings_tests(test) -> void:
 	f.open_menu(f.TITLE_MENU)
 	f.continue_session()
 	test.check(f.session_active and f.gold==43 and f.graphics_quality==0 and f.sound_level==0,"Continue keeps title settings and farm progress")
+	f.gold=47
+	f.open_menu(f.TITLE_MENU)
+	await test.process_frame
+	await test.process_frame
+	key(f,KEY_HOME)
+	key(f,KEY_TAB)
+	key(f,KEY_ENTER)
+	test.check(f.read_single_save(human_path).get("gold",0)==47,"Quick Save persists progress through the pause menu")
+	test.check(f.menu==f.TITLE_MENU and f.visible_notice()=="Saved locally","Quick Save confirms without leaving pause")
 	f.open_menu(f.FARMS_MENU)
 	f.select_farm(f.HILLS)
 	test.check(f.session_active and f.gold==92 and f.graphics_quality==0 and f.sound_level==0,"Switching farms keeps device settings")

@@ -341,7 +341,7 @@ static func menu_action(farm: Node, action: int) -> void:
 		230: farm.continue_session()
 		231:
 			if farm.profile==farm.LEGACY and farm.save_enabled: farm.open_menu(farm.FARMS_MENU)
-			elif farm.save_available: farm.open_menu(farm.NEW_GAME_MENU)
+			elif farm.session_active or farm.save_available: farm.open_menu(farm.NEW_GAME_MENU)
 			else: farm.start_new_session()
 		232: farm.start_new_session()
 		233: farm.open_menu(farm.SETTINGS_MENU)

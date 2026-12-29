@@ -800,6 +800,10 @@ func run() -> void:
 	escape.pressed=true
 	var back_ok := [true]
 	measure("menu_navigation",func(_i):
+		f.open_menu(f.TITLE_MENU)
+		f.menu_buttons.append({"action":240,"rect":Rect2(18,56,284,44)})
+		f._input(enter)
+		back_ok[0]=back_ok[0] and f.menu<0
 		f.open_menu(f.ORDER_SEEDS_MENU)
 		f.shop_panel.sync(Rect2(18,96,284,430),.9)
 		back_ok[0]=back_ok[0] and not f.shop_panel.rows.is_empty()
